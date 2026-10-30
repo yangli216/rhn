@@ -7,3 +7,5 @@
 .component-samples__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
 .component-samples__list { max-width: 28rem; }
 .component-samples__toolbar .ui-search-field { width: 19rem; }
+/* ui-allow: 演示页复现真实内容区宽度(扣除侧栏) */
+.inpatient-orders-sample { padding-left: calc(var(--layout-sidebar-width) + var(--layout-workspace-gutter)); }

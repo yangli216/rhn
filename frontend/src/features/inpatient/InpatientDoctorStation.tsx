@@ -61,7 +61,7 @@ export function InpatientDoctorStation({ api, clinicalContext }: {
       {area === 'DIAGNOSES' && <InpatientStationTabPanel id="doctor-diagnoses-panel">
         <InpatientAdmissionDiagnosisPanel api={api} episode={patient.selected} />
       </InpatientStationTabPanel>}
-      {area === 'ORDERS' && <InpatientStationTabPanel id="doctor-orders-panel">
+      {area === 'ORDERS' && <InpatientStationTabPanel id="doctor-orders-panel" fill>
         <InpatientOrderWorkspace api={api} episode={patient.selected} fixedWorkbench="DOCTOR" />
       </InpatientStationTabPanel>}
       {area === 'RESULTS' && <InpatientStationTabPanel id="doctor-results-panel">

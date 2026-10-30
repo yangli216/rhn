@@ -40,6 +40,7 @@
   min-height: 0;
   overflow: auto;
 }
+.inpatient-station-tabpanel.is-fill { display: flex; flex-direction: column; overflow: hidden; }
 
 /* 患者上下文条：一行紧凑展示，空间不足时自然换行 */
 .inpatient-patient-context {

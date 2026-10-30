@@ -259,9 +259,12 @@ export function InpatientStationPatientWorkspace({ title, eyebrow, description, 
   </MasterDetailPage>
 }
 
-/** 一级页签的内容容器：占满页签下方的剩余高度，滚动只发生在这里。 */
-export function InpatientStationTabPanel({ id, children }: { id: string; children: ReactNode }) {
-  return <div className="inpatient-station-tabpanel" role="tabpanel" id={id}>{children}</div>
+/**
+ * 一级页签的内容容器：占满页签下方的剩余高度，默认由它自身滚动。
+ * `fill` 用于内容自带 WorkspaceColumns / WorkspacePane / TableShell 的页签：容器本身不滚动，只提供纵向 flex 高度链。
+ */
+export function InpatientStationTabPanel({ id, fill = false, children }: { id: string; fill?: boolean; children: ReactNode }) {
+  return <div className={`inpatient-station-tabpanel ${fill ? 'is-fill' : ''}`.trim()} role="tabpanel" id={id}>{children}</div>
 }
 
 /**

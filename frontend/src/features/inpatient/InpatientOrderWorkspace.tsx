@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatTime, formatDateTimeParts } from '../../shared/format'
 import type {
@@ -25,16 +25,25 @@ import { resolveDispensableProduct } from '../outpatient/PrescriptionListEditor'
 import {
   Alert,
   Button,
+  CellStack,
   ClinicalResourceSearch,
+  DataTable,
+  DescriptionList,
   EmptyState,
   FormField,
   LoadingState,
-  Panel,
+  PanelHead,
+  SegmentedControl,
   Select,
+  StatChips,
   StatusBadge,
+  Tag,
+  TableShell,
   Tabs,
+  tableCellClass,
   type ClinicalResourceOption,
 } from '../../shared/ui'
+import { WorkspaceColumns, WorkspacePane } from '../../shared/ui/templates/PageTemplates'
 import { WardMedicationReturnPanel } from './WardMedicationReturnPanel'
 import './inpatient-orders.css'
 import { formatNumber } from '../../shared/utils/precision'
@@ -47,6 +56,7 @@ type BatchExecutionResult = {
   failed: Array<{ taskId: string; itemName: string; message: string }>
 }
 
+/** 住院医嘱面板：作为 InpatientStationTabPanel（fill）的内容，填满高度，滚动只发生在各自的 WorkspacePane / TableShell 内。 */
 export function InpatientOrderWorkspace({ api, episode, fixedWorkbench, nurseArea }: {
   api: RhnApi
   episode: InpatientEpisode
@@ -127,23 +137,18 @@ export function InpatientOrderWorkspace({ api, episode, fixedWorkbench, nurseAre
 
   const heading = fixedWorkbench === 'NURSE' && nurseArea === 'EXECUTION' ? '医嘱核对与执行'
     : fixedWorkbench === 'NURSE' && nurseArea === 'MEDICATION' ? '病区药品交接与退回' : '医嘱与执行'
-  const eyebrow = fixedWorkbench === 'NURSE' && nurseArea === 'MEDICATION' ? '住院护理 · 病区药品闭环' : '住院诊疗 · 简易闭环'
+  const statusBadge = <StatusBadge tone={readOnly ? 'neutral' : 'success'}>{readOnly ? '出院只读' : '在院可操作'}</StatusBadge>
 
-  return <Panel className="inpatient-orders" aria-labelledby="inpatient-orders-heading">
-    <header className="inpatient-orders__head">
-      <div><span>{eyebrow}</span><h2 id="inpatient-orders-heading">{heading}</h2>
-        <p>{episode.residentName} · {episode.episodeNo} · {episode.bedNo ?? '已离院'}</p></div>
-      <div><StatusBadge tone={readOnly ? 'neutral' : 'success'}>{readOnly ? '出院只读' : '在院可操作'}</StatusBadge>
-        {!fixedWorkbench && <Tabs value={workbench} onChange={setWorkbench} label="住院医嘱工作面" variant="line"
-          className="inpatient-order-workbench-tabs" items={[
-            { value: 'DOCTOR', label: '医生医嘱', meta: orders.length },
-            { value: 'NURSE', label: '护士执行', meta: pendingVerification.length + pendingTasks.length },
-          ]} />}
-      </div>
-    </header>
-    {error && <Alert className="inpatient-orders__alert">{errorMessage(error)}</Alert>}
-    {(ordersQuery.isPending || tasksQuery.isPending || wardDeliveriesQuery.isPending) ? <LoadingState label="正在加载住院医嘱…" /> : workbench === 'DOCTOR'
-      ? <DoctorOrderWorkbench api={api} episode={episode} orders={orders} readOnly={readOnly} busy={busy}
+  return <div className="inpatient-orders" role="group" aria-label={heading}>
+    {!fixedWorkbench && <Tabs value={workbench} onChange={setWorkbench} label="住院医嘱工作面" variant="line" items={[
+      { value: 'DOCTOR', label: '医生医嘱', meta: orders.length },
+      { value: 'NURSE', label: '护士执行', meta: pendingVerification.length + pendingTasks.length },
+    ]} />}
+    {error && <Alert>{errorMessage(error)}</Alert>}
+    <div className="inpatient-orders__content" role={fixedWorkbench ? undefined : 'tabpanel'}>
+      {(ordersQuery.isPending || tasksQuery.isPending || wardDeliveriesQuery.isPending) ? <LoadingState label="正在加载住院医嘱…" /> : workbench === 'DOCTOR'
+        ? <DoctorOrderWorkbench api={api} episode={episode} orders={orders} readOnly={readOnly} busy={busy}
+          statusBadge={statusBadge}
           deliveries={wardDeliveries} allergies={allergiesQuery.data ?? []}
           allergyLoading={allergiesQuery.isPending} allergyError={allergiesQuery.error}
           onCreate={(input) => create.mutateAsync(input)}
@@ -152,17 +157,19 @@ export function InpatientOrderWorkspace({ api, episode, fixedWorkbench, nurseAre
           })}
           onPlan={(order, times) => plan.mutateAsync({ order, times })}
           onStop={(order, reason) => stop.mutateAsync({ order, reason })} />
-      : <NurseOrderWorkbench api={api} episode={episode} orders={pendingVerification} tasks={tasks}
+        : <NurseOrderWorkbench api={api} episode={episode} orders={pendingVerification} tasks={tasks}
+          statusBadge={statusBadge}
           deliveries={wardDeliveries} readOnly={readOnly} busy={busy} area={nurseArea ?? 'ALL'}
           onVerify={(order) => verify.mutateAsync(order)}
           onExecute={(task, note) => execute.mutateAsync({ task, note })}
           onExecuteMany={(selectedTasks, note) => executeMany.mutateAsync({ tasks: selectedTasks, note })}
           onSkip={(task, reason, note) => skip.mutateAsync({ task, reason, note })} />}
-  </Panel>
+    </div>
+  </div>
 }
 
-function DoctorOrderWorkbench({ api, episode, orders, deliveries, allergies, allergyLoading, allergyError,
-  readOnly, busy, onCreate, onSign, onPlan, onStop }: {
+export function DoctorOrderWorkbench({ api, episode, orders, deliveries, allergies, allergyLoading, allergyError,
+  readOnly, busy, statusBadge, onCreate, onSign, onPlan, onStop }: {
   api: RhnApi
   episode: InpatientEpisode
   orders: InpatientOrder[]
@@ -172,6 +179,7 @@ function DoctorOrderWorkbench({ api, episode, orders, deliveries, allergies, all
   allergyError: unknown
   readOnly: boolean
   busy: boolean
+  statusBadge?: ReactNode
   onCreate: (input: InpatientOrderDraftInput) => Promise<unknown>
   onSign: (order: InpatientOrder, allergyReviewConfirmed?: boolean,
     allergyOverrideReason?: string) => Promise<unknown>
@@ -179,18 +187,33 @@ function DoctorOrderWorkbench({ api, episode, orders, deliveries, allergies, all
   onStop: (order: InpatientOrder, reason: string) => Promise<unknown>
 }) {
   const [composerOpen, setComposerOpen] = useState(false)
-  return <div className="inpatient-doctor-orders" role="tabpanel">
-    {!readOnly && <header className="inpatient-order-section-head"><div><strong>患者医嘱</strong><span>草稿签署后由护士核对，再生成确定时点任务</span></div>
-      <Button size="sm" onClick={() => setComposerOpen((value) => !value)}>{composerOpen ? '收起开立' : '开立医嘱'}</Button></header>}
-    {composerOpen && !readOnly && <OrderComposer api={api} episode={episode} busy={busy} onCreate={async (input) => {
-      await onCreate(input); setComposerOpen(false)
-    }} />}
-    {readOnly && <Alert tone="info" className="inpatient-orders__readonly">患者已出院，医嘱和执行事实仅供查看。</Alert>}
-    {orders.length === 0 ? <EmptyState icon="clinical" title="暂无住院医嘱" copy={readOnly ? '本次住院没有医嘱记录。' : '点击“开立医嘱”添加药品、诊疗或护理医嘱。'} /> :
-      <div className="inpatient-order-list">{orders.map((order) => <DoctorOrderRow key={order.id} order={order}
-        deliveries={deliveries} allergies={allergies} allergyLoading={allergyLoading} allergyError={allergyError}
-        readOnly={readOnly} busy={busy} onSign={onSign} onPlan={onPlan} onStop={onStop} />)}</div>}
-  </div>
+  const columnCount = readOnly ? 4 : 5
+  return <WorkspaceColumns columns="minmax(0, 1fr)" label="住院医嘱">
+    <WorkspacePane label="患者医嘱" scroll="content" header={<PanelHead title="患者医嘱"
+      description="草稿签署后由护士核对，再生成确定时点任务"
+      actions={<>{statusBadge}{!readOnly && <Button size="sm" onClick={() => setComposerOpen((value) => !value)}>
+        {composerOpen ? '收起开立' : '开立医嘱'}</Button>}</>} />}>
+      {composerOpen && !readOnly && <OrderComposer api={api} episode={episode} busy={busy} onCreate={async (input) => {
+        await onCreate(input); setComposerOpen(false)
+      }} />}
+      {readOnly && <Alert tone="info" placement="inline">患者已出院，医嘱和执行事实仅供查看。</Alert>}
+      {orders.length === 0 ? <EmptyState icon="clinical" title="暂无住院医嘱" copy={readOnly ? '本次住院没有医嘱记录。' : '点击“开立医嘱”添加药品、诊疗或护理医嘱。'} /> :
+        <TableShell scrollLabel="住院医嘱列表">
+          <DataTable aria-label="住院医嘱">
+            <thead><tr>
+              <th scope="col">类别 / 时效</th>
+              <th scope="col">医嘱内容 / 用法用量</th>
+              <th scope="col" className={tableCellClass('numeric')}>已排时点数</th>
+              <th scope="col" className={tableCellClass('status')}>状态</th>
+              {!readOnly && <th scope="col" className={tableCellClass('actions')}>操作</th>}
+            </tr></thead>
+            <tbody>{orders.map((order) => <DoctorOrderRow key={order.id} order={order} columnCount={columnCount}
+              deliveries={deliveries} allergies={allergies} allergyLoading={allergyLoading} allergyError={allergyError}
+              readOnly={readOnly} busy={busy} onSign={onSign} onPlan={onPlan} onStop={onStop} />)}</tbody>
+          </DataTable>
+        </TableShell>}
+    </WorkspacePane>
+  </WorkspaceColumns>
 }
 
 export function OrderComposer({ api, episode, busy, onCreate }: {
@@ -252,21 +275,21 @@ export function OrderComposer({ api, episode, busy, onCreate }: {
       })
     } catch { /* Mutation state renders the server error in the workspace alert. */ }
   }
-  return <form className="inpatient-order-composer" onSubmit={submit}>
+  return <form className="inpatient-order-composer" aria-label="新开医嘱" onSubmit={submit}>
     {(validation || routes.error) && <Alert>{validation || '给药途径数据加载失败'}</Alert>}
-    <div className="inpatient-order-composer__core">
-      <FormField label="医嘱类别" required><Select aria-label="医嘱类别" value={category} clearable={false} searchable={false}
+    <div className="ui-query-filters">
+      <FormField className="inpatient-composer-field--s" label="医嘱类别" required><Select aria-label="医嘱类别" value={category} clearable={false} searchable={false}
         options={[
           { value: 'MEDICATION', label: '药品' },
           { value: 'SERVICE', label: '诊疗' },
           { value: 'NURSING', label: '护理' },
         ]} onChange={(value) => changeCategory(value as InpatientOrderCategory)} /></FormField>
-      <FormField label="时效" required><Select aria-label="医嘱时效" value={durationType} clearable={false} searchable={false}
+      <FormField className="inpatient-composer-field--s" label="时效" required><Select aria-label="医嘱时效" value={durationType} clearable={false} searchable={false}
         options={[
           { value: 'TEMPORARY', label: '临时医嘱' },
           { value: 'LONG_TERM', label: '长期医嘱' },
         ]} onChange={(value) => setDurationType(value as InpatientOrderDurationType)} /></FormField>
-      <FormField className="is-resource" label={`${inpatientOrderCategoryLabel(category)}内容`} required>{category === 'MEDICATION'
+      <FormField className="ui-query-filter--wide" label={`${inpatientOrderCategoryLabel(category)}内容`} required>{category === 'MEDICATION'
         ? <ClinicalResourceSearch<MedicationKnowledge> api={api} resource="medication" organizationId={episode.organizationId}
           value={medication} onChange={(value) => {
             setMedication(value); const item = value?.raw; setDosage(item?.defaultDose ? String(item.defaultDose) : '')
@@ -279,29 +302,30 @@ export function OrderComposer({ api, episode, busy, onCreate }: {
         : <input aria-label="护理医嘱内容" value={nursingName} maxLength={300} placeholder="如：一级护理、卧床休息"
             onChange={(event) => setNursingName(event.target.value)} />}</FormField>
     </div>
-    {category === 'MEDICATION' && <div className="inpatient-order-composer__usage">
-      <FormField size="sm" label="剂量" required><input aria-label="住院医嘱剂量" type="number" min="0.01" step="0.01" value={dosage}
-        onChange={(event) => setDosage(event.target.value)} /></FormField>
-      <FormField size="sm" label="单位" required><input aria-label="住院医嘱剂量单位" value={dosageUnit} maxLength={64}
-        onChange={(event) => setDosageUnit(event.target.value)} /></FormField>
-      <FormField size="sm" label="给药途径" required><Select size="sm" aria-label="住院医嘱给药途径" value={route}
-        onChange={setRoute} showValue loading={routes.isPending} placeholder="请选择给药途径"
-        options={routeOptions} /></FormField>
-      <FormField size="sm" label="频次"><input aria-label="住院医嘱频次" value={frequency} maxLength={64} placeholder="如 QD、BID"
-        onChange={(event) => setFrequency(event.target.value)} /></FormField>
-    </div>}
-    <div className="inpatient-order-composer__footer">
-      <FormField size="sm" className="is-instructions" label="执行说明"><input aria-label="住院医嘱执行说明" value={instructions}
+    <div className="ui-query-filters">
+      {category === 'MEDICATION' && <>
+        <FormField size="sm" className="inpatient-composer-field--xs" label="剂量" required><input aria-label="住院医嘱剂量" type="number" min="0.01" step="0.01" value={dosage}
+          onChange={(event) => setDosage(event.target.value)} /></FormField>
+        <FormField size="sm" className="inpatient-composer-field--xs" label="单位" required><input aria-label="住院医嘱剂量单位" value={dosageUnit} maxLength={64}
+          onChange={(event) => setDosageUnit(event.target.value)} /></FormField>
+        <FormField size="sm" label="给药途径" required><Select size="sm" aria-label="住院医嘱给药途径" value={route}
+          onChange={setRoute} showValue loading={routes.isPending} placeholder="请选择给药途径"
+          options={routeOptions} /></FormField>
+        <FormField size="sm" className="inpatient-composer-field--s" label="频次"><input aria-label="住院医嘱频次" value={frequency} maxLength={64} placeholder="如 QD、BID"
+          onChange={(event) => setFrequency(event.target.value)} /></FormField>
+      </>}
+      <FormField size="sm" className="inpatient-composer-field--grow" label="执行说明"><input aria-label="住院医嘱执行说明" value={instructions}
         maxLength={2000} placeholder="可选：部位、注意事项或执行要求"
         onChange={(event) => setInstructions(event.target.value)} /></FormField>
-      <Button type="submit" size="sm" busy={busy}>保存草稿</Button>
+      <div className="ui-query-filters__actions"><Button type="submit" size="sm" busy={busy}>保存草稿</Button></div>
     </div>
   </form>
 }
 
-function DoctorOrderRow({ order, deliveries, allergies, allergyLoading, allergyError,
+function DoctorOrderRow({ order, columnCount, deliveries, allergies, allergyLoading, allergyError,
   readOnly, busy, onSign, onPlan, onStop }: {
   order: InpatientOrder
+  columnCount: number
   deliveries: WardDelivery[]
   allergies: AllergyIntolerance[]
   allergyLoading: boolean
@@ -327,63 +351,76 @@ function DoctorOrderRow({ order, deliveries, allergies, allergyLoading, allergyE
   const matchedAllergies = drugAllergies.filter((value) => value.substanceCode?.toLowerCase() === order.itemCode.toLowerCase())
   const allergyReviewRequired = order.orderCategory === 'MEDICATION' && (!allergyRecorded || drugAllergies.length > 0)
   const orderStatus = inpatientOrderStatusPresentation(order.status)
-  return <article className="inpatient-order-row">
-    <div className="inpatient-order-row__identity"><span>{inpatientOrderDurationLabel(order.durationType)} · {inpatientOrderCategoryLabel(order.orderCategory)}</span>
-      <strong>{order.itemName}</strong><small>{order.itemCode}</small></div>
-    <div className="inpatient-order-row__directions"><strong>{orderDirections(order)}</strong>
-      <span>{order.instructions || '按医嘱执行'}</span></div>
-    <div className="inpatient-order-row__state"><StatusBadge tone={orderStatus.tone}>{orderStatus.label}</StatusBadge>
-      <small>{order.tasks.length} 个执行时点</small></div>
-    {!readOnly && <div className="inpatient-order-row__actions">
-      {order.status === 'DRAFT' && order.orderCategory !== 'MEDICATION' && <Button size="sm"
-        onClick={() => void onSign(order).catch(() => undefined)} busy={busy}>签署</Button>}
-      {order.status === 'DRAFT' && order.orderCategory === 'MEDICATION' && <Button size="sm"
-        onClick={() => setSignOpen((value) => !value)} busy={busy}>{signOpen ? '收起核对' : '核对并签署'}</Button>}
-      {order.status === 'SIGNED' && <span>等待护士核对</span>}
-      {order.status === 'ACTIVE' && <Button size="sm" variant="secondary" onClick={() => setPlanOpen((value) => !value)}>安排时点</Button>}
-      {order.status === 'ACTIVE' && order.durationType === 'LONG_TERM' && <Button size="sm" variant="text"
-        onClick={() => setStopOpen((value) => !value)}>停嘱</Button>}
-    </div>}
-    {signOpen && order.status === 'DRAFT' && order.orderCategory === 'MEDICATION'
-      && <form className="inpatient-order-allergy-review" onSubmit={async (event) => {
-        event.preventDefault()
-        if (allergyReviewRequired && !allergyReviewed) return
-        if (matchedAllergies.length > 0 && !allergyOverrideReason.trim()) return
-        try {
-          await onSign(order, allergyReviewRequired ? true : undefined,
-            allergyOverrideReason.trim() || undefined)
-          setSignOpen(false)
-        } catch { /* surfaced above */ }
-      }}>
-        <div><strong>药物过敏核对</strong>
-          {allergyLoading ? <span>正在读取患者过敏信息…</span>
-            : allergyError ? <span className="is-danger">过敏信息读取失败，暂不能签署药品医嘱</span>
-              : drugAllergies.length > 0 ? <span>有效药物过敏：{drugAllergies.map((value) =>
-                value.substanceDisplay || value.substanceCode || '未命名过敏原').join('、')}</span>
-                : allergyRecorded ? <span>已记录无已知药物过敏</span>
-                  : <span>患者药物过敏状态尚未确认</span>}</div>
-        {allergyReviewRequired && <label className="is-confirm"><input type="checkbox" checked={allergyReviewed}
-          onChange={(event) => setAllergyReviewed(event.target.checked)} />我已核对患者药物过敏信息及本次用药</label>}
-        {matchedAllergies.length > 0 && <label><span>继续签署理由</span><input value={allergyOverrideReason}
-          aria-label={`继续签署理由 ${order.itemName}`} maxLength={800} placeholder="说明临床获益、替代方案评估及监护措施"
-          onChange={(event) => setAllergyOverrideReason(event.target.value)} required /></label>}
-        <Button type="submit" size="sm" busy={busy} disabled={allergyLoading || Boolean(allergyError)
-          || (allergyReviewRequired && !allergyReviewed)
-          || (matchedAllergies.length > 0 && !allergyOverrideReason.trim())}>确认签署</Button>
-      </form>}
-    {planOpen && order.status === 'ACTIVE' && <form className="inpatient-order-inline-action" onSubmit={async (event) => {
-      event.preventDefault(); try { await onPlan(order, [new Date(plannedAt).toISOString()]); setPlanOpen(false) } catch { /* surfaced above */ }
-    }}><label><span>确定执行时点</span><input aria-label={`确定执行时点 ${order.itemName}`} type="datetime-local" value={plannedAt}
-      onChange={(event) => setPlannedAt(event.target.value)} required /></label><Button type="submit" size="sm" busy={busy}>生成任务</Button></form>}
-    {stopOpen && order.status === 'ACTIVE' && order.durationType === 'LONG_TERM' && <form className="inpatient-order-inline-action"
-      onSubmit={async (event) => { event.preventDefault(); if (!stopReason.trim()) return
-        try { await onStop(order, stopReason.trim()); setStopOpen(false) } catch { /* surfaced above */ } }}>
-      {medicationClosure && <MedicationClosureSummary order={order} closure={medicationClosure} prospective />}
-      <label><span>停嘱原因</span><input aria-label={`停嘱原因 ${order.itemName}`} value={stopReason} maxLength={1000}
-        onChange={(event) => setStopReason(event.target.value)} required /></label><Button type="submit" size="sm" variant="danger" busy={busy}>确认停嘱</Button></form>}
-    {order.status === 'STOPPED' && medicationClosure
-      && <MedicationClosureSummary order={order} closure={medicationClosure} />}
-  </article>
+  const showSign = signOpen && order.status === 'DRAFT' && order.orderCategory === 'MEDICATION'
+  const showPlan = planOpen && order.status === 'ACTIVE'
+  const showStop = stopOpen && order.status === 'ACTIVE' && order.durationType === 'LONG_TERM'
+  const showStoppedClosure = order.status === 'STOPPED' && Boolean(medicationClosure)
+  const usage = [orderDirections(order), order.instructions].filter(Boolean).join(' · ')
+  return <>
+    <tr>
+      <td><CellStack primary={inpatientOrderDurationLabel(order.durationType)} secondary={inpatientOrderCategoryLabel(order.orderCategory)} /></td>
+      <td><CellStack primary={<span title={order.itemCode}>{order.itemName}</span>} secondary={usage} /></td>
+      <td className={tableCellClass('numeric')}>{order.tasks.length}</td>
+      <td className={tableCellClass('status')}><StatusBadge tone={orderStatus.tone}>{orderStatus.label}</StatusBadge></td>
+      {!readOnly && <td className={tableCellClass('actions')}><span className="inpatient-row-actions">
+        {order.status === 'DRAFT' && order.orderCategory !== 'MEDICATION' && <Button size="sm"
+          onClick={() => void onSign(order).catch(() => undefined)} busy={busy}>签署</Button>}
+        {order.status === 'DRAFT' && order.orderCategory === 'MEDICATION' && <Button size="sm"
+          onClick={() => setSignOpen((value) => !value)} busy={busy}>{signOpen ? '收起核对' : '核对并签署'}</Button>}
+        {order.status === 'SIGNED' && <StatusBadge tone="warning">等待护士核对</StatusBadge>}
+        {order.status === 'ACTIVE' && <Button size="sm" variant="secondary" onClick={() => setPlanOpen((value) => !value)}>安排时点</Button>}
+        {order.status === 'ACTIVE' && order.durationType === 'LONG_TERM' && <Button size="sm" variant="text"
+          onClick={() => setStopOpen((value) => !value)}>停嘱</Button>}
+      </span></td>}
+    </tr>
+    {(showSign || showPlan || showStop || showStoppedClosure) && <tr className="inpatient-order-expand">
+      <td colSpan={columnCount}>
+        {showSign && <form className="ui-query-filters inpatient-order-inline is-warning" onSubmit={async (event) => {
+          event.preventDefault()
+          if (allergyReviewRequired && !allergyReviewed) return
+          if (matchedAllergies.length > 0 && !allergyOverrideReason.trim()) return
+          try {
+            await onSign(order, allergyReviewRequired ? true : undefined,
+              allergyOverrideReason.trim() || undefined)
+            setSignOpen(false)
+          } catch { /* surfaced above */ }
+        }}>
+          <div className="inpatient-order-inline__lead"><CellStack primary={<strong>药物过敏核对</strong>}
+            secondary={allergyLoading ? '正在读取患者过敏信息…'
+              : allergyError ? <StatusBadge tone="danger">过敏信息读取失败，暂不能签署药品医嘱</StatusBadge>
+                : drugAllergies.length > 0 ? `有效药物过敏：${drugAllergies.map((value) =>
+                  value.substanceDisplay || value.substanceCode || '未命名过敏原').join('、')}`
+                  : allergyRecorded ? '已记录无已知药物过敏'
+                    : '患者药物过敏状态尚未确认'} /></div>
+          {allergyReviewRequired && <label className="ui-query-filter--toggle inpatient-order-inline__confirm"><input type="checkbox" checked={allergyReviewed}
+            onChange={(event) => setAllergyReviewed(event.target.checked)} />我已核对患者药物过敏信息及本次用药</label>}
+          {matchedAllergies.length > 0 && <FormField size="sm" className="ui-query-filter--wide" label="继续签署理由" required>
+            <input value={allergyOverrideReason} aria-label={`继续签署理由 ${order.itemName}`} maxLength={800}
+              placeholder="说明临床获益、替代方案评估及监护措施"
+              onChange={(event) => setAllergyOverrideReason(event.target.value)} required /></FormField>}
+          <div className="ui-query-filters__actions"><Button type="submit" size="sm" busy={busy} disabled={allergyLoading || Boolean(allergyError)
+            || (allergyReviewRequired && !allergyReviewed)
+            || (matchedAllergies.length > 0 && !allergyOverrideReason.trim())}>确认签署</Button></div>
+        </form>}
+        {showPlan && <form className="ui-query-filters inpatient-order-inline" onSubmit={async (event) => {
+          event.preventDefault(); try { await onPlan(order, [new Date(plannedAt).toISOString()]); setPlanOpen(false) } catch { /* surfaced above */ }
+        }}>
+          <FormField size="sm" label="确定执行时点" required><input aria-label={`确定执行时点 ${order.itemName}`} type="datetime-local" value={plannedAt}
+            onChange={(event) => setPlannedAt(event.target.value)} required /></FormField>
+          <div className="ui-query-filters__actions"><Button type="submit" size="sm" busy={busy}>生成任务</Button></div>
+        </form>}
+        {showStop && <form className="ui-query-filters inpatient-order-inline"
+          onSubmit={async (event) => { event.preventDefault(); if (!stopReason.trim()) return
+            try { await onStop(order, stopReason.trim()); setStopOpen(false) } catch { /* surfaced above */ } }}>
+          {medicationClosure && <MedicationClosureSummary order={order} closure={medicationClosure} prospective />}
+          <FormField size="sm" className="ui-query-filter--wide" label="停嘱原因" required><input aria-label={`停嘱原因 ${order.itemName}`}
+            value={stopReason} maxLength={1000} onChange={(event) => setStopReason(event.target.value)} required /></FormField>
+          <div className="ui-query-filters__actions"><Button type="submit" size="sm" variant="danger" busy={busy}>确认停嘱</Button></div>
+        </form>}
+        {showStoppedClosure && medicationClosure && <MedicationClosureSummary order={order} closure={medicationClosure} />}
+      </td>
+    </tr>}
+  </>
 }
 
 function MedicationClosureSummary({ order, closure, prospective = false }: {
@@ -393,10 +430,10 @@ function MedicationClosureSummary({ order, closure, prospective = false }: {
 }) {
   const presentation = medicationClosurePresentation(closure, prospective)
   const quantitySummary = medicationClosureQuantitySummary(closure)
-  return <section className={`inpatient-medication-closure is-${presentation.tone}`} aria-label={`药品去向 ${order.itemName}`}>
-    <div><span>药品去向</span><strong>{presentation.title}</strong></div>
+  return <section className="inpatient-medication-closure" aria-label={`药品去向 ${order.itemName}`}>
+    <Tag>药品去向</Tag>
+    <CellStack primary={<strong>{presentation.title}</strong>} secondary={quantitySummary || presentation.description} />
     <StatusBadge tone={presentation.tone}>{presentation.badge}</StatusBadge>
-    <small>{quantitySummary || presentation.description}</small>
   </section>
 }
 
@@ -471,7 +508,8 @@ function formatClosureQuantity(value?: number, unitCode?: string) {
   return `${formatQuantity(value ?? 0)}${unitCode ? ` ${unitCode}` : ''}`
 }
 
-function NurseOrderWorkbench({ api, episode, orders, tasks, deliveries, readOnly, busy, area,
+
+export function NurseOrderWorkbench({ api, episode, orders, tasks, deliveries, readOnly, busy, area, statusBadge,
   onVerify, onExecute, onExecuteMany, onSkip }: {
   api: RhnApi
   episode: InpatientEpisode
@@ -481,6 +519,7 @@ function NurseOrderWorkbench({ api, episode, orders, tasks, deliveries, readOnly
   readOnly: boolean
   busy: boolean
   area: InpatientNurseArea | 'ALL'
+  statusBadge?: ReactNode
   onVerify: (order: InpatientOrder) => Promise<unknown>
   onExecute: (task: InpatientOrderTask, note?: string) => Promise<unknown>
   onExecuteMany: (tasks: InpatientOrderTask[], note?: string) => Promise<BatchExecutionResult>
@@ -516,67 +555,100 @@ function NurseOrderWorkbench({ api, episode, orders, tasks, deliveries, readOnly
   }
   const showExecution = area === 'EXECUTION' || area === 'ALL'
   const showMedication = area === 'MEDICATION' || area === 'ALL'
-  return <div className={`inpatient-nurse-orders ${orders.length === 0 || !showExecution ? 'has-no-verification' : ''}`} role="tabpanel">
-    {showMedication && <div className="inpatient-medication-workspace">
-      <WardDeliveryReceiptPanel api={api} episode={episode} deliveries={deliveries} readOnly={readOnly} />
+  const showSelect = !readOnly
+  const taskColumnCount = showSelect ? 4 : 3
+  return <div className="inpatient-nurse-orders">
+    {showMedication && <WorkspaceColumns columns="minmax(0, 1.25fr) minmax(0, 1fr)" label="病区药品闭环">
+      <WardDeliveryReceiptPanel api={api} episode={episode} deliveries={deliveries} readOnly={readOnly}
+        statusBadge={showExecution ? undefined : statusBadge} />
       <WardMedicationReturnPanel api={api} episode={episode} readOnly={readOnly} />
-    </div>}
-    {showExecution && orders.length > 0 && <section className="inpatient-verification-list"><header className="inpatient-order-section-head"><div>
-      <strong>待核对医嘱</strong><span>{orders.length} 项签署医嘱</span></div></header>
-      {orders.map((order) => <article key={order.id}><div><strong>{order.itemName}</strong><span>{inpatientOrderDurationLabel(order.durationType)} · {orderDirections(order)}</span></div>
-        <small>{order.instructions || '按医嘱执行'}</small>
-        {!readOnly && <Button size="sm" onClick={() => void onVerify(order).catch(() => undefined)} busy={busy}>核对通过</Button>}</article>)}</section>}
-    {showExecution && <section className="inpatient-task-section"><header className="inpatient-order-section-head"><div><strong>执行任务</strong>
-      <span>仅按已确定时点执行，无需配置复杂排班</span></div><nav aria-label="执行任务范围">
-        <button type="button" className={filter === 'PLANNED' ? 'is-active' : ''} onClick={() => setFilter('PLANNED')}>待执行</button>
-        <button type="button" className={filter === 'ALL' ? 'is-active' : ''} onClick={() => setFilter('ALL')}>全部</button></nav></header>
-      {!readOnly && visibleTasks.length > 0 && <div className="inpatient-task-batch-bar">
-        <label><input type="checkbox" aria-label="选择当前可执行任务" checked={allVisibleSelected}
-          disabled={visibleExecutableTasks.length === 0 || busy} onChange={(event) => {
-            setBatchFeedback('')
-            setSelectedTaskIds((current) => {
-              const next = new Set(current)
-              visibleExecutableTasks.forEach((task) => event.target.checked ? next.add(task.id) : next.delete(task.id))
-              return next
-            })
-          }} />选择当前可执行 <strong>{visibleExecutableTasks.length}</strong> 项</label>
-        <input aria-label="批量执行备注" value={batchNote} maxLength={1000} placeholder="批量执行备注（可选）"
-          onChange={(event) => setBatchNote(event.target.value)} />
-        <span>已选 {selectedTaskIds.size} 项</span>
-        <Button disabled={selectedTaskIds.size === 0} busy={busy}
-          onClick={() => void runBatch().catch(() => undefined)}>执行所选</Button>
-      </div>}
-      {batchFeedback && <Alert tone={batchFeedback.includes('未执行') ? 'warning' : 'success'}
-        className="inpatient-task-batch-feedback">{batchFeedback}</Alert>}
-      {visibleTasks.length === 0 ? <EmptyState icon="clinical" title="当前没有执行任务"
-        copy={orders.length ? '核对医嘱后，由医生按确定时点生成任务。' : '已核对医嘱生成任务后会显示在这里。'} /> :
-        <div className="inpatient-task-list">{taskGroups.map((group) => <section className="inpatient-task-group" key={group.key}
-          aria-label={`${group.label}执行任务`}><header><strong>{group.label}</strong><span>{group.tasks.filter((task) => task.status === 'PLANNED').length} 项待执行 · 共 {group.tasks.length} 项</span></header>
-          {group.tasks.map((task) => <NurseTaskRow key={task.id} task={task} delivery={task.dispenseId ? deliveriesByDispense.get(task.dispenseId) : undefined}
-            selected={selectedTaskIds.has(task.id)}
-            readOnly={readOnly} busy={busy} onSelectedChange={(selected) => {
+    </WorkspaceColumns>}
+    {showExecution && <WorkspaceColumns label="医嘱核对与执行" columns="minmax(0, 1fr)"
+      className={orders.length > 0 ? 'inpatient-exec-stack' : undefined}>
+      {orders.length > 0 && <WorkspacePane label="待核对医嘱" scroll="content"
+        header={<PanelHead title="待核对医嘱" meta={`${orders.length} 项签署医嘱`} />}>
+        <TableShell scrollLabel="待核对医嘱列表">
+          <DataTable aria-label="待核对医嘱">
+            <thead><tr>
+              <th scope="col">医嘱</th>
+              <th scope="col">用法用量 / 执行说明</th>
+              {!readOnly && <th scope="col" className={tableCellClass('actions')}>操作</th>}
+            </tr></thead>
+            <tbody>{orders.map((order) => <tr key={order.id}>
+              <td><CellStack primary={order.itemName} secondary={inpatientOrderDurationLabel(order.durationType)} /></td>
+              <td><CellStack primary={orderDirections(order)} secondary={order.instructions || '按医嘱执行'} /></td>
+              {!readOnly && <td className={tableCellClass('actions')}>
+                <Button size="sm" onClick={() => void onVerify(order).catch(() => undefined)} busy={busy}>核对通过</Button></td>}
+            </tr>)}</tbody>
+          </DataTable>
+        </TableShell>
+      </WorkspacePane>}
+      <WorkspacePane label="执行任务" scroll="content" header={<>
+        <PanelHead title="执行任务" description="仅按已确定时点执行，无需配置复杂排班"
+          actions={<>{statusBadge}<SegmentedControl<TaskFilter> label="执行任务范围" value={filter} onChange={setFilter} items={[
+            { value: 'PLANNED', label: '待执行' }, { value: 'ALL', label: '全部' }]} /></>} />
+        {!readOnly && visibleTasks.length > 0 && <div className="inpatient-task-batch-bar">
+          <label className="inpatient-task-batch-bar__select"><input type="checkbox" aria-label="选择当前可执行任务" checked={allVisibleSelected}
+            disabled={visibleExecutableTasks.length === 0 || busy} onChange={(event) => {
               setBatchFeedback('')
-              setSelectedTaskIds((current) => { const next = new Set(current); selected ? next.add(task.id) : next.delete(task.id); return next })
-            }} onExecute={onExecute} onSkip={onSkip} />)}</section>)}</div>}
-    </section>}
+              setSelectedTaskIds((current) => {
+                const next = new Set(current)
+                visibleExecutableTasks.forEach((task) => event.target.checked ? next.add(task.id) : next.delete(task.id))
+                return next
+              })
+            }} />选择当前可执行 <strong>{visibleExecutableTasks.length}</strong> 项</label>
+          <input className="ui-field__control inpatient-inline-input" aria-label="批量执行备注" value={batchNote}
+            maxLength={1000} placeholder="批量执行备注（可选）" onChange={(event) => setBatchNote(event.target.value)} />
+          <StatChips items={[{ label: '已选', value: `${selectedTaskIds.size} 项` }]} />
+          <Button disabled={selectedTaskIds.size === 0} busy={busy}
+            onClick={() => void runBatch().catch(() => undefined)}>执行所选</Button>
+        </div>}
+        {batchFeedback && <Alert tone={batchFeedback.includes('未执行') ? 'warning' : 'success'}>{batchFeedback}</Alert>}
+      </>}>
+        {visibleTasks.length === 0 ? <EmptyState icon="clinical" title="当前没有执行任务"
+          copy={orders.length ? '核对医嘱后，由医生按确定时点生成任务。' : '已核对医嘱生成任务后会显示在这里。'} /> :
+          <TableShell scrollLabel="执行任务列表" resetScrollKey={filter}>
+            <DataTable aria-label="执行任务">
+              <thead><tr>
+                {showSelect && <th scope="col" className={tableCellClass('control')}><span className="visually-hidden">选择</span></th>}
+                <th scope="col">医嘱 / 用法 / 药房履约</th>
+                <th scope="col" className={tableCellClass('status')}>状态</th>
+                <th scope="col">执行操作 / 结果</th>
+              </tr></thead>
+              {taskGroups.map((group) => <tbody key={group.key} aria-label={`${group.label}执行任务`}>
+                <tr className="inpatient-task-group"><td colSpan={taskColumnCount}><div className="inpatient-task-group__inner">
+                  <strong>{group.label}</strong><span>{group.tasks.filter((task) => task.status === 'PLANNED').length} 项待执行 · 共 {group.tasks.length} 项</span>
+                </div></td></tr>
+                {group.tasks.map((task) => <NurseTaskRow key={task.id} task={task} delivery={task.dispenseId ? deliveriesByDispense.get(task.dispenseId) : undefined}
+                  selected={selectedTaskIds.has(task.id)} showSelect={showSelect}
+                  readOnly={readOnly} busy={busy} onSelectedChange={(selected) => {
+                    setBatchFeedback('')
+                    setSelectedTaskIds((current) => { const next = new Set(current); selected ? next.add(task.id) : next.delete(task.id); return next })
+                  }} onExecute={onExecute} onSkip={onSkip} />)}
+              </tbody>)}
+            </DataTable>
+          </TableShell>}
+      </WorkspacePane>
+    </WorkspaceColumns>}
   </div>
 }
 
-function WardDeliveryReceiptPanel({ api, episode, deliveries, readOnly }: {
+function WardDeliveryReceiptPanel({ api, episode, deliveries, readOnly, statusBadge }: {
   api: RhnApi
   episode: InpatientEpisode
   deliveries: WardDelivery[]
   readOnly: boolean
+  statusBadge?: ReactNode
 }) {
   const sorted = deliveries.slice().sort((left, right) => right.createdAt.localeCompare(left.createdAt))
   const active = sorted.filter((value) => !['RECEIVED', 'RESOLVED'].includes(value.status))
   const history = sorted.filter((value) => ['RECEIVED', 'RESOLVED'].includes(value.status))
   const awaitingReceipt = sorted.filter((value) => value.status === 'IN_TRANSIT').length
   const discrepancies = sorted.filter((value) => value.status === 'DISCREPANCY').length
-  return <section className="inpatient-ward-deliveries" aria-label="病区药品交接">
-    <header className="inpatient-order-section-head"><div><strong>病区药品交接</strong>
-      <span>{awaitingReceipt > 0 ? `${awaitingReceipt} 批待签收` : '当前没有待签收批次'}{discrepancies > 0 ? ` · ${discrepancies} 批差异处理中` : ''}</span></div></header>
-    {active.length === 0 ? <EmptyState icon="pharmacy" title="当前没有待处理药品交接"
+  return <WorkspacePane label="病区药品交接" header={<PanelHead title="病区药品交接"
+    description={`${awaitingReceipt > 0 ? `${awaitingReceipt} 批待签收` : '当前没有待签收批次'}${discrepancies > 0 ? ` · ${discrepancies} 批差异处理中` : ''}`}
+    actions={statusBadge} />}>
+    {active.length === 0 ? <EmptyState icon="pharmacy" title="当前没有待处理药品交接" size="compact"
       copy={history.length > 0 ? '已完成批次收纳在下方历史记录中。' : '药房送出批次后会显示在这里。'} />
       : <div className="inpatient-ward-delivery-list">{active.map((delivery) => <WardDeliveryReceiptCard
         key={`${delivery.id}-${delivery.revision}`} api={api} episode={episode} delivery={delivery} readOnly={readOnly} />)}</div>}
@@ -584,7 +656,7 @@ function WardDeliveryReceiptPanel({ api, episode, deliveries, readOnly }: {
       <div className="inpatient-ward-delivery-list">{history.map((delivery) => <WardDeliveryReceiptCard
         key={`${delivery.id}-${delivery.revision}`} api={api} episode={episode} delivery={delivery} readOnly={readOnly} />)}</div>
     </details>}
-  </section>
+  </WorkspacePane>
 }
 
 function WardDeliveryReceiptCard({ api, episode, delivery, readOnly }: {
@@ -631,47 +703,51 @@ function WardDeliveryReceiptCard({ api, episode, delivery, readOnly }: {
   const differenceValid = quantitiesValid && hasDifference && Boolean(note.trim())
   const statusTone = delivery.status === 'RECEIVED' || delivery.status === 'RESOLVED' ? 'success'
     : delivery.status === 'DISCREPANCY' ? 'danger' : 'warning'
-  return <article className={`inpatient-ward-delivery is-${delivery.status.toLowerCase()}`}>
-    <div className="inpatient-ward-delivery__summary"><div><strong>{delivery.deliveryNo}</strong>
-      <span>{delivery.stockSiteName} → {delivery.nursingUnitName}</span></div>
-      <StatusBadge tone={statusTone}>{wardDeliveryStatusPresentation(delivery.status).label}</StatusBadge></div>
-    <div className="inpatient-ward-delivery__lines">{delivery.lines.map((line) => <WardDeliveryLineSummary key={line.id} line={line} />)}</div>
+  return <article className={`inpatient-ward-delivery is-${delivery.status.toLowerCase()}`} aria-label={`交接批次 ${delivery.deliveryNo}`}>
+    <header className="inpatient-ward-delivery__head">
+      <CellStack primary={<strong>{delivery.deliveryNo}</strong>} secondary={`${delivery.stockSiteName} → ${delivery.nursingUnitName}`} />
+      <StatusBadge tone={statusTone}>{wardDeliveryStatusPresentation(delivery.status).label}</StatusBadge>
+    </header>
+    <DescriptionList variant="plain" columns={2} items={delivery.lines.map(deliveryLineItem)} />
     {delivery.status === 'PENDING_DISPATCH' && <small className="inpatient-ward-delivery__hint">药房已建批，等待确认送出。</small>}
     {delivery.status === 'IN_TRANSIT' && !readOnly && <div className="inpatient-ward-delivery__actions">
       <Button size="sm" busy={receive.isPending} onClick={() => void receive.mutateAsync(true).catch(() => undefined)}>数量无误，确认签收</Button>
       <Button size="sm" variant="secondary" disabled={receive.isPending} onClick={() => setDifferenceOpen((value) => !value)}>
         {differenceOpen ? '取消登记差异' : '登记差异'}</Button></div>}
-    {differenceOpen && delivery.status === 'IN_TRANSIT' && !readOnly && <form className="inpatient-ward-delivery__difference"
+    {differenceOpen && delivery.status === 'IN_TRANSIT' && !readOnly && <form className="ui-query-filters inpatient-ward-delivery__difference"
       onSubmit={(event) => { event.preventDefault(); if (differenceValid) void receive.mutateAsync(false).catch(() => undefined) }}>
-      {delivery.lines.map((line) => <label key={line.id}><span>{line.medicationName} 实收</span><input
+      {delivery.lines.map((line) => <FormField size="sm" key={line.id} label={`${line.medicationName} 实收`}><input
         aria-label={`${line.medicationName}实收数量`} type="number" min="0" max={line.expectedQuantity} step="0.00000001"
-        value={receivedQuantities[line.id]} onChange={(event) => setReceivedQuantities((current) => ({ ...current, [line.id]: event.target.value }))} /></label>)}
-      <label><span>差异类型</span><Select aria-label="差异类型" value={discrepancyCode} clearable={false} searchable={false}
+        value={receivedQuantities[line.id]} onChange={(event) => setReceivedQuantities((current) => ({ ...current, [line.id]: event.target.value }))} /></FormField>)}
+      <FormField size="sm" label="差异类型"><Select size="sm" aria-label="差异类型" value={discrepancyCode} clearable={false} searchable={false}
         options={[{ value: 'SHORTAGE', label: '数量短少' }, { value: 'DAMAGED', label: '包装破损' },
           { value: 'WRONG_ITEM', label: '品项不符' }, { value: 'OTHER', label: '其他' }]}
-        onChange={(value) => setDiscrepancyCode(value as typeof discrepancyCode)} /></label>
-      <label className="is-note"><span>差异说明</span><input aria-label="差异说明" value={note} maxLength={1000}
-        placeholder="必填，说明实际情况" onChange={(event) => setNote(event.target.value)} /></label>
-      <Button type="submit" size="sm" variant="danger" disabled={!differenceValid} busy={receive.isPending}>确认差异签收</Button>
+        onChange={(value) => setDiscrepancyCode(value as typeof discrepancyCode)} /></FormField>
+      <FormField size="sm" className="ui-query-filter--wide" label="差异说明" required><input aria-label="差异说明" value={note} maxLength={1000}
+        placeholder="必填，说明实际情况" onChange={(event) => setNote(event.target.value)} /></FormField>
+      <div className="ui-query-filters__actions"><Button type="submit" size="sm" variant="danger" disabled={!differenceValid} busy={receive.isPending}>确认差异签收</Button></div>
     </form>}
-    {receive.error && <Alert className="inpatient-ward-delivery__error">{errorMessage(receive.error)}</Alert>}
+    {receive.error && <Alert>{errorMessage(receive.error)}</Alert>}
     {(delivery.status === 'RECEIVED' || delivery.status === 'DISCREPANCY' || delivery.status === 'RESOLVED')
       && <small className="inpatient-ward-delivery__hint">{delivery.receivedAt ? `${formatTime(delivery.receivedAt)} 签收` : ''}
         {delivery.receiptNote ? ` · ${delivery.receiptNote}` : ''}{delivery.resolutionNote ? ` · ${delivery.resolutionNote}` : ''}</small>}
   </article>
 }
 
-function WardDeliveryLineSummary({ line }: { line: WardDeliveryLine }) {
-  return <div><strong>{line.residentName} · {line.medicationName}</strong>
-    <span>应收 {formatQuantity(line.expectedQuantity)} {line.unitCode}
-      {line.status !== 'PENDING' ? ` · 实收 ${formatQuantity(line.receivedQuantity)} ${line.unitCode}` : ''}</span>
-    {line.discrepancyNote && <small>{line.discrepancyNote}</small>}</div>
+function deliveryLineItem(line: WardDeliveryLine) {
+  return {
+    label: `${line.residentName} · ${line.medicationName}`,
+    value: <>{`应收 ${formatQuantity(line.expectedQuantity)} ${line.unitCode}${line.status !== 'PENDING'
+      ? ` · 实收 ${formatQuantity(line.receivedQuantity)} ${line.unitCode}` : ''}`}
+    {line.discrepancyNote && <small className="inpatient-ward-delivery__note">{line.discrepancyNote}</small>}</>,
+  }
 }
 
-function NurseTaskRow({ task, delivery, selected, readOnly, busy, onSelectedChange, onExecute, onSkip }: {
+function NurseTaskRow({ task, delivery, selected, showSelect, readOnly, busy, onSelectedChange, onExecute, onSkip }: {
   task: InpatientOrderTask
   delivery?: WardDelivery
   selected: boolean
+  showSelect: boolean
   readOnly: boolean
   busy: boolean
   onSelectedChange: (selected: boolean) => void
@@ -683,56 +759,62 @@ function NurseTaskRow({ task, delivery, selected, readOnly, busy, onSelectedChan
   const waitingForPharmacy = task.pharmacyFulfillmentRequired && !task.pharmacyFulfilled
   const waitingForWard = Boolean(delivery && delivery.status !== 'RECEIVED' && delivery.status !== 'RESOLVED')
   const taskStatus = inpatientOrderTaskStatusPresentation(task.status)
-  return <article className="inpatient-task-row" aria-label={`${task.itemName} 第 ${task.occurrenceNo} 次执行任务`}>
-    <div className="inpatient-task-row__select">{!readOnly && task.status === 'PLANNED' && !waitingForPharmacy && !waitingForWard
+  const usage = [inpatientOrderDurationLabel(task.durationType), inpatientOrderCategoryLabel(task.orderCategory), orderDirections(task),
+    `第 ${task.occurrenceNo} 次${task.instructions ? ` · ${task.instructions}` : ''}`].join(' · ')
+  return <tr aria-label={`${task.itemName} 第 ${task.occurrenceNo} 次执行任务`}>
+    {showSelect && <td className={tableCellClass('control')}>{!readOnly && task.status === 'PLANNED' && !waitingForPharmacy && !waitingForWard
       && <input type="checkbox" aria-label={`选择执行 ${task.itemName} 第 ${task.occurrenceNo} 次`}
-        checked={selected} disabled={busy} onChange={(event) => onSelectedChange(event.target.checked)} />}</div>
-    <time dateTime={task.scheduledAt}><strong>{formatTime(task.scheduledAt)}</strong><small>计划执行</small></time>
-    <div className="inpatient-task-row__identity"><strong>{task.itemName}</strong>
-      <span>{inpatientOrderDurationLabel(task.durationType)} · {inpatientOrderCategoryLabel(task.orderCategory)} · {orderDirections(task)}</span>
-      <small>第 {task.occurrenceNo} 次{task.instructions ? ` · ${task.instructions}` : ''}</small></div>
-    <MedicationFulfillmentSummary task={task} delivery={delivery} />
-    <StatusBadge tone={taskStatus.tone}>{taskStatus.label}</StatusBadge>
-    {task.status === 'PLANNED' && !readOnly ? <div className="inpatient-task-row__actions"><input aria-label={`执行备注 ${task.itemName}`}
-      value={note} maxLength={1000} placeholder="执行备注（可选）" onChange={(event) => setNote(event.target.value)} />
-      <Button disabled={waitingForPharmacy || waitingForWard}
+        checked={selected} disabled={busy} onChange={(event) => onSelectedChange(event.target.checked)} />}</td>}
+    <td><div className="inpatient-task-order">
+      <CellStack primary={task.itemName} secondary={usage} />
+      <MedicationFulfillmentSummary task={task} delivery={delivery} />
+    </div></td>
+    <td className={tableCellClass('status')}><StatusBadge tone={taskStatus.tone}>{taskStatus.label}</StatusBadge></td>
+    <td>{task.status === 'PLANNED' && !readOnly ? <div className="inpatient-task-actions">
+      <input className="ui-field__control inpatient-inline-input" aria-label={`执行备注 ${task.itemName}`}
+        value={note} maxLength={1000} placeholder="执行备注（可选）" onChange={(event) => setNote(event.target.value)} />
+      <Button size="sm" disabled={waitingForPharmacy || waitingForWard}
         title={waitingForPharmacy ? '药房完成发药后才可执行本次给药' : waitingForWard ? '病区完成药品签收后才可执行本次给药' : undefined}
         onClick={() => void onExecute(task, note.trim() || undefined).catch(() => undefined)} busy={busy}>
         {waitingForPharmacy ? '待发药' : waitingForWard ? '待签收' : '执行'}
       </Button>
-      <Select aria-label={`跳过原因 ${task.itemName}`} value={skipReason} clearable={false} searchable={false}
+      <Select size="sm" aria-label={`跳过原因 ${task.itemName}`} value={skipReason} clearable={false} searchable={false}
         options={[{ value: 'PATIENT_REFUSED', label: '患者拒绝' }, { value: 'CLINICAL_CHANGE', label: '病情变化' },
           { value: 'NOT_AVAILABLE', label: '条件不具备' }, { value: 'OTHER', label: '其他' }]}
         onChange={setSkipReason} />
-      <Button variant="secondary" onClick={() => void onSkip(task, skipReason, note.trim() || undefined).catch(() => undefined)} busy={busy}>跳过</Button>
-      {(waitingForPharmacy || waitingForWard) && <small className="inpatient-task-row__blocked">
+      <Button size="sm" variant="secondary" onClick={() => void onSkip(task, skipReason, note.trim() || undefined).catch(() => undefined)} busy={busy}>跳过</Button>
+      {(waitingForPharmacy || waitingForWard) && <small className="inpatient-task-actions__blocked">
         {waitingForPharmacy ? '发药完成后方可执行' : '病区签收后方可执行'}；如本次不执行，可选择原因后跳过。</small>}
-    </div> : <TaskCompletionSummary task={task} />}
-  </article>
+    </div> : <TaskCompletionSummary task={task} />}</td>
+  </tr>
 }
 
 function MedicationFulfillmentSummary({ task, delivery }: { task: InpatientOrderTask; delivery?: WardDelivery }) {
   if (!task.pharmacyFulfillmentRequired) {
-    return <div className="inpatient-task-row__fulfillment is-not-required"><span>履约</span><strong>无需药房发药</strong></div>
+    return <CellStack primary="无需药房发药" />
   }
   const label = pharmacyFulfillmentText(task)
   const deliveryLabel = delivery ? wardDeliveryStatusPresentation(delivery.status).label : undefined
-  return <div className={`inpatient-task-row__fulfillment ${task.pharmacyFulfilled ? 'is-fulfilled' : 'is-pending'}`}>
-    <span title="按整条医嘱汇总，非单次剂次发药明细">医嘱发药（汇总）</span><strong>{label}</strong>
-    {deliveryLabel && <small>病区交接：{deliveryLabel}</small>}
-    {task.netDispensedQuantity !== undefined && task.netDispensedQuantity > 0
-      && <small>净发药量 {formatQuantity(task.netDispensedQuantity)}</small>}
-    {task.dispenseId && <small title={`关联发药记录 ${task.dispenseId}`}>发药记录 {task.dispenseId}</small>}
-  </div>
+  const extras = [
+    deliveryLabel && <span key="delivery">病区交接：{deliveryLabel}</span>,
+    task.netDispensedQuantity !== undefined && task.netDispensedQuantity > 0
+      && <span key="net">净发药量 {formatQuantity(task.netDispensedQuantity)}</span>,
+    task.dispenseId && <span key="dispense" title={`关联发药记录 ${task.dispenseId}`}>发药记录 {task.dispenseId}</span>,
+  ].filter(Boolean)
+  return <CellStack primary={<StatusBadge tone={task.pharmacyFulfilled ? 'success' : 'warning'}>
+    <span title="按整条医嘱汇总，非单次剂次发药明细">{label}</span></StatusBadge>}
+  secondary={extras.length > 0 ? extras.flatMap((item, index) => index === 0 ? [item] : [' · ', item]) : undefined} />
 }
 
 function TaskCompletionSummary({ task }: { task: InpatientOrderTask }) {
   const occurredAt = task.status === 'CANCELLED' ? task.cancelledAt : task.completedAt
   const description = task.executionNote || task.cancelReason || task.outcomeCode || '—'
-  return <div className="inpatient-task-row__result"><strong>{description}</strong>
-    <small>{occurredAt ? formatTime(occurredAt) : '时间未记录'}
-      {task.completedBy ? ` · 执行人 ${task.completedBy}` : ''}</small>
-    {task.medicationConsumptions.length > 0 && <small>{medicationConsumptionText(task)}</small>}</div>
+  return <div className="inpatient-task-result">
+    <CellStack primary={<strong>{description}</strong>} secondary={<>
+      <span>{`${occurredAt ? formatTime(occurredAt) : '时间未记录'}${task.completedBy ? ` · 执行人 ${task.completedBy}` : ''}`}</span>
+      {task.medicationConsumptions.length > 0 && <> · <span>{medicationConsumptionText(task)}</span></>}
+    </>} />
+  </div>
 }
 
 function canBatchExecute(task: InpatientOrderTask, deliveriesByDispense?: Map<string, WardDelivery>) {

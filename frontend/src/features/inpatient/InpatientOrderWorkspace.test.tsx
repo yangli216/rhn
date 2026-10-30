@@ -265,13 +265,13 @@ describe('InpatientOrderWorkspace', () => {
     await waitFor(() => expect(api.inpatient.verifyOrder).toHaveBeenCalledWith(
       signedOrder.id, signedOrder.revision, 'ORDER-VERIFY-request-3',
     ))
-    const medicationRow = screen.getByText('阿莫西林胶囊').closest('article')!
+    const medicationRow = screen.getByText('阿莫西林胶囊').closest('tr')!
     await userEvent.type(within(medicationRow).getByLabelText('执行备注 阿莫西林胶囊'), '患者已服药')
     await userEvent.click(within(medicationRow).getByRole('button', { name: '执行' }))
     await waitFor(() => expect(api.inpatient.executeOrderTask).toHaveBeenCalledWith(
       plannedTask.id, plannedTask.revision, 'COMPLETED', '患者已服药', 'ORDER-TASK-EXECUTE-request-3',
     ))
-    const aerosolRow = screen.getByText('雾化吸入').closest('article')!
+    const aerosolRow = screen.getByText('雾化吸入').closest('tr')!
     await userEvent.click(within(aerosolRow).getByLabelText('跳过原因 雾化吸入'))
     await userEvent.click(screen.getByRole('option', { name: '病情变化' }))
     await userEvent.click(within(aerosolRow).getByRole('button', { name: '跳过' }))
@@ -289,7 +289,7 @@ describe('InpatientOrderWorkspace', () => {
     renderWorkspace(api)
 
     await userEvent.click(await screen.findByRole('tab', { name: /护士执行/ }))
-    const taskRow = screen.getByRole('article', { name: '阿莫西林胶囊 第 1 次执行任务' })
+    const taskRow = screen.getByRole('row', { name: '阿莫西林胶囊 第 1 次执行任务' })
     expect(within(taskRow).getByText('待药房接收')).toBeInTheDocument()
     expect(within(taskRow).getByText(/发药完成后方可执行/)).toBeInTheDocument()
     expect(within(taskRow).getByRole('button', { name: '待发药' })).toBeDisabled()
@@ -332,7 +332,7 @@ describe('InpatientOrderWorkspace', () => {
     renderWorkspace(api)
 
     await userEvent.click(await screen.findByRole('tab', { name: /护士执行/ }))
-    expect(screen.getByRole('region', { name: /10:00执行任务/ })).toHaveTextContent('3 项待执行 · 共 3 项')
+    expect(screen.getByRole('rowgroup', { name: /10:00执行任务/ })).toHaveTextContent('3 项待执行 · 共 3 项')
     const selectAvailable = screen.getByRole('checkbox', { name: '选择当前可执行任务' })
     expect(selectAvailable.closest('label')).toHaveTextContent('选择当前可执行 2 项')
     await userEvent.click(selectAvailable)
@@ -360,8 +360,8 @@ describe('InpatientOrderWorkspace', () => {
     renderWorkspace(api)
 
     await userEvent.click(await screen.findByRole('tab', { name: /护士执行/ }))
-    await userEvent.click(screen.getByRole('button', { name: '全部' }))
-    const taskRow = screen.getByRole('article', { name: '阿莫西林胶囊 第 1 次执行任务' })
+    await userEvent.click(screen.getByRole('radio', { name: '全部' }))
+    const taskRow = screen.getByRole('row', { name: '阿莫西林胶囊 第 1 次执行任务' })
     expect(within(taskRow).getByText('已发药')).toBeInTheDocument()
     expect(within(taskRow).getByText('净发药量 1')).toBeInTheDocument()
     expect(within(taskRow).getByText('发药记录 998877')).toBeInTheDocument()

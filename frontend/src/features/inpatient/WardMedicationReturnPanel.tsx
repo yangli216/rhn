@@ -8,7 +8,8 @@ import type {
 } from '../../shared/api/pharmacyApi'
 import { formatTime } from '../../shared/format'
 import { errorMessage, type RhnApi } from '../../shared/rhnApi'
-import { Alert, Button, EmptyState, LoadingState, StatusBadge } from '../../shared/ui'
+import { Alert, Button, EmptyState, LoadingState, PanelHead, StatusBadge } from '../../shared/ui'
+import { WorkspacePane } from '../../shared/ui/templates/PageTemplates'
 import './ward-medication-returns.css'
 import { formatNumber } from '../../shared/utils/precision'
 
@@ -70,14 +71,13 @@ export function WardMedicationReturnPanel({ api, episode, readOnly }: {
   const error = balances.error || requests.error || create.error || handOver.error
   const visibleRequests = requests.data ?? []
 
-  return <section className="ward-medication-returns" aria-label="病区余药退回">
-    <header className="inpatient-order-section-head"><div><strong>病区余药退回</strong>
-      <span>申请后锁定余量；实物交出并由药房逐项验收后，才形成正式退药与库存事实。</span></div>
-      <Button size="sm" variant="secondary" onClick={() => void refresh()}>刷新状态</Button></header>
-    {error && <Alert className="ward-medication-returns__alert">{errorMessage(error)}</Alert>}
+  return <WorkspacePane label="病区余药退回" header={<PanelHead title="病区余药退回"
+    description="申请后锁定余量；实物交出并由药房逐项验收后，才形成正式退药与库存事实。"
+    actions={<Button size="sm" variant="secondary" onClick={() => void refresh()}>刷新状态</Button>} />}>
+    {error && <Alert>{errorMessage(error)}</Alert>}
     {(balances.isPending || requests.isPending) ? <LoadingState label="正在核对病区余药…" /> : <>
       {!readOnly && (balances.data?.length ?? 0) > 0 && <div className="ward-medication-returnable">
-        <label className="ward-medication-returnable__note"><span>退药原因</span><input aria-label="病区退药原因"
+        <label className="ward-medication-returnable__note"><span>退药原因</span><input className="ui-field__control" aria-label="病区退药原因"
           value={requestNote} maxLength={1000} onChange={(event) => setRequestNote(event.target.value)} /></label>
         {balances.data!.map((line) => {
           const rawQuantity = quantities[line.originalDispenseLineId] ?? String(line.returnableQuantity)
@@ -89,7 +89,7 @@ export function WardMedicationReturnPanel({ api, episode, readOnly }: {
               <div><dt>已给药</dt><dd>{formatQuantity(line.consumedQuantity)} {line.unitCode}</dd></div>
               <div><dt>已退/申请中</dt><dd>{formatQuantity(line.returnedQuantity)} / {formatQuantity(line.pendingReturnQuantity)} {line.unitCode}</dd></div>
               <div><dt>当前可退</dt><dd>{formatQuantity(line.returnableQuantity)} {line.unitCode}</dd></div></dl>
-            <label><span>本次退回</span><input aria-label={`退回数量 ${line.medicationName}`} type="number" min="0.00000001"
+            <label><span>本次退回</span><input className="ui-field__control" aria-label={`退回数量 ${line.medicationName}`} type="number" min="0.00000001"
               max={line.returnableQuantity} step="any" value={rawQuantity}
               onChange={(event) => setQuantities((current) => ({ ...current,
                 [line.originalDispenseLineId]: event.target.value }))} /></label>
@@ -109,7 +109,7 @@ export function WardMedicationReturnPanel({ api, episode, readOnly }: {
               {line.disposition ? ` · ${dispositionText(line.disposition)}` : ''}</small></span>)}</div>
           {request.requestNote && <p>{request.requestNote}</p>}
           {request.status === 'REQUESTED' && !readOnly && <div className="ward-medication-return-requests__handover">
-            <input aria-label={`交出备注 ${request.requestNo}`} value={handoverNotes[request.id] ?? ''} maxLength={1000}
+            <input className="ui-field__control" aria-label={`交出备注 ${request.requestNo}`} value={handoverNotes[request.id] ?? ''} maxLength={1000}
               placeholder="例如：护士与配送员当面核对交出"
               onChange={(event) => setHandoverNotes((current) => ({ ...current, [request.id]: event.target.value }))} />
             <Button busy={handOver.isPending} onClick={() => handOver.mutate(request)}>确认交出</Button></div>}
@@ -121,7 +121,7 @@ export function WardMedicationReturnPanel({ api, episode, readOnly }: {
         </article>)}
       </div>}
     </>}
-  </section>
+  </WorkspacePane>
 }
 
 function returnStatusTone(status: WardMedicationReturnStatus) {

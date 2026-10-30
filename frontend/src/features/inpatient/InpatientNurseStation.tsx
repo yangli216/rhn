@@ -112,10 +112,10 @@ export function InpatientNurseStation({ api, clinicalContext }: {
             reason: bed.displayStatus === 'BLOCKED' ? '恢复床位使用' : '人工封床' })} />
       </InpatientStationTabPanel>}
       {area === 'EXECUTION'
-      && <InpatientStationTabPanel id="nurse-execution-panel"><InpatientOrderWorkspace api={api} episode={patient.selected}
+      && <InpatientStationTabPanel id="nurse-execution-panel" fill><InpatientOrderWorkspace api={api} episode={patient.selected}
         fixedWorkbench="NURSE" nurseArea="EXECUTION" /></InpatientStationTabPanel>}
       {area === 'MEDICATION'
-      && <InpatientStationTabPanel id="nurse-medication-panel"><InpatientOrderWorkspace api={api} episode={patient.selected}
+      && <InpatientStationTabPanel id="nurse-medication-panel" fill><InpatientOrderWorkspace api={api} episode={patient.selected}
         fixedWorkbench="NURSE" nurseArea="MEDICATION" /></InpatientStationTabPanel>}
       {area === 'NURSING' && <InpatientStationTabPanel id="nurse-nursing-panel">
       <InpatientNursingWorkspace api={api} episode={patient.selected} /></InpatientStationTabPanel>}

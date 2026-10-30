@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { ComponentSamples } from './ComponentSamples'
+import { InpatientOrdersSample } from './InpatientOrdersSample'
 import { InpatientStationSample } from './InpatientStationSample'
 import { WaitingWorkspaceSample } from './WaitingWorkspaceSample'
 import '../styles.css'
@@ -9,5 +10,5 @@ import '../styles/features/outpatient-doctor.css'
 import './page-samples.css'
 
 const sample = new URLSearchParams(location.search).get('sample')
-const page = sample === 'components' ? <ComponentSamples /> : sample === 'inpatient' ? <InpatientStationSample /> : <WaitingWorkspaceSample />
+const page = sample === 'components' ? <ComponentSamples /> : sample === 'inpatient' ? <InpatientStationSample /> : sample === 'inpatient-orders' ? <InpatientOrdersSample /> : <WaitingWorkspaceSample />
 createRoot(document.getElementById('root')!).render(page)
