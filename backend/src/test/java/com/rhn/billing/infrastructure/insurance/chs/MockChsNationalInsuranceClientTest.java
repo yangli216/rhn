@@ -92,4 +92,23 @@ class MockChsNationalInsuranceClientTest {
         assertFalse(client.reverse(new ChsModels.ReversalRequest("UNKNOWN", "PSN", "OP", "取消")).success());
     }
 
+
+    private ChsModels.InpatientRegistrationRequest inpatient(String psnNo, String certNo) {
+        return new ChsModels.InpatientRegistrationRequest(psnNo, "310", java.time.Instant.now(), "02", certNo, "ZY001", "ZY001",
+                "DOC1", "医生", "D01", "内科", "内一病区", null, null, null, null, null);
+    }
+
+    @Test
+    void inpatientRegistrationReturnsStableMockVisitId() {
+        var first = client.registerInpatient(inpatient("PSN-1", "110101199001011234"));
+        var second = client.registerInpatient(inpatient("PSN-1", "110101199001011234"));
+        assertEquals("MOCK-IPD-ZY001", first.mdtrtId());
+        assertEquals(first.mdtrtId(), second.mdtrtId());
+    }
+
+    @Test
+    void inpatientRegistrationRejectsPersonOrCertEndingWithZeros() {
+        assertThrows(ChsRejectedException.class, () -> client.registerInpatient(inpatient("PSN-1", "11010119900100000000")));
+        assertThrows(ChsRejectedException.class, () -> client.registerInpatient(inpatient("PSN-0000", "110101199001011234")));
+    }
 }

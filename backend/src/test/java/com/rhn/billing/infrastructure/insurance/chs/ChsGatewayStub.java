@@ -135,6 +135,7 @@ public final class ChsGatewayStub implements AutoCloseable {
             }
             case "1101" -> person(input.path("data"), output);
             case "2201" -> register(input.path("data"), output);
+            case "2401" -> registerInpatient(input.path("data"), output);
             case "2203A" -> {
                 Visit visit = visit(input.path("mdtrtinfo").path("mdtrt_id").asString());
                 JsonNode dis = input.path("diseinfo");
@@ -205,6 +206,17 @@ public final class ChsGatewayStub implements AutoCloseable {
         if (person == null) throw new Rejection("人员未通过 1101 鉴权");
         if (!person.certNo().equals(data.path("mdtrt_cert_no").asString())) throw new Rejection("就诊凭证与鉴权不一致");
         String mdtrtId = "MDT" + sequence.incrementAndGet();
+        visits.put(mdtrtId, new Visit(person));
+        output.putObject("data").put("mdtrt_id", mdtrtId);
+    }
+
+    private void registerInpatient(JsonNode data, ObjectNode output) {
+        Person person = persons.get(data.path("psn_no").asString());
+        if (person == null) throw new Rejection("人员未通过 1101 鉴权");
+        if (!person.certNo().equals(data.path("mdtrt_cert_no").asString())) throw new Rejection("就诊凭证与鉴权不一致");
+        for (String field : List.of("ipt_no", "atddr_no", "dept_code", "dept_name", "begntime"))
+            if (data.path(field).asString("").isBlank()) throw new Rejection("住院登记缺少 " + field);
+        String mdtrtId = "IPD" + sequence.incrementAndGet();
         visits.put(mdtrtId, new Visit(person));
         output.putObject("data").put("mdtrt_id", mdtrtId);
     }

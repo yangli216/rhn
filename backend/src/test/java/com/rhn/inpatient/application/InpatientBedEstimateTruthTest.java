@@ -129,9 +129,17 @@ class InpatientBedEstimateTruthTest {
         assertEquals(new BigDecimal("0.000000"),service.account(10L,"CNY").estimatedOrderAmount());
     }
 
+    @Test void a_patient_who_never_held_a_bed_gets_no_bed_day_estimate_instead_of_an_error() {
+        // 入院登记可暂不分床：从未分床的日期不产生床位费（已有床位历史之后的空档仍按数据异常拒绝）。
+        when(locations.findByTenantIdAndEncounterIdOrderByStartAtAscIdAsc(1L,20L)).thenReturn(List.of());
+        var account=service.account(10L,"CNY");
+        assertTrue(account.costLines().stream().noneMatch(value->"BED".equals(value.category())));
+        verify(billing,never()).postBedDay(any());
+    }
+
     @ParameterizedTest
     @CsvSource({
-            "no-history,LOCATION_MISSING", "no-location,LOCATION_MISSING", "no-profile,PROFILE_MISSING",
+            "no-location,LOCATION_MISSING", "no-profile,PROFILE_MISSING",
             "foreign-profile,PROFILE_MISSING", "no-catalog,CATALOG_MISSING", "no-snapshot,CATALOG_INACTIVE",
             "no-item,CATALOG_INACTIVE", "inactive-item,CATALOG_INACTIVE", "unchargeable-item,CATALOG_INACTIVE",
             "no-adoption,CATALOG_INACTIVE", "inactive-adoption,CATALOG_INACTIVE", "unchargeable-adoption,CATALOG_INACTIVE",

@@ -1,5 +1,7 @@
 package com.rhn.billing.infrastructure.insurance.chs;
 
+import com.rhn.billing.infrastructure.insurance.chs.ChsModels.InpatientRegistrationRequest;
+import com.rhn.billing.infrastructure.insurance.chs.ChsModels.InpatientRegistrationResponse;
 import com.rhn.billing.infrastructure.insurance.chs.ChsModels.PersonInfoRequest;
 import com.rhn.billing.infrastructure.insurance.chs.ChsModels.PersonInfoResponse;
 import com.rhn.billing.infrastructure.insurance.chs.ChsModels.PreSettleRequest;
@@ -17,6 +19,7 @@ import com.rhn.billing.infrastructure.insurance.chs.ChsModels.SettleResponse;
  * - 2206 门诊预结算试算分解 (preSettle)
  * - 2207 门诊正式结算确认 (settle)
  * - 2208 门诊结算撤销 (reverse)
+ * - 2401 住院登记 (registerInpatient)
  * - 2205 费用明细撤销、2202 就诊登记撤销 (cancelPreSettlement)
  */
 public interface NationalInsuranceClient {
@@ -61,6 +64,14 @@ public interface NationalInsuranceClient {
      */
     default String cancelPreSettlement(PreSettlementCancelRequest request) {
         throw com.rhn.shared.api.BusinessErrors.conflict("CHS_PRESETTLE_CANCEL_UNSUPPORTED", "医保平台撤销费用明细尚未接入");
+    }
+
+    /**
+     * 2401 住院登记，返回医保就诊 ID。默认拒绝：未接入网关也未启用 Mock 的实现不得伪造登记成功。
+     * 平台明确拒绝时抛出 {@link ChsRejectedException}。
+     */
+    default InpatientRegistrationResponse registerInpatient(InpatientRegistrationRequest request) {
+        throw com.rhn.shared.api.BusinessErrors.conflict("CHS_REQUEST_CONTEXT_UNCONFIRMED", "医保住院登记(2401)尚未接入");
     }
 
     /** 丢弃已缓存的参保人鉴权凭证：读证结果与当前就诊人员核对不一致时调用，避免错误凭证被后续试算沿用。 */

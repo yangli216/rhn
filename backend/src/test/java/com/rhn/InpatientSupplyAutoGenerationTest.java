@@ -29,7 +29,7 @@ class InpatientSupplyAutoGenerationTest extends RhnIntegrationTestSupport {
     @Test
     void enabled_department_route_generates_one_durable_batch_without_impersonating_a_user() throws Exception {
         JsonNode admission = postJson("/api/inpatient/admissions", """
-                {"residentId":"%s","bedId":"%s",
+                {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s",
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
                  "admissionReason":"住院供药自动生成测试","commandCode":"IP-AUTO-SUPPLY-ADMIT"}
                 """.formatted(RESIDENT, BED));

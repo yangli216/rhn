@@ -53,10 +53,11 @@ describe('InpatientAdmissionWorkspace quick deposit', () => {
     render(<QueryClientProvider client={client}><InpatientAdmissionWorkspace api={api}
       clinicalContext={clinicalContext} /></QueryClientProvider>)
 
-    await screen.findByRole('heading', { name: /患者确认/ })
+    await screen.findByRole('region', { name: '患者确认' })
     await userEvent.type(screen.getByLabelText('患者姓名、证件或卡号'), '330102199001011234')
     await userEvent.click(screen.getByRole('button', { name: '查询' }))
-    expect(await screen.findByText('已回填')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '重新选择' })).toBeInTheDocument()
+    expect(screen.getByText('张三')).toBeInTheDocument()
     expect(screen.queryByText('从居民主索引选择患者，避免重复建档')).not.toBeInTheDocument()
     expect(screen.queryByText('登记入院时间、来源、方式及病情状态')).not.toBeInTheDocument()
     expect(screen.getByLabelText('联系电话')).toHaveValue('')
@@ -68,6 +69,11 @@ describe('InpatientAdmissionWorkspace quick deposit', () => {
       await userEvent.click(screen.getByLabelText(label))
       await userEvent.click(screen.getByRole('option', { name: option }))
     }
+    expect(screen.getByRole('button', { name: '确认入院登记' })).toBeDisabled()
+    await userEvent.click(screen.getByLabelText('入院科室'))
+    await userEvent.click(screen.getByRole('option', { name: /综合病区/ }))
+    await userEvent.click(screen.getByLabelText('入院病区'))
+    await userEvent.click(screen.getByRole('option', { name: /综合病区/ }))
     await userEvent.type(screen.getByLabelText('联系人姓名'), '李家属')
     const relationship = screen.getByLabelText('与患者关系')
     await waitFor(() => expect(relationship).toBeEnabled())
@@ -79,7 +85,7 @@ describe('InpatientAdmissionWorkspace quick deposit', () => {
     await userEvent.click(screen.getByRole('button', { name: '确认入院登记' }))
 
     await waitFor(() => expect(admit).toHaveBeenCalledWith(expect.objectContaining({
-      residentId: resident.id, bedId: bed.id, emergencyContactName: '李家属',
+      residentId: resident.id, admissionDepartmentId: 'dept-1', wardId: 'ward-1', bedId: undefined, emergencyContactName: '李家属',
       admissionTypeCode: 'EMERGENCY', admissionSourceCode: 'EMERGENCY', admissionMethodCode: 'WHEELCHAIR',
       conditionCode: 'URGENT', nursingLevelCode: 'LEVEL_I', dietCode: undefined, paymentMethodCode: 'SELF_PAY',
       emergencyContactRelationship: 'CHILD', emergencyContactPhone: '13800000000',

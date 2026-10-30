@@ -27,7 +27,7 @@ class InpatientNursingAndShiftHandoffTest extends RhnIntegrationTestSupport {
     void appends_protected_nursing_facts_and_formally_signs_an_immutable_handoff_snapshot() throws Exception {
         RequestPostProcessor ward = wardContext();
         JsonNode admission = postJson("/api/inpatient/admissions", """
-                {"residentId":"362387869790213","bedId":"362387869898512",
+                {"residentId":"362387869790213","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"362387869898512",
                  "admissionReason":"护理记录与正式交接班验收","nursingLevelCode":"LEVEL_I",
                  "commandCode":"IP-NURSING-ADMIT"}
                 """, ward, 201);

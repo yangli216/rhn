@@ -282,13 +282,12 @@ public class WardDeliveryApplicationService {
             args.add(tenantId);
             args.addAll(slice);
             jdbc.query("""
-                    select md.ID_MED_DISP as dispense_id, e.ID_ORG as organization_id, sl.ID_DEPT as department_id,
+                    select md.ID_MED_DISP as dispense_id, e.ID_ORG as organization_id, e.ID_DEPT as department_id,
                            d.NA_DEPT as nursing_unit_name, r.NA_FULL as resident_name,
                            dtl.NA_PRODUCT_SNAP as medication_name from RHN_SUP_MED_DISP md
                       join RHN_VIS_ENC e on e.ID_TNT = md.ID_TNT and e.ID_ENC = md.ID_ENC
-                      join RHN_VIS_SVC_LOC sl on sl.ID_TNT = e.ID_TNT and sl.ID_SVC_LOC = e.ID_SVC_LOC
                       join RHN_SYS_DEPT d on d.ID_TNT = e.ID_TNT and d.ID_ORG = e.ID_ORG
-                           and d.ID_DEPT = sl.ID_DEPT
+                           and d.ID_DEPT = e.ID_DEPT
                       join RHN_PI_PAT r on r.ID_TNT = md.ID_TNT and r.ID_PAT = md.ID_PAT
                       join RHN_SUP_MED_DISP_LINE mdl on mdl.ID_TNT = md.ID_TNT
                            and mdl.ID_MED_DISP = md.ID_MED_DISP

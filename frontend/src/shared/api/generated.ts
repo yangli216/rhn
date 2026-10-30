@@ -6436,6 +6436,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inpatient/episodes/{episodeId}/insurance-registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retryInsuranceRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inpatient/episodes/{episodeId}/nursing-records": {
         parameters: {
             query?: never;
@@ -13489,6 +13505,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inpatient/episodes/{episodeId}/assign-bed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["assignBed"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -24291,6 +24323,9 @@ export interface components {
             departmentId?: string;
             departmentName?: string;
             /** @example 824633720832983041 */
+            admissionDepartmentId?: string;
+            admissionDepartmentName?: string;
+            /** @example 824633720832983041 */
             encounterId?: string;
             encounterNo?: string;
             /** @example 824633720832983041 */
@@ -24323,6 +24358,7 @@ export interface components {
             dischargedAt?: string;
             dischargeDispositionCode?: string;
             dischargeNote?: string;
+            insuranceRegistration?: components["schemas"]["InsuranceRegistrationView"];
             /** @description 字典 PI_RELATED_PERSON_RELATIONSHIP 的显示文本 */
             readonly emergencyContactRelationshipText?: string;
             /** @description 字典 RESIDENT_GENDER 的显示文本 */
@@ -24664,7 +24700,11 @@ export interface components {
             /** @example 824633720832983041 */
             residentId: string;
             /** @example 824633720832983041 */
-            bedId: string;
+            admissionDepartmentId: string;
+            /** @example 824633720832983041 */
+            wardId: string;
+            /** @example 824633720832983041 */
+            bedId?: string | null;
             admissionTypeCode?: string;
             admissionSourceCode?: string;
             admissionReason?: string;
@@ -30901,6 +30941,20 @@ export interface components {
             selected?: string[];
             baseline?: string[];
             exceptionType?: string;
+        };
+        AssignBedRequest: {
+            /** @example 824633720832983041 */
+            expectedRevision: string;
+            /** @example 824633720832983041 */
+            targetBedId: string;
+            commandCode: string;
+        };
+        InsuranceRegistrationView: {
+            status?: string;
+            insuranceVisitNo?: string;
+            /** Format: date-time */
+            registeredAt?: string;
+            message?: string;
         };
     };
     responses: never;
@@ -47822,6 +47876,37 @@ export interface operations {
             };
         };
     };
+    retryInsuranceRegistration: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                episodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EpisodeView"];
+                };
+            };
+        };
+    };
     nursingRecords: {
         parameters: {
             query: {
@@ -62930,6 +63015,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    assignBed: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                episodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignBedRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EpisodeView"];
+                };
             };
         };
     };

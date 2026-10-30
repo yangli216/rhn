@@ -145,4 +145,35 @@ public final class ChsModels {
             boolean success,
             String message
     ) {}
+
+    // ==================== 2401 住院登记 ====================
+    public record InpatientRegistrationRequest(
+            String psnNo,             // 医保人员编号
+            String insutype,          // 险种类型
+            Instant begntime,         // 入院（开始）时间
+            String mdtrtCertType,     // 就诊凭证类型；为空时正式网关沿用 1101 鉴权凭证
+            String mdtrtCertNo,       // 就诊凭证编号（不入库不记日志）
+            String iptNo,             // 住院号
+            String medrcdno,          // 病历号
+            String atddrNo,           // 主治医师编码
+            String drName,            // 主治医师姓名
+            String deptCode,          // 入院科室编码
+            String deptName,          // 入院科室名称
+            String wardareaName,      // 入院病区名称
+            String bedNo,             // 床位号，未分床时为空
+            String admDiagDscr,       // 入院诊断描述，可为空
+            String diseCodg,          // 主诊断编码，可为空
+            String diseName,          // 主诊断名称，可为空
+            String operatorId         // 经办人编码，为空时使用网关默认经办人
+    ) {
+        @Override public String toString() {
+            return "InpatientRegistrationRequest[iptNo=" + iptNo + ", insutype=" + insutype + ", credentials=REDACTED]";
+        }
+    }
+
+    public record InpatientRegistrationResponse(
+            String mdtrtId,           // 医保就诊 ID
+            String setlId,            // 外部住院登记/结算流水（平台未返回时为空）
+            String message
+    ) {}
 }

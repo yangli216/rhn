@@ -19,7 +19,7 @@ class InpatientAdmissionUnknownFactsTest extends RhnIntegrationTestSupport {
         String residentId = "362387869790213";
         var admission = json(mockMvc.perform(post("/api/inpatient/admissions").with(rhnWorkContext())
                         .contentType(MediaType.APPLICATION_JSON).content("""
-                                {"residentId":"%s","bedId":"362387869898512","commandCode":"UNKNOWN-ADMISSION"}
+                                {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"362387869898512","commandCode":"UNKNOWN-ADMISSION"}
                                 """.formatted(residentId)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
         String episodeId = admission.get("id").asString();

@@ -43,7 +43,7 @@ class InpatientDailyMedicationSupplyFlowTest extends RhnIntegrationTestSupport {
         LocalDate secondDate = firstDate.plusDays(1);
 
         JsonNode admission = postJson("/api/inpatient/admissions", """
-                {"residentId":"%s","bedId":"%s",
+                {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s",
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
                  "admissionReason":"住院长期药品按日滚动供药测试",
                  "commandCode":"IP-DAILY-SUPPLY-ADMIT"}

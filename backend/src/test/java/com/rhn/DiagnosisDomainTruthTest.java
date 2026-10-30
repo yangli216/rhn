@@ -49,7 +49,7 @@ class DiagnosisDomainTruthTest extends RhnIntegrationTestSupport {
     @Test void inpatientAdmissionAndDischargePreserveCatalogDomainAndRejectMismatchesAtomically() throws Exception {
         var admission = json(mockMvc.perform(post("/api/inpatient/admissions").with(rhnWorkContext())
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                {"residentId":"362387869790213","bedId":"362387869898512","admissionTypeCode":"GENERAL",
+                {"residentId":"362387869790213","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"362387869898512","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"诊断体系核查","commandCode":"%s"}
                 """.formatted(UUID.randomUUID())))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());

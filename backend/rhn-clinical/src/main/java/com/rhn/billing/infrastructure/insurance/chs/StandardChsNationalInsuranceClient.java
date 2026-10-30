@@ -28,6 +28,9 @@ public class StandardChsNationalInsuranceClient implements NationalInsuranceClie
     @Override
     public ReversalResponse reverse(ReversalRequest request) { throw unavailable(); }
 
+    @Override
+    public InpatientRegistrationResponse registerInpatient(InpatientRegistrationRequest request) { throw unavailable(); }
+
     private BusinessException unavailable() {
         return new BusinessException(UNAVAILABLE_CODE, UNAVAILABLE_MESSAGE, HttpStatus.SERVICE_UNAVAILABLE);
     }

@@ -31,7 +31,7 @@ class InpatientDiagnosticExecutionFlowTest extends RhnIntegrationTestSupport {
             throws Exception {
         configureExecutionDepartment();
         JsonNode admission = postJson("/api/inpatient/admissions", """
-                {"residentId":"%s","bedId":"%s","admissionTypeCode":"GENERAL",
+                {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"住院检验执行闭环测试",
                  "commandCode":"IP-DX-ADMIT"}
                 """.formatted(RESIDENT, BED), 201);
@@ -173,7 +173,7 @@ class InpatientDiagnosticExecutionFlowTest extends RhnIntegrationTestSupport {
     void inpatient_critical_value_is_visible_and_can_be_closed_by_the_current_ward() throws Exception {
         configureExecutionDepartment();
         JsonNode admission = postJson("/api/inpatient/admissions", """
-                {"residentId":"%s","bedId":"%s","admissionTypeCode":"GENERAL",
+                {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"住院危急值闭环测试",
                  "commandCode":"IP-CV-ADMIT"}
                 """.formatted(RESIDENT, BED), 201);

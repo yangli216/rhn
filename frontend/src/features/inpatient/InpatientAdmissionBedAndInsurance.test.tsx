@@ -1,0 +1,142 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import type { ClinicalContext } from '../../shared/clinical/workContext'
+import type { InpatientBed, InpatientEpisode } from '../../shared/api/inpatientApi'
+import type { Resident } from '../../shared/model'
+import type { RhnApi } from '../../shared/rhnApi'
+import { AssignBedDialog, EpisodeDetail, InpatientAdmissionWorkspace } from './InpatientWorkspace'
+
+const resident: Resident = {
+  id: 'resident-1', healthRecordNo: 'HR0001', fullName: '张三', maskedNationalId: '3301********1234',
+  gender: '1', birthDate: '1990-01-01', deceased: false, createdAt: '2026-08-29T01:00:00Z',
+  status: 'ACTIVE', version: 0, identifiers: [], phone: '13900000001',
+}
+const bed = (id: string, wardId: string, wardName: string, bedNo: string): InpatientBed => ({
+  id, revision: 0, organizationId: 'org-1', departmentId: 'dept-1', departmentName: '内科',
+  wardId, wardName, roomId: 'room-1', roomName: '一病室', code: id, bedNo, bedType: 'PHYSICAL',
+  genderRestriction: 'ANY', operationalStatus: 'AVAILABLE', displayStatus: 'AVAILABLE',
+})
+const beds = [bed('bed-1', 'ward-1', '内一病区', '01床'), bed('bed-2', 'ward-2', '内二病区', '08床')]
+const unit = (id: string, name: string, sdOrgType: string, sdOrgStatus = 'ACTIVE') =>
+  ({ id, name, sdOrgType, sdOrgStatus, virtual: false })
+const episode = (patch: Partial<InpatientEpisode> = {}): InpatientEpisode => ({
+  id: 'episode-1', revision: 3, episodeNo: 'IP20261029001', status: 'ADMITTED', residentId: resident.id,
+  residentName: resident.fullName, healthRecordNo: resident.healthRecordNo, gender: '1', organizationId: 'org-1',
+  departmentId: 'dept-1', departmentName: '内科', admissionDepartmentId: 'dept-1', admissionDepartmentName: '内科',
+  encounterId: 'enc-1', encounterNo: 'E1', wardId: 'ward-1', wardName: '内一病区', paymentMethodCode: 'BASIC_MEDICAL_INSURANCE',
+  admittedAt: '2026-10-29T08:00:00+08:00', ...patch,
+})
+const clinicalContext = { organization: { id: 'org-1', name: '县医院' }, department: { id: 'dept-1', name: '内科' } } as ClinicalContext
+
+function renderPage(inpatient: Record<string, unknown>) {
+  const api = { inpatient: { bootstrap: vi.fn().mockResolvedValue({ beds, episodes: [] }), ...inpatient },
+    residents: { search: vi.fn().mockResolvedValue([resident]) },
+    organization: { departments: vi.fn().mockResolvedValue([
+      unit('dept-1', '内科', 'CLINICAL_DEPARTMENT'), unit('dept-x', '停用科室', 'CLINICAL_DEPARTMENT', 'INACTIVE'),
+      unit('ward-1', '内一病区', 'NURSING_UNIT'), unit('ward-2', '内二病区', 'NURSING_UNIT')]) },
+    dictionaries: { resolve: vi.fn().mockResolvedValue([]), applicable: vi.fn().mockResolvedValue([]) },
+  } as unknown as RhnApi
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  vi.stubGlobal('crypto', { randomUUID: () => 'command-1' })
+  render(<QueryClientProvider client={client}><InpatientAdmissionWorkspace api={api} clinicalContext={clinicalContext} /></QueryClientProvider>)
+  return api
+}
+
+async function pick(label: string, option: string | RegExp) {
+  await userEvent.click(screen.getByLabelText(label))
+  await userEvent.click(screen.getByRole('option', { name: option }))
+}
+
+async function fillRequired(payment: string) {
+  await userEvent.type(await screen.findByLabelText('患者姓名、证件或卡号'), '330102199001011234')
+  await userEvent.click(screen.getByRole('button', { name: '查询' }))
+  await screen.findByRole('button', { name: '重新选择' })
+  for (const [label, option] of [['入院类型', '一般入院'], ['入院来源', '直接入院'], ['入院方式', '步行'],
+    ['入院病情', '一般'], ['护理级别', '二级护理'], ['付费方式', payment]]) await pick(label, option)
+}
+
+describe('入院登记:床位可选与医保登记', () => {
+  it('requires department and ward, lists only the ward beds and clears the bed when the ward changes', async () => {
+    const admit = vi.fn().mockResolvedValue(episode({ bedId: 'bed-1', bedNo: '01床', roomName: '一病室' }))
+    renderPage({ admit })
+    await fillRequired('自费')
+    expect(screen.getByRole('button', { name: '确认入院登记' })).toBeDisabled()
+    expect(screen.getByLabelText('床位')).toBeDisabled()
+    await userEvent.click(screen.getByLabelText('入院科室'))
+    expect(screen.queryByRole('option', { name: '停用科室' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('option', { name: '内科' }))
+    await pick('入院病区', '内一病区')
+    expect(screen.getByRole('button', { name: '确认入院登记' })).toBeEnabled()
+    expect(screen.getByText(/暂不分床，待后续分配/)).toBeInTheDocument()
+    await userEvent.click(screen.getByLabelText('床位'))
+    expect(screen.getByRole('option', { name: '暂不分床' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /08床/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('option', { name: /01床/ }))
+    expect(screen.getByText(/占用 一病室 01床/)).toBeInTheDocument()
+    await pick('入院病区', '内二病区')
+    expect(screen.getByLabelText('床位')).toHaveTextContent('暂不分床')
+    await pick('入院病区', '内一病区')
+    await pick('床位', /01床/)
+    await userEvent.click(screen.getByRole('button', { name: '确认入院登记' }))
+    await waitFor(() => expect(admit).toHaveBeenCalledWith(expect.objectContaining({
+      admissionDepartmentId: 'dept-1', wardId: 'ward-1', bedId: 'bed-1' })))
+  })
+
+  it('admits without a bed and shows insurance failure with a retry that refreshes the result', async () => {
+    const admit = vi.fn().mockResolvedValue(episode({ insuranceRegistration: { status: 'FAILED', message: '医保接口超时' } }))
+    const retryInsuranceRegistration = vi.fn().mockResolvedValue(episode({
+      insuranceRegistration: { status: 'REGISTERED', insuranceVisitNo: 'YB123456', registeredAt: '2026-10-29T08:05:00+08:00' } }))
+    renderPage({ admit, retryInsuranceRegistration })
+    await fillRequired('基本医疗保险')
+    await pick('入院科室', '内科')
+    await pick('入院病区', '内一病区')
+    await userEvent.click(screen.getByRole('button', { name: '确认入院登记' }))
+    await waitFor(() => expect(admit).toHaveBeenCalledWith(expect.not.objectContaining({ bedId: expect.any(String) })))
+    expect(await screen.findByText(/未分床，待分配/)).toBeInTheDocument()
+    expect(screen.getByText(/医保住院登记失败：医保接口超时/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '重试医保登记' }))
+    expect(await screen.findByText('YB123456')).toBeInTheDocument()
+    expect(retryInsuranceRegistration).toHaveBeenCalledWith('episode-1')
+    expect(screen.queryByRole('button', { name: '重试医保登记' })).not.toBeInTheDocument()
+  })
+
+  it('does not block registration when no bed is available', async () => {
+    renderPage({ bootstrap: vi.fn().mockResolvedValue({ beds: [], episodes: [] }) })
+    await fillRequired('自费')
+    await pick('入院科室', '内科')
+    await pick('入院病区', '内一病区')
+    expect(screen.getByText('所选病区暂无可用床位，可先登记并暂不分床。')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '确认入院登记' })).toBeEnabled()
+  })
+})
+
+describe('未分床患者', () => {
+  it('shows the unassigned state and offers bed assignment only for admitted patients without a bed', async () => {
+    const onAssignBed = vi.fn()
+    const { rerender } = render(<EpisodeDetail value={episode()} onAssignBed={onAssignBed} />)
+    expect(screen.getAllByText(/未分床/).length).toBeGreaterThan(0)
+    expect(screen.getByText('入院科室')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '分配床位' }))
+    expect(onAssignBed).toHaveBeenCalled()
+    rerender(<EpisodeDetail value={episode({ bedId: 'bed-1', bedNo: '01床' })} onAssignBed={onAssignBed} />)
+    expect(screen.queryByRole('button', { name: '分配床位' })).not.toBeInTheDocument()
+  })
+
+  it('assigns a bed from the admission ward', async () => {
+    const assignBed = vi.fn().mockResolvedValue(episode({ bedId: 'bed-1' }))
+    const onSuccess = vi.fn()
+    const api = { inpatient: { assignBed } } as unknown as RhnApi
+    vi.stubGlobal('crypto', { randomUUID: () => 'command-1' })
+    render(<QueryClientProvider client={new QueryClient()}><AssignBedDialog api={api} episode={episode()} beds={beds}
+      onClose={vi.fn()} onSuccess={onSuccess} /></QueryClientProvider>)
+    expect(screen.getByRole('button', { name: '确认分配' })).toBeDisabled()
+    await pick('目标床位', /01床/)
+    expect(screen.queryByRole('option', { name: /08床/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '确认分配' }))
+    await waitFor(() => expect(assignBed).toHaveBeenCalledWith('episode-1',
+      { expectedRevision: 3, targetBedId: 'bed-1', commandCode: 'ASSIGN-BED-command-1' }))
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled())
+  })
+})

@@ -328,6 +328,8 @@ public class InpatientBillingService {
             if (postedDates.contains(date)) continue;
             EncounterLocationHistory history = historyForDate(histories, date);
             if (history == null) {
+                // 尚未分床的日期不产生床位费；已有床位历史之后出现空档仍属数据异常。
+                if (noBedYet(histories, date)) continue;
                 throw conflict("INPATIENT_BED_DAY_LOCATION_MISSING", date + " 缺少有效床位占用记录");
             }
             var pricing = requireBedPricing(context, inpatient, history, date, currency, profileByLocation);
@@ -402,6 +404,8 @@ public class InpatientBillingService {
             }
             EncounterLocationHistory history = historyForDate(histories, date);
             if (history == null) {
+                // 尚未分床的日期不产生床位费；已有床位历史之后出现空档仍属数据异常。
+                if (noBedYet(histories, date)) continue;
                 throw conflict("INPATIENT_BED_DAY_LOCATION_MISSING", date + " 缺少有效床位占用记录");
             }
             var pricing = requireBedPricing(context, inpatient, history, date, currency, profileByLocation);
@@ -430,6 +434,13 @@ public class InpatientBillingService {
             amount = amount.add(price);
         }
         return new PostingStats(through, created, existing, money(amount));
+    }
+
+    /** 该日期早于首个床位历史（或患者从未分床）：登记后补分床位前的日期不计床位费。 */
+    private boolean noBedYet(List<EncounterLocationHistory> histories, LocalDate date) {
+        if (histories.isEmpty()) return true;
+        Instant firstStart = histories.getFirst().startAt();
+        return !date.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant().isAfter(firstStart);
     }
 
     private EncounterLocationHistory historyForDate(List<EncounterLocationHistory> histories, LocalDate date) {

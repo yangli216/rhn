@@ -11,7 +11,7 @@ import { InpatientPatientPool, InpatientStationPatientWorkspace, InpatientStatio
   useInpatientPatientSelection } from './InpatientStationShared'
 import { InpatientTemperatureChartPanel } from './InpatientTemperatureChart'
 import { currentWardShiftWindow, InpatientWardBoard } from './InpatientWardBoard'
-import { BedBoard, TransferDialog } from './InpatientWorkspace'
+import { AssignBedDialog, BedBoard, TransferDialog } from './InpatientWorkspace'
 
 type NurseArea = 'OVERVIEW' | 'EXECUTION' | 'MEDICATION' | 'NURSING' | 'HANDOFF' | 'TEMPERATURE'
 
@@ -23,6 +23,7 @@ export function InpatientNurseStation({ api, clinicalContext }: {
   const patient = useInpatientPatientSelection(api, clinicalContext, 'ACTIVE', false)
   const [area, setArea] = useState<NurseArea>('OVERVIEW')
   const [transferOpen, setTransferOpen] = useState(false)
+  const [assignOpen, setAssignOpen] = useState(false)
   const shift = useMemo(() => currentWardShiftWindow(), [
     clinicalContext.organization.id, clinicalContext.department.id,
   ])
@@ -84,7 +85,9 @@ export function InpatientNurseStation({ api, clinicalContext }: {
       onSelect={patient.setSelectedId} onBack={() => {
         patient.setSelectedId('')
         setArea('OVERVIEW')
-      }} actions={<Button size="sm" variant="secondary" onClick={() => setTransferOpen(true)}>转床</Button>}
+      }} actions={patient.selected.bedId
+        ? <Button size="sm" variant="secondary" onClick={() => setTransferOpen(true)}>转床</Button>
+        : <Button size="sm" variant="secondary" onClick={() => setAssignOpen(true)}>分配床位</Button>}
       tabs={<Tabs value={area} onChange={setArea} label="护士站工作区" variant="workspace" items={[
           { value: 'EXECUTION', label: '执行任务', meta: wardBoard.data?.metrics.pendingTaskCount,
             panelId: 'nurse-execution-panel' },
@@ -127,6 +130,12 @@ export function InpatientNurseStation({ api, clinicalContext }: {
     {transferOpen && patient.selected && <TransferDialog api={api} episode={patient.selected} beds={patient.beds}
       onClose={() => setTransferOpen(false)} onSuccess={async (value) => {
         setTransferOpen(false)
+        patient.setSelectedId(value.id)
+        await patient.refresh()
+      }} />}
+    {assignOpen && patient.selected && <AssignBedDialog api={api} episode={patient.selected} beds={patient.beds}
+      onClose={() => setAssignOpen(false)} onSuccess={async (value) => {
+        setAssignOpen(false)
         patient.setSelectedId(value.id)
         await patient.refresh()
       }} />}

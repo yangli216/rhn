@@ -383,4 +383,64 @@ class HttpChsNationalInsuranceClientTest {
         runner.withPropertyValues("rhn.billing.insurance.chs.gateway.enabled=true")
                 .run(context -> assertThat(context).hasFailed());
     }
+
+    ChsModels.InpatientRegistrationRequest inpatientRequest(String bedNo) {
+        return new ChsModels.InpatientRegistrationRequest("PSN001", "310", NOW, null, null, "ZY20261018001", "ZY20261018001",
+                "DOC9", "王医生", "D05", "内科", "内一病区", bedNo, null, null, null, "OP7");
+    }
+
+    @Test
+    void inpatientRegistration2401SendsStandardFieldsAndReturnsVisitId() {
+        client.queryPersonInfo(new ChsModels.PersonInfoRequest("01", "360102198801011234", "张三"));
+        ok("2401", "{\"data\":{\"mdtrt_id\":\"IPD001\",\"setl_id\":\"EXT001\"}}");
+
+        var response = client.registerInpatient(inpatientRequest("12"));
+
+        assertThat(response.mdtrtId()).isEqualTo("IPD001");
+        assertThat(response.setlId()).isEqualTo("EXT001");
+        JsonNode envelope = call("2401");
+        assertThat(envelope.path("opter").asString()).isEqualTo("OP7");
+        assertThat(envelope.path("insuplc_admdvs").asString()).isEqualTo("360100");
+        assertThat(envelope.path("sign_no").asString()).isEqualTo("SIGN-1");
+        JsonNode data = envelope.path("input").path("data");
+        assertThat(data.path("psn_no").asString()).isEqualTo("PSN001");
+        assertThat(data.path("insutype").asString()).isEqualTo("310");
+        assertThat(data.path("begntime").asString()).isEqualTo("2026-10-18 10:00:00");
+        assertThat(data.path("mdtrt_cert_type").asString()).isEqualTo("02");
+        assertThat(data.path("mdtrt_cert_no").asString()).isEqualTo("360102198801011234");
+        assertThat(data.path("ipt_no").asString()).isEqualTo("ZY20261018001");
+        assertThat(data.path("medrcdno").asString()).isEqualTo("ZY20261018001");
+        assertThat(data.path("atddr_no").asString()).isEqualTo("DOC9");
+        assertThat(data.path("dr_name").asString()).isEqualTo("王医生");
+        assertThat(data.path("dept_code").asString()).isEqualTo("D05");
+        assertThat(data.path("dept_name").asString()).isEqualTo("内科");
+        assertThat(data.path("wardarea_name").asString()).isEqualTo("内一病区");
+        assertThat(data.path("bed_no").asString()).isEqualTo("12");
+        assertThat(data.has("dise_codg")).isFalse();
+    }
+
+    @Test
+    void inpatientRegistration2401AllowsMissingBedAndRejectionIsPropagated() {
+        client.queryPersonInfo(new ChsModels.PersonInfoRequest("01", "360102198801011234", "张三"));
+        ok("2401", "{\"data\":{\"mdtrt_id\":\"IPD002\"}}");
+        var response = client.registerInpatient(inpatientRequest(null));
+        assertThat(response.mdtrtId()).isEqualTo("IPD002");
+        assertThat(response.setlId()).isNull();
+        assertThat(call("2401").path("input").path("data").path("bed_no").asString()).isEmpty();
+
+        rejected("2401", "该参保人存在未结算的住院登记");
+        assertThatThrownBy(() -> client.registerInpatient(inpatientRequest("12")))
+                .isInstanceOf(ChsRejectedException.class).hasMessageContaining("未结算");
+
+        ok("2401", "{\"data\":{}}");
+        assertThatThrownBy(() -> client.registerInpatient(inpatientRequest("12")))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("未返回就诊 ID");
+    }
+
+    @Test
+    void inpatientRegistration2401RequiresValidCredentialInsteadOfInventingOne() {
+        ok("2401", "{\"data\":{\"mdtrt_id\":\"IPD003\"}}");
+        assertThatThrownBy(() -> client.registerInpatient(inpatientRequest("12"))).isInstanceOf(BusinessException.class);
+        assertThat(sent.stream().map(n -> n.path("infno").asString())).doesNotContain("2401");
+    }
 }

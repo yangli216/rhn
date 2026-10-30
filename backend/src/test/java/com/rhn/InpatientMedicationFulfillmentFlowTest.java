@@ -36,7 +36,7 @@ class InpatientMedicationFulfillmentFlowTest extends RhnIntegrationTestSupport {
     @Test
     void two_administrations_require_two_issued_units_and_only_unconsumed_unit_can_be_returned() throws Exception {
         JsonNode admission = postJson("/api/inpatient/admissions", """
-                {"residentId":"362387869790213","bedId":"362387869898514",
+                {"residentId":"362387869790213","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"362387869898514",
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
                  "admissionReason":"住院药品履约闭环测试","commandCode":"IP-MED-FLOW-ADMIT"}
                 """, rhnWorkContext(), 201);
@@ -318,7 +318,7 @@ class InpatientMedicationFulfillmentFlowTest extends RhnIntegrationTestSupport {
 
     private OrderFacts createPlannedOrder(String prefix, int occurrences) throws Exception {
         JsonNode admission = postJson("/api/inpatient/admissions", """
-                {"residentId":"362387869790213","bedId":"362387869898514",
+                {"residentId":"362387869790213","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"362387869898514",
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
                  "admissionReason":"停嘱药房收口测试","commandCode":"%s-ADMIT"}
                 """.formatted(prefix), rhnWorkContext(), 201);

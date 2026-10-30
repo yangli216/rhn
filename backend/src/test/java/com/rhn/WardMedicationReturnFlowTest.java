@@ -35,7 +35,7 @@ class WardMedicationReturnFlowTest extends RhnIntegrationTestSupport {
     void ward_returns_only_received_unconsumed_medication_and_replay_does_not_duplicate_ledger_or_charge()
             throws Exception {
         JsonNode admission = postJson("/api/inpatient/admissions", """
-                {"residentId":"362387869790213","bedId":"362387869898514",
+                {"residentId":"362387869790213","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"362387869898514",
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
                  "admissionReason":"病区余药反向交接测试","commandCode":"WMR-ADMIT"}
                 """, rhnWorkContext(), 201);

@@ -28,7 +28,7 @@ class InpatientBillingFlowTest extends RhnIntegrationTestSupport {
     @Test
     void posts_one_bed_charge_per_business_day_and_same_day_transfer_does_not_double_charge() throws Exception {
         JsonNode admission = postJson("/api/inpatient/admissions", """
-                {"residentId":"%s","bedId":"%s","admissionTypeCode":"GENERAL",
+                {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"床日记账测试",
                  "commandCode":"IP-BED-DAY-ADMIT"}
                 """.formatted(RESIDENT, "362387869898512"), 201);
@@ -73,7 +73,7 @@ class InpatientBillingFlowTest extends RhnIntegrationTestSupport {
     @Test
     void bed_day_posting_blocks_without_an_active_price_and_rolls_back_the_fact() throws Exception {
         JsonNode admission = postJson("/api/inpatient/admissions", """
-                {"residentId":"%s","bedId":"%s","admissionTypeCode":"GENERAL",
+                {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"床日缺价门禁测试",
                  "commandCode":"IP-BED-NO-PRICE-ADMIT"}
                 """.formatted(RESIDENT, BED), 201);
@@ -115,7 +115,7 @@ class InpatientBillingFlowTest extends RhnIntegrationTestSupport {
     @Test
     void daily_statement_attributes_planned_order_estimates_to_each_execution_date() throws Exception {
         JsonNode admission = postJson("/api/inpatient/admissions", """
-                {"residentId":"%s","bedId":"%s","admissionTypeCode":"GENERAL",
+                {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"日清单预计费用测试",
                  "commandCode":"IP-DAILY-ESTIMATE-ADMIT"}
                 """.formatted(RESIDENT, BED), 201);
@@ -152,7 +152,7 @@ class InpatientBillingFlowTest extends RhnIntegrationTestSupport {
     @Test
     void account_deposit_order_and_bed_estimates_warn_without_blocking_clinical_discharge() throws Exception {
         JsonNode admission = postJson("/api/inpatient/admissions", """
-                {"residentId":"%s","bedId":"%s","admissionTypeCode":"GENERAL",
+                {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"住院费用工作面测试",
                  "commandCode":"IP-BILLING-ADMIT"}
                 """.formatted(RESIDENT, BED), 201);
@@ -322,7 +322,7 @@ class InpatientBillingFlowTest extends RhnIntegrationTestSupport {
     @Test
     void excess_prepayment_becomes_refundable_and_refund_closes_the_financial_account() throws Exception {
         JsonNode admission = postJson("/api/inpatient/admissions", """
-                {"residentId":"%s","bedId":"%s","admissionTypeCode":"GENERAL",
+                {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"住院预交金退余测试",
                  "commandCode":"IP-REFUND-ADMIT"}
                 """.formatted(RESIDENT, BED), 201);
@@ -374,7 +374,7 @@ class InpatientBillingFlowTest extends RhnIntegrationTestSupport {
     @Test
     void zero_outstanding_settlement_is_finalized_by_exact_prepayment_without_supplementary_payment() throws Exception {
         JsonNode admission = postJson("/api/inpatient/admissions", """
-                {"residentId":"%s","bedId":"%s","admissionTypeCode":"GENERAL",
+                {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"零应付结算测试",
                  "commandCode":"IP-ZERO-ADMIT"}
                 """.formatted(RESIDENT, BED), 201);
@@ -413,7 +413,7 @@ class InpatientBillingFlowTest extends RhnIntegrationTestSupport {
     @Test
     void missing_order_price_cannot_complete_execution_without_charging_and_can_be_retried_after_repair() throws Exception {
         JsonNode admission=postJson("/api/inpatient/admissions", """
-                {"residentId":"%s","bedId":"%s","admissionTypeCode":"GENERAL",
+                {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"执行计价事实校验",
                  "commandCode":"IP-ORDER-PRICE-ADMIT"}
                 """.formatted(RESIDENT,BED),201);

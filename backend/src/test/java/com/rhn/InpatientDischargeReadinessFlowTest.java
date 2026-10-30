@@ -27,7 +27,7 @@ class InpatientDischargeReadinessFlowTest extends RhnIntegrationTestSupport {
         JsonNode admission = postJson("/api/inpatient/admissions", """
                 {
                   "residentId":"%s",
-                  "bedId":"%s",
+                  "admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s",
                   "admissionReason":"出院闭环验收",
                   "commandCode":"DISCHARGE-READY-ADMIT"
                 }

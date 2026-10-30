@@ -293,7 +293,7 @@ class InpatientOrderExecutionFlowTest extends RhnIntegrationTestSupport {
 
     private String admit() throws Exception {
         JsonNode response = postJson("/api/inpatient/admissions", """
-                {"residentId":"%s","bedId":"%s","admissionTypeCode":"GENERAL",
+                {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"OUTPATIENT","admissionReason":"住院医嘱流程测试",
                  "commandCode":"IP-ORDER-FLOW-ADMIT"}
                 """.formatted(RESIDENT, BED), 201);

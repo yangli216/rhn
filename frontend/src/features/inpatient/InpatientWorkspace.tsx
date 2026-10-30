@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ClinicalContext } from '../../shared/clinical/workContext'
-import { age, formatTime } from '../../shared/format'
+import { age, formatTime, genderLabel } from '../../shared/format'
 import type { InpatientBed, InpatientDischargeDiagnosis, InpatientEpisode } from '../../shared/api/inpatientApi'
 import { diagnosisDomainLabel } from '../../shared/presentation'
 import type { DiseaseConcept } from '../../shared/api/masterDataApi'
 import type { Resident } from '../../shared/model'
 import { useCashierPaymentMethods } from '../../shared/billing/useCashierPaymentMethods'
 import { errorMessage, type RhnApi } from '../../shared/rhnApi'
-import { Alert, Button, Dialog, DictionarySelect, EmptyState, FormField, LoadingState, PageHeader, Panel,
-  PatientIdentitySearch, SearchField, Select, StatusBadge } from '../../shared/ui'
+import { Alert, Button, DescriptionList, Dialog, DictionarySelect, EmptyState, FormField, LoadingState, PageHeader, Panel,
+  PanelHead, PatientIdentitySearch, SearchField, Select, StatusBadge } from '../../shared/ui'
+import { FormPage } from '../../shared/ui/templates/PageTemplates'
 import '../../styles/features/inpatient.css'
 import { formatAmount } from '../../shared/utils/precision'
 
@@ -35,38 +36,81 @@ export function InpatientAdmissionWorkspace({ api, clinicalContext, onNavigate }
     queryFn: () => loadInpatientBootstrap(api, 'ACTIVE'),
   })
   const beds = bootstrap.data?.beds ?? []
-  const available = beds.filter((value) => value.displayStatus === 'AVAILABLE').length
 
   useEffect(() => {
     setCompleted(null)
   }, [clinicalContext.organization.id])
 
-  return <>
-    <PageHeader eyebrow="住院医疗 · 登记窗口" title="入院登记"
-      actions={<Button variant="secondary" onClick={() => onNavigate?.('/inpatient/admission-query')}>查询登记记录</Button>} />
-    {bootstrap.error && <Alert>{errorMessage(bootstrap.error)}</Alert>}
-    {completed ?
-      <Panel className="inpatient-admission-success"><StatusBadge tone="success">登记完成</StatusBadge>
-        <h2>{completed.episode.residentName} 已成功入院</h2>
-        <p>住院号 <strong>{completed.episode.episodeNo}</strong> · {completed.episode.wardName}
-          {' '}{completed.episode.roomName} {completed.episode.bedNo}</p>
-        {completed.depositAmount !== undefined && !completed.depositError && <Alert tone="success">
-          快捷预交金 {money(completed.depositAmount)} 已收取，可在“预交金管理”中查看流水。
-        </Alert>}
-        {completed.depositError && <Alert tone="warning">入院登记已完成，但快捷预交金收取失败：
-          {completed.depositError}。请前往“预交金管理”补录。</Alert>}
-        <div className="ui-form-actions"><Button variant="secondary" onClick={() => setCompleted(null)}>继续登记</Button>
-          <Button variant="secondary" onClick={() => onNavigate?.('/inpatient/deposits')}>预交金管理</Button>
-          <Button onClick={() => onNavigate?.('/inpatient/admission-query')}>查看登记记录</Button></div></Panel> :
-      bootstrap.isPending ? <LoadingState label="正在加载可用床位…" /> : bootstrap.isError ?
-        <Alert tone="warning">床位查询失败，尚不能判断是否有可分配床位。
-          <Button variant="secondary" onClick={() => void bootstrap.refetch()}>重试床位查询</Button></Alert> :
-      <AdmissionForm key={clinicalContext.organization.id} api={api} beds={beds} onSuccess={async (value) => {
-        setCompleted(value)
-        await queryClient.invalidateQueries({ queryKey: ['inpatient-bootstrap'] })
-      }} />}
-    {bootstrap.isSuccess && available === 0 && !completed && <Alert>当前没有可分配床位，请先在病区护士站完成床位释放。</Alert>}
-  </>
+  const openQuery = () => onNavigate?.('/inpatient/admission-query')
+  const pageProps = { title: '入院登记', eyebrow: '住院医疗 · 登记窗口' } as const
+  const queryButton = <Button variant="secondary" onClick={openQuery}>查询登记记录</Button>
+
+  if (completed) {
+    return <FormPage {...pageProps} onSubmit={(event) => event.preventDefault()}
+      footer={<>
+        <Button type="button" variant="secondary" onClick={() => setCompleted(null)}>继续登记</Button>
+        <Button type="button" variant="secondary" onClick={() => onNavigate?.('/inpatient/deposits')}>预交金管理</Button>
+        <Button type="button" onClick={openQuery}>查看登记记录</Button>
+      </>}>
+      <AdmissionResult api={api} value={completed} onChange={setCompleted} />
+    </FormPage>
+  }
+  if (bootstrap.isPending || bootstrap.isError) {
+    return <FormPage {...pageProps} onSubmit={(event) => event.preventDefault()}
+      feedback={bootstrap.error ? <Alert>{errorMessage(bootstrap.error)}</Alert> : undefined} footer={queryButton}>
+      {bootstrap.isPending ? <LoadingState label="正在加载病区与床位…" /> :
+        <Alert tone="warning" placement="inline">床位查询失败，尚不能判断病区与床位情况。
+          <Button variant="secondary" onClick={() => void bootstrap.refetch()}>重试床位查询</Button></Alert>}
+    </FormPage>
+  }
+  return <AdmissionForm key={clinicalContext.organization.id} api={api} beds={beds}
+    organizationId={clinicalContext.organization.id} pageProps={pageProps} onOpenQuery={openQuery}
+    onSuccess={async (value) => {
+      setCompleted(value)
+      await queryClient.invalidateQueries({ queryKey: ['inpatient-bootstrap'] })
+    }} />
+}
+
+/** 位置文本:科室 · 病区 · 床位;未分床显示“未分床,待分配”。 */
+function placementText(episode: InpatientEpisode) {
+  const bed = episode.bedNo ? [episode.roomName, episode.bedNo].filter(Boolean).join(' ') : '未分床，待分配'
+  return [episode.admissionDepartmentName ?? episode.departmentName, episode.wardName, bed].filter(Boolean).join(' · ')
+}
+
+function AdmissionResult({ api, value, onChange }: {
+  api: RhnApi
+  value: AdmissionCompletion
+  onChange: (value: AdmissionCompletion) => void
+}) {
+  const { episode } = value
+  const registration = episode.insuranceRegistration
+  const retry = useMutation({
+    mutationFn: () => api.inpatient.retryInsuranceRegistration(episode.id),
+    onSuccess: (next) => onChange({ ...value, episode: next }),
+  })
+  const insuranceApplies = episode.paymentMethodCode === 'BASIC_MEDICAL_INSURANCE'
+    || (registration !== undefined && registration.status !== 'NOT_REQUIRED')
+  return <Panel className="inpatient-admission-result">
+    <PanelHead title={`${episode.residentName} 已成功入院`} meta={<StatusBadge tone="success">登记完成</StatusBadge>} />
+    <DescriptionList columns={3} variant="plain" items={[
+      { label: '住院号', value: episode.episodeNo },
+      { label: '科室 · 病区 · 床位', value: placementText(episode), span: 2 },
+    ]} />
+    {value.depositAmount !== undefined && !value.depositError && <Alert tone="success" placement="inline">
+      快捷预交金 {money(value.depositAmount)} 已收取，可在“预交金管理”中查看流水。
+    </Alert>}
+    {value.depositError && <Alert tone="warning" placement="inline">入院登记已完成，但快捷预交金收取失败：
+      {value.depositError}。请前往“预交金管理”补录。</Alert>}
+    {insuranceApplies && registration?.status === 'REGISTERED' && <Alert tone="success" placement="inline">
+      医保住院登记成功，医保住院号 <strong>{registration.insuranceVisitNo || '—'}</strong>
+      {registration.registeredAt ? `（${formatTime(registration.registeredAt)}）` : ''}。</Alert>}
+    {insuranceApplies && registration?.status !== 'REGISTERED' && <Alert tone="warning" placement="inline">
+      {registration?.status === 'FAILED'
+        ? `医保住院登记失败：${registration.message || '医保接口未返回原因'}。临床入院已完成，可重试医保登记。`
+        : '医保住院登记尚未完成，可重试医保登记。'}
+      <Button variant="secondary" busy={retry.isPending} onClick={() => retry.mutate()}>重试医保登记</Button></Alert>}
+    {retry.error && <Alert>{errorMessage(retry.error)}</Alert>}
+  </Panel>
 }
 
 async function loadInpatientBootstrap(api: RhnApi, status: 'ACTIVE' | 'ALL', keyword?: string) {
@@ -88,6 +132,8 @@ export function InpatientAdmissionQueryWorkspace({ api, clinicalContext }: {
   const [keyword, setKeyword] = useState('')
   const [submittedKeyword, setSubmittedKeyword] = useState('')
   const [selectedId, setSelectedId] = useState('')
+  const [assignOpen, setAssignOpen] = useState(false)
+  const queryClient = useQueryClient()
   const bootstrap = useQuery({
     queryKey: ['inpatient-bootstrap', clinicalContext.organization.id, history, submittedKeyword],
     queryFn: () => loadInpatientBootstrap(api, history ? 'ALL' : 'ACTIVE', submittedKeyword),
@@ -120,9 +166,15 @@ export function InpatientAdmissionQueryWorkspace({ api, clinicalContext }: {
         {episodes.length === 0 ? <EmptyState icon="residents" title="没有匹配的登记记录" copy="请调整查询条件后重试。" /> :
           <div className="inpatient-patient-list">{episodes.map((value) => <PatientRow key={value.id} value={value}
             active={value.id === selected?.id} onClick={() => setSelectedId(value.id)} />)}</div>}</Panel>
-      <Panel className="inpatient-detail-panel">{selected ? <EpisodeDetail value={selected} /> :
+      <Panel className="inpatient-detail-panel">{selected ? <EpisodeDetail value={selected}
+        onAssignBed={() => setAssignOpen(true)} /> :
         <EmptyState icon="residents" title="请选择登记记录" copy="选择后查看完整入院登记信息。" />}</Panel>
     </div>}
+    {assignOpen && selected && <AssignBedDialog api={api} episode={selected} beds={bootstrap.data?.beds ?? []}
+      onClose={() => setAssignOpen(false)} onSuccess={async () => {
+        setAssignOpen(false)
+        await queryClient.invalidateQueries({ queryKey: ['inpatient-bootstrap'] })
+      }} />}
   </>
 }
 
@@ -165,23 +217,32 @@ export function PatientRow({ value, active, onClick }: { value: InpatientEpisode
   </button>
 }
 
-export function EpisodeDetail({ value, onTransfer, onDischarge }: {
+export function EpisodeDetail({ value, onTransfer, onAssignBed, onDischarge }: {
   value: InpatientEpisode
   onTransfer?: () => void
+  /** 在院且未分床时显示“分配床位”。 */
+  onAssignBed?: () => void
   onDischarge?: () => void
 }) {
+  const unassigned = value.status === 'ADMITTED' && !value.bedId
+  const registration = value.insuranceRegistration
+  const departmentName = value.admissionDepartmentName ?? value.departmentName
   return <div className="inpatient-episode-detail">
-    <header><div><span>{value.departmentName} · {value.bedNo ?? (value.status === 'ADMITTED' ? '未分床' : '已离院')}</span><h2>{value.residentName}</h2>
+    <header><div><span>{departmentName} · {value.bedNo ?? (value.status === 'ADMITTED' ? '未分床' : '已离院')}</span><h2>{value.residentName}</h2>
       <p>{value.genderText ?? '未知'} · {value.birthDate ? `${age(value.birthDate)}岁` : '年龄未知'} · 健康档案 {value.healthRecordNo}</p></div>
       <StatusBadge tone={value.status === 'ADMITTED' ? 'info' : 'neutral'}>{value.status === 'ADMITTED' ? '在院' : '已出院'}</StatusBadge></header>
     <dl><div><dt>住院号</dt><dd>{value.episodeNo}</dd></div><div><dt>入院时间</dt><dd>{formatTime(value.admittedAt)}</dd></div>
-      <div><dt>病区 / 病房</dt><dd>{[value.wardName, value.roomName].filter(Boolean).join(' · ') || value.departmentName}</dd></div>
+      <div><dt>入院科室</dt><dd>{departmentName}</dd></div>
+      <div><dt>病区 / 病房 / 床位</dt><dd>{[value.wardName, value.roomName, unassigned ? '未分床' : value.bedNo].filter(Boolean).join(' · ') || '—'}</dd></div>
       <div><dt>护理级别</dt><dd>{nursingLevelText(value.nursingLevelCode)}</dd></div>
       <div><dt>入院来源</dt><dd>{admissionSourceText(value.admissionSourceCode)}</dd></div>
       <div><dt>入院类型</dt><dd>{admissionTypeText(value.admissionTypeCode)}</dd></div>
       <div><dt>入院方式</dt><dd>{admissionMethodText(value.admissionMethodCode)}</dd></div>
       <div><dt>入院病情</dt><dd>{conditionText(value.conditionCode)}</dd></div>
       <div><dt>付费方式</dt><dd>{paymentMethodText(value.paymentMethodCode)}</dd></div>
+      {registration && registration.status !== 'NOT_REQUIRED' && <div><dt>医保登记</dt><dd>
+        {registration.status === 'REGISTERED' ? `已登记 · ${registration.insuranceVisitNo || '—'}`
+          : `登记失败${registration.message ? `：${registration.message}` : ''}`}</dd></div>}
       <div><dt>饮食</dt><dd>{dietText(value.dietCode)}</dd></div>
       <div><dt>转诊机构</dt><dd>{value.referralOrganizationName || '—'}</dd></div></dl>
     <section><h3>入院原因</h3><p>{value.admissionReason || '未填写入院原因'}</p></section>
@@ -190,8 +251,9 @@ export function EpisodeDetail({ value, onTransfer, onDischarge }: {
     {value.admissionNote && <section><h3>登记备注</h3><p>{value.admissionNote}</p></section>}
     {value.status === 'DISCHARGED' && <section><h3>出院记录</h3><p>{value.dischargeNote || '已完成出院登记'}</p>
       <small>{value.dischargedAt ? formatTime(value.dischargedAt) : ''}</small></section>}
-    {value.status === 'ADMITTED' && (onTransfer || onDischarge) && <div className="ui-form-actions">
-      {onTransfer && <Button variant="secondary" onClick={onTransfer}>转床</Button>}
+    {value.status === 'ADMITTED' && (onTransfer || onAssignBed || onDischarge) && <div className="ui-form-actions">
+      {unassigned && onAssignBed && <Button variant="secondary" onClick={onAssignBed}>分配床位</Button>}
+      {!unassigned && onTransfer && <Button variant="secondary" onClick={onTransfer}>转床</Button>}
       {onDischarge && <Button onClick={onDischarge}>办理出院</Button>}
     </div>}
   </div>
@@ -235,14 +297,92 @@ const inpatientPaymentOptions = [
   { value: 'COMMERCIAL_INSURANCE', label: '商业保险' }, { value: 'OTHER', label: '其他' },
 ]
 
-function AdmissionForm({ api, beds, onSuccess }: {
+const NO_BED = '__NO_BED__'
+
+interface UnitOption { value: string; label: string }
+
+/** 入院科室(临床科室)与入院病区(护理单元):优先取机构科室目录,取不到时由床位数据去重推导。 */
+function useAdmissionUnits(api: RhnApi, organizationId: string, beds: InpatientBed[]) {
+  const directory = useQuery({
+    queryKey: ['inpatient-admission-units', organizationId],
+    queryFn: async () => {
+      try {
+        const list = await api.organization.departments(organizationId)
+        const active = list.filter((value) => value.sdOrgStatus === 'ACTIVE' && !value.virtual)
+        const options = (type: string): UnitOption[] => active.filter((value) => value.sdOrgType === type)
+          .map((value) => ({ value: value.id, label: value.name }))
+        return { departments: options('CLINICAL_DEPARTMENT'), wards: options('NURSING_UNIT') }
+      } catch {
+        return null
+      }
+    },
+    staleTime: 5 * 60_000,
+  })
+  return useMemo(() => {
+    const fromBeds = (id: (bed: InpatientBed) => string | undefined, name: (bed: InpatientBed) => string | undefined) => {
+      const seen = new Map<string, string>()
+      beds.forEach((bed) => { const key = id(bed); if (key && !seen.has(key)) seen.set(key, name(bed) || key) })
+      return [...seen].map(([value, label]) => ({ value, label }))
+    }
+    return {
+      loading: directory.isPending,
+      departments: directory.data?.departments.length ? directory.data.departments
+        : fromBeds((bed) => bed.departmentId, (bed) => bed.departmentName),
+      wards: directory.data?.wards.length ? directory.data.wards
+        : fromBeds((bed) => bed.wardId, (bed) => bed.wardName),
+    }
+  }, [beds, directory.data, directory.isPending])
+}
+
+/** 病区内可分配的空床;性别限制与患者性别不符的床位不列出。 */
+function assignableBeds(beds: InpatientBed[], wardId: string, gender?: string, excludeBedId?: string) {
+  return beds.filter((bed) => bed.wardId === wardId && bed.displayStatus === 'AVAILABLE' && bed.id !== excludeBedId
+    && (bed.genderRestriction === 'ANY' || !gender || bed.genderRestriction === gender))
+}
+
+const bedOptionLabel = (bed: InpatientBed) => [bed.roomName, bed.bedNo].filter(Boolean).join(' · ')
+
+function AdmissionPatientBar({ api, resident, onSelect, onClear, trailing }: {
+  api: RhnApi
+  resident: Resident | null
+  onSelect: (value: Resident) => void
+  onClear: () => void
+  trailing: ReactNode
+}) {
+  return <section className="inpatient-admission-patient" aria-label="患者确认">
+    {resident ? <div className="inpatient-admission-patient__identity">
+      <span className={`resident-avatar ${resident.gender.toLowerCase()}`} aria-hidden="true">{resident.fullName.slice(-1)}</span>
+      <strong>{resident.fullName}</strong>
+      <DescriptionList columns={4} variant="plain" items={[
+        { label: '性别 · 年龄', value: `${resident.genderText || genderLabel(resident.gender)} · ${age(resident.birthDate)} 岁` },
+        { label: '健康档案号', value: resident.healthRecordNo },
+        { label: '身份证', value: resident.maskedNationalId || '未登记' },
+        { label: '联系电话', value: resident.phone || '未登记' },
+      ]} />
+      <Button size="sm" variant="secondary" onClick={onClear}>重新选择</Button>
+    </div> : <PatientIdentitySearch className="inpatient-admission-patient__search" queryKey="inpatient-admission"
+      search={api.residents.search} selected={resident} autoFocus compact showInitialEmpty={false}
+      showSelectedSummary={false} hideResultsWhenSelected onSelect={onSelect}
+      emptyCopy="输入姓名、证件号或档案号检索居民。"
+      getOptionDisabledReason={(value) => value.deceased ? '已死亡，不能办理入院'
+        : value.status !== 'ACTIVE' ? '居民档案状态不可用' : undefined} />}
+    <div className="inpatient-admission-patient__trailing">{trailing}</div>
+  </section>
+}
+
+function AdmissionForm({ api, beds, organizationId, pageProps, onOpenQuery, onSuccess }: {
   api: RhnApi
   beds: InpatientBed[]
+  organizationId: string
+  pageProps: { title: string; eyebrow: string }
+  onOpenQuery: () => void
   onSuccess: (value: AdmissionCompletion) => void | Promise<void>
 }) {
-  const availableBeds = beds.filter((value) => value.displayStatus === 'AVAILABLE')
+  const units = useAdmissionUnits(api, organizationId, beds)
   const [resident, setResident] = useState<Resident | null>(null)
-  const [bedId, setBedId] = useState(availableBeds[0]?.id ?? '')
+  const [departmentId, setDepartmentId] = useState('')
+  const [wardId, setWardId] = useState('')
+  const [bedId, setBedId] = useState('')
   const [admittedAt, setAdmittedAt] = useState(localDateTimeValue)
   const [admissionType, setAdmissionType] = useState<'GENERAL' | 'EMERGENCY' | 'TRANSFER' | ''>('')
   const [source, setSource] = useState<'OUTPATIENT' | 'EMERGENCY' | 'REFERRAL' | 'DIRECT' | ''>('')
@@ -265,13 +405,19 @@ function AdmissionForm({ api, beds, onSuccess }: {
   const parsedDepositAmount = Number(depositAmount)
   const depositRequested = depositAmount.trim().length > 0
   const validDepositAmount = Number.isFinite(parsedDepositAmount) && parsedDepositAmount > 0
+  const wardBeds = useMemo(() => assignableBeds(beds, wardId, resident?.gender), [beds, resident?.gender, wardId])
+  const totalAvailable = beds.filter((value) => value.displayStatus === 'AVAILABLE').length
+  const bedOptions = [{ value: NO_BED, label: '暂不分床' },
+    ...wardBeds.map((bed) => ({ value: bed.id, label: bedOptionLabel(bed) }))]
+  const selectedBed = wardBeds.find((value) => value.id === bedId)
   const admit = useMutation({
     mutationFn: async () => {
       if (!admissionType || !source || !method || !condition || !level || !payment) {
         throw new Error('请明确选择入院信息、护理级别和付费方式')
       }
       const episode = await api.inpatient.admit({
-        residentId: resident!.id, bedId, admittedAt: new Date(admittedAt).toISOString(), admissionTypeCode: admissionType,
+        residentId: resident!.id, admissionDepartmentId: departmentId, wardId, bedId: bedId || undefined,
+        admittedAt: new Date(admittedAt).toISOString(), admissionTypeCode: admissionType,
         admissionSourceCode: source, admissionReason: reason.trim() || undefined, nursingLevelCode: level,
         dietCode: diet || undefined, admissionMethodCode: method, conditionCode: condition, paymentMethodCode: payment,
         referralOrganizationName: referralOrganization.trim() || undefined,
@@ -296,127 +442,127 @@ function AdmissionForm({ api, beds, onSuccess }: {
   })
   const contactIncomplete = Boolean(contactName || contactRelationshipCode || contactPhone) &&
     !(contactName.trim() && contactRelationshipCode && contactPhone.trim())
-  const canSubmit = Boolean(resident && bedId && admittedAt && admissionType && source && method && condition && level && payment && !contactIncomplete
-    && (!depositRequested || (validDepositAmount && Boolean(depositPaymentMethod))))
-  const selectedBed = beds.find((value) => value.id === bedId)
-  return <form className="inpatient-admission-workbench" onSubmit={(event) => {
-    event.preventDefault(); if (canSubmit) admit.mutate()
-  }}>
-    {admit.error && <div className="inpatient-admission-error-banner"><Alert>{errorMessage(admit.error)}</Alert></div>}
+  const canSubmit = Boolean(resident && departmentId && wardId && admittedAt && admissionType && source && method && condition
+    && level && payment && !contactIncomplete && (!depositRequested || (validDepositAmount && Boolean(depositPaymentMethod))))
+  const placement = selectedBed ? `占用 ${[selectedBed.roomName, selectedBed.bedNo].filter(Boolean).join(' ')}` : '暂不分床，待后续分配'
+  const select = (label: string, value: string, options: UnitOption[], onChange: (value: string) => void, extra: object = {}) =>
+    <Select aria-label={label} placeholder="请选择" value={value} options={options} searchable={false} clearable={false}
+      onChange={onChange} {...extra} />
 
-    <div className="inpatient-admission-sidebar">
-      <Panel className="inpatient-admission-section">
-        <header className="inpatient-section-head">
-          <div><h2>1. 患者确认</h2></div>
-          {resident && <StatusBadge tone="success">已选择</StatusBadge>}
-        </header>
-        <div className="inpatient-admission-section__body">
-          <PatientIdentitySearch queryKey="inpatient-admission"
-            search={api.residents.search} selected={resident} autoFocus compact showInitialEmpty={false}
-            onClear={() => setResident(null)}
-            onSelect={setResident}
-            getOptionDisabledReason={(value) => value.deceased ? '已死亡，不能办理入院'
-              : value.status !== 'ACTIVE' ? '居民档案状态不可用' : undefined} />
-        </div>
-      </Panel>
-
-      <Panel className="inpatient-admission-sidebar-summary">
-        <header className="inpatient-section-head">
-          <div><h3>床位与登记概览</h3></div>
-          <StatusBadge tone={availableBeds.length > 0 ? 'success' : 'danger'}>
-            {availableBeds.length > 0 ? `可用 ${availableBeds.length} 床` : '无可用床位'}
-          </StatusBadge>
-        </header>
-        <div className="inpatient-admission-sidebar-summary__body">
-          <div className="inpatient-admission-stat-card">
-            <span className="inpatient-admission-stat-label">所选分配床位</span>
-            {selectedBed ? (
-              <div className="inpatient-admission-selected-bed">
-                <strong className="inpatient-admission-bed-code">{selectedBed.bedNo}</strong>
-                <small>{selectedBed.wardName} · {selectedBed.roomName}</small>
-              </div>
-            ) : (
-              <div className="inpatient-admission-bed-empty">请在右侧选择床位</div>
-            )}
-          </div>
-
-          {depositRequested && validDepositAmount && (
-            <div className="inpatient-admission-stat-card is-deposit">
-              <span className="inpatient-admission-stat-label">快捷预交金</span>
-              <strong className="inpatient-admission-deposit-num">{money(parsedDepositAmount)}</strong>
-              <small>支付方式：{quickDepositPaymentOptions.find((o) => o.value === depositPaymentMethod)?.label || depositPaymentMethod}</small>
-            </div>
-          )}
-        </div>
-      </Panel>
-    </div>
-
-    <div className="inpatient-admission-main">
-      <Panel className="inpatient-admission-section">
-        <header className="inpatient-section-head"><div><h2>2. 入院信息</h2></div></header>
-        <div className="inpatient-admission-section__body inpatient-form-grid">
-          <FormField label="入院时间" required><input type="datetime-local" value={admittedAt} max={localDateTimeValue()}
-            onChange={(event) => setAdmittedAt(event.target.value)} /></FormField>
-          <FormField label="入院类型" required><Select aria-label="入院类型" placeholder="请选择" value={admissionType} options={admissionTypeOptions}
-            searchable={false} clearable={false} onChange={(value) => setAdmissionType(value as typeof admissionType)} /></FormField>
-          <FormField label="入院来源" required><Select aria-label="入院来源" placeholder="请选择" value={source} options={admissionSourceOptions}
-            searchable={false} clearable={false} onChange={(value) => setSource(value as typeof source)} /></FormField>
-          <FormField label="入院方式" required><Select aria-label="入院方式" placeholder="请选择" value={method} options={admissionMethodOptions}
-            searchable={false} clearable={false} onChange={(value) => setMethod(value as typeof method)} /></FormField>
-          <FormField label="入院病情" required><Select aria-label="入院病情" placeholder="请选择" value={condition} options={admissionConditionOptions}
-            searchable={false} clearable={false} onChange={(value) => setCondition(value as typeof condition)} /></FormField>
-          <FormField label="转诊机构" hint={source === 'REFERRAL' ? '转诊入院时建议填写' : '非转诊入院可不填'}><input value={referralOrganization}
-            onChange={(event) => setReferralOrganization(event.target.value)} disabled={source !== 'REFERRAL'} /></FormField>
-          <FormField label="入院原因 / 主要症状" className="is-wide"><textarea rows={3} value={reason}
-            maxLength={1000} placeholder="简要记录主要症状、持续时间或住院目的" onChange={(event) => setReason(event.target.value)} /></FormField>
-        </div>
-      </Panel>
-
-      <Panel className="inpatient-admission-section">
-        <header className="inpatient-section-head"><div><h2>3. 病区与费用</h2></div></header>
-        <div className="inpatient-admission-section__body inpatient-form-grid">
-          <FormField label="分配床位" required><Select value={bedId}
-            options={availableBeds.map((bed) => ({ value: bed.id, label: `${bed.wardName} · ${bed.roomName} · ${bed.bedNo}` }))}
-            placeholder="请选择可用床位" emptyText="暂无可用床位" clearable={false} disabled={!availableBeds.length}
-            searchPlaceholder="搜索病区、房间或床号" onChange={setBedId} /></FormField>
-          <FormField label="护理级别" required><Select aria-label="护理级别" placeholder="请选择" value={level} options={nursingLevelOptions}
-            searchable={false} clearable={false} onChange={(value) => setLevel(value as typeof level)} /></FormField>
-          <FormField label="饮食类别"><Select aria-label="饮食类别" placeholder="请选择" value={diet} options={dietOptions}
-            searchable={false} clearable={false} onChange={setDiet} /></FormField>
-          <FormField label="付费方式" required><Select aria-label="付费方式" placeholder="请选择" value={payment} options={inpatientPaymentOptions}
-            searchable={false} clearable={false} onChange={(value) => setPayment(value as typeof payment)} /></FormField>
-          <FormField label="快捷预交金（选填）" hint="登记成功后直接收取"
-            error={depositRequested && !validDepositAmount ? '请输入大于 0 的金额' : undefined}>
-            <input inputMode="decimal" value={depositAmount} placeholder="0.00"
-              onChange={(event) => setDepositAmount(event.target.value)} /></FormField>
-          <FormField label="预交金支付方式"><Select value={depositPaymentMethod} options={quickDepositPaymentOptions}
-            searchable={false} clearable={false} disabled={!depositRequested} onChange={setDepositPaymentMethod} /></FormField>
-        </div>
-      </Panel>
-
-      <Panel className="inpatient-admission-section">
-        <header className="inpatient-section-head"><div><h2>4. 联系人与备注</h2></div></header>
-        <div className="inpatient-admission-section__body inpatient-form-grid">
-          <FormField label="联系人姓名" error={contactIncomplete && !contactName.trim() ? '请填写联系人姓名' : undefined}>
-            <input value={contactName} maxLength={100} onChange={(event) => setContactName(event.target.value)} /></FormField>
-          <FormField label="与患者关系" error={contactIncomplete && !contactRelationshipCode ? '请选择与患者关系' : undefined}>
-            <DictionarySelect api={api.dictionaries} dictionaryCode="PI_RELATED_PERSON_RELATIONSHIP"
-              value={contactRelationshipCode} placeholder="请选择" clearable onChange={setContactRelationshipCode} /></FormField>
-          <FormField label="联系电话" error={contactIncomplete && !contactPhone.trim() ? '请填写联系电话' : undefined}>
-            <input value={contactPhone} maxLength={32} inputMode="tel" onChange={(event) => setContactPhone(event.target.value)} /></FormField>
-          <FormField label="登记备注" className="is-wide"><textarea rows={3} value={note} maxLength={1000}
-            placeholder="可记录陪护、沟通或其他行政注意事项" onChange={(event) => setNote(event.target.value)} /></FormField>
-        </div>
-      </Panel>
-
-      <div className="inpatient-admission-submit">
-        <span>{depositRequested && validDepositAmount
-          ? `登记后将生成住院号、占用床位并收取预交金 ${money(parsedDepositAmount)}。`
-          : '登记后将生成住院号并立即占用所选床位。'}</span>
-        <Button type="submit" busy={admit.isPending} disabled={!canSubmit}>确认入院登记</Button>
+  return <FormPage {...pageProps}
+    onSubmit={(event) => { event.preventDefault(); if (canSubmit) admit.mutate() }}
+    feedback={<>
+      {admit.error && <Alert>{errorMessage(admit.error)}</Alert>}
+      <AdmissionPatientBar api={api} resident={resident} onSelect={setResident} onClear={() => { setResident(null); setBedId('') }}
+        trailing={<>
+          <StatusBadge tone={totalAvailable > 0 ? 'success' : 'warning'}>
+            {totalAvailable > 0 ? `全院空床 ${totalAvailable}` : '暂无空床'}</StatusBadge>
+          <Button variant="secondary" onClick={onOpenQuery}>查询登记记录</Button>
+        </>} />
+    </>}
+    footer={<>
+      <span className="inpatient-admission-summary">
+        {depositRequested && validDepositAmount
+          ? `登记后将生成住院号，${placement}，并收取预交金 ${money(parsedDepositAmount)}。`
+          : `登记后将生成住院号，${placement}。`}</span>
+      <Button type="submit" busy={admit.isPending} disabled={!canSubmit}>确认入院登记</Button>
+    </>}>
+    <Panel>
+      <PanelHead title="入院信息" />
+      <div className="inpatient-admission-fields">
+        <FormField label="入院时间" required><input type="datetime-local" value={admittedAt} max={localDateTimeValue()}
+          onChange={(event) => setAdmittedAt(event.target.value)} /></FormField>
+        <FormField label="入院类型" required>{select('入院类型', admissionType, admissionTypeOptions,
+          (value) => setAdmissionType(value as typeof admissionType))}</FormField>
+        <FormField label="入院来源" required>{select('入院来源', source, admissionSourceOptions,
+          (value) => setSource(value as typeof source))}</FormField>
+        <FormField label="入院方式" required>{select('入院方式', method, admissionMethodOptions,
+          (value) => setMethod(value as typeof method))}</FormField>
+        <FormField label="入院病情" required>{select('入院病情', condition, admissionConditionOptions,
+          (value) => setCondition(value as typeof condition))}</FormField>
+        <FormField label="转诊机构" hint={source === 'REFERRAL' ? '转诊入院时建议填写' : '非转诊入院可不填'}><input
+          value={referralOrganization} onChange={(event) => setReferralOrganization(event.target.value)}
+          disabled={source !== 'REFERRAL'} /></FormField>
+        <FormField label="入院原因 / 主要症状" className="is-wide"><textarea rows={1} value={reason}
+          maxLength={1000} placeholder="简要记录主要症状、持续时间或住院目的" onChange={(event) => setReason(event.target.value)} /></FormField>
       </div>
-    </div>
-  </form>
+    </Panel>
+
+    <Panel>
+      <PanelHead title="科室与病区" />
+      <div className="inpatient-admission-fields">
+        <FormField label="入院科室" required>{select('入院科室', departmentId, units.departments, setDepartmentId,
+          { searchable: true, loading: units.loading, emptyText: '暂无可选科室' })}</FormField>
+        <FormField label="入院病区" required>{select('入院病区', wardId, units.wards,
+          (value) => { setWardId(value); setBedId('') },
+          { searchable: true, loading: units.loading, emptyText: '暂无可选病区' })}</FormField>
+        <FormField label="床位（选填）" hint="仅列出所选病区的可用床位，可暂不分床，登记后在病区分配。">
+          <Select aria-label="床位" value={bedId || NO_BED} options={bedOptions} disabled={!wardId}
+            placeholder={wardId ? '暂不分床' : '请先选择病区'} clearable={false} searchable={false}
+            onChange={(value) => setBedId(value === NO_BED ? '' : value)} /></FormField>
+        {wardId && wardBeds.length === 0 && <div className="inpatient-admission-note">
+          <Alert tone="info" placement="inline">所选病区暂无可用床位，可先登记并暂不分床。</Alert></div>}
+      </div>
+    </Panel>
+
+    <Panel>
+      <PanelHead title="护理与费用" />
+      <div className="inpatient-admission-fields">
+        <FormField label="护理级别" required>{select('护理级别', level, nursingLevelOptions,
+          (value) => setLevel(value as typeof level))}</FormField>
+        <FormField label="饮食类别">{select('饮食类别', diet, dietOptions, setDiet)}</FormField>
+        <FormField label="付费方式" required>{select('付费方式', payment, inpatientPaymentOptions,
+          (value) => setPayment(value as typeof payment))}</FormField>
+        <FormField label="快捷预交金（选填）" hint="登记成功后直接收取"
+          error={depositRequested && !validDepositAmount ? '请输入大于 0 的金额' : undefined}>
+          <input inputMode="decimal" value={depositAmount} placeholder="0.00"
+            onChange={(event) => setDepositAmount(event.target.value)} /></FormField>
+        <FormField label="预交金支付方式"><Select aria-label="预交金支付方式" value={depositPaymentMethod}
+          options={quickDepositPaymentOptions} searchable={false} clearable={false} disabled={!depositRequested}
+          onChange={setDepositPaymentMethod} /></FormField>
+        {payment === 'BASIC_MEDICAL_INSURANCE' && <div className="inpatient-admission-note">
+          <Alert tone="info" placement="inline">登记成功后将自动办理医保住院登记，失败不影响临床入院，可在结果页重试。</Alert></div>}
+      </div>
+    </Panel>
+
+    <Panel>
+      <PanelHead title="联系人与备注" />
+      <div className="inpatient-admission-fields">
+        <FormField label="联系人姓名" error={contactIncomplete && !contactName.trim() ? '请填写联系人姓名' : undefined}>
+          <input value={contactName} maxLength={100} onChange={(event) => setContactName(event.target.value)} /></FormField>
+        <FormField label="与患者关系" error={contactIncomplete && !contactRelationshipCode ? '请选择与患者关系' : undefined}>
+          <DictionarySelect api={api.dictionaries} dictionaryCode="PI_RELATED_PERSON_RELATIONSHIP"
+            value={contactRelationshipCode} placeholder="请选择" clearable onChange={setContactRelationshipCode} /></FormField>
+        <FormField label="联系电话" error={contactIncomplete && !contactPhone.trim() ? '请填写联系电话' : undefined}>
+          <input value={contactPhone} maxLength={32} inputMode="tel" onChange={(event) => setContactPhone(event.target.value)} /></FormField>
+        <FormField label="登记备注" className="is-wide"><textarea rows={1} value={note} maxLength={1000}
+          placeholder="可记录陪护、沟通或其他行政注意事项" onChange={(event) => setNote(event.target.value)} /></FormField>
+      </div>
+    </Panel>
+  </FormPage>
+}
+
+export function AssignBedDialog({ api, episode, beds, onClose, onSuccess }: {
+  api: RhnApi
+  episode: InpatientEpisode
+  beds: InpatientBed[]
+  onClose: () => void
+  onSuccess: (value: InpatientEpisode) => void | Promise<void>
+}) {
+  const targets = assignableBeds(beds, episode.wardId ?? '', episode.gender)
+  const [bedId, setBedId] = useState('')
+  const assign = useMutation({ mutationFn: () => api.inpatient.assignBed(episode.id, {
+    expectedRevision: episode.revision, targetBedId: bedId, commandCode: `ASSIGN-BED-${crypto.randomUUID()}`,
+  }), onSuccess })
+  return <Dialog title="分配床位" eyebrow={`${episode.residentName} · ${episode.wardName ?? '未登记病区'}`} onClose={onClose}
+    footer={<><Button variant="secondary" onClick={onClose}>取消</Button><Button busy={assign.isPending}
+      disabled={!bedId} onClick={() => assign.mutate()}>确认分配</Button></>}>
+    {assign.error && <Alert>{errorMessage(assign.error)}</Alert>}
+    {targets.length === 0 && <Alert tone="warning" placement="inline">入院病区暂无可用床位，请待床位释放后再分配。</Alert>}
+    <FormField label="目标床位" required><Select aria-label="目标床位" value={bedId} placeholder="请选择可用床位"
+      options={targets.map((bed) => ({ value: bed.id, label: bedOptionLabel(bed) }))} emptyText="暂无可用床位"
+      clearable={false} searchable={false} disabled={targets.length === 0} onChange={setBedId} /></FormField>
+  </Dialog>
 }
 
 export function TransferDialog({ api, episode, beds, onClose, onSuccess }: {

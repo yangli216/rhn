@@ -7578,6 +7578,16 @@
         "logical": "admission_note",
         "physical": "DES_ADM_NOTE",
         "comment": "入院备注"
+      },
+      {
+        "logical": "admission_department_id",
+        "physical": "ID_DEPT_ADM",
+        "comment": "入院科室标识（收治的临床科室）；历史记录为空"
+      },
+      {
+        "logical": "ward_location_id",
+        "physical": "ID_SVC_LOC_WARD",
+        "comment": "入院病区标识（服务位置 WARD 节点）；跨病区转床时随之更新为当前病区；历史记录为空"
       }
     ]
   },
@@ -29173,6 +29183,11 @@
         "logical": "evidence",
         "physical": "JSON_EVID",
         "comment": "不可变来源证据快照"
+      },
+      {
+        "logical": "params",
+        "physical": "JSON_PARAM",
+        "comment": "规则可配置参数（JSON）；为空表示使用程序内置默认值"
       }
     ]
   },
@@ -32753,6 +32768,125 @@
         "logical": "claim_id",
         "physical": "ID_INS_CLAIM",
         "comment": "关联的医保申请标识；不在申请操作内发起的往返为空"
+      }
+    ]
+  },
+  {
+    "logical": "vis.inpatient_insurance_registration",
+    "legacy": "inpatient_insurance_registrations",
+    "physical": "RHN_VIS_INP_INS_REG",
+    "domain": "VIS",
+    "comment": "住院医保登记结果；一行代表一次住院周期在医保平台的住院登记（2401）结果",
+    "columns": [
+      {
+        "logical": "id",
+        "physical": "ID_INP_INS_REG",
+        "comment": "主键"
+      },
+      {
+        "logical": "revision",
+        "physical": "REVISION",
+        "comment": "乐观锁版本"
+      },
+      {
+        "logical": "tenant_id",
+        "physical": "ID_TNT",
+        "comment": "租户标识"
+      },
+      {
+        "logical": "organization_id",
+        "physical": "ID_ORG",
+        "comment": "机构标识"
+      },
+      {
+        "logical": "episode_id",
+        "physical": "ID_CARE_EPISODE",
+        "comment": "住院周期标识"
+      },
+      {
+        "logical": "resident_id",
+        "physical": "ID_PAT",
+        "comment": "患者标识"
+      },
+      {
+        "logical": "coverage_id",
+        "physical": "ID_PAT_COVER",
+        "comment": "登记所用的患者保障标识；未取得参保身份时为空"
+      },
+      {
+        "logical": "insurance_type_code",
+        "physical": "CD_INS_TYPE",
+        "comment": "险种类型编码，如 310、390"
+      },
+      {
+        "logical": "person_no",
+        "physical": "CD_PSN_NO",
+        "comment": "医保人员编号"
+      },
+      {
+        "logical": "status",
+        "physical": "SD_STATUS",
+        "comment": "登记状态：REGISTERED 已登记，FAILED 失败"
+      },
+      {
+        "logical": "insurance_visit_no",
+        "physical": "CD_MDTRT",
+        "comment": "医保就诊标识 mdtrt_id；失败时为空"
+      },
+      {
+        "logical": "external_ref",
+        "physical": "CD_EXT_REF",
+        "comment": "医保平台返回的外部流水；平台未返回时为空"
+      },
+      {
+        "logical": "failure_code",
+        "physical": "CD_FAIL",
+        "comment": "失败原因编码"
+      },
+      {
+        "logical": "failure_reason",
+        "physical": "DES_FAIL_REASON",
+        "comment": "失败原因说明"
+      },
+      {
+        "logical": "attempt_count",
+        "physical": "QTY_ATTEMPT",
+        "comment": "累计尝试次数"
+      },
+      {
+        "logical": "registered_at",
+        "physical": "DT_REG",
+        "comment": "医保登记成功时间"
+      },
+      {
+        "logical": "last_attempted_at",
+        "physical": "DT_LAST_TRY",
+        "comment": "最近一次尝试时间"
+      },
+      {
+        "logical": "idempotency_key",
+        "physical": "CD_IDEM_KEY",
+        "comment": "幂等键：租户、周期与登记类型的组合"
+      },
+      {
+        "logical": "created_at",
+        "physical": "DT_CREATED",
+        "comment": "创建时间"
+      },
+      {
+        "logical": "created_by",
+        "physical": "ID_USER_CREATED",
+        "comment": "创建人标识"
+      },
+      {
+        "logical": "updated_at",
+        "physical": "DT_UPDATED",
+        "comment": "更新时间"
+      },
+      {
+        "logical": "updated_by",
+        "physical": "ID_USER_UPDATED",
+        "comment": "更新人标识"
       }
     ]
   }

@@ -8,9 +8,11 @@ import com.rhn.inpatient.api.InpatientViews.DischargeReadinessView;
 import com.rhn.inpatient.api.InpatientViews.DischargeDiagnosisListView;
 import com.rhn.inpatient.api.InpatientViews.AdmissionDiagnosisListView;
 import com.rhn.inpatient.api.InpatientViews.WardBoardView;
+import com.rhn.inpatient.application.InpatientAdmissionFlow;
 import com.rhn.inpatient.application.InpatientApplicationService;
 import com.rhn.inpatient.application.InpatientWardBoardService;
 import com.rhn.inpatient.application.InpatientApplicationService.AdmissionCommand;
+import com.rhn.inpatient.application.InpatientApplicationService.AssignBedCommand;
 import com.rhn.inpatient.application.InpatientApplicationService.BedStatusCommand;
 import com.rhn.inpatient.application.InpatientApplicationService.DischargeCommand;
 import com.rhn.inpatient.application.InpatientApplicationService.MovementCommand;
@@ -44,10 +46,13 @@ import java.util.List;
 public class InpatientController {
     private final InpatientApplicationService service;
     private final InpatientWardBoardService wardBoard;
+    private final InpatientAdmissionFlow admissionFlow;
 
     public InpatientController(InpatientApplicationService service,
-                               InpatientWardBoardService wardBoard) {
+                               InpatientWardBoardService wardBoard,
+                               InpatientAdmissionFlow admissionFlow) {
         this.service = service;
+        this.admissionFlow = admissionFlow;
         this.wardBoard = wardBoard;
     }
 
@@ -66,8 +71,9 @@ public class InpatientController {
     @PostMapping("/admissions")
     @ResponseStatus(HttpStatus.CREATED)
     EpisodeView admit(@Valid @RequestBody AdmissionRequest input) {
-        return service.admit(new AdmissionCommand(
-                input.residentId(), input.bedId(), input.admissionTypeCode(), input.admissionSourceCode(),
+        return admissionFlow.admit(new AdmissionCommand(
+                input.residentId(), input.admissionDepartmentId(), input.wardId(), input.bedId(),
+                input.admissionTypeCode(), input.admissionSourceCode(),
                 input.admissionReason(), input.nursingLevelCode(), input.dietCode(),
                 input.responsibleNurseId(), input.admittedAt(), input.admissionMethodCode(), input.conditionCode(),
                 input.paymentMethodCode(), input.referralOrganizationName(), input.emergencyContactName(),
@@ -75,10 +81,22 @@ public class InpatientController {
                 input.commandCode()));
     }
 
+    /** 重试医保住院登记（2401）；医保失败不影响临床入院，结果见返回的 insuranceRegistration。 */
+    @PostMapping("/episodes/{episodeId}/insurance-registration")
+    EpisodeView retryInsuranceRegistration(@PathVariable Long episodeId) {
+        return admissionFlow.retryInsuranceRegistration(episodeId);
+    }
+
     @PostMapping("/episodes/{episodeId}/transfer")
     EpisodeView transfer(@PathVariable Long episodeId, @Valid @RequestBody MovementRequest input) {
         return service.transfer(episodeId,
                 new MovementCommand(input.expectedRevision(), input.targetBedId(), input.reason(), input.commandCode()));
+    }
+
+    @PostMapping("/episodes/{episodeId}/assign-bed")
+    EpisodeView assignBed(@PathVariable Long episodeId, @Valid @RequestBody AssignBedRequest input) {
+        return service.assignBed(episodeId,
+                new AssignBedCommand(input.expectedRevision(), input.targetBedId(), input.commandCode()));
     }
 
     @PostMapping("/episodes/{episodeId}/discharge")
@@ -130,7 +148,9 @@ public class InpatientController {
 
     public record AdmissionRequest(
             @NotNull Long residentId,
-            @NotNull Long bedId,
+            @NotNull Long admissionDepartmentId,
+            @NotNull Long wardId,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Long bedId,
             @Pattern(regexp = "GENERAL|EMERGENCY|TRANSFER") String admissionTypeCode,
             @Pattern(regexp = "OUTPATIENT|EMERGENCY|REFERRAL|DIRECT") String admissionSourceCode,
             @Size(max = 1000) String admissionReason,
@@ -153,6 +173,12 @@ public class InpatientController {
             @NotNull Long expectedRevision,
             @NotNull Long targetBedId,
             @NotBlank @Size(max = 1000) String reason,
+            @NotBlank @Size(max = 128) String commandCode) {
+    }
+
+    public record AssignBedRequest(
+            @NotNull Long expectedRevision,
+            @NotNull Long targetBedId,
             @NotBlank @Size(max = 128) String commandCode) {
     }
 

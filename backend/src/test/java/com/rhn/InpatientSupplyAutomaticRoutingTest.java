@@ -193,7 +193,7 @@ class InpatientSupplyAutomaticRoutingTest extends RhnIntegrationTestSupport {
 
     private String admit(String commandCode) throws Exception {
         JsonNode admission = postJson("/api/inpatient/admissions", """
-                {"residentId":"%s","bedId":"%s",
+                {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s",
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
                  "admissionReason":"住院供药自动路由专项测试","commandCode":"%s"}
                 """.formatted(RESIDENT, BED, commandCode));

@@ -251,7 +251,7 @@ class InpatientMedicationDispenseConsumptionTest extends RhnIntegrationTestSuppo
 
     private String admit() throws Exception {
         return postJson("/api/inpatient/admissions", """
-                {"residentId":"%s","bedId":"%s","admissionTypeCode":"GENERAL",
+                {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"OUTPATIENT","admissionReason":"住院药品核销测试",
                  "commandCode":"IP-CONS-ADMIT"}
                 """.formatted(RESIDENT, BED), 201).get("id").asString();

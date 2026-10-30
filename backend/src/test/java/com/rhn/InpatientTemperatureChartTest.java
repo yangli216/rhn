@@ -28,7 +28,7 @@ class InpatientTemperatureChartTest extends RhnIntegrationTestSupport {
                         .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON).content("""
                                 {
                                   "residentId":"%s",
-                                  "bedId":"%s",
+                                  "admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s",
                                   "admissionReason":"体温单纵向切片验收",
                                   "commandCode":"TEST-TEMP-CHART-ADMIT"
                                 }

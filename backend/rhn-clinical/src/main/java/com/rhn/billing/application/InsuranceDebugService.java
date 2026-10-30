@@ -52,7 +52,8 @@ public class InsuranceDebugService implements ChsExchangeRecorder {
             new InfnoOption("1101", "人员信息", false), new InfnoOption("2201", "就诊登记", true),
             new InfnoOption("2202", "就诊登记撤销", true), new InfnoOption("2203A", "就诊诊断上传", true),
             new InfnoOption("2204", "费用明细上传", true), new InfnoOption("2205", "费用明细撤销", true),
-            new InfnoOption("2206", "预结算", true), new InfnoOption("2207", "结算", true), new InfnoOption("2208", "结算撤销", true));
+            new InfnoOption("2206", "预结算", true), new InfnoOption("2207", "结算", true), new InfnoOption("2208", "结算撤销", true),
+            new InfnoOption("2401", "住院登记", true));
     private static final Map<String, InfnoOption> KNOWN_BY_CODE = new LinkedHashMap<>();
     static { KNOWN.forEach(option -> KNOWN_BY_CODE.put(option.code(), option)); }
 

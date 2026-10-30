@@ -29,6 +29,8 @@ public class InpatientEpisodeDetail {
     @Column(name = "CD_DIET") private String dietCode;
     @Column(name = "CD_BED_SNAP") private String bedNoSnapshot;
     @Column(name = "ID_RSPNSBL_NURSE") private Long responsibleNurseId;
+    @Column(name = "ID_DEPT_ADM") private Long admissionDepartmentId;
+    @Column(name = "ID_SVC_LOC_WARD") private Long wardLocationId;
 
     protected InpatientEpisodeDetail() {
     }
@@ -40,7 +42,7 @@ public class InpatientEpisodeDetail {
                                   String admissionMethodCode, String conditionCode, String paymentMethodCode,
                                   String referralOrganizationName, String emergencyContactName,
                                   String emergencyContactRelationship, String emergencyContactPhone,
-                                  String admissionNote) {
+                                  String admissionNote, Long admissionDepartmentId, Long wardLocationId) {
         this.episodeId = episodeId;
         this.tenantId = tenantId;
         this.admissionTypeCode = admissionTypeCode;
@@ -59,10 +61,17 @@ public class InpatientEpisodeDetail {
         this.emergencyContactRelationship = emergencyContactRelationship;
         this.emergencyContactPhone = emergencyContactPhone;
         this.admissionNote = admissionNote;
+        this.admissionDepartmentId = admissionDepartmentId;
+        this.wardLocationId = wardLocationId;
     }
 
     public void moveTo(String bedNo) {
         this.bedNoSnapshot = bedNo;
+    }
+
+    /** 跨病区转床后，当前病区随床位更新。 */
+    public void moveToWard(Long wardLocationId) {
+        this.wardLocationId = wardLocationId;
     }
 
     public void discharge(Long locationId, String dispositionCode, String note) {
@@ -88,4 +97,6 @@ public class InpatientEpisodeDetail {
     public String nursingLevelCode() { return nursingLevelCode; }
     public String dietCode() { return dietCode; }
     public String bedNoSnapshot() { return bedNoSnapshot; }
+    public Long admissionDepartmentId() { return admissionDepartmentId; }
+    public Long wardLocationId() { return wardLocationId; }
 }

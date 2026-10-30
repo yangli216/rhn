@@ -29,6 +29,16 @@ export interface InpatientBed {
   occupiedAt?: string
 }
 
+export type InpatientInsuranceRegistrationStatus = 'NOT_REQUIRED' | 'REGISTERED' | 'FAILED'
+
+/** 医保住院登记(2401)结果;仅付费方式为基本医疗保险时有意义,失败可重试。 */
+export interface InpatientInsuranceRegistration {
+  status: InpatientInsuranceRegistrationStatus
+  insuranceVisitNo?: string
+  registeredAt?: string
+  message?: string
+}
+
 export interface InpatientEpisode {
   id: string
   revision: number
@@ -49,8 +59,13 @@ export interface InpatientEpisode {
   wardName?: string
   roomId?: string
   roomName?: string
+  /** 为空表示未分床。 */
   bedId?: string
   bedNo?: string
+  /** 入院科室(临床科室),与病区独立。 */
+  admissionDepartmentId?: string
+  admissionDepartmentName?: string
+  insuranceRegistration?: InpatientInsuranceRegistration
   admissionTypeCode?: string
   admissionSourceCode?: string
   admissionReason?: string
@@ -343,7 +358,12 @@ export interface InpatientOrderDraftInput {
 
 export interface InpatientAdmissionInput {
   residentId: string
-  bedId: string
+  /** 入院科室(临床科室),必填。 */
+  admissionDepartmentId: string
+  /** 入院病区(护理单元),必填。 */
+  wardId: string
+  /** 可选;不传表示暂不分床,后续通过 assignBed 分配。 */
+  bedId?: string
   admissionTypeCode: 'GENERAL' | 'EMERGENCY' | 'TRANSFER'
   admissionSourceCode: 'OUTPATIENT' | 'EMERGENCY' | 'REFERRAL' | 'DIRECT'
   admissionReason?: string
@@ -682,6 +702,16 @@ export function createInpatientApi(client: ApiClient) {
     }) => client.request<InpatientEpisode>(`/api/inpatient/episodes/${episodeId}/transfer`, {
       method: 'POST', body: JSON.stringify(input),
     }),
+    assignBed: (episodeId: string, input: {
+      expectedRevision: number
+      targetBedId: string
+      commandCode: string
+    }) => client.request<InpatientEpisode>(`/api/inpatient/episodes/${episodeId}/assign-bed`, {
+      method: 'POST', body: JSON.stringify(input),
+    }),
+    retryInsuranceRegistration: (episodeId: string) => client.request<InpatientEpisode>(
+      `/api/inpatient/episodes/${episodeId}/insurance-registration`, { method: 'POST' },
+    ),
     discharge: (episodeId: string, input: {
       expectedRevision: number
       dispositionCode: 'HOME' | 'TRANSFER' | 'DEATH' | 'OTHER'

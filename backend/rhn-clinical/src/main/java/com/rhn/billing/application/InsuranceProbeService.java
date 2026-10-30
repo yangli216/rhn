@@ -363,7 +363,7 @@ public class InsuranceProbeService {
 
     private static String infnoText(String infno) {
         return switch (infno) {
-            case "9001" -> "签到"; case "1101" -> "人员信息"; case "2201" -> "就诊登记"; case "2203A" -> "就诊诊断上传";
+            case "9001" -> "签到"; case "1101" -> "人员信息"; case "2201" -> "就诊登记"; case "2401" -> "住院登记"; case "2203A" -> "就诊诊断上传";
             case "2204" -> "费用明细上传"; case "2206" -> "预结算"; case "2207" -> "结算"; case "2208" -> "结算撤销"; default -> infno;
         };
     }

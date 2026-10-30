@@ -48,5 +48,6 @@ public class InpatientEvent {
 
     public Long episodeId() { return episodeId; }
     public Long encounterId() { return encounterId; }
+    public String eventType() { return eventType; }
     public String commandCode() { return commandCode; }
 }

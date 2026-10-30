@@ -183,6 +183,41 @@ public class HttpChsNationalInsuranceClient implements NationalInsuranceClient {
         return required(text(first(registered, "data", "result").path("mdtrt_id")), "2201 未返回就诊 ID");
     }
 
+    /**
+     * 2401 住院登记：沿用 1101 鉴权凭证与统筹区（凭证失效即拒绝，不补造），取得住院就诊 ID。
+     * 请求显式携带的就诊凭证优先于缓存凭证；主诊断可空，空则不发送诊断字段。
+     */
+    @Override
+    public InpatientRegistrationResponse registerInpatient(InpatientRegistrationRequest request) {
+        String psnNo = requirePersonNo(request.psnNo());
+        String insutype = requireInsutype(request.insutype());
+        Credential credential = requireCredential(psnNo, insutype);
+        String insuplc = credential.insuplcByInsutype().get(insutype);
+        String ipt = required(request.iptNo(), "住院号不能为空");
+        String time = TIME.format(LocalDateTime.ofInstant(request.begntime() == null ? clock.instant() : request.begntime(), zone));
+        ObjectNode body = JsonNodeFactory.instance.objectNode();
+        var data = body.putObject("data");
+        data.put("psn_no", psnNo); data.put("insutype", insutype); data.put("begntime", time);
+        data.put("mdtrt_cert_type", nullToEmpty(request.mdtrtCertType() == null ? credential.certType() : request.mdtrtCertType()));
+        data.put("mdtrt_cert_no", nullToEmpty(request.mdtrtCertNo() == null ? credential.certNo() : request.mdtrtCertNo()));
+        data.put("med_type", "21");
+        data.put("ipt_no", ipt); data.put("medrcdno", nullToEmpty(request.medrcdno() == null ? ipt : request.medrcdno()));
+        data.put("atddr_no", nullToEmpty(request.atddrNo())); data.put("dr_name", nullToEmpty(request.drName()));
+        data.put("dept_code", nullToEmpty(request.deptCode())); data.put("dept_name", nullToEmpty(request.deptName()));
+        data.put("adm_dept_codg", nullToEmpty(request.deptCode())); data.put("adm_dept_name", nullToEmpty(request.deptName()));
+        data.put("wardarea_name", nullToEmpty(request.wardareaName()));
+        data.put("bed_no", nullToEmpty(request.bedNo())); data.put("adm_bed", nullToEmpty(request.bedNo()));
+        data.put("adm_diag_dscr", nullToEmpty(request.admDiagDscr()));
+        if (request.diseCodg() != null && !request.diseCodg().isBlank()) {
+            data.put("dscg_maindiag_code", request.diseCodg()); data.put("dise_codg", request.diseCodg());
+            data.put("dise_name", nullToEmpty(request.diseName())); data.put("dscg_maindiag_name", nullToEmpty(request.diseName()));
+        }
+        JsonNode registered = call("2401", request.operatorId(), insuplc, body);
+        JsonNode result = first(registered, "data", "result");
+        return new InpatientRegistrationResponse(required(text(result.path("mdtrt_id")), "2401 未返回就诊 ID"),
+                text(result.path("setl_id")), "医保住院登记成功");
+    }
+
     private void uploadVisit(InsuranceInstruction input, com.rhn.billing.api.InsuranceSettlementAdapter.InsuranceDiagnosis primary, String mdtrtId, String psnNo,
                              String operator, String insuplc, String time) {
         ObjectNode visit = JsonNodeFactory.instance.objectNode();

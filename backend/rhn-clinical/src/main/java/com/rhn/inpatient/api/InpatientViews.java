@@ -59,6 +59,7 @@ public final class InpatientViews {
             @DictionaryBinding("RESIDENT_GENDER") String gender,
             LocalDate birthDate,
             Long organizationId, Long departmentId, String departmentName,
+            Long admissionDepartmentId, String admissionDepartmentName,
             Long encounterId, String encounterNo,
             Long wardId, String wardName, Long roomId, String roomName, Long bedId, String bedNo,
             String admissionTypeCode, String admissionSourceCode, String admissionReason,
@@ -67,7 +68,19 @@ public final class InpatientViews {
             @DictionaryBinding("PI_RELATED_PERSON_RELATIONSHIP") String emergencyContactRelationship,
             String emergencyContactPhone, String admissionNote,
             String nursingLevelCode, String dietCode, Long primaryPractitionerId,
-            Instant admittedAt, Instant dischargedAt, String dischargeDispositionCode, String dischargeNote) {
+            Instant admittedAt, Instant dischargedAt, String dischargeDispositionCode, String dischargeNote,
+            InsuranceRegistrationView insuranceRegistration) {
+    }
+
+    /**
+     * 医保住院登记（2401）结果。status：NOT_REQUIRED（无需办理）、REGISTERED、FAILED；
+     * 其余字段仅在对应状态下有值。
+     */
+    public record InsuranceRegistrationView(
+            String status, String insuranceVisitNo, Instant registeredAt, String message) {
+        public static InsuranceRegistrationView notRequired() {
+            return new InsuranceRegistrationView("NOT_REQUIRED", null, null, null);
+        }
     }
 
     public record DischargeReadinessView(

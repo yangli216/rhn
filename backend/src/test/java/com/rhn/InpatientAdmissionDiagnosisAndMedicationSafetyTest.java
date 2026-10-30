@@ -25,7 +25,7 @@ class InpatientAdmissionDiagnosisAndMedicationSafetyTest extends RhnIntegrationT
     @Test
     void admission_diagnoses_are_stage_isolated_and_medication_signing_records_allergy_review() throws Exception {
         JsonNode admission = postJson("/api/inpatient/admissions", """
-                {"residentId":"%s","bedId":"%s","admissionTypeCode":"GENERAL",
+                {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"入院诊断与用药安全验收",
                  "commandCode":"IP-ADMISSION-SAFETY-ADMIT"}
                 """.formatted(RESIDENT, BED_01), 201);

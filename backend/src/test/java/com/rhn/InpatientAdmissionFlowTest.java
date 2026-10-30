@@ -30,7 +30,7 @@ class InpatientAdmissionFlowTest extends RhnIntegrationTestSupport {
         String admissionBody = """
                 {
                   "residentId":"%s",
-                  "bedId":"%s",
+                  "admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s",
                   "admissionTypeCode":"GENERAL",
                   "admissionSourceCode":"OUTPATIENT",
                   "admissionReason":"反复咳嗽伴气促，需要住院观察",

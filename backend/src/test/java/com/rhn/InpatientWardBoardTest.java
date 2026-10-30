@@ -22,7 +22,7 @@ class InpatientWardBoardTest extends RhnIntegrationTestSupport {
         Instant shiftFrom = Instant.now().minus(1, ChronoUnit.HOURS);
         Instant shiftTo = Instant.now().plus(8, ChronoUnit.HOURS);
         JsonNode admission = postJson("/api/inpatient/admissions", """
-                {"residentId":"362387869790213","bedId":"362387869898512",
+                {"residentId":"362387869790213","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"362387869898512",
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
                  "admissionReason":"病区交接摘要测试","nursingLevelCode":"LEVEL_I",
                  "commandCode":"IP-WARD-BOARD-ADMIT"}

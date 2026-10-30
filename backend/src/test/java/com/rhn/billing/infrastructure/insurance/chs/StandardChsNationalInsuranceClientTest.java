@@ -30,6 +30,9 @@ class StandardChsNationalInsuranceClientTest {
                     assertThat(client).isInstanceOf(StandardChsNationalInsuranceClient.class);
                     assertThatThrownBy(() -> client.queryPersonInfo(new ChsModels.PersonInfoRequest("01", "TEST", "测试")))
                             .isInstanceOf(BusinessException.class).hasMessageContaining("尚未接入");
+                    assertThatThrownBy(() -> client.registerInpatient(new ChsModels.InpatientRegistrationRequest("PSN", "310",
+                            java.time.Instant.now(), null, null, "ZY1", "ZY1", null, null, "D", "科", null, null, null, null, null, null)))
+                            .isInstanceOf(BusinessException.class).hasMessageContaining("尚未接入");
                     assertThatThrownBy(() -> client.preparePreSettle(null)).isInstanceOf(BusinessException.class);
                     assertThatThrownBy(() -> client.prepareSettle(null, "PRE")).isInstanceOf(BusinessException.class);
                     assertThatThrownBy(() -> client.prepareReversal(null)).isInstanceOf(BusinessException.class);

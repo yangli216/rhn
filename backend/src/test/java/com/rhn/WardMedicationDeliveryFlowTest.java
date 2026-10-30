@@ -33,7 +33,7 @@ class WardMedicationDeliveryFlowTest extends RhnIntegrationTestSupport {
     @Test
     void inpatient_dispense_is_dispatched_received_and_discrepancy_resolved_as_separate_facts() throws Exception {
         JsonNode admission = postJson("/api/inpatient/admissions", """
-                {"residentId":"362387869790213","bedId":"362387869898514",
+                {"residentId":"362387869790213","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"362387869898514",
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
                  "admissionReason":"病区配送交接测试","commandCode":"IP-WD-ADMIT"}
                 """, rhnWorkContext(), 201);

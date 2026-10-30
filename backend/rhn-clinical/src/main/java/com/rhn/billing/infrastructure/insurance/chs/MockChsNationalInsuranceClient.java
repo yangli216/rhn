@@ -1,6 +1,8 @@
 package com.rhn.billing.infrastructure.insurance.chs;
 
 import com.rhn.billing.infrastructure.insurance.chs.ChsModels.FeedetItem;
+import com.rhn.billing.infrastructure.insurance.chs.ChsModels.InpatientRegistrationRequest;
+import com.rhn.billing.infrastructure.insurance.chs.ChsModels.InpatientRegistrationResponse;
 import com.rhn.billing.infrastructure.insurance.chs.ChsModels.PersonInfoRequest;
 import com.rhn.billing.infrastructure.insurance.chs.ChsModels.PersonInfoResponse;
 import com.rhn.billing.infrastructure.insurance.chs.ChsModels.PreSettleRequest;
@@ -228,6 +230,26 @@ public class MockChsNationalInsuranceClient implements NationalInsuranceClient {
                 "模拟医保结算已撤销（仅限离线测试）"
         );
     }
+
+    /**
+     * 模拟 2401 住院登记：就诊 ID 由住院号稳定生成（同一住院号重复登记得到同一 ID，便于联调幂等）。
+     * 可复现失败：医保人员编号或就诊凭证号以 0000 结尾时按平台拒绝处理。
+     */
+    @Override
+    public InpatientRegistrationResponse registerInpatient(InpatientRegistrationRequest request) {
+        if (request.iptNo() == null || request.iptNo().isBlank()) {
+            throw new ChsRejectedException("-1", "模拟医保拒绝住院登记：缺少住院号");
+        }
+        if (endsWithZeros(request.psnNo()) || endsWithZeros(request.mdtrtCertNo())) {
+            log.info("[CHS-Mock 2401] 模拟拒绝住院登记 iptNo={}", request.iptNo());
+            throw new ChsRejectedException("-1", "模拟医保拒绝住院登记：参保人员状态异常（人员号/证件号以 0000 结尾的联调场景）");
+        }
+        String mdtrtId = "MOCK-IPD-" + request.iptNo().trim();
+        log.info("[CHS-Mock 2401] 住院登记成功 mdtrtId={}, deptCode={}, bedNo={}", mdtrtId, request.deptCode(), request.bedNo());
+        return new InpatientRegistrationResponse(mdtrtId, "MOCK-IPD-SETL-" + request.iptNo().trim(), "模拟医保住院登记成功（仅限离线测试）");
+    }
+
+    private static boolean endsWithZeros(String value) { return value != null && value.trim().endsWith("0000"); }
 
     /** 模拟 2205/2202：预结算只在内存登记，重启后可能已不存在，撤销视为成功。 */
     @Override
