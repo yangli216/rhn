@@ -29,6 +29,7 @@ import type { EnhancedQueueItem } from "../waiting/queueTypes";
 import type { OrderSetPreselect, TemplatePurpose } from '../templates/templateLibrary'
 import { type QueueCommand, type WorkTool, type HistoryCopyDraft, type EncounterDraftState, emptyDraftState, type GuardedPatientAction, commandCode, draftStateLabels, AllergyContextValue, toggleTool, toolLabel, ToolButton } from './workstationShared'
 import { ClinicalRecordPanel } from '../record/ClinicalRecordPanel'
+import { MedicalKnowledgePanel } from '../ai/MedicalKnowledgePanel'
 import { HistoryPanel } from '../history/HistoryPanel'
 import { AllergySafetyPanel } from '../record/AllergySafetyPanel'
 import { ReferralCoordinationPanel } from '../referrals/ReferralCoordination'
@@ -577,6 +578,7 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
                 onClick={() => setActiveTool(null)}><Icon name="close" /></Button>} />
             <div className="doctor-workspace-drawer__content">
               {activeTool === 'assistant' && <div ref={setAiDetail} />}
+              {activeTool === 'knowledge' && <MedicalKnowledgePanel key={encounter.id} encounterId={encounter.id} api={api} />}
               {activeTool === 'plans' && <div ref={setPlanTemplateDrawerHost} className="doctor-plan-drawer-host" />}
               {activeTool === 'history' && <HistoryPanel encounters={encounters.data ?? []}
                 currentEncounter={encounter} api={api} allergies={allergies.data ?? []} allergyReady={allergyState === 'READY'} copyDisabled={!editing || encounter.status !== 'IN_PROGRESS' || outpatientNote?.status === 'SIGNED'}
@@ -594,6 +596,9 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
             </div>
           </aside>}
           <nav className="doctor-workspace-tools" aria-label="医生站扩展工具">
+            {editing && encounter.status === 'IN_PROGRESS' && aiContext?.encounterId === encounter.id && aiContext.residentId === encounter.residentId &&
+              <ToolButton icon="sparkles" label="诊疗伙伴" active={activeTool === 'assistant'} onClick={() => setActiveTool(toggleTool(activeTool, 'assistant'))} />}
+            <ToolButton icon="clinical" label="医学知识" active={activeTool === 'knowledge'} onClick={() => setActiveTool(toggleTool(activeTool, 'knowledge'))} />
             {editing && encounter.status === 'IN_PROGRESS' && outpatientNote?.status !== 'SIGNED'
               && <ToolButton icon="stethoscope" label="临床模板" active={activeTool === 'plans'}
                 onClick={() => { setTemplatePurpose('DIAGNOSIS'); setTemplatePreselect(undefined); setActiveTool(toggleTool(activeTool, 'plans')) }} />}

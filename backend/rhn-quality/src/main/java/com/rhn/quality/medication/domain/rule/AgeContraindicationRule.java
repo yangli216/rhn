@@ -16,6 +16,9 @@ import java.util.List;
  * 2. 12周岁以下儿童禁用阿司匹林进行解热镇痛（瑞氏综合征 Reye's syndrome 致命风险）；
  * 3. 8周岁以下儿童骨骼牙齿发育期禁用四环素类抗菌药（四环素牙永久黄染与骨发育抑制风险）；
  * 4. 6周岁以下儿童及婴幼儿禁用氨基糖苷类抗生素（不可逆药物性耳聋与急性肾毒性高危风险）。
+ *
+ * 各类药品的年龄上限来自规则版本的参数（quinoloneBelowAge、aspirinBelowAge、tetracyclineBelowAge、aminoglycosideBelowAge）：
+ * 参数为空时四项均按上述默认值核查；有参数时只核查出现的项，缺省项视为不启用。
  */
 public final class AgeContraindicationRule implements MedicationSafetyRule {
     public static final String CODE = "QMED.AGE_CONTRAINDICATION";
@@ -39,6 +42,11 @@ public final class AgeContraindicationRule implements MedicationSafetyRule {
     private static final List<String> FALLBACK_AMINOGLYCOSIDES = List.of(
             "阿米卡星", "庆大霉素", "妥布霉素", "链霉素", "奈替米星", "依替米星", "大观霉素", "新霉素", "卡那霉素"
     );
+
+    private static final int DEFAULT_QUINOLONE_BELOW_AGE = 18;
+    private static final int DEFAULT_ASPIRIN_BELOW_AGE = 12;
+    private static final int DEFAULT_TETRACYCLINE_BELOW_AGE = 8;
+    private static final int DEFAULT_AMINOGLYCOSIDE_BELOW_AGE = 6;
 
     private static final List<String> TOPICAL_FORMS = List.of(
             "滴眼", "眼膏", "滴耳", "滴鼻", "凝胶", "乳膏", "软膏"
@@ -82,6 +90,7 @@ public final class AgeContraindicationRule implements MedicationSafetyRule {
 
         var findings = new ArrayList<MedicationSafetyFinding>();
         Long tenantId = snapshot.tenantId();
+        var limits = AgeLimits.of(json, version);
 
         for (var item : active) {
             if (item.medicationSnapshot() == null || item.medicationSnapshot().isBlank()) {
@@ -99,44 +108,44 @@ public final class AgeContraindicationRule implements MedicationSafetyRule {
             Long medId = med.hasNonNull("id") ? med.path("id").asLong() : null;
 
             // 1. 18岁以下禁用全身性氟喹诺酮类
-            if (age < 18 && isSystemicQuinolone(tenantId, medId, name, doseForm)) {
+            if (limits.quinolone != null && age < limits.quinolone && isSystemicQuinolone(tenantId, medId, name, doseForm)) {
                 findings.add(new MedicationSafetyFinding(
                         GlobalIds.next(),
                         version,
-                        "患者年龄（" + age + "岁）未满18周岁，禁用氟喹诺酮类抗菌药物【" + name + "】（骨骼生长发育期关节软骨损伤风险）。",
+                        "患者年龄（" + age + "岁）未满" + limits.quinolone + "周岁，禁用氟喹诺酮类抗菌药物【" + name + "】（骨骼生长发育期关节软骨损伤风险）。",
                         List.of(item.medicationRequestId()),
                         "18周岁以下骨骼处于生长发育期的儿童及青少年禁用氟喹诺酮类药物。请更换为儿童适用的β-内酰胺类（青霉素类/头孢菌素类）或大环内酯类抗菌药。"
                 ));
             }
 
             // 2. 12岁以下禁用阿司匹林解热镇痛（瑞氏综合征风险）
-            if (age < 12 && isAspirin(tenantId, medId, name, doseForm)) {
+            if (limits.aspirin != null && age < limits.aspirin && isAspirin(tenantId, medId, name, doseForm)) {
                 findings.add(new MedicationSafetyFinding(
                         GlobalIds.next(),
                         version,
-                        "患者年龄（" + age + "岁）不满12周岁，开立【" + name + "】存在诱发严重瑞氏综合征（Reye综合征）风险。",
+                        "患者年龄（" + age + "岁）不满" + limits.aspirin + "周岁，开立【" + name + "】存在诱发严重瑞氏综合征（Reye综合征）风险。",
                         List.of(item.medicationRequestId()),
                         "12岁以下儿童病毒性感冒发热禁用阿司匹林解热镇痛。退热建议更换为儿童适用的布洛芬或对乙酰氨基酚。"
                 ));
             }
 
             // 3. 8岁以下禁用四环素类抗生素（牙齿黄染及骨发育损害风险）
-            if (age < 8 && isSystemicTetracycline(tenantId, medId, name, doseForm)) {
+            if (limits.tetracycline != null && age < limits.tetracycline && isSystemicTetracycline(tenantId, medId, name, doseForm)) {
                 findings.add(new MedicationSafetyFinding(
                         GlobalIds.next(),
                         version,
-                        "患者年龄（" + age + "岁）未满8周岁，禁用四环素类抗生素【" + name + "】（牙齿永久性黄染及骨骼生长发育受阻高危风险）。",
+                        "患者年龄（" + age + "岁）未满" + limits.tetracycline + "周岁，禁用四环素类抗生素【" + name + "】（牙齿永久性黄染及骨骼生长发育受阻高危风险）。",
                         List.of(item.medicationRequestId()),
                         "8周岁以下儿童骨骼和牙齿发育期禁用四环素类抗生素（多西环素、米诺环素等）。请根据临床指征选用大环内酯类或青霉素类/头孢类适宜抗菌药。"
                 ));
             }
 
             // 4. 6岁以下禁用氨基糖苷类抗生素（耳毒性及肾毒性高危）
-            if (age < 6 && isSystemicAminoglycoside(tenantId, medId, name, doseForm)) {
+            if (limits.aminoglycoside != null && age < limits.aminoglycoside && isSystemicAminoglycoside(tenantId, medId, name, doseForm)) {
                 findings.add(new MedicationSafetyFinding(
                         GlobalIds.next(),
                         version,
-                        "患者年龄（" + age + "岁）未满6周岁，禁用氨基糖苷类抗生素【" + name + "】（不可逆耳蜗前庭神经毒性导致永久性药物性耳聋与急性肾损伤高危风险）。",
+                        "患者年龄（" + age + "岁）未满" + limits.aminoglycoside + "周岁，禁用氨基糖苷类抗生素【" + name + "】（不可逆耳蜗前庭神经毒性导致永久性药物性耳聋与急性肾损伤高危风险）。",
                         List.of(item.medicationRequestId()),
                         "6周岁以下儿童及婴幼儿禁忌使用氨基糖苷类抗生素（庆大霉素、阿米卡星等）。请更换为儿童适用的无耳毒性、低肾毒性抗菌药。"
                 ));
@@ -144,6 +153,39 @@ public final class AgeContraindicationRule implements MedicationSafetyRule {
         }
 
         return findings;
+    }
+
+    /** 各类药品的年龄上限（不含）；为空表示该项不核查。 */
+    private static final class AgeLimits {
+        final Integer quinolone, aspirin, tetracycline, aminoglycoside;
+
+        private AgeLimits(Integer quinolone, Integer aspirin, Integer tetracycline, Integer aminoglycoside) {
+            this.quinolone = quinolone; this.aspirin = aspirin;
+            this.tetracycline = tetracycline; this.aminoglycoside = aminoglycoside;
+        }
+
+        static AgeLimits of(JsonCodec json, RuleVersion version) {
+            String params = version.paramsJson();
+            if (params == null || params.isBlank()) {
+                return new AgeLimits(DEFAULT_QUINOLONE_BELOW_AGE, DEFAULT_ASPIRIN_BELOW_AGE,
+                        DEFAULT_TETRACYCLINE_BELOW_AGE, DEFAULT_AMINOGLYCOSIDE_BELOW_AGE);
+            }
+            JsonNode node;
+            try {
+                node = json.readTree(params);
+            } catch (RuntimeException ex) {
+                throw new MissingSafetyDataException();
+            }
+            return new AgeLimits(limit(node, "quinoloneBelowAge"), limit(node, "aspirinBelowAge"),
+                    limit(node, "tetracyclineBelowAge"), limit(node, "aminoglycosideBelowAge"));
+        }
+
+        private static Integer limit(JsonNode node, String key) {
+            if (!node.hasNonNull(key)) return null;
+            int value = node.path(key).asInt(-1);
+            if (value < 0 || value > 150) throw new MissingSafetyDataException();
+            return value;
+        }
     }
 
     private boolean isSystemicQuinolone(Long tenantId, Long medId, String name, String doseForm) {

@@ -1,0 +1,23 @@
+.medical-knowledge-excerpt { overflow-wrap: anywhere; margin: var(--space-2) 0; }
+.medical-knowledge-excerpt > :first-child { margin-top: 0; }
+.medical-knowledge-excerpt > :last-child { margin-bottom: 0; }
+.medical-knowledge-excerpt h1, .medical-knowledge-excerpt h2, .medical-knowledge-excerpt h3, .medical-knowledge-excerpt h4 {
+  /* ui-allow: 检索摘要内的文档标题保持与结果正文同一阅读层级。 */
+  font-size: var(--font-size-body);
+  margin: var(--space-2) 0;
+}
+.medical-knowledge-excerpt p, .medical-knowledge-excerpt ul, .medical-knowledge-excerpt ol, .medical-knowledge-excerpt blockquote { margin: var(--space-1) 0; }
+.medical-knowledge-excerpt ul, .medical-knowledge-excerpt ol { padding-left: var(--space-4); }
+.medical-knowledge-excerpt blockquote { padding-left: var(--space-2); }
+.medical-knowledge-excerpt mark,
+.doctor-ai-assistant__knowledge-title mark {
+  /* ui-allow: 医学知识命中使用鲜明的高对比度金黄高亮标识，确保在白底卡片上清晰可辨。 */
+  background: var(--color-warning-soft);
+  /* ui-allow: 医学知识命中使用鲜明的高对比度金黄高亮标识，确保在白底卡片上清晰可辨。 */
+  color: var(--color-warning-strong);
+  /* ui-allow: 医学知识命中字体加粗高亮 */
+  font-weight: var(--font-weight-semibold);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-xs);
+}
+.medical-knowledge-location { display: block; overflow-wrap: anywhere; }

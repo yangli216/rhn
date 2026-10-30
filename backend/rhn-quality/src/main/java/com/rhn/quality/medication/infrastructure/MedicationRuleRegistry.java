@@ -36,7 +36,8 @@ public class MedicationRuleRegistry {
                     MedicationSafetyDecision.OverridePolicy.valueOf(rs.getString("SD_OVRD_POLICY")),
                     rs.getObject("DT_EFF_FROM", OffsetDateTime.class).toInstant(),
                     until == null ? null : until.toInstant(),
-                    Arrays.asList(json.read(rs.getString("JSON_EVID"), MedicationSafetyDecision.Evidence[].class)));
+                    Arrays.asList(json.read(rs.getString("JSON_EVID"), MedicationSafetyDecision.Evidence[].class)),
+                    rs.getString("JSON_PARAM"));
         }, ruleSetVersion);
     }
 }

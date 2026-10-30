@@ -62,9 +62,9 @@ export function useClinicalAiDraft({ encounter, form, diagnoses, setDiagnoses, a
     if (wrongPatient || businessBusy
       || clinicalAiContextFingerprint(currentContext) !== aiDraft.contextFingerprint) {
       onNotice(wrongPatient
-        ? '当前患者或就诊已切换，系统已拒绝带入智医助理建议。'
-        : businessBusy ? '当前正在保存、签署或处理医嘱，系统已拒绝带入智医助理建议，请稍后重试。'
-          : '智医助理建议生成后当前草稿已变化，系统已拒绝带入；请重新分析。')
+        ? '当前患者或就诊已切换，系统已拒绝带入诊疗伙伴建议。'
+        : businessBusy ? '当前正在保存、签署或处理医嘱，系统已拒绝带入诊疗伙伴建议，请稍后重试。'
+          : '诊疗伙伴建议生成后当前草稿已变化，系统已拒绝带入；请重新分析。')
       onAiDraftConsumed(); return
     }
     if (aiDraft.planTemplate) {

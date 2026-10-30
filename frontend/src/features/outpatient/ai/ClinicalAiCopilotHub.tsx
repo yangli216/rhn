@@ -748,7 +748,7 @@ export function ClinicalAiCopilotHub({
                   onClick={() => {
                     onOpenDetail?.()
                   }}
-                  title="打开右侧智医助理面板，查看全套辅助工具"
+                  title="打开右侧诊疗伙伴，查看当前就诊的辅助建议"
                 >
                   <Icon name="menu" />
                   <span>更多辅助</span>

@@ -28,6 +28,9 @@ import { buildOrderSetCandidates, selectableCandidates } from '../templates/orde
 /** ISSUED：已全部生效（或无可生效医嘱）；REVIEW：需医生在核查窗确认合理用药；FAILED：未生效，原因已在面板提示。 */
 export type OrderIssueOutcome = 'SKIPPED' | 'ISSUED' | 'REVIEW' | 'FAILED'
 
+/** 病历/草稿保存失败已由工作区提示；本面板只中止流程，不再重复展示同一原因。 */
+class DraftSaveReportedError extends Error {}
+
 export function OrdersPanel({ encounter: savedEncounter, draftDiagnoses, onSaveClinicalDraft, onEditInvalidRecord, allergies, api, medicationDrafts, setMedicationDrafts,
   serviceDrafts, setServiceDrafts, editing, onBusyChange, aiOrderReview, onAiOrderReviewConsumed, onTreatmentKeysChange,
   aiSuggestionSurfaceRef, currentDepartmentName, onOpenPrintCenter: _onOpenPrintCenter, onRegisterIssueOrders, onUnissuedCountChange, onOpenTemplateLibrary, onOpenOrderSetTemplate }: {
@@ -176,7 +179,9 @@ export function OrdersPanel({ encounter: savedEncounter, draftDiagnoses, onSaveC
 
       // 工作区保存后接着生效时病历与草稿已落库；此时本组件的草稿状态可能尚未刷新，不能再触发一次保存。
       if (!afterRecordSaved) {
-        const clinicalDraftSaved = await onSaveClinicalDraft()
+        const clinicalDraftSaved = await onSaveClinicalDraft().catch((error: unknown) => {
+          throw error instanceof ClinicalRecordValidationError ? error : new DraftSaveReportedError()
+        })
         if (!clinicalDraftSaved) throw new Error(`本次草稿保存未完成，请处理保存提示后重新${signVerb}`)
       }
 
@@ -343,7 +348,8 @@ export function OrdersPanel({ encounter: savedEncounter, draftDiagnoses, onSaveC
         confirmPlan.reset()
         onEditInvalidRecord()
       }}>返回病历补充</Button>
-    </div> : confirmPlan.error && <Alert>{errorMessage(confirmPlan.error)}</Alert>
+    </div> : confirmPlan.error && !(confirmPlan.error instanceof DraftSaveReportedError)
+      && <Alert>{errorMessage(confirmPlan.error)}</Alert>
   const error = prescriptions.error || services.error || medications.error
     || cancelService.error || cancelMedication.error || withdrawSignature.error
   const hasAnyOrders = orderCount + planCount > 0

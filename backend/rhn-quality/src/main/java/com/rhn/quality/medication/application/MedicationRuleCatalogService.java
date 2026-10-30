@@ -220,6 +220,6 @@ public class MedicationRuleCatalogService {
                 builtin!=null?builtin.implementationKey():"template:"+version.candidate().rule().template()+":1","SHADOW",
                 builtin!=null?builtin.severity():Severity.MODERATE,Status.valueOf(approval.action()),
                 "BLOCK".equals(approval.action())?OverridePolicy.NOT_ALLOWED:"REQUIRE_OVERRIDE".equals(approval.action())?OverridePolicy.REASON_REQUIRED:OverridePolicy.ACKNOWLEDGE,
-                approval.recordedAt(),null,approval.evidence());
+                approval.recordedAt(),null,approval.evidence(),builtin!=null?builtin.paramsJson():null);
     }
 }

@@ -63,6 +63,13 @@ class QmedCommonClinicalRulesTest {
                 List.of(new MedicationSafetyDecision.Evidence("SPEC", "title", "1", "loc", "sec", "excerpt", "SHADOW_ONLY")));
     }
 
+    private List<RuleVersion> ageVersionWith(String paramsJson) {
+        var base = ruleVersions.get(1);
+        return List.of(new RuleVersion(base.id(), base.definition(), base.version(), base.ruleSetVersion(),
+                base.implementationKey(), base.status(), base.severity(), base.decision(), base.overridePolicy(),
+                base.effectiveFrom(), base.effectiveTo(), base.evidence(), paramsJson));
+    }
+
     private MedicationItem createItem(long id, Long medicationId, String medJson) {
         return new MedicationItem(id, 0, medicationId, id + 100, null,
                 "DRAFT", "LEGACY", new BigDecimal("1.0"), "片", 1L, "PO", "ORAL", "RESOLVED",
@@ -168,6 +175,33 @@ class QmedCommonClinicalRulesTest {
                 20L, 30L, 1L, 1L, "DRAFT", List.of(levoItem, aspirinItem), unknownAgeContext);
         var result6 = engine.evaluate(snapshot6, ruleVersions, Instant.now());
         assertFalse(result6.findings().stream().anyMatch(f -> f.rule().definition().code().equals(AgeContraindicationRule.CODE)));
+    }
+
+    @Test
+    void age_contraindication_thresholds_come_from_rule_version_params() {
+        var levoItem = createItem(1, 2001L, "{\"id\":2001,\"name\":\"左氧氟沙星片\",\"doseForm\":\"片剂\"}");
+        var doxyItem = createItem(2, 2003L, "{\"id\":2003,\"name\":\"盐酸多西环素片\",\"doseForm\":\"片剂\"}");
+        var context = new PatientSafetyContext(true, true, null, List.of(), 16, "1");
+        var snapshot = new PrescriptionSafetySnapshot(PrescriptionSafetySnapshot.SCHEMA_VERSION, 1L, 10L, 0,
+                20L, 30L, 1L, 1L, "DRAFT", List.of(levoItem, doxyItem), context);
+        var ageEngine = new MedicationSafetyEngine(List.of(new AgeContraindicationRule(json)));
+
+        // 阈值改为 14 岁：16 岁不再被喹诺酮规则拦截
+        var relaxed = ageEngine.evaluateSelected(snapshot, ageVersionWith("{\"quinoloneBelowAge\":14}"), Instant.now());
+        assertTrue(relaxed.findings().isEmpty());
+
+        // 阈值改为 20 岁：文案中的年龄随参数变化；未配置的四环素不核查
+        var strict = ageEngine.evaluateSelected(snapshot, ageVersionWith("{\"quinoloneBelowAge\":20}"), Instant.now());
+        assertEquals(1, strict.findings().size());
+        assertTrue(strict.findings().get(0).message().contains("未满20周岁"));
+
+        // 参数为空：沿用内置默认值（喹诺酮 18 岁）
+        var defaults = ageEngine.evaluateSelected(snapshot, ageVersionWith(null), Instant.now());
+        assertEquals(1, defaults.findings().size());
+
+        // 参数非法：视为缺少必需数据，规则不可评价而不是静默放行
+        var invalid = ageEngine.evaluateSelected(snapshot, ageVersionWith("{\"quinoloneBelowAge\":-1}"), Instant.now());
+        assertTrue(invalid.failureCodes().contains("REQUIRED_INPUT_MISSING"));
     }
 
     @Test

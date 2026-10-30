@@ -139,3 +139,7 @@ scratch/
 
 # Trae IDE 本地文件
 .trae/
+
+# Prototype local shell & workspaces (large node_modules / runtime logs)
+prototype-local-shell/
+prototype-workspaces/

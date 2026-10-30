@@ -93,7 +93,6 @@ export function ClinicalAiAssistantPanel({ encounter, currentContext, allergies,
   })
   const latestInputKey = useRef(inputKey)
   latestInputKey.current = inputKey
-  const [knowledgeQuery, setKnowledgeQuery] = useState('')
   const [suggestionInputKey, setSuggestionInputKey] = useState('')
   const [suggestionVoiceTranscript, setSuggestionVoiceTranscript] = useState('')
   const [storedSuggestion, setCurrentSuggestion] = useState<ClinicalAiSuggestion | null>(null)
@@ -335,10 +334,6 @@ export function ClinicalAiAssistantPanel({ encounter, currentContext, allergies,
   useEffect(() => {
     if (disabled || currentContext.busy) { generationController.current?.abort(); planController.current?.abort() }
   }, [disabled, currentContext.busy])
-  const knowledgeSearch = useMutation({
-    mutationFn: () => api.clinicalAi.searchKnowledge(encounter.id, knowledgeQuery.trim()),
-    onSuccess: () => setLocalError(''),
-  })
   const adoptDraft = useMutation({
     mutationFn: async (value: AiAdoptionIntent) => {
       let request = value.request
@@ -463,7 +458,7 @@ export function ClinicalAiAssistantPanel({ encounter, currentContext, allergies,
     && (inputKey === suggestionInputKey || continuation) && voiceTranscript.trim() === suggestionVoiceTranscript : false
   const capabilityError = capabilities.error
   const generationError = (generate.error as Error | null)?.name === 'AbortError' ? null : generate.error
-  const error = generationError || knowledgeSearch.error || templates.error
+  const error = generationError || templates.error
     || adoptDraft.error || ignoreSuggestion.error
 
   useEffect(() => { setInlineError(null) }, [currentSuggestion?.id])
@@ -494,14 +489,14 @@ export function ClinicalAiAssistantPanel({ encounter, currentContext, allergies,
     ? surfaces.summary ? createPortal(<div className="doctor-ai-inline">{node}</div>, surfaces.summary) : null
     : node
   if (capabilities.isPending && surfaces) return null
-  if (capabilities.isPending) return availability(<LoadingState label="正在连接智医助理…" />)
+  if (capabilities.isPending) return availability(<LoadingState label="正在连接诊疗伙伴…" />)
   if (capabilityError && surfaces) return null
-  if (capabilityError) return availability(<EmptyState icon="clinical" title="智医助理暂不可用"
+  if (capabilityError) return availability(<EmptyState icon="clinical" title="诊疗伙伴暂不可用"
     copy="AI 能力连接失败；不会影响当前病历、诊断和医嘱操作。" />)
   const capability = capabilities.data
   if (surfaces && (!capability?.available || capability.mode === 'DISABLED')) return null
   if (!capability?.available || capability.mode === 'DISABLED') return availability(<EmptyState icon="clinical"
-    title="智医助理尚未启用" copy={capability?.message || '配置 AI 服务后即可使用；医生站其他功能不受影响。'} />)
+    title="诊疗伙伴尚未启用" copy={capability?.message || '配置 AI 服务后即可使用；医生站其他功能不受影响。'} />)
 
   const recordFeature = capability.features.includes('RECORD_COMPLETENESS')
   const diagnosisFeature = capability.features.includes('TERMINOLOGY_VALIDATION')
@@ -527,7 +522,7 @@ export function ClinicalAiAssistantPanel({ encounter, currentContext, allergies,
       commandCode: adoptionCommand(adoptionCommands.current, suggestion.id, sectionCode), request: {
       requestId: globalThis.crypto.randomUUID(), sourceSuggestionId: suggestion.id,
       encounterId: context.encounterId, residentId: context.residentId,
-      contextFingerprint: suggestion.clientContextFingerprint, sourceLabel: '智医助理建议',
+      contextFingerprint: suggestion.clientContextFingerprint, sourceLabel: '诊疗伙伴建议',
       recordDraft: hasRecord ? suggestion.recordDraft : undefined,
       diagnoses: diagnosisDrafts.length ? diagnosisDrafts : undefined,
     } })
@@ -574,7 +569,7 @@ export function ClinicalAiAssistantPanel({ encounter, currentContext, allergies,
           request: { requestId: globalThis.crypto.randomUUID(), sourceSuggestionId: suggestion!.id,
             encounterId: context.encounterId, residentId: context.residentId,
             contextFingerprint: suggestion!.clientContextFingerprint,
-            sourceLabel: `智医助理推荐方案“${template.name}”`,
+            sourceLabel: `诊疗伙伴推荐方案“${template.name}”`,
             recordDraft: includeClinicalDraft && recordEntries.length ? suggestion!.recordDraft : undefined,
             diagnoses: includeClinicalDraft && diagnosisDrafts.length ? diagnosisDrafts : undefined,
             allergyReviewConfirmed: safetyConfirmed, allergyOverrideReason: overrideReason || undefined,
@@ -588,7 +583,7 @@ export function ClinicalAiAssistantPanel({ encounter, currentContext, allergies,
       <StatusBadge tone={capability.mode === 'MODEL' ? 'success' : 'neutral'}>
         {capability.mode === 'MODEL' ? '模型辅助' : '本地辅助'}</StatusBadge>
     </section>
-    <Tabs value={viewMode} label="智医助理视图" className="doctor-ai-assistant__tabs" items={[
+    <Tabs value={viewMode} label="诊疗伙伴视图" className="doctor-ai-assistant__tabs" items={[
       { value: 'current', label: '当前建议' },
       { value: 'history', label: '历史记录', meta: history.data?.length ? `${history.data.length}` : undefined },
     ]} onChange={(value) => {
@@ -768,52 +763,7 @@ export function ClinicalAiAssistantPanel({ encounter, currentContext, allergies,
               </article>
             ))}
           </div>
-          <div className="doctor-ai-assistant__manual-knowledge">
-            <div className="doctor-ai-assistant__knowledge-search">
-              <input
-                value={knowledgeQuery}
-                maxLength={500}
-                disabled={knowledgeSearch.isPending}
-                onChange={(event) => setKnowledgeQuery(event.target.value)}
-                placeholder="检索全院疾病、药品或检查资料..."
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && knowledgeQuery.trim()) knowledgeSearch.mutate()
-                }}
-              />
-              <Button
-                variant="secondary"
-                busy={knowledgeSearch.isPending}
-                disabled={!knowledgeQuery.trim()}
-                onClick={() => knowledgeSearch.mutate()}
-              >
-                <Icon name="search" />检索
-              </Button>
-            </div>
-            {knowledgeSearch.data && (
-              <div className="doctor-ai-assistant__knowledge-results">
-                {knowledgeSearch.data.results.length > 0 ? (
-                  knowledgeSearch.data.results.map((item) => (
-                    <article key={item.id}>
-                      <div className="doctor-ai-assistant__knowledge-title">
-                        <strong>{item.title}</strong>
-                        {item.score !== undefined && (
-                          <StatusBadge tone="neutral">相关度 {Math.round(item.score * 100)}%</StatusBadge>
-                        )}
-                      </div>
-                      {item.excerpt && <p>{item.excerpt}</p>}
-                      <small>
-                        来源：{item.sourceName}
-                        {item.publishYear ? ` · ${item.publishYear}` : ''}
-                        {item.resourcePosition ? ` · ${item.resourcePosition}` : ''}
-                      </small>
-                    </article>
-                  ))
-                ) : (
-                  <EmptyState icon="search" title="未找到可信结果" copy="请调整疾病、药品或检查关键词后重试。" />
-                )}
-              </div>
-            )}
-          </div>
+
         </section>
       )}
       {planFeature && suggestion.recommendedPlans.length > 0 && <section className="doctor-ai-assistant__plans">
@@ -839,32 +789,7 @@ export function ClinicalAiAssistantPanel({ encounter, currentContext, allergies,
       <>
         <EmptyState icon="clinical" title="尚未生成本次建议"
           copy="助理会基于当前就诊和院内可用数据查漏补缺，结果由你决定是否带入草稿。" />
-        {capability.features.includes('KNOWLEDGE_RETRIEVAL') && (
-          <section className="doctor-ai-assistant__context-knowledge">
-            <header><div><strong>循证知识检索</strong><small>仅展示带来源的院方知识服务结果</small></div></header>
-            <div className="doctor-ai-assistant__knowledge-search">
-              <input value={knowledgeQuery} maxLength={500} disabled={knowledgeSearch.isPending}
-                onChange={(event) => setKnowledgeQuery(event.target.value)} placeholder="疾病、药品或检查名称"
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && knowledgeQuery.trim()) knowledgeSearch.mutate()
-                }} />
-              <Button variant="secondary" busy={knowledgeSearch.isPending}
-                disabled={!knowledgeQuery.trim()} onClick={() => knowledgeSearch.mutate()}>
-                <Icon name="search" />检索
-              </Button>
-            </div>
-            {knowledgeSearch.data && <div className="doctor-ai-assistant__knowledge-results">
-              {knowledgeSearch.data.results.length > 0 ? knowledgeSearch.data.results.map((item) => <article key={item.id}>
-                <div className="doctor-ai-assistant__knowledge-title"><strong>{item.title}</strong>
-                  {item.score !== undefined && <StatusBadge tone="neutral">相关度 {Math.round(item.score * 100)}%</StatusBadge>}
-                </div>
-                {item.excerpt && <p>{item.excerpt}</p>}
-                <small>来源：{item.sourceName}{item.publishYear ? ` · ${item.publishYear}` : ''}
-                  {item.resourcePosition ? ` · ${item.resourcePosition}` : ''}</small>
-              </article>) : <EmptyState icon="search" title="未找到可信结果" copy="请调整疾病、药品或检查关键词后重试。" />}
-            </div>}
-          </section>
-        )}
+
       </>
     ) : null}
 
@@ -1249,7 +1174,7 @@ function AiPlanReviewDialog({ recommendation, template, allergies, allergyState,
   const selectedItemCount = (selectedTemplate?.diagnoses.length ?? 0) + (selectedTemplate?.medications.length ?? 0)
     + (selectedTemplate?.services.length ?? 0)
   const allergyReady = allergyState === 'READY'
-  return <Dialog title={`核对“${recommendation.name}”`} eyebrow="智医助理 · 既有诊疗方案"
+  return <Dialog title={`核对“${recommendation.name}”`} eyebrow="诊疗伙伴 · 既有诊疗方案"
     description="AI 只负责推荐。系统将在你核对后把院内已维护方案加入待确认草稿，不会直接开立。"
     closeOnBackdrop={false} onClose={() => !busy && onClose()} footer={<>
       <Button variant="secondary" disabled={busy} onClick={onClose}>取消</Button>

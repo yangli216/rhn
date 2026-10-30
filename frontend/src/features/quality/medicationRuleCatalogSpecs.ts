@@ -304,23 +304,26 @@ then
 when
   patient.age != null
   and prescription.medications.any(item =>
-    (item.minAge != null and patient.age < item.minAge)
-    or (item.maxAge != null and patient.age > item.maxAge)
-    or item.inCategory("QUINOLONE_PEDIATRIC") and patient.age < 18
+    item.inCategory("QUINOLONE_PEDIATRIC_CONTRA") and patient.age < 18
+    or item.inCategory("ASPIRIN_PEDIATRIC_CONTRA") and patient.age < 12
+    or item.inCategory("TETRACYCLINE_PEDIATRIC_CONTRA") and patient.age < 8
+    or item.inCategory("AMINOGLYCOSIDE_PEDIATRIC_CONTRA") and patient.age < 6
   )
 then
-  decision: BLOCK (阻止提交)
-  message: "患者年龄超出药品核准的安全用药年龄区间，存在年龄禁忌用药风险。"`,
+  decision: 以规则版本配置为准（当前基线：BLOCK 阻止提交）`,
     parameters: [
-      { label: '规则模型', value: '平台基线 · 年龄区间校验引擎', badgeTone: 'neutral' },
-      { label: '判定依据', value: '患者实名就诊年龄 vs 药品主数据规格年龄区间' },
-      { label: '经典覆盖', value: '18岁以下禁用喹诺酮类软骨发育毒性等' },
+      { label: '规则模型', value: '平台基线 · 年龄范围禁忌（年龄阈值存于规则版本参数）', badgeTone: 'neutral' },
+      { label: '判定依据', value: '患者就诊年龄 vs 药品所属安全分类对应的年龄上限' },
+      { label: '默认年龄阈值', value: '喹诺酮 <18 岁 · 阿司匹林 <12 岁 · 四环素 <8 岁 · 氨基糖苷 <6 岁；新规则集中四环素、氨基糖苷由独立年龄规则核查' },
       { label: '拦截级别', value: '阻止提交', badgeTone: 'danger' }
     ],
     boundCategories: [
-      { code: 'QUINOLONE_PEDIATRIC', name: '喹诺酮类儿童禁忌', description: '左氧氟沙星、莫西沙星、环丙沙星等（18岁以下儿童软骨发育不良风险）' }
+      { code: 'QUINOLONE_PEDIATRIC_CONTRA', name: '喹诺酮类儿童禁忌', description: '全身用氟喹诺酮类（18岁以下软骨损伤风险）；外用剂型不适用' },
+      { code: 'ASPIRIN_PEDIATRIC_CONTRA', name: '阿司匹林儿童禁忌', description: '12岁以下解热镇痛（瑞氏综合征风险）' },
+      { code: 'TETRACYCLINE_PEDIATRIC_CONTRA', name: '四环素类儿童禁忌', description: '8岁以下（牙齿黄染及骨发育受阻风险）' },
+      { code: 'AMINOGLYCOSIDE_PEDIATRIC_CONTRA', name: '氨基糖苷类儿童禁忌', description: '6岁以下（耳毒性及肾毒性风险）' }
     ],
-    messageTemplate: '患者年龄超出药品核准的安全用药年龄区间，存在年龄禁忌用药风险。',
+    messageTemplate: '患者年龄（{age}岁）低于该类药品的安全用药年龄，存在年龄禁忌用药风险。',
     decision: 'BLOCK',
     clinicalRisk: '根据国家药品监督管理局审定药品说明书及《中国药典临床用药须知》，儿童、老年人身体代谢酶系未发育完全或衰退，超年龄适应证使用存在严重毒性反应。'
   },

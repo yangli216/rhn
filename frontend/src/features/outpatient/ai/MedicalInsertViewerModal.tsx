@@ -16,6 +16,7 @@ export interface MedicalInsertTarget {
   id?: string
   type?: 'medication' | 'guideline' | 'protocol' | 'laboratory' | 'examination' | string
   icd10?: string
+  expectedResourcePosition?: string
 }
 
 export interface MedicalInsertViewerModalProps {
@@ -205,7 +206,11 @@ export function MedicalInsertViewerModal({
       .getWikiDoc(query)
       .then((data) => {
         if (!active) return
-        setDoc(data)
+        if (target?.expectedResourcePosition && data.relPath !== target.expectedResourcePosition) {
+          setError('无法确认匹配到的文档与检索结果属于同一来源，请以检索摘要和来源信息为准。')
+        } else {
+          setDoc(data)
+        }
         setLoading(false)
       })
       .catch((err: Error) => {
@@ -217,7 +222,7 @@ export function MedicalInsertViewerModal({
     return () => {
       active = false
     }
-  }, [isOpen, name, id, type, target?.icd10, api])
+  }, [isOpen, name, id, type, target?.icd10, target?.expectedResourcePosition, api])
 
   if (!isOpen) return null
 

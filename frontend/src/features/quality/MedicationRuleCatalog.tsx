@@ -507,7 +507,7 @@ export function MedicationRuleCatalog({
 
                                 {/* 结构化规则表达式 (DSL) 代码块 */}
                                 <details className="qmed-fold">
-                                  <summary>规则判定表达式（DSL）<span className="qmed-code-type">{builtinSpec.templateName}</span></summary>
+                                  <summary>判定逻辑说明（只读示意，非可执行表达式）<span className="qmed-code-type">{builtinSpec.templateName}</span></summary>
                                   <div className="qmed-code-block"><pre>{builtinSpec.dslExpression}</pre></div>
                                 </details>
 
