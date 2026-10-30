@@ -5,7 +5,9 @@ import type { ClinicalContext } from '../../shared/clinical/workContext'
 import type { InpatientEpisode } from '../../shared/api/inpatientApi'
 import { age, formatTime, formatDateTimeParts } from '../../shared/format'
 import type { RhnApi } from '../../shared/rhnApi'
-import { Button, EmptyState, Icon, IconButton, LoadingState, Panel, SearchField, Select, StatusBadge } from '../../shared/ui'
+import { Button, CellStack, DataTable, DescriptionList, EmptyState, Icon, ListItemButton, LoadingState, Panel, PanelHead,
+  SearchField, Select, SelectableList, StatChips, StatusBadge, Tag, tableCellClass } from '../../shared/ui'
+import { ListPage, MasterDetailPage } from '../../shared/ui/templates/PageTemplates'
 import './inpatient-station.css'
 
 export function useInpatientPatientSelection(api: RhnApi, clinicalContext: ClinicalContext,
@@ -106,52 +108,115 @@ export function InpatientPatientContextBar({ title, episodes, selected, selected
   </Panel>
 }
 
-export function InpatientPatientPool({ title, description, episodes, keyword, loading, onKeywordChange, onSearch,
-  onSelect, summary }: {
+type StationPageProps = {
+  /** 页面 H1，如“住院医生站”。 */
   title: string
-  description: string
+  eyebrow?: string
+  description?: string
+  /** 页头下方的反馈（Alert 等）。 */
+  feedback?: ReactNode
+}
+
+function isCondition(episode: InpatientEpisode, code: 'CRITICAL' | 'URGENT') {
+  return episode.conditionCode === code
+}
+
+function demographics(episode: InpatientEpisode) {
+  return `${episode.genderText ?? '未知'} · ${episode.birthDate ? `${age(episode.birthDate)}岁` : '年龄未知'}`
+}
+
+/** 危重 > 急症 > 其他；同级保持接口顺序。 */
+function conditionRank(episode: InpatientEpisode) {
+  return isCondition(episode, 'CRITICAL') ? 0 : isCondition(episode, 'URGENT') ? 1 : 2
+}
+
+function ConditionBadge({ episode }: { episode: InpatientEpisode }) {
+  if (!episode.conditionCode || episode.conditionCode === 'GENERAL') return null
+  return <StatusBadge tone={isCondition(episode, 'CRITICAL') ? 'danger' : 'warning'}>
+    {conditionLabel(episode.conditionCode)}
+  </StatusBadge>
+}
+
+/** 未选患者时的患者池：紧凑列表，危重/急症优先，点击行或“进入”按钮进入工作区。 */
+export function InpatientPatientPool({ title, eyebrow, description, feedback, episodes, keyword, loading, onKeywordChange,
+  onSearch, onSelect, summary, footer }: StationPageProps & {
   episodes: InpatientEpisode[]
   keyword: string
   loading: boolean
   onKeywordChange: (value: string) => void
   onSearch: (event: FormEvent) => void
   onSelect: (value: string) => void
+  /** 附加在统计胶囊之后的病区统计。 */
   summary?: ReactNode
+  /** 列表下方的固定区（如护士站床位管理）。 */
+  footer?: ReactNode
 }) {
-  const [view, setView] = useState<'GRID' | 'LIST'>('GRID')
+  const sorted = [...episodes].sort((left, right) => conditionRank(left) - conditionRank(right))
+  const critical = episodes.filter((value) => isCondition(value, 'CRITICAL')).length
+  const urgent = episodes.filter((value) => isCondition(value, 'URGENT')).length
+  const keyCare = episodes.filter((value) => ['SPECIAL', 'LEVEL_I'].includes(value.nursingLevelCode ?? '')).length
 
-  return <section className="inpatient-patient-pool" aria-label={title}>
-    <header className="inpatient-patient-pool__toolbar">
-      <div className="inpatient-patient-pool__heading">
-        <span className="ui-eyebrow">患者工作入口</span>
-        <h2>{title}</h2>
-        <p>{description}</p>
-      </div>
-      <form onSubmit={onSearch} className="inpatient-patient-pool__search">
+  return <ListPage title={title} eyebrow={eyebrow} description={description} feedback={feedback}
+    resetScrollKey={keyword} footer={footer}
+    filters={<>
+      <form onSubmit={onSearch} className="ui-query-filters__group inpatient-pool-search">
         <SearchField label="搜索在院患者" value={keyword} onChange={onKeywordChange}
-          placeholder="住院号 / 床号 / 姓名" />
+          placeholder="住院号 / 床号 / 姓名，回车查询" />
         <Button type="submit" variant="secondary">定位患者</Button>
       </form>
-      <div className="inpatient-patient-pool__view" aria-label="患者展示方式">
-        <IconButton icon="menu" label="卡片视图" aria-pressed={view === 'GRID'}
-          className={view === 'GRID' ? 'is-active' : ''} onClick={() => setView('GRID')} />
-        <IconButton icon="tasks" label="列表视图" aria-pressed={view === 'LIST'}
-          className={view === 'LIST' ? 'is-active' : ''} onClick={() => setView('LIST')} />
-      </div>
-    </header>
-    {summary && <div className="inpatient-patient-pool__summary">{summary}</div>}
-    {loading ? <LoadingState label="正在加载病区患者…" /> : episodes.length === 0
+      <StatChips items={[
+        { label: '在院', value: episodes.length },
+        { label: '危重', value: critical, tone: critical ? 'danger' : undefined },
+        { label: '急症', value: urgent, tone: urgent ? 'warning' : undefined },
+        { label: '重点护理', value: keyCare },
+      ]} />
+      {summary}
+    </>}>
+    {loading ? <LoadingState label="正在加载病区患者…" /> : sorted.length === 0
       ? <EmptyState icon="clinical" title="当前没有在院患者" copy="完成入院登记后，患者会进入医生站和护士站。" />
-      : <div className={`inpatient-patient-pool__items is-${view.toLowerCase()}`}>
-        {episodes.map((episode) => <PatientPoolCard key={episode.id} episode={episode}
-          onSelect={() => onSelect(episode.id)} />)}
-      </div>}
-  </section>
+      : <DataTable aria-label="在院患者">
+        <thead><tr>
+          <th scope="col">床号</th>
+          <th scope="col">患者</th>
+          <th scope="col">住院号</th>
+          <th scope="col">入院</th>
+          <th scope="col">病区</th>
+          <th scope="col">护理级别</th>
+          <th scope="col" className={tableCellClass('status')}>病情</th>
+          <th scope="col" className={tableCellClass('actions')}>操作</th>
+        </tr></thead>
+        <tbody>{sorted.map((episode) => <PatientPoolRow key={episode.id} episode={episode}
+          onSelect={() => onSelect(episode.id)} />)}</tbody>
+      </DataTable>}
+  </ListPage>
 }
 
-export function InpatientStationPatientWorkspace({ title, episodes, selected, selectedId, keyword, loading,
-  onKeywordChange, onSearch, onSelect, onBack, actions, children }: {
-  title: string
+function PatientPoolRow({ episode, onSelect }: { episode: InpatientEpisode; onSelect: () => void }) {
+  const keyCare = ['SPECIAL', 'LEVEL_I'].includes(episode.nursingLevelCode ?? '')
+  const rowClass = isCondition(episode, 'CRITICAL') ? 'is-critical' : isCondition(episode, 'URGENT') ? 'is-urgent' : ''
+  return <tr className={`inpatient-pool-row ${rowClass}`.trim()} onClick={onSelect}>
+    <td><strong>{bedLabel(episode.bedNo)}</strong></td>
+    <td><CellStack primary={episode.residentName} secondary={demographics(episode)} /></td>
+    <td><Tag mono>{episode.episodeNo}</Tag></td>
+    <td><CellStack primary={formatDate(episode.admittedAt)} secondary={`第${inpatientDay(episode.admittedAt)}天`} /></td>
+    <td>{episode.wardName ?? episode.departmentName}</td>
+    <td>{nursingLevelLabel(episode.nursingLevelCode)}</td>
+    <td className={tableCellClass('status')}>
+      <span className="inpatient-pool-badges">
+        <ConditionBadge episode={episode} />
+        {keyCare && <StatusBadge tone="info">重点护理</StatusBadge>}
+      </span>
+    </td>
+    <td className={tableCellClass('actions')}>
+      <Button size="sm" variant="text" onClick={(event) => { event.stopPropagation(); onSelect() }}
+        aria-label={`进入${bedLabel(episode.bedNo)}${episode.residentName}的住院工作区`}>进入</Button>
+    </td>
+  </tr>
+}
+
+/** 选中患者后的工作区：左侧窄患者列表 + 右侧（患者上下文条、一级页签、填满剩余高度的页签内容）。 */
+export function InpatientStationPatientWorkspace({ title, eyebrow, description, feedback, episodes, selected, selectedId,
+  keyword, loading, onKeywordChange, onSearch, onSelect, onBack, actions, tabs, children }: StationPageProps & {
   episodes: InpatientEpisode[]
   selected: InpatientEpisode
   selectedId: string
@@ -162,95 +227,71 @@ export function InpatientStationPatientWorkspace({ title, episodes, selected, se
   onSelect: (value: string) => void
   onBack: () => void
   actions?: ReactNode
+  /** 一级工作区页签（Tabs variant="workspace"），固定在上下文条下方。 */
+  tabs?: ReactNode
+  /** 页签内容，用 InpatientStationTabPanel 包裹。 */
   children: ReactNode
 }) {
-  return <section className="inpatient-station-workspace" aria-label={`${title}患者工作区`}>
-    <aside className="inpatient-patient-rail" aria-label="在院患者列表">
-      <header>
-        <div><span className="ui-eyebrow">患者选择</span><strong>{episodes.length} 位在院</strong></div>
-        <IconButton icon="menu" label="返回患者池" onClick={onBack} />
-      </header>
-      <form onSubmit={onSearch}>
-        <SearchField label="筛选在院患者" value={keyword} onChange={onKeywordChange}
-          placeholder="床号 / 姓名" />
+  return <MasterDetailPage title={title} eyebrow={eyebrow}
+    description={description ?? `正在处理 ${selected.bedNo ?? '未分床'} · ${selected.residentName}`}
+    feedback={feedback}
+    navigationLabel="在院患者列表" navigationResetScrollKey={keyword}
+    navigationHeader={<>
+      <PanelHead title="在院患者" meta={`${episodes.length} 位`} />
+      <form onSubmit={onSearch} className="inpatient-rail-search">
+        <SearchField label="筛选在院患者" value={keyword} onChange={onKeywordChange} placeholder="床号 / 姓名" />
       </form>
-      {loading ? <LoadingState label="加载患者…" /> : <nav>
-        {episodes.map((episode) => <button key={episode.id} type="button"
-          className={episode.id === selectedId ? 'is-active' : ''}
-          aria-current={episode.id === selectedId ? 'true' : undefined}
-          onClick={() => onSelect(episode.id)}>
-          <strong>{bedLabel(episode.bedNo)}</strong>
-          <span>{episode.residentName}</span>
-          {episode.conditionCode && episode.conditionCode !== 'GENERAL'
-            && <small className={`is-${episode.conditionCode.toLowerCase()}`}>{conditionLabel(episode.conditionCode)}</small>}
-        </button>)}
-      </nav>}
-    </aside>
-    <div className="inpatient-station-workspace__main">
-      <PatientContextHeader episode={selected} actions={actions} onBack={onBack} />
-      <div className="inpatient-station-workspace__content">{children}</div>
-    </div>
-  </section>
+    </>}
+    navigation={loading ? <LoadingState label="加载患者…" /> : episodes.length === 0
+      ? <EmptyState icon="clinical" size="compact" title="没有匹配的患者" />
+      : <SelectableList label="在院患者" className="inpatient-rail-list">
+        {episodes.map((episode) => <ListItemButton key={episode.id} selected={episode.id === selectedId}
+          title={bedLabel(episode.bedNo)} badge={<ConditionBadge episode={episode} />}
+          meta={`${episode.residentName} · ${demographics(episode)}`}
+          onSelect={() => onSelect(episode.id)} />)}
+      </SelectableList>}
+    detailLabel={`${title}患者工作区`} detailScroll="content" detailResetScrollKey={selectedId}
+    detailHeader={<>
+      <PatientContextBar episode={selected} actions={actions} onBack={onBack} />
+      {tabs}
+    </>}>
+    {children}
+  </MasterDetailPage>
 }
 
-function PatientPoolCard({ episode, onSelect }: { episode: InpatientEpisode; onSelect: () => void }) {
-  const care = nursingLevelLabel(episode.nursingLevelCode)
-  const condition = episode.conditionCode && episode.conditionCode !== 'GENERAL'
-    ? conditionLabel(episode.conditionCode) : ''
-  return <button type="button" className={`inpatient-patient-card is-${episode.conditionCode?.toLowerCase() ?? 'general'}`}
-    onClick={onSelect} aria-label={`进入${bedLabel(episode.bedNo)}${episode.residentName}的住院工作区`}>
-    <span className="inpatient-patient-card__identity">
-      <span className="inpatient-patient-card__avatar"><Icon name="user" /></span>
-      <span><strong>{episode.residentName}</strong><small>{episode.genderText ?? '未知'} · {
-        episode.birthDate ? `${age(episode.birthDate)}岁` : '年龄未知'}</small></span>
-      <b>{bedLabel(episode.bedNo)}</b>
-    </span>
-    <span className="inpatient-patient-card__facts">
-      <span><small>住院号</small><b>{episode.episodeNo}</b></span>
-      <span><small>入院</small><b>{formatDate(episode.admittedAt)} · 第{inpatientDay(episode.admittedAt)}天</b></span>
-      <span><small>病区</small><b>{episode.wardName ?? episode.departmentName}</b></span>
-      <span><small>入院原因</small><b>{episode.admissionReason || '未登记'}</b></span>
-    </span>
-    <span className="inpatient-patient-card__footer">
-      <span>{care}</span>
-      <span className="inpatient-patient-card__badges">
-        {condition && <StatusBadge tone={episode.conditionCode === 'CRITICAL' ? 'danger' : 'warning'}>{condition}</StatusBadge>}
-        {['SPECIAL', 'LEVEL_I'].includes(episode.nursingLevelCode ?? '') && <StatusBadge tone="info">重点护理</StatusBadge>}
-      </span>
-    </span>
-  </button>
+/** 一级页签的内容容器：占满页签下方的剩余高度，滚动只发生在这里。 */
+export function InpatientStationTabPanel({ id, children }: { id: string; children: ReactNode }) {
+  return <div className="inpatient-station-tabpanel" role="tabpanel" id={id}>{children}</div>
 }
 
-function PatientContextHeader({ episode, actions, onBack }: {
+/**
+ * 住院患者上下文条（一行）：姓名性别年龄、病情/护理级别/付费方式徽标、床号/住院号/病区/入院信息、
+ * 操作区与返回患者池。医生站、护士站及后续住院工作区复用。
+ */
+export function PatientContextBar({ episode, actions, onBack }: {
   episode: InpatientEpisode
   actions?: ReactNode
-  onBack: () => void
+  onBack?: () => void
 }) {
-  return <header className="inpatient-patient-context">
-    <button type="button" className="inpatient-patient-context__back" onClick={onBack}>
-      <Icon name="arrow-left" />患者池
-    </button>
-    <span className="inpatient-patient-context__avatar"><Icon name="user" /></span>
+  return <section className="inpatient-patient-context" aria-label={`${episode.residentName}患者上下文`}>
+    {onBack && <Button size="sm" variant="text" onClick={onBack}><Icon name="arrow-left" />患者池</Button>}
     <div className="inpatient-patient-context__identity">
-      <span><h2>{episode.residentName}</h2><small>{episode.genderText ?? '未知'} · {
-        episode.birthDate ? `${age(episode.birthDate)}岁` : '年龄未知'}</small></span>
-      <div className="inpatient-patient-context__badges">
-        <StatusBadge tone="info">{paymentLabel(episode.paymentMethodCode)}</StatusBadge>
-        {episode.conditionCode && episode.conditionCode !== 'GENERAL'
-          && <StatusBadge tone={episode.conditionCode === 'CRITICAL' ? 'danger' : 'warning'}>
-            {conditionLabel(episode.conditionCode)}
-          </StatusBadge>}
-        <StatusBadge tone="neutral">{nursingLevelLabel(episode.nursingLevelCode)}</StatusBadge>
-      </div>
+      <h2>{episode.residentName}</h2>
+      <small>{demographics(episode)}</small>
     </div>
-    <dl className="inpatient-patient-context__facts">
-      <div><dt>住院号</dt><dd>{episode.episodeNo}</dd></div>
-      <div><dt>床位</dt><dd>{bedLabel(episode.bedNo)}</dd></div>
-      <div><dt>病区</dt><dd>{episode.wardName ?? episode.departmentName}</dd></div>
-      <div><dt>入院时间</dt><dd>{formatTime(episode.admittedAt)}</dd></div>
-    </dl>
+    <div className="inpatient-patient-context__badges">
+      <StatusBadge tone="info">{paymentLabel(episode.paymentMethodCode)}</StatusBadge>
+      <ConditionBadge episode={episode} />
+      <StatusBadge tone="neutral">{nursingLevelLabel(episode.nursingLevelCode)}</StatusBadge>
+    </div>
+    <DescriptionList variant="plain" columns={4} className="inpatient-patient-context__facts" items={[
+      { label: '床号', value: bedLabel(episode.bedNo) },
+      { label: '住院号', value: episode.episodeNo },
+      { label: '病区', value: episode.wardName ?? episode.departmentName },
+      { label: '入院', value: `${formatDate(episode.admittedAt)} · 第${inpatientDay(episode.admittedAt)}天` },
+    ]} />
     {actions && <div className="inpatient-patient-context__actions">{actions}</div>}
-  </header>
+  </section>
 }
 
 function bedLabel(value?: string) {

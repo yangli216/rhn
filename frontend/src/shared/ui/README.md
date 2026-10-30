@@ -46,6 +46,10 @@
 | `BackButton` | 返回上层任务 | 统一图标、尺寸与焦点状态 |
 | `Switch` | 开关选择 | 遵循 ARIA switch 语义规范，支持键盘 Space/Enter 操作、受控/非受控、sm/md 尺寸与随动状态说明 |
 
+### 业务复合组件登记
+
+- `PatientContextBar`（`features/inpatient/InpatientStationShared.tsx`）：住院患者上下文条，一行展示姓名性别年龄、付费方式/病情/护理级别徽标、床号/住院号/病区/入院时间·第 N 天、操作区与「患者池」返回按钮；用 `DescriptionList`、`StatusBadge`、`Button` 组合。`<PatientContextBar episode={episode} actions={…} onBack={…} />`，住院医生站、护士站复用，后续住院工作区直接引用，不要再手写 `<dl>` 头部。同文件的 `InpatientPatientPool`（DataTable 患者池）、`InpatientStationPatientWorkspace`（MasterDetailPage + 窄患者列表 + 上下文条 + `Tabs variant="workspace"`）、`InpatientStationTabPanel`（占满剩余高度的页签内容容器）构成住院站点外壳。
+
 `ObjectContextBar` 的 `identityStatus` 插槽用于姓名旁的当前业务状态，`support` 插槽用于联系信息、候诊等辅助操作；业务布局可按实际容器宽度安排这些区域。`ActionMenu` 接受 `items`（`key`、`label`、`onSelect`，以及可选 `danger`、`disabled`），选择后关闭菜单并调用业务原有确认流程。
 
 `SearchField` 可传 `inputRef`，用于 F1、Alt+K 等业务快捷键聚焦；清空后焦点仍回到同一输入框。有内容时也保持稳定的可访问名称，页面不需另写搜索外壳和清空按钮。
