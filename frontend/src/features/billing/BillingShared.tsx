@@ -26,20 +26,29 @@ function patientDemographics(item: BillingWorkItem) {
   return [gender, age !== undefined && age >= 0 ? `${age}岁` : ''].filter(Boolean).join(' · ')
 }
 
-function formatRegistrationInfo(item: BillingWorkItem) {
-  const parts: string[] = []
-  if (item.departmentName) parts.push(item.departmentName)
-  if (item.registeredAt) {
-    const d = new Date(item.registeredAt)
-    if (!Number.isNaN(d.getTime())) {
-      const year = d.getFullYear()
-      const month = String(d.getMonth() + 1).padStart(2, '0')
-      const date = String(d.getDate()).padStart(2, '0')
-      const hours = String(d.getHours()).padStart(2, '0')
-      const minutes = String(d.getMinutes()).padStart(2, '0')
-      parts.push(`${year}/${month}/${date} ${hours}:${minutes}`)
-    }
+export function formatRegistrationTime(registeredAt?: string, referenceDate: Date = new Date()) {
+  if (!registeredAt) return ''
+  const d = new Date(registeredAt)
+  if (Number.isNaN(d.getTime())) return ''
+  const isCurrentYear = d.getFullYear() === referenceDate.getFullYear()
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const date = String(d.getDate()).padStart(2, '0')
+  const hours = String(d.getHours()).padStart(2, '0')
+  const minutes = String(d.getMinutes()).padStart(2, '0')
+  if (isCurrentYear) {
+    return `${month}/${date} ${hours}:${minutes}`
   }
+  const year = d.getFullYear()
+  return `${year}/${month}/${date} ${hours}:${minutes}`
+}
+
+export function formatBillingQueueSubtitle(item: BillingWorkItem, referenceDate: Date = new Date()) {
+  const parts: string[] = []
+  const demographics = patientDemographics(item)
+  if (demographics) parts.push(demographics)
+  if (item.departmentName) parts.push(item.departmentName)
+  const time = formatRegistrationTime(item.registeredAt, referenceDate)
+  if (time) parts.push(time)
   return parts.join(' · ')
 }
 
@@ -182,12 +191,7 @@ export function BillingQueue({
             <strong>{item.residentName || '姓名未提供'}</strong>
             <StatusBadge tone={billingTone(item.status)}>{item.statusText ?? item.status}</StatusBadge>
           </div>
-          <small className="billing-queue-item__meta">{patientDemographics(item) || '性别、年龄未提供'}</small>
-          {formatRegistrationInfo(item) && (
-            <small className="billing-queue-item__meta billing-queue-item__registration">
-              {formatRegistrationInfo(item)}
-            </small>
-          )}
+          <small className="billing-queue-item__meta">{formatBillingQueueSubtitle(item) || '暂无就诊信息'}</small>
         </button>)}
       </div>
       </>

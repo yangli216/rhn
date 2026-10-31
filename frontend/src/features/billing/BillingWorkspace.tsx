@@ -928,7 +928,7 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
     {scanNotice && <Alert tone={scanNotice.tone} onDismiss={() => setScanNotice(null)}>{scanNotice.text}</Alert>}
     {worklist.isPending ? <LoadingState label="正在加载收费队列…" /> : <div className="billing-workspace-scroll">
       <div className="billing-workspace">
-      <BillingQueue title="待收费患者" items={settlementItems} selectedId={encounterId} openOnDoubleClick
+      <BillingQueue title={`待收费患者 (${settlementItems.length})`} items={settlementItems} selectedId={encounterId} openOnDoubleClick
         onSelect={setEncounterId}
         action={
           <Button
