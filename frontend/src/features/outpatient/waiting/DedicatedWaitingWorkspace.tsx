@@ -517,6 +517,7 @@ export function DedicatedWaitingWorkspace({
       {/* 5. 接诊前 30 秒临床透视简报卡弹层 */}
       {briefingPatient && (
         <PreEncounterBriefingCard
+          api={api}
           item={briefingPatient}
           onClose={() => setBriefingPatient(null)}
           onEnter={() => {

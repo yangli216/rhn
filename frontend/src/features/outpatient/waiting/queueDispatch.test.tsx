@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
@@ -185,13 +185,22 @@ describe('queueDispatchService & queueDataEnhancer', () => {
 })
 
 describe('PreEncounterBriefingCard', () => {
+  const renderWithClient = (ui: React.ReactElement) => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: 0 },
+      },
+    })
+    return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
+  }
+
   it('does not present unavailable clinical data as patient facts', async () => {
     const user = userEvent.setup()
     const item = enhanceQueueItem(mockItem1)
     const onEnterSpy = vi.fn()
     const onCloseSpy = vi.fn()
 
-    render(
+    renderWithClient(
       <PreEncounterBriefingCard
         item={item}
         onEnter={onEnterSpy}
@@ -201,12 +210,155 @@ describe('PreEncounterBriefingCard', () => {
     )
 
     expect(screen.getByText('张建国')).toBeInTheDocument()
-    expect(screen.queryByText(/分诊生命体征/)).not.toBeInTheDocument()
+    expect(screen.getByText('本次就诊未录入分诊体征')).toBeInTheDocument()
+    expect(screen.getByText('未登记明确药物过敏史')).toBeInTheDocument()
+    expect(screen.getByText('暂无既往病史记录')).toBeInTheDocument()
+    expect(screen.getByText('暂无前置分诊与既往病史记录')).toBeInTheDocument()
     expect(screen.queryByText(/AI 预问诊画像提炼/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/未登记明确药物过敏史/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '立即接诊' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '立即接诊' }))
+    expect(onEnterSpy).toHaveBeenCalled()
+  })
+
+  it('renders loading state and skeleton while fetching clinical briefing data (Criteria 1)', () => {
+    const item = enhanceQueueItem(mockItem1)
+    const api = {
+      outpatientTriage: { getByEncounter: () => new Promise(() => {}) },
+      residents: { allergies: () => new Promise(() => {}) },
+      encounters: { byResident: () => new Promise(() => {}) },
+    } as unknown as RhnApi
+
+    renderWithClient(
+      <PreEncounterBriefingCard
+        item={item}
+        api={api}
+        onEnter={vi.fn()}
+        onClose={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText('正在调阅患者临床画像…')).toBeInTheDocument()
+  })
+
+  it('renders triage vitals, abnormal highlights and high-risk allergy list (Criteria 2)', async () => {
+    const item = enhanceQueueItem({ ...mockItem1, encounterId: 'enc-1', residentId: 'res-1' })
+    const api = {
+      outpatientTriage: {
+        getByEncounter: vi.fn().mockResolvedValue({
+          systolic: 150,
+          diastolic: 95,
+          temperature: 38.5,
+          pulseRate: 105,
+          oxygenSaturation: 97,
+          chiefComplaint: '发热伴咳嗽2天',
+        }),
+      },
+      residents: {
+        allergies: vi.fn().mockResolvedValue([
+          {
+            id: 'alg-1',
+            clinicalStatus: 'ACTIVE',
+            assertionType: 'ALLERGY',
+            substanceDisplay: '青霉素',
+            criticalityCode: 'HIGH',
+          },
+        ]),
+      },
+      encounters: {
+        byResident: vi.fn().mockResolvedValue([
+          {
+            id: 'enc-old',
+            registeredAt: '2026-10-15T09:00:00Z',
+            status: 'COMPLETED',
+            diagnoses: [{ display: '急性上呼吸道感染', code: 'J06.9', type: 'PRIMARY' }] as unknown as Encounter['diagnoses'],
+          },
+        ]),
+      },
+    } as unknown as RhnApi
+
+    renderWithClient(
+      <PreEncounterBriefingCard
+        item={item}
+        api={api}
+        onEnter={vi.fn()}
+        onClose={vi.fn()}
+      />
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('150/95')).toBeInTheDocument()
+    })
+    expect(screen.getByText('105')).toBeInTheDocument()
+    expect(screen.getByText('38.5')).toBeInTheDocument()
+    expect(screen.getByText('（发热伴咳嗽2天）')).toBeInTheDocument()
+    expect(screen.getByText('青霉素')).toBeInTheDocument()
+    expect(screen.getByText('高危')).toBeInTheDocument()
+    expect(screen.getByText(/2026-10-15/)).toBeInTheDocument()
+    expect(screen.getByText(/急性上呼吸道感染/)).toBeInTheDocument()
+  })
+
+  it('renders standardized empty state texts and guide for first-visit patients (Criteria 3)', async () => {
+    const user = userEvent.setup()
+    const item = enhanceQueueItem(mockItem1)
+    const onEnterSpy = vi.fn()
+    const api = {
+      outpatientTriage: { getByEncounter: vi.fn().mockResolvedValue(null) },
+      residents: { allergies: vi.fn().mockResolvedValue([]) },
+      encounters: { byResident: vi.fn().mockResolvedValue([]) },
+    } as unknown as RhnApi
+
+    renderWithClient(
+      <PreEncounterBriefingCard
+        item={item}
+        api={api}
+        onEnter={onEnterSpy}
+        onClose={vi.fn()}
+        canEdit
+      />
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('本次就诊未录入分诊体征')).toBeInTheDocument()
+    })
+    expect(screen.getByText('未登记明确药物过敏史')).toBeInTheDocument()
+    expect(screen.getByText('暂无既往病史记录')).toBeInTheDocument()
+    expect(screen.getByText('暂无前置分诊与既往病史记录')).toBeInTheDocument()
+
+    const enterBtn = screen.getByRole('button', { name: '立即接诊' })
+    expect(enterBtn).toBeInTheDocument()
+    await user.click(enterBtn)
+    expect(onEnterSpy).toHaveBeenCalled()
+  })
+
+  it('handles network failure with retry banner and preserves enter continuity (Criteria 4)', async () => {
+    const user = userEvent.setup()
+    const item = enhanceQueueItem({ ...mockItem1, encounterId: 'enc-err', residentId: 'res-err' })
+    const onEnterSpy = vi.fn()
+    const triageMock = vi.fn().mockRejectedValue(new Error('Network error'))
+    const api = {
+      outpatientTriage: { getByEncounter: triageMock },
+      residents: { allergies: vi.fn().mockResolvedValue([]) },
+      encounters: { byResident: vi.fn().mockResolvedValue([]) },
+    } as unknown as RhnApi
+
+    renderWithClient(
+      <PreEncounterBriefingCard
+        item={item}
+        api={api}
+        onEnter={onEnterSpy}
+        onClose={vi.fn()}
+      />
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText(/部分临床数据调阅失败，请检查网络或稍后重试/)).toBeInTheDocument()
+    })
+    expect(screen.getByRole('button', { name: '重新调阅' })).toBeInTheDocument()
+
+    const enterBtn = screen.getByRole('button', { name: '立即接诊' })
+    expect(enterBtn).toBeInTheDocument()
+    await user.click(enterBtn)
     expect(onEnterSpy).toHaveBeenCalled()
   })
 })
@@ -532,6 +684,50 @@ describe('DedicatedWaitingWorkspace interactive features', () => {
     expect(btn2).toBeEnabled()
     expect(btn3).not.toHaveClass('is-busy')
     expect(btn3).toBeEnabled()
+  })
+
+  it('passes api to PreEncounterBriefingCard and opens briefing modal upon clicking briefing button', async () => {
+    const user = userEvent.setup()
+    const enhanced = enhanceQueueList([mockItem1])
+    const mockTriage = vi.fn().mockResolvedValue({
+      systolic: 125,
+      diastolic: 80,
+      temperature: 36.6,
+      pulseRate: 72,
+    })
+    const api = {
+      outpatientTriage: { getByEncounter: mockTriage },
+      residents: { allergies: vi.fn().mockResolvedValue([]) },
+      encounters: { byResident: vi.fn().mockResolvedValue([]) },
+    } as unknown as RhnApi
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <DedicatedWaitingWorkspace
+          items={enhanced}
+          clinicalContext={{ organization: { id: 'org-1', name: '社区卫生中心' }, department: { id: 'dept-1', name: '全科医疗科' } } as ClinicalContext}
+          canEdit
+          busy={false}
+          api={api}
+          onEnter={vi.fn()}
+          onView={vi.fn()}
+          onRefresh={vi.fn()}
+          onCallItem={vi.fn().mockResolvedValue(undefined)}
+          onMissItem={vi.fn().mockResolvedValue(undefined)}
+          onRequeueItem={vi.fn().mockResolvedValue(undefined)}
+        />
+      </QueryClientProvider>
+    )
+
+    const briefingBtn = screen.getByRole('button', { name: `查看画像 ${mockItem1.residentName}` })
+    await user.click(briefingBtn)
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(mockTriage).toHaveBeenCalledWith(mockItem1.encounterId)
+    })
+    expect(await screen.findByText('125/80')).toBeInTheDocument()
   })
 })
 
