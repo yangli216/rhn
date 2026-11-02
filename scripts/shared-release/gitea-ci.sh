@@ -20,7 +20,7 @@ python3 -B -m unittest discover -s scripts/tests -p 'test_development_workflow.p
   cp "$lock_backup" package-lock.json
   rm -f "$lock_backup"
   trap - EXIT
-  npm run code:check && npm run ui:check && npm run test && npm run schema:test && npm run build
+  npm run code:check && npm run ui:check && npm run test -- --maxWorkers=2 && npm run schema:test && npm run build
 )
 (cd backend && mvn --batch-mode -Drhn.test.forks=1 verify)
 node scripts/schema-workbench/cli.mjs refresh --source expected
