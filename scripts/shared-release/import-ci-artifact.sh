@@ -2,8 +2,8 @@
 # Import exactly one successful Gitea 1.22 run from local artifact storage.
 set -Eeuo pipefail
 umask 077
-[[ $# == 2 && "$1" =~ ^[1-9][0-9]*$ && "$2" == schema-unchanged ]] || { echo 'Usage: import-ci-artifact RUN_ID schema-unchanged' >&2; exit 2; }
-run_id="$1"
+[[ $# == 2 && "$1" =~ ^[1-9][0-9]*$ && "$2" == schema-unchanged ]] || { echo 'Usage: import-ci-artifact RUN_NUMBER schema-unchanged' >&2; exit 2; }
+run_number="$1"
 db=${RHN_CI_DB:-/data/gitea/data/gitea.db}
 store=${RHN_CI_ARTIFACT_STORE:-/data/gitea/data/actions_artifacts}
 root=${RHN_RELEASE_ROOT:-/opt/rhn-demo}
@@ -11,9 +11,9 @@ git_dir=${RHN_RELEASE_GIT_DIR:-/data/gitea/repositories/rhn/rhn.git}
 manager=${RHN_CI_RELEASE_MANAGER:-/usr/local/sbin/rhn-release}
 test -f "$db" && test -d "$store" || { echo 'Gitea database or artifact storage unavailable' >&2; exit 1; }
 query() { sqlite3 -cmd '.timeout 5000' "file:$db?mode=ro" "$1"; }
-row=$(query "select a.commit_sha||'|'||a.ref||'|'||a.status||'|'||a.repo_id||'|'||a.workflow_id from action_run a join repository r on r.id=a.repo_id join user u on u.id=r.owner_id where a.id=$run_id and r.lower_name='rhn' and u.lower_name='rhn';")
-IFS='|' read -r sha ref status repo workflow <<< "$row"
-[[ "$sha" =~ ^[0-9a-f]{40}$ && "$ref" == refs/heads/main && "$status" == 1 && "$workflow" == ci.yml ]] || { echo 'Run is not a successful RHN main CI run' >&2; exit 1; }
+row=$(query "select a.id||'|'||a.commit_sha||'|'||a.ref||'|'||a.status||'|'||a.repo_id||'|'||a.workflow_id from action_run a join repository r on r.id=a.repo_id join user u on u.id=r.owner_id where a.\"index\"=$run_number and r.lower_name='rhn' and u.lower_name='rhn';")
+IFS='|' read -r run_id sha ref status repo workflow <<< "$row"
+[[ "$run_id" =~ ^[1-9][0-9]*$ && "$sha" =~ ^[0-9a-f]{40}$ && "$ref" == refs/heads/main && "$status" == 1 && "$workflow" == ci.yml ]] || { echo 'Run is not a successful RHN main CI run' >&2; exit 1; }
 current=$(cat "$root/current-release")
 [[ "$current" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ && "$current" != *..* ]] || { echo 'Invalid current release' >&2; exit 1; }
 if ! (cd "$root/releases/$current" && sha256sum -c SHA256SUMS >/dev/null); then
@@ -51,4 +51,4 @@ with tarfile.open(sys.argv[1], 'r:gz') as archive:
             raise ValueError('Unsafe web artifact entry')
     archive.extractall(sys.argv[2])
 PY
-RHN_RELEASE_IMPORT_VERIFIED=yes "$manager" prepare "ci-$run_id" "$sha" "$tmp/rhn.jar" "$tmp/web" schema-unchanged
+RHN_RELEASE_IMPORT_VERIFIED=yes "$manager" prepare "ci-$run_number" "$sha" "$tmp/rhn.jar" "$tmp/web" schema-unchanged

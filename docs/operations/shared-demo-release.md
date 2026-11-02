@@ -26,8 +26,8 @@
 
 ```sh
 rhn-release status
-rhn-import-ci-artifact <Gitea运行ID> schema-unchanged
-rhn-release deploy ci-<Gitea运行ID>
+rhn-import-ci-artifact <Gitea页面运行编号> schema-unchanged
+rhn-release deploy ci-<Gitea页面运行编号>
 rhn-release rollback
 ```
 
