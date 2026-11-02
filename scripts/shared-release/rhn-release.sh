@@ -35,8 +35,8 @@ prepare() {
 }
 wait_health() {
   local i
-  for i in $(seq 1 "${RHN_RELEASE_HEALTH_ATTEMPTS:-40}"); do
-    if curl -fsS --max-time 3 "$health" | grep -q '"UP"'; then return 0; fi
+  for i in $(seq 1 "${RHN_RELEASE_HEALTH_ATTEMPTS:-180}"); do
+    if curl -fs --max-time 3 "$health" | grep -q '"UP"'; then return 0; fi
     sleep 1
   done
   return 1

@@ -15,7 +15,7 @@
 - `rhn-gitea-runner.service`：act_runner 0.2.11，注册范围 `rhn/rhn`，label `rhn-ci`，单并发；job 容器限制 4 CPU / 10 GiB，禁用特权、Docker socket 挂载和任意卷挂载。
 - `rhn-ci:local` 是本机实验镜像，使用本机已有基础镜像及 Node 24、Java 21、Maven 3.9.11 和 Python 3；Dockerfile 在 `scripts/shared-release/ci-image.Dockerfile`，重建前须按其 COPY 项准备可信工具链，并验证来源和摘要。
 - Maven 依赖走 `https://dmznexus.bsoft.com.cn/nexus/repository/public/`，npm 走 `https://dmznexus.bsoft.com.cn/nexus/repository/bnpm/`。已在 job 容器完成 npm ci（410 个包，冷缓存较慢）；Maven 元数据和 jar 下载可用，完整 Maven 构建仍待验证。
-- `.gitea/workflows/ci.yml` 与 `scripts/shared-release/gitea-ci.sh` 是待提交的工作流；需要经团队确认并推送后，Gitea 才能运行。已在镜像内运行仓库研发流程测试 35 项通过；隔离容器运行完整工作流脚本至现有 main `06b6864965a8eb5d5a5e6b02f29fac10d84c48f6`：研发流程 35 项通过、npm ci 410 个包通过，前端 code:check 以 2 项新 Hooks 依赖问题及 3 项新增标签映射问题失败，后续阶段未运行。Gitea 真实事件触发尚未验证。PR 在 Gitea 1.22 测试 PR head；合并后仍需测试实际 main 提交。先观察真实运行结果，再配置强制状态检查。
+- `.gitea/workflows/ci.yml` 与 `scripts/shared-release/gitea-ci.sh` 已在试点分支推送到 Gitea。真实 push 事件已启动 runner-smoke（通过）和 verify（在现有质量门禁失败）。已在镜像内运行仓库研发流程测试 35 项通过；隔离容器运行完整工作流脚本至现有 main `06b6864965a8eb5d5a5e6b02f29fac10d84c48f6`：研发流程 35 项通过、npm ci 410 个包通过，前端 code:check 以 2 项新 Hooks 依赖问题及 3 项新增标签映射问题失败，后续阶段未运行。Gitea push 事件和 Runner 调度已验证，PR 事件尚未验证。PR 在 Gitea 1.22 测试 PR head；合并后仍需测试实际 main 提交。先修复现有失败，再配置强制状态检查。
 - 当前还没有经验证的 CI 产物上传到 Gitea Packages、人工发布页面或由 CI 状态约束的服务端发布入口。不要将临时文件视为可信发布产物。
 
 ## 发布器试点
@@ -31,11 +31,15 @@ rhn-release deploy <版本ID>
 rhn-release rollback
 ```
 
-`schema-unchanged` 是操作者的确认，并非系统已自动证明数据库兼容；涉及数据库变更、破坏旧代码兼容性或不确定时，停止并制定数据库备份与恢复方案。当前发布器不能验证 CI 是否通过、产物是否来自声称的 Commit、Nginx 前端及业务 API 是否可用；**在补齐这些校验并完成真实发布/回退演练前，不要用于生产式验收发布**。共享环境采用现有服务配置，不能覆盖 `/opt/rhn-demo/config/`。
+`schema-unchanged` 是操作者的确认，并非系统已自动证明数据库兼容；涉及数据库变更、破坏旧代码兼容性或不确定时，停止并制定数据库备份与恢复方案。当前发布器不能验证 CI 是否通过、产物是否来自声称的 Commit、Nginx 前端及业务 API 是否可用；**在补齐这些校验并完成包含真实新构建的发布/回退演练前，不要用于生产式验收发布**。共享环境采用现有服务配置，不能覆盖 `/opt/rhn-demo/config/`。
 
 ## 待完成
 
 1. 将当前演示补丁纳入可追溯的构建基线；确认演示数据、数据库迁移及回退边界。
-2. 提交并推送工作流后，实际验证 Gitea PR 和 main 两种触发、状态回写、内网依赖和完整构建；确认权限后启用分支保护。
+2. 修复现有质量门禁问题后，实际验证 Gitea PR 和 main 两种触发、状态回写、内网依赖和完整构建；确认权限后启用分支保护。
 3. 将构建产物、校验值与 Commit/CI run 绑定，接入 Gitea 包或其他受控存储；发布器必须核验关联及权限。
 4. 增加前端和业务冒烟、审计身份、故障注入和真实环境维护窗口演练，再开放团队手动发布/回退。
+
+## 2026-11-02 真实环境演练
+
+以基线 jar 和前端的逐文件相同副本 `drill-20261102` 演练，未更换业务版本或修改数据库。第一次因默认 40 秒健康等待不足自动恢复，服务随后恢复健康；等待上限调整为 180 秒后，成功发布演练副本并回退基线。回退后核对 jar 和全部前端文件与基线一致，后端健康 UP、HTTPS 页面 200。当前 previous 指向同内容的演练副本，不是新的业务版本。两次重启造成短暂不可用；后续应选择团队维护窗口。该演练未验证新代码、数据库迁移、业务功能及 CI 制品溯源。
