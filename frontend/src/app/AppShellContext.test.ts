@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkContextOption } from '../shared/rhnApi'
-import { canAccessDiagnosticWorkspace, NAVIGATION_NODES, selectableWarehouseContexts, selectableWorkContexts, tabForPath, workContextTypeForPath } from './AppShell'
+import { canAccessDiagnosticWorkspace, NAVIGATION_NODES, selectableWarehouseContexts, selectableWorkContexts, tabForPath, THEME_OPTIONS, workContextTypeForPath } from './AppShell'
 
 describe('AppShell work context routing', () => {
   it('places institution payment configuration under system settings with its dedicated permission', () => {
@@ -269,5 +269,14 @@ describe('AppShell work context routing', () => {
       title: '耗材与运营主数据',
       icon: 'card',
     })
+  })
+
+  it('configures ocean-blue (科技海蓝) as the first and primary theme option', () => {
+    expect(THEME_OPTIONS[0]).toEqual({
+      id: 'ocean-blue',
+      label: '科技海蓝',
+      desc: 'Element 经典蓝',
+    })
+    expect(THEME_OPTIONS.map((t) => t.id)).toEqual(['ocean-blue', 'emerald', 'cobalt-indigo', 'forest-pine'])
   })
 })
