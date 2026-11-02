@@ -49,8 +49,10 @@ describe('historical prescription reference', () => {
     await waitFor(() => expect(f.onStage).toHaveBeenCalledTimes(1))
     expect(f.onStage.mock.calls[0][0][0]).toMatchObject({ unitPrice: 2.5, stockSiteId: 'pharmacy',
       request: { frequencyCode: 'QD', allergyReviewConfirmed: true, substitutionAllowed: true } })
-    expect(screen.getByRole('button', { name: /加入续方草稿/ })).toBeDisabled()
-    expect(screen.getByRole('checkbox', { name: /历史测试药/ })).not.toBeChecked()
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /加入续方草稿/ })).toBeDisabled()
+      expect(screen.getByRole('checkbox', { name: /历史测试药/ })).not.toBeChecked()
+    })
   })
   it('retains the selection and a persistent error after failure, then allows an explicit retry', async () => {
     const f = setup()
