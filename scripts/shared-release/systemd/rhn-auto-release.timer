@@ -2,8 +2,9 @@
 Description=RHN shared demo scheduled release (weekdays)
 
 [Timer]
-# 工作日午休发布，下午即可验收；需要调整时间改这里，再执行 systemctl daemon-reload
-OnCalendar=Mon..Fri 12:30
+# 工作日早 7 点和中午 12 点（服务器本地时间，Asia/Shanghai）；调整后执行 systemctl daemon-reload
+OnCalendar=Mon..Fri 07:00
+OnCalendar=Mon..Fri 12:00
 Persistent=false
 
 [Install]
