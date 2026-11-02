@@ -4,6 +4,7 @@
 #   rhn-auto-release                  release the newest successful main CI run if it is newer than what is running
 #   rhn-auto-release --dry-run        only report what would happen
 #   rhn-auto-release --run N          release one specific successful main CI run (the manual entry point)
+#   rhn-auto-release --from-request   used by rhn-release-request.path: handle one request file written by the Hub (admin button)
 #
 # It adds no safety logic of its own beyond deciding *whether* to release: the artifact import
 # (checksums, run identity, migration check) and the deploy (health check, automatic restore, rollback)
@@ -19,12 +20,14 @@ hub_url=${RHN_HUB_URL:-http://10.19.16.34:18580}
 hub_env=${RHN_HUB_ENV:-/etc/rhn-hub/hub.env}
 env_name=${RHN_HUB_ENV_NAME:-共享演示环境}
 status_file="$root/auto-release.status"
+req_dir=${RHN_RELEASE_REQUEST_DIR:-/var/lib/rhn-release}   # owned by the Hub user; the Hub drops 'request' here and reads back 'status'
 export RHN_RELEASE_HEALTH_ATTEMPTS=${RHN_RELEASE_HEALTH_ATTEMPTS:-120}   # the drill needed more than the 40s default
 
-dry=no; want_run=
+dry=no; want_run=; from_request=no
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run) dry=yes ;;
+    --from-request) from_request=yes ;;
     --run) shift; want_run=${1:-}; [[ "$want_run" =~ ^[1-9][0-9]*$ ]] || { echo '--run needs a run number' >&2; exit 2; } ;;
     *) echo 'Usage: rhn-auto-release [--dry-run] [--run N]' >&2; exit 2 ;;
   esac
@@ -32,10 +35,30 @@ while [[ $# -gt 0 ]]; do
 done
 
 query() { sqlite3 -cmd '.timeout 5000' "file:$db?mode=ro" "$1"; }
-record() { printf '%s %s %s\n' "$(date -u +%FT%TZ)" "$1" "$2" | tee "$status_file"; }   # state: idle|blocked|ok|failed|dry-run
+record() {   # state: idle|blocked|ok|failed|dry-run
+  local line; line=$(printf '%s %s %s' "$(date -u +%FT%TZ)" "$1" "$2")
+  printf '%s\n' "$line" | tee "$status_file"
+  if [[ -d "$req_dir" ]]; then   # a readable copy for the Hub; never let it affect the release
+    { printf '%s\n' "$line" > "$req_dir/.status.tmp" && chmod 644 "$req_dir/.status.tmp" && mv -f "$req_dir/.status.tmp" "$req_dir/status"; } || true
+  fi
+}
+
+# A request file comes from an unprivileged process: never follow links, accept only 'latest' or a run number, and never echo it.
+if [[ "$from_request" == yes ]]; then
+  req="$req_dir/request"
+  if [[ -L "$req" || ! -f "$req" ]]; then rm -f "$req"; exit 0; fi
+  body=$(head -c 20 "$req" | tr -d '\n')
+  rm -f "$req"
+  if [[ "$body" =~ ^[1-9][0-9]{0,8}$ ]]; then want_run=$body
+  elif [[ "$body" != latest ]]; then record failed 'ignored an invalid release request'; exit 1; fi
+fi
 
 exec 8>"$root/.auto-release.lock"
-flock -n 8 || { echo 'Another auto-release is running'; exit 0; }
+if [[ "$from_request" == yes ]]; then   # a manual request waits for a scheduled run instead of being dropped
+  flock -w 1200 8 || { record failed 'timed out waiting for another release to finish'; exit 1; }
+else
+  flock -n 8 || { echo 'Another auto-release is running'; exit 0; }
+fi
 
 # 1. Pick the run.
 base_query="from action_run a join repository r on r.id=a.repo_id join user u on u.id=r.owner_id

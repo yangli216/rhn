@@ -1,0 +1,9 @@
+[Unit]
+Description=RHN release request watcher (Hub admin "release now" button)
+
+[Path]
+PathExists=/var/lib/rhn-release/request
+Unit=rhn-release-request.service
+
+[Install]
+WantedBy=multi-user.target

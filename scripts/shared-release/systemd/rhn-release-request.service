@@ -1,0 +1,8 @@
+[Unit]
+Description=RHN release triggered from the Hub
+After=rhn-demo.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rhn-auto-release --from-request
+TimeoutStartSec=1800
