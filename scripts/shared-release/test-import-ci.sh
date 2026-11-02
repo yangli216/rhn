@@ -7,6 +7,7 @@ mkdir -p "$tmp/bin" "$tmp/store/1/1" "$tmp/root/releases/old" "$tmp/web" "$tmp/a
 export RHN_CI_DB="$tmp/gitea.db" RHN_CI_ARTIFACT_STORE="$tmp/store" RHN_RELEASE_ROOT="$tmp/root" RHN_RELEASE_GIT_DIR="$tmp/fake.git" RHN_CI_RELEASE_MANAGER="$tmp/bin/release" PATH="$tmp/bin:$PATH"
 printf old > "$tmp/root/current-release"
 printf 'source_commit=1111111111111111111111111111111111111111\n' > "$tmp/root/releases/old/metadata.txt"
+(cd "$tmp/root/releases/old" && sha256sum metadata.txt > SHA256SUMS)
 printf '<html>ci</html>' > "$tmp/web/index.html"
 printf jar > "$tmp/artifacts/rhn.jar"
 tar -C "$tmp/web" -czf "$tmp/artifacts/web.tar.gz" .
@@ -51,5 +52,6 @@ touch "$tmp/root/migration"
 if "$script" 1 schema-unchanged; then echo 'migration accepted' >&2; exit 1; fi
 rm "$tmp/root/migration"
 printf 'source_commit=baseline-unknown\n' > "$tmp/root/releases/old/metadata.txt"
+(cd "$tmp/root/releases/old" && sha256sum metadata.txt > SHA256SUMS)
 if "$script" 1 schema-unchanged; then echo 'unknown baseline accepted' >&2; exit 1; fi
 echo 'CI import scenarios passed'

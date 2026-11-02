@@ -16,6 +16,9 @@ IFS='|' read -r sha ref status repo workflow <<< "$row"
 [[ "$sha" =~ ^[0-9a-f]{40}$ && "$ref" == refs/heads/main && "$status" == 1 && "$workflow" == ci.yml ]] || { echo 'Run is not a successful RHN main CI run' >&2; exit 1; }
 current=$(cat "$root/current-release")
 [[ "$current" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ && "$current" != *..* ]] || { echo 'Invalid current release' >&2; exit 1; }
+if ! (cd "$root/releases/$current" && sha256sum -c SHA256SUMS >/dev/null); then
+  echo 'Current release integrity check failed' >&2; exit 1
+fi
 current_sha=$(sed -n 's/^source_commit=//p' "$root/releases/$current/metadata.txt")
 [[ "$current_sha" =~ ^[0-9a-f]{40}$ ]] || { echo 'Current deployment source is not fully verified; database compatibility needs manual reconciliation' >&2; exit 1; }
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/rhn-ci-import.XXXXXXXX")
