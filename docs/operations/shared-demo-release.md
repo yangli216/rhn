@@ -5,6 +5,7 @@
 ## 当前环境
 
 - Gitea：`http://10.19.16.34:18300/rhn/rhn`，版本 1.22.3，仓库启用了 Actions 和 Packages；主线以 Gitea 实际状态为准。
+- 目前仓库没有配置主线保护规则。待真实 CI、PR 与制品流程验证后，再设置并验证主线保护；在此之前 main 并非受保护分支。
 - RHN 后端：`rhn-demo.service`，Java 21，监听 `127.0.0.1:18080`，`oracle-local`；配置和凭据在服务器 `/opt/rhn-demo/config/`，不进入代码库、产物或日志。
 - 前端：`rhn-demo-nginx.service` 的 Nginx 实际根目录是 `/opt/rhn-demo/web-login-default`，验证地址 `https://10.19.16.34/`。`/opt/rhn-demo/web` 不是当前入口。
 - 服务器现有 `/opt/rhn-demo/app/RELEASE.txt` 指向基础提交 `0e5aa6b9e2e2cf8689251843f12366d8baca449d`，并记录了额外前端补丁及压缩包摘要。现有后端 jar SHA-256 与 RELEASE.txt 一致；不能把此版本当作该提交的纯净构建。先将补丁与仓库差异核实，再试图以仓库构建替代。
