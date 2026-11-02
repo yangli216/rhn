@@ -18,13 +18,15 @@ validate() {
   (cd "$dir" && sha256sum -c SHA256SUMS >/dev/null)
 }
 verify_commit() {
-  local sha="$1" git_dir="${RHN_RELEASE_GIT_DIR:-/data/gitea/repositories/rhn/rhn.git}"
+  local sha="$1" lane="${2:-full}" git_dir="${RHN_RELEASE_GIT_DIR:-/data/gitea/repositories/rhn/rhn.git}"
   local scm="${RHN_RELEASE_GITEA_URL:-http://10.19.16.34:18300}"
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid source commit' >&2; return 1; }
   git --git-dir="$git_dir" merge-base --is-ancestor "$sha" refs/heads/main || { echo 'Commit is not on the main branch history' >&2; return 1; }
-  curl -fs --max-time 10 "$scm/api/v1/repos/rhn/rhn/commits/$sha/status" | python -c 'import json,sys
+  # A quick-lane build is judged by the quick job (compile, lint, package); only full builds need the full test job.
+  [[ "$lane" == quick || "$lane" == full ]] || { echo 'Invalid release lane' >&2; return 1; }
+  curl -fs --max-time 10 "$scm/api/v1/repos/rhn/rhn/commits/$sha/status" | LANE="$lane" python -c 'import json,os,sys
 x=json.load(sys.stdin)
-expected="RHN Gitea CI / verify (push)"
+expected="RHN Gitea CI / %s (push)" % ("quick" if os.environ["LANE"] == "quick" else "verify")
 statuses=x.get("statuses", [])
 match=next((i for i in statuses if i.get("context")==expected), None)
 if not match or match.get("status") != "success":
@@ -64,7 +66,7 @@ deploy() {
   if grep -qx 'schema=schema-unchanged' "$dir/metadata.txt"; then
     local source_sha
     source_sha=$(sed -n 's/^source_commit=//p' "$dir/metadata.txt")
-    verify_commit "$source_sha"
+    verify_commit "$source_sha" "$(sed -n 's/^lane=//p' "$dir/metadata.txt" | head -n1)"
   fi
   [[ -f "$base/current-release" ]] || { echo 'Capture current baseline first' >&2; return 1; }
   old=$(cat "$base/current-release")
@@ -117,7 +119,7 @@ case "${1:-}" in
     [[ $# == 6 ]] || { echo 'Usage: prepare ID FULL_COMMIT JAR WEB_DIR schema-unchanged' >&2; exit 2; }
     [[ "${RHN_RELEASE_IMPORT_VERIFIED:-}" == yes ]] || { echo 'Use rhn-import-ci-artifact to prepare a verified release' >&2; exit 1; }
     [[ "$6" == schema-unchanged ]] || { echo 'Only unchanged schema can be prepared' >&2; exit 1; }
-    verify_commit "$3"
+    verify_commit "$3" "${RHN_RELEASE_LANE:-full}"
     prepare "$2" "$3" "$4" "$5" "$6"
     ;;
   deploy) [[ $# == 2 ]] || exit 2; deploy "$2" ;;
