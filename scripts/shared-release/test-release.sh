@@ -33,6 +33,10 @@ touch "$tmp/root/fail-ci"
 if "$script" prepare rejected 0123456789012345678901234567890123456789 "$tmp/input/new.jar" "$tmp/input/web" schema-unchanged; then exit 1; fi
 rm "$tmp/root/fail-ci"
 "$script" prepare release-1 0123456789012345678901234567890123456789 "$tmp/input/new.jar" "$tmp/input/web" schema-unchanged
+touch "$tmp/root/fail-ci"
+if "$script" deploy release-1; then echo 'failed CI should block deployment' >&2; exit 1; fi
+[[ $(cat "$tmp/root/app/rhn.jar") == old ]]
+rm "$tmp/root/fail-ci"
 "$script" deploy release-1
 [[ $(cat "$tmp/root/app/rhn.jar") == new && $(cat "$tmp/root/web-login-default/index.html") == new-web ]]
 "$script" rollback
