@@ -1,0 +1,10 @@
+[Unit]
+Description=RHN shared demo scheduled release (weekdays)
+
+[Timer]
+# 工作日午休发布，下午即可验收；需要调整时间改这里，再执行 systemctl daemon-reload
+OnCalendar=Mon..Fri 12:30
+Persistent=false
+
+[Install]
+WantedBy=timers.target

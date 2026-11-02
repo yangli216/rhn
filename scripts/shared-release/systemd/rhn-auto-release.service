@@ -1,0 +1,8 @@
+[Unit]
+Description=RHN shared demo scheduled release (releases the newest verified main build when it is safe)
+After=rhn-demo.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rhn-auto-release
+TimeoutStartSec=900

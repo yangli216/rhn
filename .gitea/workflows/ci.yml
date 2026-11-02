@@ -70,3 +70,26 @@ jobs:
           INPUT_RETENTION-DAYS: '30'
           INPUT_INCLUDE-HIDDEN-FILES: 'false'
         run: node /opt/rhn-upload-artifact/index.js
+      - name: Report build to Copilot Hub
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          HUB_URL: ${{ secrets.HUB_URL }}
+          HUB_CALLBACK_TOKEN: ${{ secrets.HUB_CALLBACK_TOKEN }}
+          PUSHED_COMMITS: ${{ join(github.event.commits.*.id, ' ') }}
+        run: |
+          # 构建通过后告知 Hub“待发布”，验收人据此知道环境还没更新。未配置 secrets 时直接跳过，不影响 CI。
+          if [ -z "${HUB_URL:-}" ] || [ -z "${HUB_CALLBACK_TOKEN:-}" ]; then
+            echo "未配置 HUB_URL / HUB_CALLBACK_TOKEN，跳过回写 Hub"; exit 0
+          fi
+          for sha in $GITHUB_SHA $PUSHED_COMMITS; do
+            code=$(curl -sS -m 15 -o /dev/null -w '%{http_code}' -X POST "$HUB_URL/api/integrations/deploy-callback" \
+              -H 'Content-Type: application/json' -H "X-Hub-Callback-Token: $HUB_CALLBACK_TOKEN" \
+              -d "{\"commit\":\"$sha\",\"status\":\"BUILT\",\"env\":\"共享演示环境\"}" || echo 000)
+            case "$code" in
+              200) echo "已回写 Hub：${sha:0:8} 构建通过，待发布" ;;
+              404) echo "${sha:0:8} 没有关联的交付物，跳过" ;;
+              401) echo "::warning::回调令牌无效，请核对 HUB_CALLBACK_TOKEN" ;;
+              *)   echo "::warning::回写 Hub 失败（HTTP $code）" ;;
+            esac
+          done
