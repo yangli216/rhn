@@ -31,7 +31,7 @@ rhn-release deploy ci-<Gitea运行ID>
 rhn-release rollback
 ```
 
-`schema-unchanged` 是操作者的确认，并非系统已自动证明数据库兼容；涉及数据库变更、破坏旧代码兼容性或不确定时，停止并制定数据库备份与恢复方案。导入器关联 Gitea 运行和上传文件并核验文件哈希；发布器另检查提交属于 main 历史且 `RHN Gitea CI / verify (push)` 成功。内部 prepare 标记只是防误操作，服务器 root 仍须可信。尚未用真实完整制品验证导入，也不自动验证 Nginx 前端及业务 API；**完成这些验证前不要用于验收发布**。共享环境采用现有服务配置，不能覆盖 `/opt/rhn-demo/config/`。
+`schema-unchanged` 是操作者的确认，并非系统已自动证明数据库兼容；涉及数据库变更、破坏旧代码兼容性或不确定时，停止并制定数据库备份与恢复方案。导入器关联 Gitea 运行和上传文件并核验文件哈希；发布器另检查提交属于 main 历史且 `RHN Gitea CI / verify (push)` 成功。内部 prepare 标记只是防误操作，服务器 root 仍须可信。发布器检查后端健康和 Nginx 首页可访问，但尚未用真实完整制品验证导入，也不自动验证业务 API；**完成这些验证前不要用于验收发布**。共享环境采用现有服务配置，不能覆盖 `/opt/rhn-demo/config/`。
 
 ## 待完成
 

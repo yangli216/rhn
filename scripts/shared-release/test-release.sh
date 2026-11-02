@@ -16,6 +16,7 @@ cat > "$tmp/bin/curl" <<'MOCK'
 #!/bin/sh
 case "$*" in
   *commits/*/status*) if [ -f "$RHN_RELEASE_ROOT/fail-ci" ]; then printf '{"statuses":[{"context":"RHN Gitea CI / verify (push)","status":"failure"}]}'; else printf '{"statuses":[{"context":"RHN Gitea CI / verify (push)","status":"success"}]}'; fi ;;
+  *https://10.19.16.34/*) [ ! -f "$RHN_RELEASE_ROOT/fail-web" ] ;;
   *) if [ -f "$RHN_RELEASE_ROOT/fail-health" ]; then exit 1; fi; printf '{"status":"UP"}' ;;
 esac
 MOCK
@@ -38,6 +39,10 @@ touch "$tmp/root/fail-ci"
 if "$script" deploy release-1; then echo 'failed CI should block deployment' >&2; exit 1; fi
 [[ $(cat "$tmp/root/app/rhn.jar") == old ]]
 rm "$tmp/root/fail-ci"
+touch "$tmp/root/fail-web"
+if "$script" deploy release-1; then echo 'failed frontend should block deployment' >&2; exit 1; fi
+[[ $(cat "$tmp/root/app/rhn.jar") == old && $(cat "$tmp/root/web-login-default/index.html") == old-web ]]
+rm "$tmp/root/fail-web"
 "$script" deploy release-1
 [[ $(cat "$tmp/root/app/rhn.jar") == new && $(cat "$tmp/root/web-login-default/index.html") == new-web ]]
 "$script" rollback

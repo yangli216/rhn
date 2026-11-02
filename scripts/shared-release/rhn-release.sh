@@ -4,6 +4,7 @@ set -Eeuo pipefail
 umask 077
 base=${RHN_RELEASE_ROOT:-/opt/rhn-demo}
 health=${RHN_RELEASE_HEALTH_URL:-http://127.0.0.1:18080/actuator/health}
+web_health=${RHN_RELEASE_WEB_HEALTH_URL:-https://10.19.16.34/}
 service=${RHN_RELEASE_SERVICE:-rhn-demo.service}
 releases="$base/releases"
 mkdir -p "$releases"
@@ -51,7 +52,7 @@ prepare() {
 wait_health() {
   local i
   for i in $(seq 1 "${RHN_RELEASE_HEALTH_ATTEMPTS:-180}"); do
-    if curl -fs --max-time 3 "$health" | grep -q '"UP"'; then return 0; fi
+    if curl -fs --max-time 3 "$health" | grep -q '"UP"' && curl -fk --max-time 3 "$web_health" -o /dev/null; then return 0; fi
     sleep 1
   done
   return 1

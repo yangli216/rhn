@@ -26,10 +26,10 @@ fi
 if grep -Eq '/db/(migration|migration-oracle|oracle|oracle-local)/' "$tmp/changed-files"; then echo 'Database migrations differ; automated import is blocked' >&2; exit 1; fi
 [[ $(query "select count(*) from action_run_job where run_id=$run_id and job_id='verify' and status=1;") == 1 ]] || { echo 'Verify job not successful' >&2; exit 1; }
 for name in rhn.jar web.tar.gz build.txt SHA256SUMS; do
-  rows=$(query "select storage_path||'|'||coalesce(content_encoding,'') from action_artifact where run_id=$run_id and repo_id=$repo and commit_sha='$sha' and artifact_name='rhn-verified-build' and artifact_path='$name' and status=2;")
+  rows=$(query "select id||'|'||storage_path||'|'||coalesce(content_encoding,'') from action_artifact where run_id=$run_id and repo_id=$repo and commit_sha='$sha' and artifact_name='rhn-verified-build' and artifact_path='$name' and status=2;")
   [[ $(printf '%s\n' "$rows" | wc -l) == 1 && -n "$rows" ]] || { echo "Missing or ambiguous artifact: $name" >&2; exit 1; }
-  IFS='|' read -r relative encoding <<< "$rows"
-  [[ "$relative" =~ ^[0-9]+/[0-9]+/[0-9]+[.]chunk$ && "$relative" == "$run_id/"* ]] || { echo 'Unexpected storage path' >&2; exit 1; }
+  IFS='|' read -r artifact_id relative encoding <<< "$rows"
+  [[ "$artifact_id" =~ ^[1-9][0-9]*$ && "$relative" =~ ^[0-9]+/[0-9]+/[0-9]+[.]chunk([.]gz)?$ && "$relative" == "$((run_id % 255))/$((artifact_id % 255))/"* ]] || { echo 'Unexpected storage path' >&2; exit 1; }
   source=$(readlink -f "$store/$relative")
   [[ "$source" == "$(readlink -f "$store")/"* && -f "$source" ]] || { echo 'Invalid storage file' >&2; exit 1; }
   case "$encoding" in '') cp "$source" "$tmp/$name" ;; gzip) gzip -dc "$source" > "$tmp/$name" ;; *) echo 'Unsupported artifact encoding' >&2; exit 1;; esac

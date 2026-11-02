@@ -17,7 +17,7 @@ create table user (id integer, lower_name text);
 create table repository (id integer, owner_id integer, lower_name text);
 create table action_run (id integer, repo_id integer, commit_sha text, ref text, status integer, workflow_id text);
 create table action_run_job (run_id integer, job_id text, status integer);
-create table action_artifact (run_id integer, repo_id integer, commit_sha text, artifact_name text, artifact_path text, storage_path text, content_encoding text, status integer);
+create table action_artifact (id integer, run_id integer, repo_id integer, commit_sha text, artifact_name text, artifact_path text, storage_path text, content_encoding text, status integer);
 insert into user values (1,'rhn');
 insert into repository values (2,1,'rhn');
 insert into action_run values (1,2,'2222222222222222222222222222222222222222','refs/heads/main',1,'ci.yml');
@@ -25,9 +25,11 @@ insert into action_run_job values (1,'verify',1);
 SQL
 id=0
 for name in rhn.jar web.tar.gz build.txt SHA256SUMS; do
-  id=$((id+1)); cp "$tmp/artifacts/$name" "$tmp/store/1/1/$id.chunk"
-  sqlite3 "$RHN_CI_DB" "insert into action_artifact values (1,2,'2222222222222222222222222222222222222222','rhn-verified-build','$name','1/1/$id.chunk','',2);"
+  id=$((id+1)); mkdir -p "$tmp/store/1/$id"; cp "$tmp/artifacts/$name" "$tmp/store/1/$id/$id.chunk"
+  sqlite3 "$RHN_CI_DB" "insert into action_artifact values ($id,1,2,'2222222222222222222222222222222222222222','rhn-verified-build','$name','1/$id/$id.chunk','',2);"
 done
+gzip -c "$tmp/artifacts/build.txt" > "$tmp/store/1/3/3.chunk.gz"
+sqlite3 "$RHN_CI_DB" "update action_artifact set storage_path='1/3/3.chunk.gz', content_encoding='gzip' where id=3;"
 cat > "$tmp/bin/git" <<'MOCK'
 #!/bin/sh
 if [ -f "$RHN_RELEASE_ROOT/migration" ]; then echo backend/src/main/resources/db/oracle/V1__change.sql; fi
