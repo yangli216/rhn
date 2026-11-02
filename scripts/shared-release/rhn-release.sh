@@ -114,6 +114,7 @@ case "${1:-}" in
     ;;
   prepare)
     [[ $# == 6 ]] || { echo 'Usage: prepare ID FULL_COMMIT JAR WEB_DIR schema-unchanged' >&2; exit 2; }
+    [[ "${RHN_RELEASE_IMPORT_VERIFIED:-}" == yes ]] || { echo 'Use rhn-import-ci-artifact to prepare a verified release' >&2; exit 1; }
     [[ "$6" == schema-unchanged ]] || { echo 'Only unchanged schema can be prepared' >&2; exit 1; }
     verify_commit "$3"
     prepare "$2" "$3" "$4" "$5" "$6"

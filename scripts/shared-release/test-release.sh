@@ -24,8 +24,9 @@ cat > "$tmp/bin/git" <<'MOCK'
 [ ! -f "$RHN_RELEASE_ROOT/not-main" ]
 MOCK
 chmod +x "$tmp/bin/"*
-export PATH="$tmp/bin:$PATH" RHN_RELEASE_ROOT="$tmp/root" RHN_RELEASE_HEALTH_ATTEMPTS=1
+export PATH="$tmp/bin:$PATH" RHN_RELEASE_ROOT="$tmp/root" RHN_RELEASE_HEALTH_ATTEMPTS=1 RHN_RELEASE_IMPORT_VERIFIED=yes
 "$script" baseline
+if env -u RHN_RELEASE_IMPORT_VERIFIED "$script" prepare rejected 0123456789012345678901234567890123456789 "$tmp/input/new.jar" "$tmp/input/web" schema-unchanged; then echo 'unverified preparation accepted' >&2; exit 1; fi
 touch "$tmp/root/not-main"
 if "$script" prepare rejected 0123456789012345678901234567890123456789 "$tmp/input/new.jar" "$tmp/input/web" schema-unchanged; then exit 1; fi
 rm "$tmp/root/not-main"

@@ -50,3 +50,19 @@ jobs:
           test "$(git rev-parse HEAD)" = "$RHN_CI_SHA"
       - name: Verify and build
         run: bash scripts/shared-release/gitea-ci.sh
+      - name: Package verified build
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rhn-ci-delivery
+          cp backend/rhn-app/target/rhn-application-0.1.0-SNAPSHOT.jar /tmp/rhn-ci-delivery/rhn.jar
+          tar -C frontend/dist -czf /tmp/rhn-ci-delivery/web.tar.gz .
+          printf 'commit=%s\nrun_id=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > /tmp/rhn-ci-delivery/build.txt
+          (cd /tmp/rhn-ci-delivery && sha256sum rhn.jar web.tar.gz build.txt > SHA256SUMS)
+      - name: Upload verified build
+        env:
+          INPUT_NAME: rhn-verified-build
+          INPUT_PATH: /tmp/rhn-ci-delivery
+          INPUT_IF-NO-FILES-FOUND: error
+          INPUT_RETENTION-DAYS: '30'
+          INPUT_INCLUDE-HIDDEN-FILES: 'false'
+        run: node /opt/rhn-upload-artifact/index.js

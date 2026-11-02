@@ -16,28 +16,28 @@
 - `rhn-ci:local` 是本机实验镜像，使用本机已有基础镜像及 Node 24、Java 21、Maven 3.9.11 和 Python 3；Dockerfile 在 `scripts/shared-release/ci-image.Dockerfile`，重建前须按其 COPY 项准备可信工具链，并验证来源和摘要。构建制品上传器为 `actions/upload-artifact` v3.2.1，源码固定为 `ff15f0306b3f739f7b6fd43fb5d26cd321bd4de5`，`dist/index.js` SHA-256 为 `234e2ac32fa481faddfcc6892c9731eb496754676b5b419368373ac691197986`；仅在 CI 镜像中使用。
 - Maven 依赖走 `https://dmznexus.bsoft.com.cn/nexus/repository/public/`，npm 走 `https://dmznexus.bsoft.com.cn/nexus/repository/bnpm/`。已在 job 容器完成 npm ci（410 个包，冷缓存较慢）；Maven 元数据和 jar 下载可用，完整 Maven 构建仍待验证。
 - `.gitea/workflows/ci.yml` 与 `scripts/shared-release/gitea-ci.sh` 已在试点分支推送到 Gitea。真实 push 事件已启动 runner-smoke（通过）和 verify（在现有质量门禁失败）。已在镜像内运行仓库研发流程测试 35 项通过；隔离容器运行完整工作流脚本至现有 main `06b6864965a8eb5d5a5e6b02f29fac10d84c48f6`：研发流程 35 项通过、npm ci 410 个包通过，前端 code:check 以 2 项新 Hooks 依赖问题及 3 项新增标签映射问题失败，后续阶段未运行。Gitea push 事件和 Runner 调度已验证，PR 事件尚未验证。PR 在 Gitea 1.22 测试 PR head；合并后仍需测试实际 main 提交。先修复现有失败，再配置强制状态检查。
-- 当前还没有经验证的 CI 产物上传到 Gitea Packages、人工发布页面或由 CI 状态约束的服务端发布入口。不要将临时文件视为可信发布产物。
+- Gitea Actions 制品服务已用小文件实测上传；完整 CI 的正式制品上传仍需验证。当前没有人工发布页面。
 
 ## 发布器试点
 
-服务器入口：`/usr/local/sbin/rhn-release status`。发布器在 `scripts/shared-release/rhn-release.sh` 中；它按版本目录存储 jar、前端与 SHA256 清单，使用 `flock` 串行化，停止后端、切换两部分、启动并检查后端健康；失败恢复原文件。它不会迁移或回滚数据库。
+服务器入口：`/usr/local/sbin/rhn-release status`。发布器在 `scripts/shared-release/rhn-release.sh` 中；它按版本目录存储 jar、前端与 SHA256 清单，使用 `flock` 串行化，停止后端、切换两部分、启动并检查后端健康；失败恢复原文件。它不会迁移或回滚数据库。`rhn-import-ci-artifact` 校验成功主线运行及其制品，拒绝未知基线和迁移差异；目前仅通过隔离测试，尚未用真实完整制品验证。
 
 命令（仅由授权的服务器运维执行，必须先完成独立的变更、产物和数据库兼容性审核）：
 
 ```sh
 rhn-release status
-rhn-release prepare <版本ID> <完整40位Git提交> <已核验jar路径> <已核验Web目录> schema-unchanged
-rhn-release deploy <版本ID>
+rhn-import-ci-artifact <Gitea运行ID> schema-unchanged
+rhn-release deploy ci-<Gitea运行ID>
 rhn-release rollback
 ```
 
-`schema-unchanged` 是操作者的确认，并非系统已自动证明数据库兼容；涉及数据库变更、破坏旧代码兼容性或不确定时，停止并制定数据库备份与恢复方案。发布器准备及部署新版本时会检查提交属于 Gitea main 历史且其 `RHN Gitea CI / verify (push)` 状态成功，拒绝未合并或未通过的提交；但它还不能证明产物来自声称的 Commit，也不自动验证 Nginx 前端及业务 API；**在补齐这些校验并完成包含真实新构建的发布/回退演练前，不要用于生产式验收发布**。共享环境采用现有服务配置，不能覆盖 `/opt/rhn-demo/config/`。
+`schema-unchanged` 是操作者的确认，并非系统已自动证明数据库兼容；涉及数据库变更、破坏旧代码兼容性或不确定时，停止并制定数据库备份与恢复方案。导入器关联 Gitea 运行和上传文件并核验文件哈希；发布器另检查提交属于 main 历史且 `RHN Gitea CI / verify (push)` 成功。内部 prepare 标记只是防误操作，服务器 root 仍须可信。尚未用真实完整制品验证导入，也不自动验证 Nginx 前端及业务 API；**完成这些验证前不要用于验收发布**。共享环境采用现有服务配置，不能覆盖 `/opt/rhn-demo/config/`。
 
 ## 待完成
 
-1. 将当前演示补丁纳入可追溯的构建基线；确认演示数据、数据库迁移及回退边界。
+1. 将当前演示补丁纳入可追溯的构建基线。当前 Oracle Flyway 为 1.131.1，新代码有 1.131.2、1.131.3、1.131.4 三个待执行迁移；必须先取得并验证数据库备份与恢复方案。
 2. 修复现有质量门禁问题后，实际验证 Gitea PR 和 main 两种触发、状态回写、内网依赖和完整构建；确认权限后启用分支保护。
-3. 将构建产物、校验值与 Commit/CI run 绑定，接入 Gitea 包或其他受控存储；发布器必须核验产物关联及权限（当前仅验证了 Commit 和 CI 状态，尚未验证 jar / Web 确实由该 CI 构建）。
+3. 使用真实成功主线 CI 验证完整制品的上传、导入和校验；避免使用不校验来源的直接 prepare。
 4. 增加前端和业务冒烟、审计身份、故障注入和真实环境维护窗口演练，再开放团队手动发布/回退。
 
 ## 2026-11-02 真实环境演练
