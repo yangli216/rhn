@@ -4,6 +4,8 @@
 #   rhn-auto-release                  release the newest successful main CI run if it is newer than what is running
 #   rhn-auto-release --dry-run        only report what would happen
 #   rhn-auto-release --run N          release one specific successful main CI run (the manual entry point)
+#   rhn-auto-release --quick          release the newest main build whose quick lane passed, even if the full test run is
+#                                     still going (for handing a build to acceptance; never used by the timer)
 #   rhn-auto-release --from-request   used by rhn-release-request.path: handle one request file written by the Hub (admin button)
 #
 # It adds no safety logic of its own beyond deciding *whether* to release: the artifact import
@@ -23,13 +25,14 @@ status_file="$root/auto-release.status"
 req_dir=${RHN_RELEASE_REQUEST_DIR:-/var/lib/rhn-release}   # owned by the Hub user; the Hub drops 'request' here and reads back 'status'
 export RHN_RELEASE_HEALTH_ATTEMPTS=${RHN_RELEASE_HEALTH_ATTEMPTS:-120}   # the drill needed more than the 40s default
 
-dry=no; want_run=; from_request=no
+dry=no; want_run=; from_request=no; quick=no
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run) dry=yes ;;
     --from-request) from_request=yes ;;
+    --quick) quick=yes ;;
     --run) shift; want_run=${1:-}; [[ "$want_run" =~ ^[1-9][0-9]*$ ]] || { echo '--run needs a run number' >&2; exit 2; } ;;
-    *) echo 'Usage: rhn-auto-release [--dry-run] [--run N]' >&2; exit 2 ;;
+    *) echo 'Usage: rhn-auto-release [--dry-run] [--quick] [--run N]' >&2; exit 2 ;;
   esac
   shift
 done
@@ -50,6 +53,7 @@ if [[ "$from_request" == yes ]]; then
   body=$(head -c 20 "$req" | tr -d '\n')
   rm -f "$req"
   if [[ "$body" =~ ^[1-9][0-9]{0,8}$ ]]; then want_run=$body
+  elif [[ "$body" == quick ]]; then quick=yes
   elif [[ "$body" != latest ]]; then record failed 'ignored an invalid release request'; exit 1; fi
 fi
 
@@ -61,22 +65,32 @@ else
 fi
 
 # 1. Pick the run.
-base_query="from action_run a join repository r on r.id=a.repo_id join user u on u.id=r.owner_id
-  where u.lower_name='rhn' and r.lower_name='rhn' and a.ref='refs/heads/main' and a.workflow_id='ci.yml' and a.status=1"
+if [[ "$quick" == yes ]]; then   # the quick job passed; the run itself may still be running its full tests
+  base_query="from action_run a join action_run_job j on j.run_id=a.id join repository r on r.id=a.repo_id join user u on u.id=r.owner_id
+    where u.lower_name='rhn' and r.lower_name='rhn' and a.ref='refs/heads/main' and a.workflow_id='ci.yml' and j.job_id='quick' and j.status=1"
+  prefix=quick; import_args=(schema-unchanged quick); kind='quick-lane '
+else
+  base_query="from action_run a join repository r on r.id=a.repo_id join user u on u.id=r.owner_id
+    where u.lower_name='rhn' and r.lower_name='rhn' and a.ref='refs/heads/main' and a.workflow_id='ci.yml' and a.status=1"
+  prefix=ci; import_args=(schema-unchanged); kind=''
+fi
 if [[ -n "$want_run" ]]; then
   run=$(query "select a.\"index\" $base_query and a.\"index\"=$want_run;")
-  [[ -n "$run" ]] || { record failed "run $want_run is not a successful main CI run"; exit 1; }
+  [[ -n "$run" ]] || { record failed "run $want_run has no passing ${kind}build"; exit 1; }
 else
   run=$(query "select max(a.\"index\") $base_query;")
-  [[ -n "$run" ]] || { record idle 'no successful main CI run yet'; exit 0; }
+  [[ -n "$run" ]] || { record idle "no ${kind}successful main CI run yet"; exit 0; }
 fi
 sha=$(query "select a.commit_sha $base_query and a.\"index\"=$run;")
 [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { record failed "run $run has no valid commit"; exit 1; }
 
 # 2. Is it newer than what is running?
 current=$(cat "$root/current-release")
-if [[ "$current" =~ ^ci-([0-9]+)$ && -z "$want_run" && "$run" -le "${BASH_REMATCH[1]}" ]]; then
-  record idle "already running $current (latest successful run is $run)"; exit 0
+# A quick build of run N is upgraded by the fully verified build of the same run N, so only strictly older runs are skipped then.
+if [[ -z "$want_run" && "$current" =~ ^(ci|quick)-([0-9]+)$ ]]; then
+  have=${BASH_REMATCH[2]}
+  if [[ "${BASH_REMATCH[1]}" == quick && "$quick" == no ]]; then newer=$(( run >= have )); else newer=$(( run > have )); fi
+  [[ "$newer" == 1 ]] || { record idle "already running $current (latest eligible run is $run)"; exit 0; }
 fi
 
 # 3. Decide whether it may go unattended. These are the same conditions the importer enforces; checking
@@ -90,7 +104,7 @@ if git --git-dir="$git_dir" diff --name-only "$current_sha" "$sha" -- backend | 
 fi
 commits=$(git --git-dir="$git_dir" rev-list --max-count=200 "$current_sha..$sha")
 count=$(printf '%s\n' "$commits" | grep -c . || true)
-if [[ "$dry" == yes ]]; then record dry-run "would release run $run (${sha:0:8}), $count commit(s), replacing $current"; exit 0; fi
+if [[ "$dry" == yes ]]; then record dry-run "would release $prefix-$run (${sha:0:8}), $count commit(s), replacing $current"; exit 0; fi
 
 # 4. Tell the Hub, release, tell the Hub again. Hub reporting never blocks or fails a release.
 token=$(sed -n 's/^COPILOT_DELIVERY_CALLBACK_TOKEN=//p' "$hub_env" 2>/dev/null | tr -d "\"'" | head -1 || true)
@@ -104,11 +118,11 @@ report() {
   done
 }
 report DEPLOYING
-if [[ ! -d "$root/releases/ci-$run" ]]; then
-  "$importer" "$run" schema-unchanged || { report FAILED; record failed "importing run $run failed"; exit 1; }
+if [[ ! -d "$root/releases/$prefix-$run" ]]; then
+  "$importer" "$run" "${import_args[@]}" || { report FAILED; record failed "importing run $run failed"; exit 1; }
 fi
-if "$manager" deploy "ci-$run"; then
-  report DEPLOYED; record ok "released ci-$run (${sha:0:8}), $count commit(s)"
+if "$manager" deploy "$prefix-$run"; then
+  report DEPLOYED; record ok "released $prefix-$run (${sha:0:8}), $count commit(s)"
 else
-  report FAILED; record failed "deploying ci-$run failed; the previous version was restored (see release-history.log)"; exit 1
+  report FAILED; record failed "deploying $prefix-$run failed; the previous version was restored (see release-history.log)"; exit 1
 fi

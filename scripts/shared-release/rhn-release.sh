@@ -42,7 +42,7 @@ prepare() {
   tmp=$(mktemp -d "$releases/.prepare.XXXXXXXX")
   cp -a "$jar" "$tmp/rhn.jar"
   cp -a "$web" "$tmp/web"
-  printf 'release=%s\nsource_commit=%s\nschema=%s\ncreated_at=%s\n' "$id" "$sha" "$schema" "$(date -u +%FT%TZ)" > "$tmp/metadata.txt"
+  printf 'release=%s\nsource_commit=%s\nschema=%s\ncreated_at=%s\nlane=%s\n' "$id" "$sha" "$schema" "$(date -u +%FT%TZ)" "${RHN_RELEASE_LANE:-full}" > "$tmp/metadata.txt"
   (cd "$tmp" && find rhn.jar web metadata.txt -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS)
   validate "$tmp"
   chmod -R a+rX "$tmp"

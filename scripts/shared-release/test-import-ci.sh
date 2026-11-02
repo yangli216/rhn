@@ -38,7 +38,7 @@ if [ -f "$RHN_RELEASE_ROOT/migration" ]; then echo backend/src/main/resources/db
 MOCK
 cat > "$tmp/bin/release" <<'MOCK'
 #!/bin/sh
-[ "$1" = prepare ] && [ "$2" = ci-1 ] && [ -f "$4" ] && [ -f "$5/index.html" ]
+[ "$1" = prepare ] && { [ "$2" = ci-1 ] && [ "$RHN_RELEASE_LANE" = full ] || { [ "$2" = quick-2 ] && [ "$RHN_RELEASE_LANE" = quick ]; }; } && [ -f "$4" ] && [ -f "$5/index.html" ]
 MOCK
 chmod +x "$tmp/bin/"*
 "$script" 1 schema-unchanged
@@ -66,6 +66,29 @@ if "$script" 1 schema-unchanged; then echo 'git comparison error accepted' >&2; 
 rm "$tmp/root/git-error"
 touch "$tmp/root/migration"
 if "$script" 1 schema-unchanged; then echo 'migration accepted' >&2; exit 1; fi
+rm "$tmp/root/migration"
+# Quick lane: run 2 has a successful quick job while its full verification is still running (status 6).
+sha2=3333333333333333333333333333333333333333
+mkdir -p "$tmp/qart"
+printf jar > "$tmp/qart/rhn.jar"
+tar -C "$tmp/web" -czf "$tmp/qart/web.tar.gz" .
+printf 'commit=%s\nrun_id=15\n' "$sha2" > "$tmp/qart/build.txt"
+(cd "$tmp/qart" && sha256sum rhn.jar web.tar.gz build.txt > SHA256SUMS)
+sqlite3 "$RHN_CI_DB" "insert into action_run values (15,2,2,'$sha2','refs/heads/main',6,'ci.yml'); insert into action_run_job values (15,'quick',1);"
+id=10
+for name in rhn.jar web.tar.gz build.txt SHA256SUMS; do
+  id=$((id+1)); mkdir -p "$tmp/store/15/$id"; cp "$tmp/qart/$name" "$tmp/store/15/$id/$id.chunk"
+  sqlite3 "$RHN_CI_DB" "insert into action_artifact values ($id,15,2,'$sha2','rhn-quick-build','$name','15/$id/$id.chunk','',2);"
+done
+"$script" 2 schema-unchanged quick
+if "$script" 2 schema-unchanged; then echo 'unfinished full run accepted as verified' >&2; exit 1; fi
+if "$script" 1 schema-unchanged quick; then echo 'run without quick artifacts accepted' >&2; exit 1; fi
+if "$script" 2 schema-unchanged fast; then echo 'unknown lane accepted' >&2; exit 1; fi
+sqlite3 "$RHN_CI_DB" "update action_run_job set status=2 where run_id=15 and job_id='quick';"
+if "$script" 2 schema-unchanged quick; then echo 'failed quick job accepted' >&2; exit 1; fi
+sqlite3 "$RHN_CI_DB" "update action_run_job set status=1 where run_id=15 and job_id='quick';"
+touch "$tmp/root/migration"
+if "$script" 2 schema-unchanged quick; then echo 'quick lane skipped the migration check' >&2; exit 1; fi
 rm "$tmp/root/migration"
 printf 'source_commit=baseline-unknown\n' > "$tmp/root/releases/old/metadata.txt"
 (cd "$tmp/root/releases/old" && sha256sum metadata.txt > SHA256SUMS)

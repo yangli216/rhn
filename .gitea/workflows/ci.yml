@@ -47,6 +47,66 @@ jobs:
           printf 'fixture\n' > "$INPUT_PATH/web.tar.gz"
           (cd "$INPUT_PATH" && sha256sum rhn.jar web.tar.gz build.txt > SHA256SUMS)
           node /opt/rhn-upload-artifact/index.js
+  quick:
+    runs-on: rhn-ci
+    timeout-minutes: 30
+    steps:
+      - name: Fetch exact Gitea revision
+        env:
+          RHN_CI_TOKEN: ${{ secrets.GITEA_TOKEN }}
+          RHN_CI_SHA: ${{ gitea.sha }}
+          RHN_CI_REPOSITORY: ${{ gitea.repository }}
+          RHN_CI_SERVER: ${{ gitea.server_url }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "${RHN_CI_SERVER}/${RHN_CI_REPOSITORY}.git"
+          if [ -n "${RHN_CI_TOKEN:-}" ]; then git config http.extraHeader "Authorization: token ${RHN_CI_TOKEN}"; fi
+          trap 'git config --unset-all http.extraHeader || true' EXIT
+          git fetch --no-tags origin "$RHN_CI_SHA"
+          git checkout --detach "$RHN_CI_SHA"
+          test "$(git rev-parse HEAD)" = "$RHN_CI_SHA"
+      - name: Verify and build
+        run: bash scripts/shared-release/gitea-ci.sh quick
+      - name: Package quick build
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rhn-ci-delivery
+          cp backend/rhn-app/target/rhn-application-0.1.0-SNAPSHOT.jar /tmp/rhn-ci-delivery/rhn.jar
+          tar -C frontend/dist -czf /tmp/rhn-ci-delivery/web.tar.gz .
+          printf 'commit=%s\nrun_id=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > /tmp/rhn-ci-delivery/build.txt
+          (cd /tmp/rhn-ci-delivery && sha256sum rhn.jar web.tar.gz build.txt > SHA256SUMS)
+      - name: Upload quick build
+        env:
+          INPUT_NAME: rhn-quick-build
+          INPUT_PATH: /tmp/rhn-ci-delivery
+          INPUT_IF-NO-FILES-FOUND: error
+          INPUT_RETENTION-DAYS: '7'
+          INPUT_INCLUDE-HIDDEN-FILES: 'false'
+        run: node /opt/rhn-upload-artifact/index.js
+      - name: Report build to Copilot Hub
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          HUB_URL: ${{ secrets.HUB_URL }}
+          HUB_CALLBACK_TOKEN: ${{ secrets.HUB_CALLBACK_TOKEN }}
+          PUSHED_COMMITS: ${{ join(github.event.commits.*.id, ' ') }}
+        run: |
+          # 快轨构建通过后即告知 Hub“待发布”，管理员可在 Hub 点“发布 rhn”交给产品验收；完整验证仍在另一条轨上进行。未配置 secrets 时直接跳过，不影响 CI。
+          if [ -z "${HUB_URL:-}" ] || [ -z "${HUB_CALLBACK_TOKEN:-}" ]; then
+            echo "未配置 HUB_URL / HUB_CALLBACK_TOKEN，跳过回写 Hub"; exit 0
+          fi
+          for sha in $GITHUB_SHA $PUSHED_COMMITS; do
+            code=$(curl -sS -m 15 -o /dev/null -w '%{http_code}' -X POST "$HUB_URL/api/integrations/deploy-callback" \
+              -H 'Content-Type: application/json' -H "X-Hub-Callback-Token: $HUB_CALLBACK_TOKEN" \
+              -d "{\"commit\":\"$sha\",\"status\":\"BUILT\",\"env\":\"共享演示环境\"}" || echo 000)
+            case "$code" in
+              200) echo "已回写 Hub：${sha:0:8} 构建通过，待发布" ;;
+              404) echo "${sha:0:8} 没有关联的交付物，跳过" ;;
+              401) echo "::warning::回调令牌无效，请核对 HUB_CALLBACK_TOKEN" ;;
+              *)   echo "::warning::回写 Hub 失败（HTTP $code）" ;;
+            esac
+          done
   verify:
     runs-on: rhn-ci
     timeout-minutes: 110
@@ -84,26 +144,3 @@ jobs:
           INPUT_RETENTION-DAYS: '30'
           INPUT_INCLUDE-HIDDEN-FILES: 'false'
         run: node /opt/rhn-upload-artifact/index.js
-      - name: Report build to Copilot Hub
-        if: github.ref == 'refs/heads/main'
-        continue-on-error: true
-        env:
-          HUB_URL: ${{ secrets.HUB_URL }}
-          HUB_CALLBACK_TOKEN: ${{ secrets.HUB_CALLBACK_TOKEN }}
-          PUSHED_COMMITS: ${{ join(github.event.commits.*.id, ' ') }}
-        run: |
-          # 构建通过后告知 Hub“待发布”，验收人据此知道环境还没更新。未配置 secrets 时直接跳过，不影响 CI。
-          if [ -z "${HUB_URL:-}" ] || [ -z "${HUB_CALLBACK_TOKEN:-}" ]; then
-            echo "未配置 HUB_URL / HUB_CALLBACK_TOKEN，跳过回写 Hub"; exit 0
-          fi
-          for sha in $GITHUB_SHA $PUSHED_COMMITS; do
-            code=$(curl -sS -m 15 -o /dev/null -w '%{http_code}' -X POST "$HUB_URL/api/integrations/deploy-callback" \
-              -H 'Content-Type: application/json' -H "X-Hub-Callback-Token: $HUB_CALLBACK_TOKEN" \
-              -d "{\"commit\":\"$sha\",\"status\":\"BUILT\",\"env\":\"共享演示环境\"}" || echo 000)
-            case "$code" in
-              200) echo "已回写 Hub：${sha:0:8} 构建通过，待发布" ;;
-              404) echo "${sha:0:8} 没有关联的交付物，跳过" ;;
-              401) echo "::warning::回调令牌无效，请核对 HUB_CALLBACK_TOKEN" ;;
-              *)   echo "::warning::回写 Hub 失败（HTTP $code）" ;;
-            esac
-          done
