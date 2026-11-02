@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+cd "$(dirname "$0")/../.."
+mkdir -p "$HOME/.m2" artifacts
+cat > "$HOME/.m2/settings.xml" <<'XML'
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"><mirrors><mirror><id>rhn-nexus</id><mirrorOf>*</mirrorOf><url>https://dmznexus.bsoft.com.cn/nexus/repository/public/</url></mirror></mirrors></settings>
+XML
+export npm_config_registry=https://dmznexus.bsoft.com.cn/nexus/repository/bnpm/
+export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm_config_fetch_retries=1 npm_config_fetch_timeout=120000
+# The committed lockfile resolves to npmmirror; rewrite only the temporary working copy.
+# Package integrity hashes are preserved and the original lockfile is restored immediately.
+python3 -B -m unittest discover -s scripts/tests -p 'test_development_workflow.py' -v
+(
+  cd frontend
+  lock_backup=$(mktemp)
+  cp package-lock.json "$lock_backup"
+  trap 'cp "$lock_backup" package-lock.json; rm -f "$lock_backup"' EXIT
+  node -e 'const fs=require("fs"),p="package-lock.json",s=fs.readFileSync(p,"utf8"); fs.writeFileSync(p,s.replaceAll("https://registry.npmmirror.com/",process.env.npm_config_registry))'
+  npm ci --no-audit --no-fund
+  cp "$lock_backup" package-lock.json
+  rm -f "$lock_backup"
+  trap - EXIT
+  npm run code:check && npm run ui:check && npm run test && npm run schema:test && npm run build
+)
+(cd backend && mvn --batch-mode -Drhn.test.forks=1 verify)
+node scripts/schema-workbench/cli.mjs refresh --source expected
+node scripts/schema-workbench/cli.mjs check
+scripts/verify-api-contract.sh artifacts

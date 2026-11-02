@@ -1,0 +1,42 @@
+name: RHN Gitea CI
+on:
+  push:
+    branches: [main, codex/rhn-ci-release]
+  pull_request:
+    types: [opened, synchronize, reopened]
+jobs:
+  runner-smoke:
+    runs-on: rhn-ci
+    timeout-minutes: 5
+    steps:
+      - name: Verify isolated toolchain and internal services
+        run: |
+          set -euo pipefail
+          java -version
+          node --version
+          mvn --version
+          python3 --version
+          git --version
+          curl -fsS --max-time 20 http://10.19.16.34:18300/api/v1/version
+          curl -fsS --max-time 30 https://dmznexus.bsoft.com.cn/nexus/repository/bnpm/react/-/react-19.2.7.tgz -o /dev/null
+  verify:
+    runs-on: rhn-ci
+    timeout-minutes: 110
+    steps:
+      - name: Fetch exact Gitea revision
+        env:
+          RHN_CI_TOKEN: ${{ secrets.GITEA_TOKEN }}
+          RHN_CI_SHA: ${{ gitea.sha }}
+          RHN_CI_REPOSITORY: ${{ gitea.repository }}
+          RHN_CI_SERVER: ${{ gitea.server_url }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "${RHN_CI_SERVER}/${RHN_CI_REPOSITORY}.git"
+          if [ -n "${RHN_CI_TOKEN:-}" ]; then git config http.extraHeader "Authorization: token ${RHN_CI_TOKEN}"; fi
+          trap 'git config --unset-all http.extraHeader || true' EXIT
+          git fetch --no-tags origin "$RHN_CI_SHA"
+          git checkout --detach "$RHN_CI_SHA"
+          test "$(git rev-parse HEAD)" = "$RHN_CI_SHA"
+      - name: Verify and build
+        run: bash scripts/shared-release/gitea-ci.sh

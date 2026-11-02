@@ -1,0 +1,41 @@
+# RHN 共享演示环境与发布试点
+
+本文件记录 2026-11-02 核对的现状和试点，不表示 CI 或自动发布已经通过端到端验收。
+
+## 当前环境
+
+- Gitea：`http://10.19.16.34:18300/rhn/rhn`，版本 1.22.3，仓库启用了 Actions 和 Packages；主线以 Gitea 实际状态为准。
+- RHN 后端：`rhn-demo.service`，Java 21，监听 `127.0.0.1:18080`，`oracle-local`；配置和凭据在服务器 `/opt/rhn-demo/config/`，不进入代码库、产物或日志。
+- 前端：`rhn-demo-nginx.service` 的 Nginx 实际根目录是 `/opt/rhn-demo/web-login-default`，验证地址 `https://10.19.16.34/`。`/opt/rhn-demo/web` 不是当前入口。
+- 服务器现有 `/opt/rhn-demo/app/RELEASE.txt` 指向基础提交 `0e5aa6b9e2e2cf8689251843f12366d8baca449d`，并记录了额外前端补丁及压缩包摘要。现有后端 jar SHA-256 与 RELEASE.txt 一致；不能把此版本当作该提交的纯净构建。先将补丁与仓库差异核实，再试图以仓库构建替代。
+- 已把当前实际 jar 和当前 Web 目录完整复制到 `/opt/rhn-demo/releases/baseline-20261102T014451Z`，保留 RELEASE.txt 与补丁；`metadata.txt` 里的 `baseline-unknown` 表示没有证明全部运行文件与单一 Git 提交一致。无真实数据库备份包含在此基线内。
+
+## Runner 和门禁
+
+- `rhn-gitea-runner.service`：act_runner 0.2.11，注册范围 `rhn/rhn`，label `rhn-ci`，单并发；job 容器限制 4 CPU / 10 GiB，禁用特权、Docker socket 挂载和任意卷挂载。
+- `rhn-ci:local` 是本机实验镜像，使用本机已有基础镜像及 Node 24、Java 21、Maven 3.9.11 和 Python 3；Dockerfile 在 `scripts/shared-release/ci-image.Dockerfile`，重建前须按其 COPY 项准备可信工具链，并验证来源和摘要。
+- Maven 依赖走 `https://dmznexus.bsoft.com.cn/nexus/repository/public/`，npm 走 `https://dmznexus.bsoft.com.cn/nexus/repository/bnpm/`。已在 job 容器完成 npm ci（410 个包，冷缓存较慢）；Maven 元数据和 jar 下载可用，完整 Maven 构建仍待验证。
+- `.gitea/workflows/ci.yml` 与 `scripts/shared-release/gitea-ci.sh` 是待提交的工作流；需要经团队确认并推送后，Gitea 才能运行。已在镜像内运行仓库研发流程测试 35 项通过；隔离容器运行完整工作流脚本至现有 main `06b6864965a8eb5d5a5e6b02f29fac10d84c48f6`：研发流程 35 项通过、npm ci 410 个包通过，前端 code:check 以 2 项新 Hooks 依赖问题及 3 项新增标签映射问题失败，后续阶段未运行。Gitea 真实事件触发尚未验证。PR 在 Gitea 1.22 测试 PR head；合并后仍需测试实际 main 提交。先观察真实运行结果，再配置强制状态检查。
+- 当前还没有经验证的 CI 产物上传到 Gitea Packages、人工发布页面或由 CI 状态约束的服务端发布入口。不要将临时文件视为可信发布产物。
+
+## 发布器试点
+
+服务器入口：`/usr/local/sbin/rhn-release status`。发布器在 `scripts/shared-release/rhn-release.sh` 中；它按版本目录存储 jar、前端与 SHA256 清单，使用 `flock` 串行化，停止后端、切换两部分、启动并检查后端健康；失败恢复原文件。它不会迁移或回滚数据库。
+
+命令（仅由授权的服务器运维执行，必须先完成独立的变更、产物和数据库兼容性审核）：
+
+```sh
+rhn-release status
+rhn-release prepare <版本ID> <完整40位Git提交> <已核验jar路径> <已核验Web目录> schema-unchanged
+rhn-release deploy <版本ID>
+rhn-release rollback
+```
+
+`schema-unchanged` 是操作者的确认，并非系统已自动证明数据库兼容；涉及数据库变更、破坏旧代码兼容性或不确定时，停止并制定数据库备份与恢复方案。当前发布器不能验证 CI 是否通过、产物是否来自声称的 Commit、Nginx 前端及业务 API 是否可用；**在补齐这些校验并完成真实发布/回退演练前，不要用于生产式验收发布**。共享环境采用现有服务配置，不能覆盖 `/opt/rhn-demo/config/`。
+
+## 待完成
+
+1. 将当前演示补丁纳入可追溯的构建基线；确认演示数据、数据库迁移及回退边界。
+2. 提交并推送工作流后，实际验证 Gitea PR 和 main 两种触发、状态回写、内网依赖和完整构建；确认权限后启用分支保护。
+3. 将构建产物、校验值与 Commit/CI run 绑定，接入 Gitea 包或其他受控存储；发布器必须核验关联及权限。
+4. 增加前端和业务冒烟、审计身份、故障注入和真实环境维护窗口演练，再开放团队手动发布/回退。

@@ -1,0 +1,4 @@
+#!/bin/sh
+export LD_LIBRARY_PATH=/opt/gitlibs
+unset GIT_CONFIG_PARAMETERS
+exec /opt/git-core/git-remote-http.bin "$@"

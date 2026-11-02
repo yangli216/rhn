@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Root-operated, serialized release manager for the RHN shared demo.
+set -Eeuo pipefail
+umask 077
+base=${RHN_RELEASE_ROOT:-/opt/rhn-demo}
+health=${RHN_RELEASE_HEALTH_URL:-http://127.0.0.1:18080/actuator/health}
+service=${RHN_RELEASE_SERVICE:-rhn-demo.service}
+releases="$base/releases"
+mkdir -p "$releases"
+exec 9>"$base/.release.lock"
+flock -n 9 || { echo 'Another release is running' >&2; exit 1; }
+valid_id() { [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] && [[ $1 != *..* ]]; }
+validate() {
+  local dir="$1"
+  [[ -f "$dir/rhn.jar" && -f "$dir/web/index.html" && -f "$dir/SHA256SUMS" && -f "$dir/metadata.txt" ]] || { echo 'Incomplete release' >&2; return 1; }
+  [[ -z $(find "$dir" -type l -print -quit) ]] || { echo 'Symlinks are not allowed in releases' >&2; return 1; }
+  (cd "$dir" && sha256sum -c SHA256SUMS >/dev/null)
+}
+prepare() {
+  local id="$1" sha="$2" jar="$3" web="$4" schema="$5" tmp
+  valid_id "$id" || { echo 'Invalid release ID' >&2; return 1; }
+  [[ "$sha" =~ ^[0-9a-f]{40}$ || "$sha" == baseline-unknown ]] || { echo 'Invalid source commit' >&2; return 1; }
+  [[ "$schema" == schema-unchanged || "$schema" == baseline ]] || { echo 'Schema compatibility must be explicitly confirmed' >&2; return 1; }
+  [[ ! -e "$releases/$id" && -f "$jar" && -f "$web/index.html" ]] || { echo 'Invalid inputs or release already exists' >&2; return 1; }
+  [[ -z $(find "$web" -type l -print -quit) ]] || { echo 'Symlinks are not allowed in frontend' >&2; return 1; }
+  tmp=$(mktemp -d "$releases/.prepare.XXXXXXXX")
+  cp -a "$jar" "$tmp/rhn.jar"
+  cp -a "$web" "$tmp/web"
+  printf 'release=%s\nsource_commit=%s\nschema=%s\ncreated_at=%s\n' "$id" "$sha" "$schema" "$(date -u +%FT%TZ)" > "$tmp/metadata.txt"
+  (cd "$tmp" && find rhn.jar web metadata.txt -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS)
+  validate "$tmp"
+  chmod -R a+rX "$tmp"
+  mv "$tmp" "$releases/$id"
+  echo "Prepared $id"
+}
+wait_health() {
+  local i
+  for i in $(seq 1 "${RHN_RELEASE_HEALTH_ATTEMPTS:-40}"); do
+    if curl -fsS --max-time 3 "$health" | grep -q '"UP"'; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+deploy() {
+  local id="$1" dir="$releases/$1" old tmp
+  valid_id "$id" || return 1
+  validate "$dir"
+  [[ -f "$base/current-release" ]] || { echo 'Capture current baseline first' >&2; return 1; }
+  old=$(cat "$base/current-release")
+  valid_id "$old" && validate "$releases/$old" || { echo 'Previous release is not valid' >&2; return 1; }
+  [[ "$id" != "$old" ]] || { echo "Already running $id"; return 0; }
+  tmp=$(mktemp -d "$base/.release-stage.XXXXXXXX")
+  cp -a "$dir/rhn.jar" "$tmp/rhn.jar"
+  cp -a "$dir/web" "$tmp/web"
+  chmod -R a+rX "$tmp/web"; chmod 644 "$tmp/rhn.jar"
+  echo "Deploying $id (previous $old)"
+  if ! systemctl stop "$service"; then rm -rf "$tmp"; echo 'Service stop failed; no files changed' >&2; return 1; fi
+  if ! mv "$base/app/rhn.jar" "$tmp/old.jar"; then
+    systemctl start "$service" || true
+    echo 'Could not stage previous backend' >&2; return 1
+  fi
+  if ! mv "$base/web-login-default" "$tmp/old-web"; then
+    mv "$tmp/old.jar" "$base/app/rhn.jar"
+    systemctl start "$service" || true
+    echo 'Could not stage previous frontend' >&2; return 1
+  fi
+  if mv "$tmp/rhn.jar" "$base/app/rhn.jar" && mv "$tmp/web" "$base/web-login-default" && systemctl start "$service" && wait_health; then
+    printf '%s\n' "$old" > "$base/previous-release"
+    printf '%s\n' "$id" > "$base/current-release"
+    printf '%s deploy %s previous=%s success\n' "$(date -u +%FT%TZ)" "$id" "$old" >> "$base/release-history.log"
+    rm -rf "$tmp"
+    echo "Deployment healthy: $id"
+    return 0
+  fi
+  echo 'Health check failed; restoring previous files' >&2
+  systemctl stop "$service" || true
+  rm -rf "$base/web-login-default"
+  mv "$tmp/old-web" "$base/web-login-default"
+  mv -f "$tmp/old.jar" "$base/app/rhn.jar"
+  systemctl start "$service" || true
+  printf '%s deploy %s previous=%s failed-restored\n' "$(date -u +%FT%TZ)" "$id" "$old" >> "$base/release-history.log"
+  rm -rf "$tmp"
+  wait_health || echo 'Previous service health is not confirmed; investigate immediately' >&2
+  return 1
+}
+case "${1:-}" in
+  baseline)
+    [[ ! -e "$base/current-release" ]] || { echo 'Baseline already recorded' >&2; exit 1; }
+    id="baseline-$(date -u +%Y%m%dT%H%M%SZ)"
+    prepare "$id" baseline-unknown "$base/app/rhn.jar" "$base/web-login-default" baseline
+    cp -a "$base/app/RELEASE.txt" "$base/app/"*.patch "$releases/$id/" 2>/dev/null || true
+    printf '%s\n' "$id" > "$base/current-release"
+    echo 'Baseline captures current binaries and web content; source is not reproducible until patches are reconciled.'
+    ;;
+  prepare)
+    [[ $# == 6 ]] || { echo 'Usage: prepare ID FULL_COMMIT JAR WEB_DIR schema-unchanged' >&2; exit 2; }
+    prepare "$2" "$3" "$4" "$5" "$6"
+    ;;
+  deploy) [[ $# == 2 ]] || exit 2; deploy "$2" ;;
+  rollback) [[ -f "$base/previous-release" ]] || { echo 'No previous release' >&2; exit 1; }; deploy "$(cat "$base/previous-release")" ;;
+  status)
+    echo "current=$(cat "$base/current-release" 2>/dev/null || echo unrecorded)"
+    echo "previous=$(cat "$base/previous-release" 2>/dev/null || echo none)"
+    ;;
+  *) echo 'Usage: rhn-release.sh baseline|prepare|deploy|rollback|status' >&2; exit 2 ;;
+esac
