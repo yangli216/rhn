@@ -14,3 +14,7 @@ COPY git-remote-http-wrapper /opt/git-core/git-remote-http
 COPY diff /usr/local/bin/diff
 # actions/upload-artifact v3.2.1; see shared-demo-release.md for pinned source and checksum.
 COPY upload-artifact /opt/rhn-upload-artifact
+COPY flock /usr/local/bin/flock
+COPY sqlite3.bin /opt/rhn-tools/sqlite3.bin
+COPY sqlite-libs /opt/sqlite-libs
+COPY sqlite3-wrapper /usr/local/bin/sqlite3

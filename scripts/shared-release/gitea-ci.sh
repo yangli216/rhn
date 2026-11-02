@@ -10,6 +10,8 @@ export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm_config_fetch_retries=1 npm_config_
 # The committed lockfile resolves to npmmirror; rewrite only the temporary working copy.
 # Package integrity hashes are preserved and the original lockfile is restored immediately.
 python3 -B -m unittest discover -s scripts/tests -p 'test_development_workflow.py' -v
+bash scripts/shared-release/test-release.sh
+bash scripts/shared-release/test-import-ci.sh
 (
   cd frontend
   lock_backup=$(mktemp)
