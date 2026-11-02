@@ -257,7 +257,7 @@ describe('UnifiedOrderListEditor', () => {
     expect(screen.getByText('血常规五分类')).toBeInTheDocument()
     const group = screen.getByLabelText('检验单1分组')
     const edit = within(group).getByRole('button', { name: '编辑检验单1' })
-    expect(edit.parentElement).toContainElement(within(group).getByRole('button', { name: '打印检验单1' }))
+    expect(edit.closest('.doctor-group-actions')).toContainElement(within(group).getByRole('button', { name: '打印检验单1' }))
     await userEvent.click(edit)
     expect(onOpenDocument).toHaveBeenCalledWith('service:s1')
     expect(setServiceDrafts).not.toHaveBeenCalled()

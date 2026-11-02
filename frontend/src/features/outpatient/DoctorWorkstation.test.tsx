@@ -651,10 +651,10 @@ describe('DoctorWorkstation reception flow', () => {
 
     await screen.findByText('张建国')
     expect(api.scheduling.receptionQueue).toHaveBeenCalledWith(expect.any(String), undefined, 'PERSONAL')
-    await user.click(screen.getByRole('button', { name: '本科室' }))
+    await user.click(screen.getByRole('radio', { name: '本科室' }))
     await waitFor(() => expect(api.scheduling.receptionQueue)
       .toHaveBeenCalledWith(expect.any(String), undefined, 'DEPARTMENT'))
-    await user.click(screen.getByRole('button', { name: '本院' }))
+    await user.click(screen.getByRole('radio', { name: '本院' }))
     await waitFor(() => expect(api.scheduling.receptionQueue)
       .toHaveBeenCalledWith(expect.any(String), undefined, 'ORGANIZATION'))
   })
@@ -1473,7 +1473,7 @@ describe('DoctorWorkstation reception flow', () => {
 
     const tools = within(screen.getByRole('navigation', { name: '医生站扩展工具' }))
     expect(tools.getAllByRole('button').map((button) => button.textContent)).toEqual([
-      '临床模板', '就诊历史', '检验报告', '就诊文书',
+      '诊疗伙伴', '医学知识', '临床模板', '就诊历史', '检验报告', '就诊文书',
     ])
     await user.click(screen.getByRole('button', { name: '更多' }))
     await user.click(screen.getByRole('menuitem', { name: '会诊 / 转科' }))
@@ -3068,7 +3068,7 @@ describe('DoctorWorkstation inline AI collaboration', () => {
     await user.type(screen.getByRole('textbox', { name: '主诉' }), '咳嗽')
     expect(review).toBeEnabled()
     await user.click(screen.getByRole('button', { name: '核查当前病历' }))
-    await waitFor(() => expect(review).toHaveAccessibleDescription('1 项待处理'))
+    await waitFor(() => expect(review).toHaveAccessibleDescription(/1 项待处理/))
     expect(screen.queryByText('起病时间待补充')).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: '病历核查结果' })).not.toBeInTheDocument()
     await user.click(review)
@@ -3083,7 +3083,7 @@ describe('DoctorWorkstation inline AI collaboration', () => {
     await waitFor(() => expect(api.clinicalAi.recordQualityFeedback).toHaveBeenLastCalledWith('encounter-101', 'quality-1',
       expect.objectContaining({ action: 'SAVED', documentId: 'note-1', documentVersion: 1 })))
     expect(api.encounters.recordClinicalData).toHaveBeenCalledWith('encounter-101', expect.objectContaining({ presentIllness: '医生核实：咳嗽三天' }))
-    await waitFor(() => expect(review).not.toHaveAccessibleDescription('1 项待处理'))
+    await waitFor(() => expect(review).not.toHaveAccessibleDescription(/1 项待处理/))
     expect(screen.queryByText(/相关字段已修改并保存/)).not.toBeInTheDocument()
     await user.click(review)
     await screen.findByText(/相关字段已修改并保存/)
