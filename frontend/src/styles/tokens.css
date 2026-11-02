@@ -7,18 +7,18 @@
   --layout-query-date-width: 24rem;
   --layout-query-wide-field-width: 20rem;
 
-  /* 默认：松石翡翠 (Emerald Jade) */
-  --color-brand-primary: #0b6b62;
-  --color-brand-strong: #064f49;
-  --color-brand-soft: #e4f2ef;
-  --color-brand-highlight: #7dd5c6;
-  --color-sidebar-start: #0a5d56;
-  --color-sidebar-middle: #073d3a;
-  --color-sidebar-end: #062f2d;
-  --color-sidebar-text: #d6e9e5;
-  --color-sidebar-text-muted: #a9c3bf;
-  --color-brand-halo: rgba(125, 213, 198, 0.12);
-  --color-focus-ring: rgba(11, 107, 98, 0.24);
+  /* 默认：科技海蓝 (Element UI 经典科技蓝) */
+  --color-brand-primary: #409eff;
+  --color-brand-strong: #337ecc;
+  --color-brand-soft: #ecf5ff;
+  --color-brand-highlight: #79bbff;
+  --color-sidebar-start: #1e293b;
+  --color-sidebar-middle: #0f172a;
+  --color-sidebar-end: #020617;
+  --color-sidebar-text: #e2e8f0;
+  --color-sidebar-text-muted: #94a3b8;
+  --color-brand-halo: rgba(64, 158, 255, 0.16);
+  --color-focus-ring: rgba(64, 158, 255, 0.28);
 
   --color-theme-dot-emerald: #0b6b62;
   --color-theme-dot-ocean-blue: #409eff;

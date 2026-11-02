@@ -33,7 +33,7 @@
 .billing-hotkey-item { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--font-size-small); color: var(--color-text-secondary); }
 .billing-hotkey-item kbd { display: inline-block; padding: 1px var(--space-1); font-family: var(--font-family-mono, monospace); font-size: var(--font-size-small); font-weight: var(--font-weight-bold); line-height: 1.2; color: var(--color-text-primary); background: var(--color-surface-subtle); border: 1px solid var(--color-border); border-bottom: 2px solid var(--color-border-strong); border-radius: var(--radius-sm); }
 .billing-queue-search { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); background: var(--color-surface); }
-.billing-workspace { min-width: 0; height: 100%; min-height: 0; display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); align-items: stretch; gap: var(--layout-panel-gap); }
+.billing-workspace { min-width: 0; height: 100%; min-height: 0; display: grid; grid-template-columns: 18.5rem minmax(0, 1fr); align-items: stretch; gap: var(--layout-panel-gap); }
 .billing-workspace > .ui-panel, .billing-side > .ui-panel { min-width: 0; overflow: hidden; }
 .billing-workspace-scroll .billing-statement, .billing-payment-panel { position: sticky; top: 0; overflow: hidden; }
 .billing-statement .billing-table { min-width: 44rem; }
@@ -93,6 +93,8 @@
 .billing-queue-list > button.is-highlighted { box-shadow: inset var(--space-1) 0 0 var(--color-border-strong); background: var(--color-surface-subtle); }
 .billing-queue-hint { margin: 0; padding: var(--space-1) var(--space-3); color: var(--color-text-secondary); font-size: var(--font-size-small); opacity: 0.8; border-bottom: 1px solid var(--color-border); }
 .billing-queue-list > button > div, .billing-queue-item__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.billing-queue-item__row > strong { flex: 1; min-width: 0; }
+.billing-queue-item__row > :last-child { flex-shrink: 0; }
 .billing-queue-list strong, .billing-queue-list > button > span, .billing-queue-list > button > small, .billing-queue-item__meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .billing-queue-list > button > span, .billing-queue-list > button > small, .billing-queue-item__meta { color: var(--color-text-secondary); font-size: var(--font-size-table, 0.8125rem); }
 .billing-queue-item__registration { margin-top: var(--space-1); }
@@ -818,7 +820,7 @@
 .billing-selection-toolbar:empty { display: none; }
 .billing-queue > .ui-panel__head > .ui-button { margin-left: auto; }
 @container billing (max-width: 70rem) {
- .billing-workspace { grid-template-columns: 13rem minmax(0, 1fr); gap: var(--layout-panel-gap); }
+ .billing-workspace { grid-template-columns: 15.5rem minmax(0, 1fr); gap: var(--layout-panel-gap); }
  .billing-workbench { grid-template-columns: minmax(0, 1fr); align-content: start; overflow-y: auto; gap: var(--layout-panel-gap); }
  .billing-workspace-scroll .billing-statement { overflow: visible; }
  .billing-payment-panel { overflow: visible; }
@@ -828,7 +830,7 @@
 
 .billing-statement > .ui-panel__head { flex-wrap: wrap; }
 @container billing (min-width: 70.01rem) and (max-width: 90rem) {
-  .billing-workspace { grid-template-columns: 13rem minmax(0, 1fr); gap: var(--layout-panel-gap); }
+  .billing-workspace { grid-template-columns: 15.5rem minmax(0, 1fr); gap: var(--layout-panel-gap); }
   .billing-workbench { grid-template-columns: minmax(0, 1fr) 22rem; gap: var(--layout-panel-gap); }
 }
 

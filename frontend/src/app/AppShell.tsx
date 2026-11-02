@@ -150,8 +150,8 @@ import type { ClinicalContext } from '../shared/clinical/workContext'
 export type ThemeColor = 'emerald' | 'ocean-blue' | 'cobalt-indigo' | 'forest-pine'
 
 export const THEME_OPTIONS: Array<{ id: ThemeColor; label: string; desc: string }> = [
-  { id: 'emerald', label: '松石翡翠', desc: '经典临床' },
   { id: 'ocean-blue', label: '科技海蓝', desc: 'Element 经典蓝' },
+  { id: 'emerald', label: '松石翡翠', desc: '经典临床' },
   { id: 'cobalt-indigo', label: '深黛钴蓝', desc: '专科严谨' },
   { id: 'forest-pine', label: '苍林雅绿', desc: '康复照护' },
 ]
@@ -627,7 +627,7 @@ export function AppShell() {
   const [collapsedDirectory, setCollapsedDirectory] = useState<{ node: NavigationNode; top: number } | null>(null)
   const [themeColor, setThemeColor] = useState<ThemeColor>(() => {
     const saved = localStorage.getItem('rhn.theme.color') as ThemeColor | null
-    return saved && THEME_OPTIONS.some((t) => t.id === saved) ? saved : 'emerald'
+    return saved && THEME_OPTIONS.some((t) => t.id === saved) ? saved : 'ocean-blue'
   })
 
   useEffect(() => {

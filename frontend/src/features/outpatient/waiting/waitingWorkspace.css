@@ -1635,6 +1635,51 @@
   font-weight: var(--font-weight-medium);
 }
 
+.risk-badge--inline {
+  margin-left: var(--space-2);
+  vertical-align: middle;
+}
+
+.briefing-loading-state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-2);
+}
+
+.briefing-skeleton-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.briefing-skeleton-block {
+  height: 4.5rem;
+  border-radius: var(--radius-md);
+  /* ui-allow: 骨架屏加载态占位动效与渐变背景 */
+  background: linear-gradient(90deg, var(--color-surface-subtle) 25%, var(--color-border) 37%, var(--color-surface-subtle) 63%);
+  /* ui-allow: 骨架屏加载态占位动效与渐变背景 */
+  background-size: 400% 100%;
+  /* ui-allow: 骨架屏加载态占位动效与渐变背景 */
+  animation: briefing-skeleton-pulse 1.4s ease infinite;
+}
+
+/* ui-allow: 骨架屏加载态占位动效与渐变背景 */
+@keyframes briefing-skeleton-pulse {
+  /* ui-allow: 骨架屏加载态占位动效与渐变背景 */
+  0% { background-position: 100% 50%; }
+  /* ui-allow: 骨架屏加载态占位动效与渐变背景 */
+  100% { background-position: 0 50%; }
+}
+
+.briefing-error-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+}
+
 .briefing-two-columns {
   display: grid;
   grid-template-columns: 1fr 1fr;
