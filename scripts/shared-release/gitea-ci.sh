@@ -13,7 +13,8 @@ python3 -B -m unittest discover -s scripts/tests -p 'test_development_workflow.p
 bash scripts/shared-release/test-release.sh
 bash scripts/shared-release/test-import-ci.sh
 # Frontend checks and backend tests are independent, so they run side by side; the backend tests dominate the
-# time and the frontend finishes well inside it. The backend uses 3 test JVMs by default (see backend pom).
+# time and the frontend finishes well inside it. Each test JVM holds ~3.6GB and the runner container is capped at
+# 12GB, so the CI default is 2 test JVMs (3 plus the frontend was OOM-killed on 2026-11-02); override with RHN_TEST_FORKS.
 (
   cd frontend
   lock_backup=$(mktemp)
@@ -28,7 +29,7 @@ bash scripts/shared-release/test-import-ci.sh
 ) 2>&1 | sed -u 's/^/[前端] /' &
 frontend_pid=$!
 backend_status=0
-(cd backend && mvn --batch-mode -Drhn.test.forks="${RHN_TEST_FORKS:-3}" verify) || backend_status=$?
+(cd backend && mvn --batch-mode -Drhn.test.forks="${RHN_TEST_FORKS:-2}" verify) || backend_status=$?
 frontend_status=0
 wait "$frontend_pid" || frontend_status=$?
 [ "$frontend_status" -eq 0 ] || { echo '前端检查失败（见上方 [前端] 日志）' >&2; exit "$frontend_status"; }
