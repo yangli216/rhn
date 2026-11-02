@@ -25,6 +25,7 @@ jobs:
           INPUT_PATH: /tmp/rhn-ci-provenance-smoke.txt
           INPUT_IF_NO_FILES_FOUND: error
           INPUT_RETENTION_DAYS: '3'
+          INPUT_INCLUDE_HIDDEN_FILES: 'false'
         run: |
           printf 'commit=%s\nrun=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > "$INPUT_PATH"
           node /opt/rhn-upload-artifact/index.js
