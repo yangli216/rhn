@@ -12,6 +12,8 @@ export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm_config_fetch_retries=1 npm_config_
 python3 -B -m unittest discover -s scripts/tests -p 'test_development_workflow.py' -v
 bash scripts/shared-release/test-release.sh
 bash scripts/shared-release/test-import-ci.sh
+# Frontend checks and backend tests are independent, so they run side by side; the backend tests dominate the
+# time and the frontend finishes well inside it. The backend uses 3 test JVMs by default (see backend pom).
 (
   cd frontend
   lock_backup=$(mktemp)
@@ -23,8 +25,14 @@ bash scripts/shared-release/test-import-ci.sh
   rm -f "$lock_backup"
   trap - EXIT
   npm run code:check && npm run ui:check && npm run test -- --maxWorkers=2 && npm run schema:test && npm run build
-)
-(cd backend && mvn --batch-mode -Drhn.test.forks=1 verify)
+) 2>&1 | sed -u 's/^/[前端] /' &
+frontend_pid=$!
+backend_status=0
+(cd backend && mvn --batch-mode -Drhn.test.forks="${RHN_TEST_FORKS:-3}" verify) || backend_status=$?
+frontend_status=0
+wait "$frontend_pid" || frontend_status=$?
+[ "$frontend_status" -eq 0 ] || { echo '前端检查失败（见上方 [前端] 日志）' >&2; exit "$frontend_status"; }
+[ "$backend_status" -eq 0 ] || { echo '后端测试失败（见上方 Maven 日志）' >&2; exit "$backend_status"; }
 node scripts/schema-workbench/cli.mjs refresh --source expected
 node scripts/schema-workbench/cli.mjs check
 scripts/verify-api-contract.sh artifacts

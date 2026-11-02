@@ -2,8 +2,22 @@ name: RHN Gitea CI
 on:
   push:
     branches: [main, codex/rhn-ci-release]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'scripts/shared-release/rhn-*.sh'
+      - 'scripts/shared-release/systemd/**'
+      - '.agents/**'
+      - '.codex/**'
   pull_request:
     types: [opened, synchronize, reopened]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'scripts/shared-release/rhn-*.sh'
+      - 'scripts/shared-release/systemd/**'
+      - '.agents/**'
+      - '.codex/**'
 jobs:
   runner-smoke:
     runs-on: rhn-ci
