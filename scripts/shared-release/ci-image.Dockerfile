@@ -12,3 +12,5 @@ ENV GIT_EXEC_PATH=/opt/git-core GIT_TEMPLATE_DIR=/tmp/empty-git-template
 RUN mkdir -p /tmp/empty-git-template
 COPY git-remote-http-wrapper /opt/git-core/git-remote-http
 COPY diff /usr/local/bin/diff
+# actions/upload-artifact v3.2.1; see shared-demo-release.md for pinned source and checksum.
+COPY upload-artifact /opt/rhn-upload-artifact

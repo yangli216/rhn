@@ -13,7 +13,7 @@
 ## Runner 和门禁
 
 - `rhn-gitea-runner.service`：act_runner 0.2.11，注册范围 `rhn/rhn`（使用仓库 API 获取的注册令牌；勿用 1.22.3 CLI 生成的双重 owner/repo 范围令牌，后者可能导致任务通知失效），label `rhn-ci`，单并发；job 容器限制 4 CPU / 10 GiB，禁用特权、Docker socket 挂载和任意卷挂载。
-- `rhn-ci:local` 是本机实验镜像，使用本机已有基础镜像及 Node 24、Java 21、Maven 3.9.11 和 Python 3；Dockerfile 在 `scripts/shared-release/ci-image.Dockerfile`，重建前须按其 COPY 项准备可信工具链，并验证来源和摘要。
+- `rhn-ci:local` 是本机实验镜像，使用本机已有基础镜像及 Node 24、Java 21、Maven 3.9.11 和 Python 3；Dockerfile 在 `scripts/shared-release/ci-image.Dockerfile`，重建前须按其 COPY 项准备可信工具链，并验证来源和摘要。构建制品上传器为 `actions/upload-artifact` v3.2.1，源码固定为 `ff15f0306b3f739f7b6fd43fb5d26cd321bd4de5`，`dist/index.js` SHA-256 为 `234e2ac32fa481faddfcc6892c9731eb496754676b5b419368373ac691197986`；仅在 CI 镜像中使用。
 - Maven 依赖走 `https://dmznexus.bsoft.com.cn/nexus/repository/public/`，npm 走 `https://dmznexus.bsoft.com.cn/nexus/repository/bnpm/`。已在 job 容器完成 npm ci（410 个包，冷缓存较慢）；Maven 元数据和 jar 下载可用，完整 Maven 构建仍待验证。
 - `.gitea/workflows/ci.yml` 与 `scripts/shared-release/gitea-ci.sh` 已在试点分支推送到 Gitea。真实 push 事件已启动 runner-smoke（通过）和 verify（在现有质量门禁失败）。已在镜像内运行仓库研发流程测试 35 项通过；隔离容器运行完整工作流脚本至现有 main `06b6864965a8eb5d5a5e6b02f29fac10d84c48f6`：研发流程 35 项通过、npm ci 410 个包通过，前端 code:check 以 2 项新 Hooks 依赖问题及 3 项新增标签映射问题失败，后续阶段未运行。Gitea push 事件和 Runner 调度已验证，PR 事件尚未验证。PR 在 Gitea 1.22 测试 PR head；合并后仍需测试实际 main 提交。先修复现有失败，再配置强制状态检查。
 - 当前还没有经验证的 CI 产物上传到 Gitea Packages、人工发布页面或由 CI 状态约束的服务端发布入口。不要将临时文件视为可信发布产物。
