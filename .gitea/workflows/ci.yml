@@ -22,12 +22,16 @@ jobs:
       - name: Verify Gitea artifact storage
         env:
           INPUT_NAME: rhn-ci-provenance-smoke
-          INPUT_PATH: /tmp/rhn-ci-provenance-smoke.txt
+          INPUT_PATH: /tmp/rhn-ci-provenance-smoke
           INPUT_IF-NO-FILES-FOUND: error
           INPUT_RETENTION-DAYS: '3'
           INPUT_INCLUDE-HIDDEN-FILES: 'false'
         run: |
-          printf 'commit=%s\nrun=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > "$INPUT_PATH"
+          mkdir -p "$INPUT_PATH"
+          printf 'commit=%s\nrun=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > "$INPUT_PATH/build.txt"
+          printf 'fixture\n' > "$INPUT_PATH/rhn.jar"
+          printf 'fixture\n' > "$INPUT_PATH/web.tar.gz"
+          (cd "$INPUT_PATH" && sha256sum rhn.jar web.tar.gz build.txt > SHA256SUMS)
           node /opt/rhn-upload-artifact/index.js
   verify:
     runs-on: rhn-ci

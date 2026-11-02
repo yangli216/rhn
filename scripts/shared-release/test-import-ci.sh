@@ -45,6 +45,22 @@ chmod +x "$tmp/bin/"*
 printf bad >> "$tmp/store/14/1/1.chunk"
 if "$script" 1 schema-unchanged; then echo 'corrupt artifact accepted' >&2; exit 1; fi
 cp "$tmp/artifacts/rhn.jar" "$tmp/store/14/1/1.chunk"
+python - "$tmp/artifacts/web.tar.gz" <<'PY'
+import sys, tarfile
+with tarfile.open(sys.argv[1], 'w:gz') as archive:
+    member = tarfile.TarInfo('unsafe-link')
+    member.type = tarfile.SYMTYPE
+    member.linkname = '/etc/passwd'
+    archive.addfile(member)
+PY
+(cd "$tmp/artifacts" && sha256sum rhn.jar web.tar.gz build.txt > SHA256SUMS)
+cp "$tmp/artifacts/web.tar.gz" "$tmp/store/14/2/2.chunk"
+cp "$tmp/artifacts/SHA256SUMS" "$tmp/store/14/4/4.chunk"
+if "$script" 1 schema-unchanged; then echo 'unsafe archive accepted' >&2; exit 1; fi
+tar -C "$tmp/web" -czf "$tmp/artifacts/web.tar.gz" .
+(cd "$tmp/artifacts" && sha256sum rhn.jar web.tar.gz build.txt > SHA256SUMS)
+cp "$tmp/artifacts/web.tar.gz" "$tmp/store/14/2/2.chunk"
+cp "$tmp/artifacts/SHA256SUMS" "$tmp/store/14/4/4.chunk"
 touch "$tmp/root/git-error"
 if "$script" 1 schema-unchanged; then echo 'git comparison error accepted' >&2; exit 1; fi
 rm "$tmp/root/git-error"
