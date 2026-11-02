@@ -32,6 +32,7 @@ gzip -c "$tmp/artifacts/build.txt" > "$tmp/store/1/3/3.chunk.gz"
 sqlite3 "$RHN_CI_DB" "update action_artifact set storage_path='1/3/3.chunk.gz', content_encoding='gzip' where id=3;"
 cat > "$tmp/bin/git" <<'MOCK'
 #!/bin/sh
+if [ -f "$RHN_RELEASE_ROOT/git-error" ]; then exit 1; fi
 if [ -f "$RHN_RELEASE_ROOT/migration" ]; then echo backend/src/main/resources/db/oracle/V1__change.sql; fi
 MOCK
 cat > "$tmp/bin/release" <<'MOCK'
@@ -43,6 +44,9 @@ chmod +x "$tmp/bin/"*
 printf bad >> "$tmp/store/1/1/1.chunk"
 if "$script" 1 schema-unchanged; then echo 'corrupt artifact accepted' >&2; exit 1; fi
 cp "$tmp/artifacts/rhn.jar" "$tmp/store/1/1/1.chunk"
+touch "$tmp/root/git-error"
+if "$script" 1 schema-unchanged; then echo 'git comparison error accepted' >&2; exit 1; fi
+rm "$tmp/root/git-error"
 touch "$tmp/root/migration"
 if "$script" 1 schema-unchanged; then echo 'migration accepted' >&2; exit 1; fi
 rm "$tmp/root/migration"
