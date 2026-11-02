@@ -36,7 +36,7 @@ type WizardStep = {
   title: string
   category: 'section' | 'coverage' | 'probe' | 'assessment'
   statusText?: string
-  statusTone?: 'success' | 'warning' | 'danger' | 'neutral'
+  statusTone?: import('../../shared/ui').StatusTone
 }
 
 export function InsuranceOnboardingWizard(props: WizardProps) {

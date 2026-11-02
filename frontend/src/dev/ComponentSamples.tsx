@@ -1,14 +1,16 @@
+import { useState } from 'react'
 import { useFontSizePreference } from '../shared/preferences/useFontSizePreference'
 import { Button, ChoiceChip, DescriptionList, EmptyState, PanelHead, ListItemButton, MetricStrip, SearchField, SelectableList, StatChips, StatusBadge, Tag } from '../shared/ui'
 
 /** 从已认可页面抽取的组合组件的展示页（虚构数据），供截图基线使用。 */
 export function ComponentSamples() {
   useFontSizePreference()
+  const [search, setSearch] = useState('')
   return <main className="component-samples">
     <section aria-label="统计胶囊与工具栏">
       <h2>统计胶囊 · 紧凑工具栏</h2>
       <div className="component-samples__toolbar">
-        <SearchField size="sm" label="搜索示例" placeholder="搜索单号" />
+        <SearchField size="sm" label="搜索示例" placeholder="搜索单号" value={search} onChange={setSearch} />
         <Button size="sm" variant="secondary">查询</Button>
         <StatChips items={[
           { label: '品种', value: 128 },

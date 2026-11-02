@@ -39,7 +39,7 @@ export function ReportFollowUpQuickPanel({ scene, generateDisabled, onGenerateRe
           {groups.map((group, gIdx) => (
             <div key={gIdx} className="doctor-ai-refill-quick__report-group">
               <div className="doctor-ai-refill-quick__report-head">
-                <Icon name="document" />
+                <Icon name="file-text" />
                 <span className="doctor-ai-refill-quick__report-name">{group.reportName}</span>
               </div>
               <ul className="doctor-ai-refill-quick__meds">

@@ -616,7 +616,7 @@ export function ClinicalAiCopilotHub({
                       ).map((group, gIdx) => (
                         <div key={gIdx} className="doctor-ai-report-group" role="listitem">
                           <div className="doctor-ai-report-group__header">
-                            <Icon name="document" />
+                            <Icon name="file-text" />
                             <span className="doctor-ai-report-group__title">{group.reportName}</span>
                           </div>
                           <div className="doctor-ai-report-group__items">

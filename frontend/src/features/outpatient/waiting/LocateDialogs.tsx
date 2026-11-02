@@ -3,13 +3,9 @@ import type { ReceptionLocateMatch } from '../../../shared/api/schedulingApi'
 import { errorMessage } from '../../../shared/rhnApi'
 import { Alert, Button, Dialog, FormField, StatusBadge } from '../../../shared/ui'
 
-const statusText: Record<string, string> = {
-  WAITING: '候诊', CALLED: '已叫号', SERVING: '接诊中', SUSPENDED: '已暂挂', MISSED: '已过号', COMPLETED: '已诊毕',
-}
-
 function matchSummary(match: ReceptionLocateMatch) {
   const { item } = match
-  return `${item.ticketNo ?? ''} · ${item.serviceName ?? '门诊'} · ${statusText[item.status] ?? item.status}`
+  return `${item.ticketNo ?? ''} · ${item.serviceName ?? '门诊'} · ${item.statusText ?? item.status}`
     + (item.clinicianName ? ` · 接诊医生 ${item.clinicianName}` : '')
 }
 

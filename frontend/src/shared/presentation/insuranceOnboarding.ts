@@ -16,7 +16,6 @@ export const probeStatusTones: Record<string, StatusTone> = { PASS: 'success', F
 export const debugOutcomeTones: Record<string, StatusTone> = {
   OK: 'success', REJECTED: 'danger', HTTP_STATUS: 'danger', BAD_JSON: 'danger', INCOMPLETE: 'danger', TIMEOUT: 'warning', NETWORK: 'warning',
 }
-export const debugRetentionText: Record<string, string> = { SUMMARY: '仅摘要', REDACTED: '脱敏报文', RAW: '原始报文' }
 export const debugClaimTones: Record<string, StatusTone> = { FAILED: 'danger' }
 export const debugActionTones: Record<string, StatusTone> = {
   REVERSED: 'success', ALREADY_REVERSED: 'success', REVERSAL_PENDING: 'warning', NOT_REVERSIBLE: 'warning', QUERIED: 'info',

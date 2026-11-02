@@ -1,4 +1,4 @@
-import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
 import type { ClinicalAiDraftContext, ClinicalAiRecordDraft } from '../../../shared/api/clinicalAiApi'
 import type { DiagnosisInput } from '../../../shared/api/encountersApi'
@@ -36,11 +36,12 @@ export function useClinicalAiDraft({ encounter, form, diagnoses, setDiagnoses, a
   const { document, documentStatus, structuredFormId, structuredFormVersion, structuredValues,
     medicationDrafts, serviceDrafts, allergies, allergyState, busy: aiContextBusy } = context
   const processedAiDraft = useRef<string | null>(null)
-  const buildAiContext = () => aiContextFromDraft(getValues(), diagnoses, encounter, {
+  const buildAiContext = useCallback(() => aiContextFromDraft(getValues(), diagnoses, encounter, {
     document, documentStatus, structuredFormId,
     structuredFormVersion, structuredValues,
     medicationDrafts, serviceDrafts, allergies, allergyState, busy: aiContextBusy,
-  })
+  }), [getValues, diagnoses, encounter, document, documentStatus, structuredFormId, structuredFormVersion,
+    structuredValues, medicationDrafts, serviceDrafts, allergies, allergyState, aiContextBusy])
   useEffect(() => {
     const publish = () => onAiContextChange(aiContextFromDraft(getValues(), diagnoses, encounter, {
       document, documentStatus, structuredFormId,
@@ -96,7 +97,7 @@ export function useClinicalAiDraft({ encounter, form, diagnoses, setDiagnoses, a
     if (applied) aiDraft.onApplied?.()
     onNotice(`已带入${aiDraft.sourceLabel}，内容仍是草稿，请逐项核对后保存和开立。`)
     onAiDraftConsumed()
-  }, [aiDraft, allergies, allergyState, businessBusy, diagnoses, document, documentStatus, encounter,
+  }, [aiDraft, buildAiContext, allergies, allergyState, businessBusy, diagnoses, document, documentStatus, encounter,
     getValues, medicationDrafts, onAiDraftConsumed, reset, structuredFormVersion, structuredFormId,
     serviceDrafts, structuredValues, aiContextBusy, onNotice, setAiRecordUndo, setDiagnoses])
   const canUndoAiRecord = Boolean(aiRecordUndo && document?.status !== 'SIGNED' && !businessBusy

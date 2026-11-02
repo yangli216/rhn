@@ -997,7 +997,7 @@ export function OutpatientRegistrationWorkspace({ api, clinicalContext, onNaviga
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [cancellingItem, createIntent, scheduleId, selected, showPaymentShortcuts, showQuickCreate, showReceiptModal, paymentMethods.options])
+  }, [autoSettling, cancellingItem, createIntent, scheduleId, selected, showPaymentShortcuts, showQuickCreate, showReceiptModal, paymentMethods.options])
 
   const displayedSchedules = linkedSchedule ? [linkedSchedule] : filteredSchedules
   const remainingSlots = displayedSchedules.reduce((total, item) => total + item.availableCount, 0)

@@ -5,7 +5,7 @@ import type {
   InsuranceDebugClaim, InsuranceDebugClaimAction, InsuranceDebugExchangeQuery, InsuranceDebugRetention, InsuranceDebugScope, InsuranceDebugSettings,
 } from '../../shared/api/billingApi'
 import { formatDateTimeParts } from '../../shared/format'
-import { debugActionTones, debugClaimTones, debugOutcomeTones, debugRetentionText } from '../../shared/presentation/insuranceOnboarding'
+import { debugActionTones, debugClaimTones, debugOutcomeTones } from '../../shared/presentation/insuranceOnboarding'
 import { errorMessage, type RhnApi } from '../../shared/rhnApi'
 import { formatCurrency } from '../../shared/utils/precision'
 import {
@@ -21,10 +21,15 @@ const autoOptions = (raw: boolean) => [{ value: '', label: '不自动关闭' }, 
 const outcomeOptions = [{ value: '', label: '全部结果' }, { value: 'OK', label: '成功' }, { value: 'REJECTED', label: '医保拒绝' },
   { value: 'TIMEOUT', label: '超时（结果未知）' }, { value: 'NETWORK', label: '网络失败（结果未知）' }, { value: 'HTTP_STATUS', label: 'HTTP 异常' },
   { value: 'BAD_JSON', label: '回执非 JSON' }, { value: 'INCOMPLETE', label: '回执不完整' }]
-const scopeHint: Record<InsuranceDebugScope, string> = {
-  ALL: '记录全部医保往返，含人员信息查询等高频交易，请只在排查期间使用。',
-  IMPORTANT: '记录结算、撤销、签到等关键交易；范围外的失败或结果不明交易也会留一条摘要。',
-  SELECTED: '只记录勾选的交易；范围外的失败或结果不明交易仍会留一条摘要。',
+const retentionOptions = [
+  { value: 'SUMMARY', label: '仅摘要（不存报文）' },
+  { value: 'REDACTED', label: '脱敏报文（推荐）' },
+  { value: 'RAW', label: '原始报文（含敏感信息）' },
+]
+const scopeHint = (scope: InsuranceDebugScope) => {
+  if (scope === 'ALL') return '记录全部医保往返，含人员信息查询等高频交易，请只在排查期间使用。'
+  if (scope === 'IMPORTANT') return '记录结算、撤销、签到等关键交易；范围外的失败或结果不明交易也会留一条摘要。'
+  return '只记录勾选的交易；范围外的失败或结果不明交易仍会留一条摘要。'
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')
@@ -79,8 +84,7 @@ function SettingsPanel({ api, settings, canConfigure }: { api: RhnApi; settings:
     expectedRevision: settings.revision,
   }), onSuccess: async () => { setMessage('调试配置已保存'); await client.invalidateQueries({ queryKey: ['insurance-debug-settings'] }) } })
   const raw = retention === 'RAW'
-  const retentionOptions = [{ value: 'SUMMARY', label: '仅摘要（不存报文）' }, { value: 'REDACTED', label: '脱敏报文（推荐）' },
-    ...(settings.rawAllowed ? [{ value: 'RAW', label: '原始报文（含敏感信息）' }] : [])]
+  const allowedRetentionOptions = retentionOptions.filter(option => option.value !== 'RAW' || settings.rawAllowed)
   const missing = scope === 'SELECTED' && selected.length === 0 ? '指定交易范围至少选择一个交易号'
     : enabled && raw && (!confirmRaw || !autoHours) ? '开启原始报文留存须确认风险，并设置 24 小时内自动关闭' : undefined
   const toggle = (code: string) => setSelected(previous => previous.includes(code) ? previous.filter(value => value !== code) : [...previous, code])
@@ -127,7 +131,7 @@ function SettingsPanel({ api, settings, canConfigure }: { api: RhnApi; settings:
             clearable={false} searchable={false} />
         </FormField>
         <div className="insurance-debug__scope-tip">
-          {scopeHint[scope]}
+          {scopeHint(scope)}
         </div>
         {scope === 'SELECTED' && (
           <FormField label={`指定交易类型（已选 ${selected.length} 项）`}>
@@ -150,7 +154,7 @@ function SettingsPanel({ api, settings, canConfigure }: { api: RhnApi; settings:
         </div>
         <div className="insurance-debug__card-form">
           <FormField label="报文留存级别">
-            <Select value={retention} options={retentionOptions} disabled={readOnly}
+            <Select value={retention} options={allowedRetentionOptions} disabled={readOnly}
               onChange={value => {
                 const next = value as InsuranceDebugRetention
                 setRetention(next)
@@ -244,7 +248,7 @@ function ExchangeList({ api, canViewRaw, claimFilter, onClearClaim }: {
                 <td>{dateTime(row.startedAt)}</td><td>{`${row.infno} ${row.infnoName}`}</td><td>{row.claimNo ?? '—'}</td>
                 <td className={tableCellClass('status')}><StatusBadge tone={debugOutcomeTones[row.outcome] ?? 'neutral'}>{row.outcomeText}</StatusBadge></td>
                 <td className={tableCellClass('numeric')}>{`${row.durationMs} ms`}</td><td className={tableCellClass('numeric')}>{row.httpStatus ?? '—'}</td>
-                <td>{row.infcode ?? '—'}</td><td>{row.actor ?? '—'}</td><td>{debugRetentionText[row.retention]}</td><td>{row.errMsg ?? '—'}</td>
+                <td>{row.infcode ?? '—'}</td><td>{row.actor ?? '—'}</td><td>{retentionOptions.find(option => option.value === row.retention)?.label ?? row.retention}</td><td>{row.errMsg ?? '—'}</td>
                 <td className={tableCellClass('actions')}><Button variant="text" size="sm" aria-expanded={expanded === row.id} disabled={row.retention === 'SUMMARY'}
                   onClick={() => setExpanded(previous => previous === row.id ? undefined : row.id)}>
                   {expanded === row.id ? '收起报文' : '查看报文'}</Button></td>
