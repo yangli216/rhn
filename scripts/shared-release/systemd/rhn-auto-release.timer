@@ -2,9 +2,9 @@
 Description=RHN shared demo scheduled release (weekdays)
 
 [Timer]
-# 工作日早 7 点和中午 12 点（服务器本地时间，Asia/Shanghai）；调整后执行 systemctl daemon-reload
-OnCalendar=Mon..Fri 07:00
-OnCalendar=Mon..Fri 12:00
+# 工作日早 7 点和中午 12 点（服务器本地时间，Asia/Shanghai）；调整后执行 systemctl daemon-reload；CentOS 7 的 systemd 219 不支持 Mon..Fri 范围写法
+OnCalendar=Mon,Tue,Wed,Thu,Fri 07:00
+OnCalendar=Mon,Tue,Wed,Thu,Fri 12:00
 Persistent=false
 
 [Install]
