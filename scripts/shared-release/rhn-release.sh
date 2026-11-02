@@ -16,6 +16,21 @@ validate() {
   [[ -z $(find "$dir" -type l -print -quit) ]] || { echo 'Symlinks are not allowed in releases' >&2; return 1; }
   (cd "$dir" && sha256sum -c SHA256SUMS >/dev/null)
 }
+verify_commit() {
+  local sha="$1" git_dir="${RHN_RELEASE_GIT_DIR:-/data/gitea/repositories/rhn/rhn.git}"
+  local scm="${RHN_RELEASE_GITEA_URL:-http://10.19.16.34:18300}"
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid source commit' >&2; return 1; }
+  git --git-dir="$git_dir" merge-base --is-ancestor "$sha" refs/heads/main || { echo 'Commit is not on the main branch history' >&2; return 1; }
+  curl -fs --max-time 10 "$scm/api/v1/repos/rhn/rhn/commits/$sha/status" | python -c 'import json,sys
+x=json.load(sys.stdin)
+expected="RHN Gitea CI / verify (push)"
+statuses=x.get("statuses", [])
+match=next((i for i in statuses if i.get("context")==expected), None)
+if not match or match.get("status") != "success":
+    sys.stderr.write("Required Gitea CI status is missing or not successful\n")
+    sys.exit(1)
+' || return 1
+}
 prepare() {
   local id="$1" sha="$2" jar="$3" web="$4" schema="$5" tmp
   valid_id "$id" || { echo 'Invalid release ID' >&2; return 1; }
@@ -45,6 +60,11 @@ deploy() {
   local id="$1" dir="$releases/$1" old tmp
   valid_id "$id" || return 1
   validate "$dir"
+  if grep -qx 'schema=schema-unchanged' "$dir/metadata.txt"; then
+    local source_sha
+    source_sha=$(sed -n 's/^source_commit=//p' "$dir/metadata.txt")
+    verify_commit "$source_sha"
+  fi
   [[ -f "$base/current-release" ]] || { echo 'Capture current baseline first' >&2; return 1; }
   old=$(cat "$base/current-release")
   valid_id "$old" && validate "$releases/$old" || { echo 'Previous release is not valid' >&2; return 1; }
@@ -94,6 +114,8 @@ case "${1:-}" in
     ;;
   prepare)
     [[ $# == 6 ]] || { echo 'Usage: prepare ID FULL_COMMIT JAR WEB_DIR schema-unchanged' >&2; exit 2; }
+    [[ "$6" == schema-unchanged ]] || { echo 'Only unchanged schema can be prepared' >&2; exit 1; }
+    verify_commit "$3"
     prepare "$2" "$3" "$4" "$5" "$6"
     ;;
   deploy) [[ $# == 2 ]] || exit 2; deploy "$2" ;;

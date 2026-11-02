@@ -14,12 +14,24 @@ exit 0
 MOCK
 cat > "$tmp/bin/curl" <<'MOCK'
 #!/bin/sh
-if [ -f "$RHN_RELEASE_ROOT/fail-health" ]; then exit 1; fi
-printf '{"status":"UP"}'
+case "$*" in
+  *commits/*/status*) if [ -f "$RHN_RELEASE_ROOT/fail-ci" ]; then printf '{"statuses":[{"context":"RHN Gitea CI / verify (push)","status":"failure"}]}'; else printf '{"statuses":[{"context":"RHN Gitea CI / verify (push)","status":"success"}]}'; fi ;;
+  *) if [ -f "$RHN_RELEASE_ROOT/fail-health" ]; then exit 1; fi; printf '{"status":"UP"}' ;;
+esac
+MOCK
+cat > "$tmp/bin/git" <<'MOCK'
+#!/bin/sh
+[ ! -f "$RHN_RELEASE_ROOT/not-main" ]
 MOCK
 chmod +x "$tmp/bin/"*
 export PATH="$tmp/bin:$PATH" RHN_RELEASE_ROOT="$tmp/root" RHN_RELEASE_HEALTH_ATTEMPTS=1
 "$script" baseline
+touch "$tmp/root/not-main"
+if "$script" prepare rejected 0123456789012345678901234567890123456789 "$tmp/input/new.jar" "$tmp/input/web" schema-unchanged; then exit 1; fi
+rm "$tmp/root/not-main"
+touch "$tmp/root/fail-ci"
+if "$script" prepare rejected 0123456789012345678901234567890123456789 "$tmp/input/new.jar" "$tmp/input/web" schema-unchanged; then exit 1; fi
+rm "$tmp/root/fail-ci"
 "$script" prepare release-1 0123456789012345678901234567890123456789 "$tmp/input/new.jar" "$tmp/input/web" schema-unchanged
 "$script" deploy release-1
 [[ $(cat "$tmp/root/app/rhn.jar") == new && $(cat "$tmp/root/web-login-default/index.html") == new-web ]]
