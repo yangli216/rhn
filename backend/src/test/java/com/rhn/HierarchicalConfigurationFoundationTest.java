@@ -21,6 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class HierarchicalConfigurationFoundationTest extends RhnIntegrationTestSupport {
     private static final String OTHER_TENANT = "362387869790210";
+    private static final Long DOCTOR_USER_ID = 362387869790222L;
 
     @Autowired JdbcTemplate jdbcTemplate;
     @Autowired ConfigurationValueCache valueCache;
@@ -131,6 +132,8 @@ class HierarchicalConfigurationFoundationTest extends RhnIntegrationTestSupport 
         resolve(key, null, childOrganizationId, null, TENANT).andExpect(status().isOk());
         resolve(key, null, childOrganizationId, null, TENANT).andExpect(status().isOk());
         assertTrue(valueCache.hitCount() > hitsBefore);
+        assertTrue(valueCache.get(Long.valueOf(TENANT), DOCTOR_USER_ID, Long.valueOf(childOrganizationId), null,
+                null, null, null, key).isPresent());
         assertTrue(valueCache.estimatedSize() > 0);
 
         JsonNode childValue = saveValue(definitionId, "ORGANIZATION", childOrganizationId,
@@ -159,13 +162,14 @@ class HierarchicalConfigurationFoundationTest extends RhnIntegrationTestSupport 
 
         saveValue(definitionId, "ORGANIZATION", childOrganizationId, null, "88", null);
         valueCache.invalidateAll();
-        long hitsBefore = valueCache.hitCount();
         resolve(key, null, childOrganizationId, null, TENANT)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.value").value(88))
                 .andExpect(jsonPath("$.inherited").value(false));
         resolve(key, null, childOrganizationId, null, TENANT).andExpect(status().isOk());
-        assertEquals(hitsBefore, valueCache.hitCount());
+        // 未启用缓存的参数不得进入值缓存。不能比较全局命中数：其他参数的读取（请求链路或后台调度）也会累计命中。
+        assertTrue(valueCache.get(Long.valueOf(TENANT), DOCTOR_USER_ID, Long.valueOf(childOrganizationId), null,
+                null, null, null, key).isEmpty());
 
         String secretKey = "system.secret.reference-" + suffix.toLowerCase();
         String secretDefinition = createSecretDefinition(categoryId, secretKey);
