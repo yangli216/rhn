@@ -142,13 +142,13 @@ class ClinicalOrderChargeTruthTest {
     }
     @Test void non_charge_disposition_conflicting_with_posted_charge_is_rejected() {
         var charge = original(); var data = payload(); data.put("billingDisposition", "SELF_PROVIDED"); data.put("selfProvided", true);
-        when(charges.findByTenantIdAndSourceTypeAndSourceId(1L, "MEDICATION_REQUEST", 7L)).thenReturn(Optional.of(charge));
+        when(charges.findByTenantIdAndSourceTypeAndSourceIdOrderByChargeLineNoAsc(1L, "MEDICATION_REQUEST", 7L)).thenReturn(List.of(charge));
         rejected(event("MEDICATION_REQUEST_AUTHORED", data));
     }
     private ChargeItem original() {
         var value = new ChargeItem(1L, 1L, 1L, 2L, 3L, 4L, 7L, 5L, "SERVICE_REQUEST", 7L, "REQUEST",
                 BigDecimal.ONE, "EA", BigDecimal.TEN, BigDecimal.TEN, "CNY", 6L, 0L, "SALE", "ITEM", "已确认项目", occurred, 8L, null, null);
-        when(charges.findByTenantIdAndSourceTypeAndSourceId(1L, "SERVICE_REQUEST", 7L)).thenReturn(Optional.of(value));
+        when(charges.findByTenantIdAndSourceTypeAndSourceIdOrderByChargeLineNoAsc(1L, "SERVICE_REQUEST", 7L)).thenReturn(List.of(value));
         return value;
     }
     private LedgerEntry originalLedger(ChargeItem charge) {

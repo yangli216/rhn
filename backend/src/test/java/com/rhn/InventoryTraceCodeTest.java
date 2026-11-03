@@ -25,6 +25,8 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -77,7 +79,7 @@ class InventoryTraceCodeTest {
 
         InventoryTraceCodeRepository codes = mock(InventoryTraceCodeRepository.class);
         StockItemRepository items = mock(StockItemRepository.class);
-        when(items.findByIdAndTenantId(item.id(), tenantId)).thenReturn(Optional.of(item));
+        when(items.findByTenantIdAndIdIn(eq(tenantId), anyCollection())).thenReturn(List.of(item));
         when(codes.lockByTenantIdAndId(tenantId, code.id())).thenReturn(Optional.of(code));
 
         traceService(codes, items).issue(context(tenantId, actorId), siteId, "MEDICATION_DISPENSE",
@@ -100,7 +102,7 @@ class InventoryTraceCodeTest {
 
         InventoryTraceCodeRepository codes = mock(InventoryTraceCodeRepository.class);
         StockItemRepository items = mock(StockItemRepository.class);
-        when(items.findByIdAndTenantId(item.id(), tenantId)).thenReturn(Optional.of(item));
+        when(items.findByTenantIdAndIdIn(eq(tenantId), anyCollection())).thenReturn(List.of(item));
         when(codes.lockByTenantIdAndId(tenantId, code.id())).thenReturn(Optional.of(code));
 
         assertThatThrownBy(() -> traceService(codes, items).issue(context(tenantId, actorId), siteId,

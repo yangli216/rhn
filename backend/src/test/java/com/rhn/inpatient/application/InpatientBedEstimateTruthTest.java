@@ -58,11 +58,11 @@ class InpatientBedEstimateTruthTest {
         when(billing.account(1L,20L,"CNY")).thenReturn(InpatientBillingDirectory.AccountSnapshot.unopened());
         var history = new EncounterLocationHistory(1L,20L,30L,"入院",2L,episode.startAt());
         when(locations.findByTenantIdAndEncounterIdOrderByStartAtAscIdAsc(1L,20L)).thenReturn(List.of(history));
-        when(beds.findById(30L)).thenReturn(Optional.of(profile));
-        when(profile.tenantId()).thenReturn(1L);when(profile.chargeCatalogItemId()).thenReturn(40L);
+        when(beds.findByTenantIdAndBedLocationIdIn(1L,List.of(30L))).thenReturn(List.of(profile));
+        when(profile.tenantId()).thenReturn(1L);when(profile.bedLocationId()).thenReturn(30L);when(profile.chargeCatalogItemId()).thenReturn(40L);
         when(profile.dailyBedRate()).thenReturn(new BigDecimal("999"));
-        var location = mock(ServiceLocation.class);when(location.code()).thenReturn("BED-1");when(location.name()).thenReturn("01床");
-        when(serviceLocations.findByIdAndTenantId(30L,1L)).thenReturn(Optional.of(location));
+        var location = mock(ServiceLocation.class);when(location.id()).thenReturn(30L);when(location.code()).thenReturn("BED-1");when(location.name()).thenReturn("01床");
+        when(serviceLocations.findByTenantIdAndIdIn(1L,List.of(30L))).thenReturn(List.of(location));
         when(catalog.resolve(1L,40L,3L,null,"SALE",today)).thenReturn(pricing);
         when(pricing.item()).thenReturn(item);when(item.chargeable()).thenReturn(true);when(item.status()).thenReturn("ACTIVE");
         when(pricing.adoption()).thenReturn(adoption);when(adoption.chargeable()).thenReturn(true);when(adoption.sdStatus()).thenReturn("ACTIVE");
@@ -149,9 +149,9 @@ class InpatientBedEstimateTruthTest {
     void incomplete_bed_facts_never_produce_a_complete_estimate(String defect, String code) {
         switch(defect) {
             case "no-history" -> when(locations.findByTenantIdAndEncounterIdOrderByStartAtAscIdAsc(1L,20L)).thenReturn(List.of());
-            case "no-location" -> when(serviceLocations.findByIdAndTenantId(30L,1L)).thenReturn(Optional.empty());
-            case "no-profile" -> when(beds.findById(30L)).thenReturn(Optional.empty());
-            case "foreign-profile" -> when(profile.tenantId()).thenReturn(99L);
+            case "no-location" -> when(serviceLocations.findByTenantIdAndIdIn(1L,List.of(30L))).thenReturn(List.of());
+            case "no-profile" -> when(beds.findByTenantIdAndBedLocationIdIn(1L,List.of(30L))).thenReturn(List.of());
+            case "foreign-profile" -> when(beds.findByTenantIdAndBedLocationIdIn(1L,List.of(30L))).thenReturn(List.of()); // 批量查询已按租户过滤
             case "no-catalog" -> when(profile.chargeCatalogItemId()).thenReturn(null);
             case "no-snapshot" -> when(catalog.resolve(1L,40L,3L,null,"SALE",today)).thenReturn(null);
             case "no-item" -> when(pricing.item()).thenReturn(null);

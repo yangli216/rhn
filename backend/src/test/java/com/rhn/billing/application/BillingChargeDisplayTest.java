@@ -83,6 +83,6 @@ class BillingChargeDisplayTest {
     }
 
     private ChargeItemView view(ChargeItem charge, Map<String, String> names) {
-        return ReflectionTestUtils.invokeMethod(service, "chargeView", charge, names, null);
+        return ReflectionTestUtils.invokeMethod(service, "chargeView", charge, names, null, Map.of());
     }
 }
