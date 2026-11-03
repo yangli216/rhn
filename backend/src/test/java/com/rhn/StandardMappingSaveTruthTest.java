@@ -10,7 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class StandardMappingSaveTruthTest extends RhnIntegrationTestSupport {
-    private final String path = "/api/platform/master-data/standard-mappings/CATALOG_ITEM/362387869795101";
+    private final String path = "/api/platform/master-data/standard-mappings/CATALOG_ITEM/362387871200101";
 
     @Test
     void create_and_replace_return_exact_persisted_fields_without_rewriting_other_history() throws Exception {

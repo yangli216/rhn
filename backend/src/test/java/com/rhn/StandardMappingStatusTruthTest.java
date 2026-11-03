@@ -13,7 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class StandardMappingStatusTruthTest extends RhnIntegrationTestSupport {
     @Test
     void pause_and_resume_preserve_expiry_and_never_extend_mapping_lifetime() throws Exception {
-        String path = "/api/platform/master-data/standard-mappings/CATALOG_ITEM/362387869795101";
+        String path = "/api/platform/master-data/standard-mappings/CATALOG_ITEM/362387871200101";
         JsonNode created = json(mockMvc.perform(post(path).with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON).content("""
                         {"conceptId":"362387869795011","mappingType":"CLINICAL","equivalence":"EXACT",
                          "primaryMapping":true,"limitation":"限有效期内使用","validFrom":"2026-01-01","validTo":"2026-12-31"}

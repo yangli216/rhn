@@ -205,7 +205,7 @@ class BasicDataCenterFoundationTest extends RhnIntegrationTestSupport {
                 .andExpect(jsonPath("$[0].code").value("I10"));
 
         JsonNode first = json(mockMvc.perform(post(
-                                "/api/platform/master-data/standard-mappings/CATALOG_ITEM/362387869795101")
+                                "/api/platform/master-data/standard-mappings/CATALOG_ITEM/362387871200101")
                         .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON).content("""
                                 {
                                   "conceptId":"362387869795011","mappingType":"CLINICAL",
@@ -219,7 +219,7 @@ class BasicDataCenterFoundationTest extends RhnIntegrationTestSupport {
                 .andReturn().getResponse().getContentAsString());
         JsonNode firstMapping = first.get("history").get(0);
 
-        mockMvc.perform(post("/api/platform/master-data/standard-mappings/CATALOG_ITEM/362387869795101")
+        mockMvc.perform(post("/api/platform/master-data/standard-mappings/CATALOG_ITEM/362387871200101")
                         .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON).content("""
                                 {
                                   "conceptId":"362387869795012","mappingType":"CLINICAL",
@@ -230,7 +230,7 @@ class BasicDataCenterFoundationTest extends RhnIntegrationTestSupport {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("ITEM_MAPPING_PRIMARY_OVERLAP"));
 
-        mockMvc.perform(post("/api/platform/master-data/standard-mappings/CATALOG_ITEM/362387869795101")
+        mockMvc.perform(post("/api/platform/master-data/standard-mappings/CATALOG_ITEM/362387871200101")
                         .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "conceptId", "362387869795012", "mappingType", "CLINICAL",
@@ -243,12 +243,12 @@ class BasicDataCenterFoundationTest extends RhnIntegrationTestSupport {
                 .andExpect(jsonPath("$.history[?(@.termCode == 'I10')].validTo").value("2026-12-31"))
                 .andExpect(jsonPath("$.effectiveMappings[0].termCode").value("E11.9"));
 
-        mockMvc.perform(get("/api/platform/master-data/standard-mappings/CATALOG_ITEM/362387869795101")
+        mockMvc.perform(get("/api/platform/master-data/standard-mappings/CATALOG_ITEM/362387871200101")
                         .param("businessDate", "2026-12-01").with(rhnWorkContext()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.effectiveMappings.length()").value(1))
                 .andExpect(jsonPath("$.effectiveMappings[0].termCode").value("I10"));
-        mockMvc.perform(get("/api/platform/master-data/standard-mappings/CATALOG_ITEM/362387869795101")
+        mockMvc.perform(get("/api/platform/master-data/standard-mappings/CATALOG_ITEM/362387871200101")
                         .param("businessDate", "2027-01-01").with(rhnWorkContext()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.effectiveMappings.length()").value(1))
