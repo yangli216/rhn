@@ -262,6 +262,6 @@ class ClinicalAiAdministrationServiceTest {
 
     private ConfigurationTestRequest request(String target, Scope scope, Integer seconds) {
         return new ConfigurationTestRequest(scope, target, "https://probe.example/test",
-                "test-model", "test-key", seconds, "DECISION".equals(target) ? "JEV" : null);
+                "test-model", "test-key", seconds, "DECISION".equals(target) ? "JEV" : null, "OFF");
     }
 }

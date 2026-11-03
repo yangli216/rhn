@@ -34,7 +34,7 @@ public class StructuredAiService implements StructuredAiDirectory {
         body.put("model",settings.model()); body.put("temperature",0.1); body.put("max_tokens",Math.min(3200,settings.maxOutputTokens()));
         body.put("response_format",Map.of("type","json_object"));
         body.put("messages",List.of(Map.of("role","system","content",systemPrompt),Map.of("role","user","content",input)));
-        ClinicalAiRequestOptions.applyNonThinkingDefault(body,settings.endpoint(),settings.model());
+        ClinicalAiRequestOptions.applyThinkingMode(body,settings.thinkingMode());
         var request=HttpRequest.newBuilder(settings.endpoint()).timeout(settings.requestTimeout())
                 .header("Content-Type","application/json").header("X-RHN-Prompt-Version",promptVersion)
                 .POST(HttpRequest.BodyPublishers.ofString(json.write(body)));

@@ -8,9 +8,19 @@ import java.util.Map;
 public final class ClinicalAiRequestOptions {
     private ClinicalAiRequestOptions() { }
 
-    public static void applyNonThinkingDefault(Map<String, Object> body, URI endpoint, String model) {
-        if (endpoint != null && endpoint.getHost() != null && endpoint.getHost().endsWith(".aliyuncs.com")) {
-            body.put("enable_thinking", false);
+    public static String normalizedThinkingMode(String value) {
+        return switch (value == null ? "OFF" : value.trim().toUpperCase(Locale.ROOT)) {
+            case "ON" -> "ON";
+            case "OMIT" -> "OMIT";
+            default -> "OFF";
+        };
+    }
+
+    public static void applyThinkingMode(Map<String, Object> body, String value) {
+        switch (normalizedThinkingMode(value)) {
+            case "ON" -> body.put("enable_thinking", true);
+            case "OFF" -> body.put("enable_thinking", false);
+            default -> { }
         }
     }
 

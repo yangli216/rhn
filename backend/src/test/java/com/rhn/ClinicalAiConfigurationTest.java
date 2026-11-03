@@ -21,6 +21,15 @@ class ClinicalAiConfigurationTest extends RhnIntegrationTestSupport {
     @Autowired com.rhn.ai.application.ClinicalAiRuntimePolicy runtimePolicy;
 
     @Test
+    void thinkingModeRejectsUnsupportedValues() throws Exception {
+        mockMvc.perform(put("/api/ai/administration/configuration").with(rhnWorkContext())
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"scope":"TENANT","settings":[{"key":"thinking-mode","value":"AUTO"}]}
+                    """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void triageDecisionSceneIsDisabledByDefault() throws Exception {
         mockMvc.perform(get("/api/ai/administration/configuration").param("scope", "TENANT").with(rhnWorkContext()))
                 .andExpect(status().isOk())
@@ -68,7 +77,8 @@ class ClinicalAiConfigurationTest extends RhnIntegrationTestSupport {
         mockMvc.perform(get("/api/ai/administration/configuration").param("scope", "TENANT").with(rhnWorkContext()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.scope").value("TENANT"))
-                .andExpect(jsonPath("$.settings.length()").value(31))
+                .andExpect(jsonPath("$.settings[?(@.key == 'thinking-mode')].effectiveValue").value("OFF"))
+                .andExpect(jsonPath("$.settings.length()").value(32))
                 .andExpect(jsonPath("$.settings[?(@.key == 'decision-scene-record-quality-enabled')].effectiveValue").value(false))
                 .andExpect(jsonPath("$.settings[?(@.key == 'decision-scene-chronic-refill-assessment-enabled')].effectiveValue").value(true))
                 .andExpect(jsonPath("$.encryptionAvailable").value(true));
@@ -81,6 +91,7 @@ class ClinicalAiConfigurationTest extends RhnIntegrationTestSupport {
                                   "settings":[
                                     {"key":"mode","value":"MODEL"},
                                     {"key":"model","value":"tenant-clinical-model"},
+                                    {"key":"thinking-mode","value":"ON"},
                                     {"key":"endpoint","value":"https://tenant-ai.example/v1/chat/completions"},
                                     {"key":"api-key","secretValue":"tenant-secret-value"}
                                   ]
@@ -89,9 +100,11 @@ class ClinicalAiConfigurationTest extends RhnIntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.runtime.mode").value("MODEL"))
                 .andExpect(jsonPath("$.runtime.modelReady").value(true))
+                .andExpect(jsonPath("$.settings[?(@.key == 'thinking-mode')].effectiveValue").value("ON"))
                 .andExpect(jsonPath("$.settings[?(@.key == 'api-key')].secretConfigured").value(true))
                 .andReturn().getResponse().getContentAsString());
         assertFalse(saved.toString().contains("tenant-secret-value"));
+        org.junit.jupiter.api.Assertions.assertEquals("ON", runtimePolicy.resolved(Long.valueOf(TENANT), "thinking-mode").value().asString());
 
         String ciphertext = jdbc.queryForObject("""
                 select v.SECRET_REF from RHN_SYS_PARAM_VAL v

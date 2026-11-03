@@ -46,6 +46,7 @@ public class ClinicalAiAdministrationService {
     private static final List<Descriptor> DESCRIPTORS = java.util.stream.Stream.concat(List.of(
             descriptor("mode", "运行策略", "AI运行模式", "控制关闭、本地规则辅助或模型辅助", "STRING"),
             descriptor("model", "模型服务", "临床模型标识", "OpenAI-compatible 请求使用的模型名称", "STRING"),
+            descriptor("thinking-mode", "模型服务", "思考模式", "关闭或开启模型思考；不支持该参数的服务请选择不发送", "STRING"),
             descriptor("endpoint", "模型服务", "模型服务地址", "Chat Completions 完整 HTTP/HTTPS 地址", "STRING"),
             secret("api-key", "模型服务", "模型服务 API Key", "仅在服务端加密存储，保存后不回传明文"),
             descriptor("request-timeout-seconds", "模型服务", "请求超时", "模型、语音和知识请求的最长等待秒数", "NUMBER"),
@@ -303,7 +304,12 @@ public class ClinicalAiAdministrationService {
 
         HttpClient probeClient = probeHttpClient(timeout);
 
-        Map<String, Object> body = modelProbeBody(model, endpoint);
+        String thinkingMode = Strings.trimToNull(request.thinkingMode());
+        if (thinkingMode == null) thinkingMode = resolveText("thinking-mode", request.scope(), context);
+        if (thinkingMode != null && !Set.of("ON", "OFF", "OMIT").contains(thinkingMode)) {
+            throw badRequest("AI_TEST_THINKING_MODE_INVALID", "思考模式无效");
+        }
+        Map<String, Object> body = modelProbeBody(model, thinkingMode);
 
         long start = System.nanoTime();
         try {
@@ -332,12 +338,12 @@ public class ClinicalAiAdministrationService {
         }
     }
 
-    private Map<String, Object> modelProbeBody(String model, String endpoint) {
+    private Map<String, Object> modelProbeBody(String model, String thinkingMode) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
         body.put("messages", List.of(Map.of("role", "user", "content", "Hello, please respond with ok")));
         body.put("max_tokens", 10);
-        ClinicalAiRequestOptions.applyNonThinkingDefault(body, URI.create(endpoint), model);
+        ClinicalAiRequestOptions.applyThinkingMode(body, thinkingMode);
         return body;
     }
 
@@ -666,6 +672,7 @@ public class ClinicalAiAdministrationService {
         Object value = switch (key) {
             case "mode" -> fallback.mode().name();
             case "model" -> fallback.model();
+            case "thinking-mode" -> fallback.thinkingMode();
             case "endpoint" -> fallback.endpoint() == null ? null : fallback.endpoint().toString();
             case "request-timeout-seconds" -> fallback.requestTimeout().toSeconds();
             case "max-output-tokens" -> fallback.maxOutputTokens();

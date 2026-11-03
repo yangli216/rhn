@@ -431,7 +431,7 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
                 不把患者否认的症状变成阳性关键词。无法提取有效临床主题时返回空数组。
                 仅输出 JSON：{"terms":["检索词"]}。这些词只用于扩大召回，不是患者事实或适用性结论。
                 """), Map.of("role", "user", "content", clinicalText)));
-        com.rhn.ai.application.ClinicalAiRequestOptions.applyNonThinkingDefault(body, active.endpoint(), active.model());
+        com.rhn.ai.application.ClinicalAiRequestOptions.applyThinkingMode(body, active.thinkingMode());
         var timeout = active.requestTimeout().compareTo(java.time.Duration.ofSeconds(6)) > 0
                 ? java.time.Duration.ofSeconds(6) : active.requestTimeout();
         var builder = HttpRequest.newBuilder(active.endpoint()).timeout(timeout)
@@ -599,7 +599,7 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
         body.put("messages", messages);
         body.put("stream", streaming);
         if (streaming) body.put("stream_options", Map.of("include_usage", true));
-        com.rhn.ai.application.ClinicalAiRequestOptions.applyNonThinkingDefault(body, active.endpoint(), active.model());
+        com.rhn.ai.application.ClinicalAiRequestOptions.applyThinkingMode(body, active.thinkingMode());
         HttpRequest.Builder builder = HttpRequest.newBuilder(active.endpoint())
                 .timeout(active.requestTimeout())
                 .header("Content-Type", "application/json")
@@ -686,7 +686,7 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
         ));
         body.put("stream", streaming);
         if (streaming) body.put("stream_options", Map.of("include_usage", true));
-        com.rhn.ai.application.ClinicalAiRequestOptions.applyNonThinkingDefault(body, active.endpoint(), active.model());
+        com.rhn.ai.application.ClinicalAiRequestOptions.applyThinkingMode(body, active.thinkingMode());
         HttpRequest.Builder builder = HttpRequest.newBuilder(active.endpoint())
                 .timeout(active.requestTimeout())
                 .header("Content-Type", "application/json")

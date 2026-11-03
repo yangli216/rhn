@@ -143,6 +143,7 @@ export function AiConfigurationManagement({ api }: { api: RhnApi }) {
     mutationFn: () => api.clinicalAi.testAdministrationConfiguration({
       scope,
       target: 'MODEL',
+      thinkingMode: (draft['thinking-mode'] as 'OFF' | 'ON' | 'OMIT' | undefined),
       endpoint: typeof draft['endpoint'] === 'string' ? draft['endpoint'] : undefined,
       model: typeof draft['model'] === 'string' ? draft['model'] : undefined,
       secretValue: secrets['api-key'] || undefined,
@@ -982,6 +983,12 @@ function SettingField({ setting, value, secretValue, reset, onChange, onSecretCh
           )
         })}
       </div>
+  } else if (setting.key === 'thinking-mode') {
+    control = <Select aria-label="思考模式" value={String(value ?? 'OFF')} clearable={false} searchable={false} onChange={onChange} options={[
+      { value: 'OFF', label: '关闭思考（默认）' },
+      { value: 'ON', label: '开启思考' },
+      { value: 'OMIT', label: '不发送参数（兼容其他服务）' },
+    ]} />
   } else if (setting.key === 'decision-provider') {
     control = <Select aria-label="当前决策模型" value={String(value ?? 'JEV')}
       clearable={false} searchable={false} onChange={onChange} options={[

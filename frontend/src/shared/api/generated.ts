@@ -27302,6 +27302,11 @@ export interface components {
              * @enum {string|null}
              */
             decisionProvider?: "JEV" | "LINGDT" | null;
+            /**
+             * @description 模型思考模式；省略时使用当前作用域配置
+             * @enum {string|null}
+             */
+            thinkingMode?: "OFF" | "ON" | "OMIT" | null;
         };
         ConfigurationTestResult: {
             target?: string;

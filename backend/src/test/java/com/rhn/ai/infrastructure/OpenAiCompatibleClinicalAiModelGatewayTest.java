@@ -81,6 +81,7 @@ class OpenAiCompatibleClinicalAiModelGatewayTest {
         assertEquals(List.of("咽痛"), answer.terms());
         var sent = jsonCodec.readTree(requestBody.get());
         assertEquals("test-model", sent.get("model").asString());
+        assertFalse(sent.get("enable_thinking").asBoolean());
         assertTrue(sent.get("messages").get(1).get("content").asString().contains("没有发热"));
     }
 
@@ -594,14 +595,14 @@ class OpenAiCompatibleClinicalAiModelGatewayTest {
     }
 
     @Test
-    void disablesThinkingForDashScopeQwenWithoutChangingOtherProviders() {
+    void thinkingModeIsExplicitAndSupportsProvidersWithoutTheExtension() {
         var body = new LinkedHashMap<String, Object>();
-        com.rhn.ai.application.ClinicalAiRequestOptions.applyNonThinkingDefault(body,
-                java.net.URI.create("https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"), "qwen3.8-27b");
+        com.rhn.ai.application.ClinicalAiRequestOptions.applyThinkingMode(body, null);
         assertEquals(false, body.get("enable_thinking"));
+        com.rhn.ai.application.ClinicalAiRequestOptions.applyThinkingMode(body, "ON");
+        assertEquals(true, body.get("enable_thinking"));
         body.clear();
-        com.rhn.ai.application.ClinicalAiRequestOptions.applyNonThinkingDefault(body,
-                java.net.URI.create("https://api.example.com/v1/chat/completions"), "qwen3.8-27b");
+        com.rhn.ai.application.ClinicalAiRequestOptions.applyThinkingMode(body, "OMIT");
         assertFalse(body.containsKey("enable_thinking"));
     }
 

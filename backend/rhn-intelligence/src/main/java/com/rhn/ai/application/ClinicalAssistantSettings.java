@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 @Component
 public final class ClinicalAssistantSettings {
     private final Mode mode;
+    private String thinkingMode = "OFF";
     private final String provider;
     private final String model;
     private final Duration suggestionTtl;
@@ -100,6 +101,12 @@ public final class ClinicalAssistantSettings {
         this(mode, provider, model, suggestionTtl, endpoint, apiKey, requestTimeout, maxOutputTokens,
                 speechEndpoint, speechModel, maxAudioBytes, knowledgeEndpoint, knowledgeApiKey,
                 maxKnowledgeResults, "", "", 100);
+    }
+
+    public String thinkingMode() { return thinkingMode; }
+    ClinicalAssistantSettings withThinkingMode(String value) {
+        this.thinkingMode = ClinicalAiRequestOptions.normalizedThinkingMode(value);
+        return this;
     }
 
     public Mode mode() { return mode; }

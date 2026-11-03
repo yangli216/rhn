@@ -26,6 +26,20 @@ const configuration: ClinicalAiConfigurationView = {
 }
 
 describe('AiConfigurationManagement', () => {
+  it('uses the unsaved thinking mode for a model connection test', async () => {
+    const user = userEvent.setup()
+    const test = vi.fn().mockResolvedValue({ target: 'MODEL', success: true, statusCode: 200, latencyMs: 1, message: 'ok' })
+    const setting = { key: 'thinking-mode', group: '模型服务', name: '思考模式', description: '', valueType: 'STRING' as const,
+      secret: false, effectiveValue: 'OFF', sourceScope: 'PLATFORM' as const, inherited: true,
+      secretConfigured: false, overridePresent: false, overrideActive: false }
+    const api = { clinicalAi: { administrationConfiguration: vi.fn().mockResolvedValue({ ...configuration, settings: [...configuration.settings, setting] }), testAdministrationConfiguration: test } } as unknown as RhnApi
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AiConfigurationManagement api={api} /></QueryClientProvider>)
+    await user.click(await screen.findByRole('combobox', { name: '思考模式' }))
+    await user.click(screen.getByRole('option', { name: '开启思考' }))
+    await user.click(screen.getByRole('button', { name: '测试模型连接' }))
+    await waitFor(() => expect(test).toHaveBeenCalledWith(expect.objectContaining({ target: 'MODEL', thinkingMode: 'ON' })))
+  })
+
   it.each([
     ['MODEL', '测试模型连接', undefined], ['MODEL', '测试模型连接', 90],
     ['SPEECH', '测试语音连接', undefined], ['SPEECH', '测试语音连接', 90],

@@ -60,6 +60,7 @@ export interface ClinicalAiConfigurationTestInput {
   model?: string
   secretValue?: string
   timeoutSeconds?: number
+  thinkingMode?: components['schemas']['ConfigurationTestRequest']['thinkingMode']
   decisionProvider?: components['schemas']['ConfigurationTestRequest']['decisionProvider']
 }
 

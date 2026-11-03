@@ -57,7 +57,7 @@ final class OpenAiCompatibleClinicalTriageAiGateway implements ClinicalTriageAiG
         body.put("messages", List.of(
                 Map.of("role", "system", "content", SYSTEM_PROMPT),
                 Map.of("role", "user", "content", jsonCodec.write(request))));
-        ClinicalAiRequestOptions.applyNonThinkingDefault(body, active.endpoint(), active.model());
+        ClinicalAiRequestOptions.applyThinkingMode(body, active.thinkingMode());
 
         HttpRequest.Builder builder = HttpRequest.newBuilder(active.endpoint())
                 .timeout(active.requestTimeout())

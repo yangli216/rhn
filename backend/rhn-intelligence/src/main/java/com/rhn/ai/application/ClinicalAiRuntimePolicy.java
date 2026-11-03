@@ -55,7 +55,8 @@ public class ClinicalAiRuntimePolicy {
                 (int) number(tenantId, "knowledge-max-results", fallback.maxKnowledgeResults()),
                 fallback.enabledOrganizationIds().stream().map(String::valueOf).collect(Collectors.joining(",")),
                 fallback.enabledDepartmentIds().stream().map(String::valueOf).collect(Collectors.joining(",")),
-                (int) number(tenantId, "rollout-percentage", fallback.rolloutPercentage()));
+                (int) number(tenantId, "rollout-percentage", fallback.rolloutPercentage()))
+                .withThinkingMode(text(tenantId, "thinking-mode", fallback.thinkingMode()));
     }
 
     public boolean booleanValue(Long tenantId, String suffix, boolean fallbackValue) {

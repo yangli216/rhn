@@ -93,10 +93,17 @@ public final class ClinicalAiAdministrationContracts {
             Integer timeoutSeconds,
             @io.swagger.v3.oas.annotations.media.Schema(nullable = true, allowableValues = {"JEV", "LINGDT"},
                     description = "决策连接测试供应商；省略时使用当前作用域保存的选择，未配置时为 JEV")
-            String decisionProvider) {
+            String decisionProvider,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true, allowableValues = {"OFF", "ON", "OMIT"},
+                    description = "模型思考模式；省略时使用当前作用域配置")
+            String thinkingMode) {
+        public ConfigurationTestRequest(Scope scope, String target, String endpoint, String model,
+                                        String secretValue, Integer timeoutSeconds, String decisionProvider) {
+            this(scope, target, endpoint, model, secretValue, timeoutSeconds, decisionProvider, null);
+        }
         public ConfigurationTestRequest(Scope scope, String target, String endpoint, String model,
                                         String secretValue, Integer timeoutSeconds) {
-            this(scope, target, endpoint, model, secretValue, timeoutSeconds, null);
+            this(scope, target, endpoint, model, secretValue, timeoutSeconds, null, null);
         }
     }
 
