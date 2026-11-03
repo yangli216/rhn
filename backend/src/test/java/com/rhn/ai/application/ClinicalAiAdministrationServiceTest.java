@@ -210,6 +210,26 @@ class ClinicalAiAdministrationServiceTest {
         }
     }
 
+    @Test void speechProbeExplainsMissingProxyRoute() throws Exception {
+        var builder = mock(HttpClient.Builder.class, RETURNS_SELF);
+        var client = mock(HttpClient.class);
+        @SuppressWarnings("unchecked") HttpResponse<String> response = mock(HttpResponse.class);
+        when(response.statusCode()).thenReturn(404);
+        when(response.body()).thenReturn("<html>not found</html>");
+        when(builder.build()).thenReturn(client);
+        when(client.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(response);
+        try (var clients = mockStatic(HttpClient.class)) {
+            clients.when(HttpClient::newBuilder).thenReturn(builder);
+            var result = service.test(new ConfigurationTestRequest(Scope.TENANT, "SPEECH",
+                    "http://127.0.0.1:18081/api/v1/services/aigc/multimodal-generation/generation",
+                    "qwen-audio-3.0-asr-flash", "test-key", 30));
+            assertFalse(result.success());
+            assertEquals(404, result.statusCode());
+            assertTrue(result.message().contains("语音接口转发"));
+            assertNull(result.rawDetail());
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({
             "qwen3-asr-flash,https://speech.example:9443/private-asr?version=2",

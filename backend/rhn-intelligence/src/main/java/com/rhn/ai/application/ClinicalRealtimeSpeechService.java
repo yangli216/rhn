@@ -67,7 +67,8 @@ public class ClinicalRealtimeSpeechService {
         if (!isAvailable(settings)) {
             throw failure("AI_REALTIME_SPEECH_UNAVAILABLE", "请先配置百炼语音地址及密钥。", HttpStatus.SERVICE_UNAVAILABLE);
         }
-        URI uri = URI.create("wss://" + host + (configured.getPort() == -1 ? "" : ":" + configured.getPort()) + "/api-ws/v1/inference");
+        String scheme = "http".equalsIgnoreCase(configured.getScheme()) ? "ws" : "wss";
+        URI uri = URI.create(scheme + "://" + host + (configured.getPort() == -1 ? "" : ":" + configured.getPort()) + "/api-ws/v1/inference");
         Session session = new Session(owner);
         synchronized (sessions) {
             if (sessions.size() >= MAX_SESSIONS) throw failure("AI_REALTIME_SPEECH_BUSY", "实时语音连接繁忙，请稍后重试。", HttpStatus.SERVICE_UNAVAILABLE);
@@ -122,8 +123,12 @@ public class ClinicalRealtimeSpeechService {
     public static boolean isAvailable(ClinicalAssistantSettings settings) {
         URI endpoint = settings.speechEndpoint();
         String host = endpoint == null ? null : endpoint.getHost();
-        return settings.speechAvailable() && settings.apiKey() != null && host != null
-                && "https".equalsIgnoreCase(endpoint.getScheme())
+        if (!settings.speechAvailable() || settings.apiKey() == null || host == null
+                || endpoint.getUserInfo() != null) return false;
+        // Plaintext is permitted only to an explicitly configured local reverse proxy.
+        // Do not resolve arbitrary names here: their DNS result could change before connection.
+        if ("http".equalsIgnoreCase(endpoint.getScheme())) return "127.0.0.1".equals(host);
+        return "https".equalsIgnoreCase(endpoint.getScheme())
                 && (host.equalsIgnoreCase("dashscope.aliyuncs.com") || host.equalsIgnoreCase("dashscope-intl.aliyuncs.com")
                 || host.toLowerCase(java.util.Locale.ROOT).endsWith(".maas.aliyuncs.com"));
     }

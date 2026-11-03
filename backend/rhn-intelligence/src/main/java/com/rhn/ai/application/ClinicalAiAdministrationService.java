@@ -463,7 +463,9 @@ public class ClinicalAiAdministrationService {
                     JsonNode root = jsonCodec.readTree(respBody);
                     providerCode = root.path("error").path("code").asString(root.path("code").asString(""));
                 } catch (RuntimeException ignored) { /* Do not expose the provider response. */ }
-                String message = "insufficient_quota".equalsIgnoreCase(providerCode)
+                String message = code == 404
+                        ? "语音服务地址返回 404，请检查地址路径；使用代理时还需确认已配置语音接口转发。"
+                        : "insufficient_quota".equalsIgnoreCase(providerCode)
                         ? "语音识别额度已用尽，请联系管理员核对百炼额度或切换可用模型。"
                         : "语音识别测试失败，请检查服务地址、模型和密钥。";
                 return new ConfigurationTestResult("SPEECH", false, code, latencyMs, message, null);

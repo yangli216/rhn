@@ -52,13 +52,38 @@ class ClinicalRealtimeSpeechServiceTest {
             verify(socket).abort();
         } finally { service.shutdown(); }
     }
+    @Test void localProxyUsesPlainWebSocketAndRejectsOtherPlaintextHosts() {
+        var assistant = mock(ClinicalAssistantApplicationService.class);
+        var contexts = mock(ExecutionContextProvider.class);
+        var http = mock(HttpClient.class);
+        var builder = mock(WebSocket.Builder.class, RETURNS_SELF);
+        var socket = mock(WebSocket.class);
+        when(http.newWebSocketBuilder()).thenReturn(builder);
+        when(builder.buildAsync(any(URI.class), any())).thenReturn(CompletableFuture.completedFuture(socket));
+        when(socket.sendText(anyString(), eq(true))).thenReturn(CompletableFuture.completedFuture(socket));
+        when(contexts.requireCurrent()).thenReturn(context(1L));
+        when(assistant.authorizeRealtimeSpeech(7L)).thenReturn(settings("http://127.0.0.1:18081/api/v1/services/aigc/multimodal-generation/generation"));
+        var service = new ClinicalRealtimeSpeechService(assistant, contexts, codec(), http);
+        try {
+            service.start(7L);
+            verify(builder).buildAsync(eq(URI.create("ws://127.0.0.1:18081/api-ws/v1/inference")), any());
+            verify(builder).header("Authorization", "Bearer secret");
+            assertFalse(ClinicalRealtimeSpeechService.isAvailable(settings("http://example.com:18081/api")));
+            assertFalse(ClinicalRealtimeSpeechService.isAvailable(settings("http://rhn-bailian-ssh-proxy.aliyuncs.com:18081/api")));
+            assertFalse(ClinicalRealtimeSpeechService.isAvailable(settings("http://user@127.0.0.1:18081/api")));
+            assertTrue(ClinicalRealtimeSpeechService.isAvailable(settings("https://dashscope.aliyuncs.com/api")));
+        } finally { service.shutdown(); }
+    }
     private ExecutionContext context(Long subject) {
         return new ExecutionContext(1L, subject, "doctor", "test", Set.of(), 2L, 3L, "ALL", Set.of(), Set.of(), 4L);
     }
     private ClinicalAssistantSettings settings() {
+        return settings("https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions");
+    }
+    private ClinicalAssistantSettings settings(String speechEndpoint) {
         return new ClinicalAssistantSettings("MODEL", "test", "model", Duration.ofMinutes(30),
                 "https://example.com/chat", "secret", Duration.ofSeconds(5), 1200,
-                "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions", "qwen3-asr-flash", 1024, "", "", 5);
+                speechEndpoint, "qwen3-asr-flash", 1024, "", "", 5);
     }
     private JsonCodec codec() {
         ObjectMapper mapper = new ObjectMapper();
