@@ -30,6 +30,7 @@ class SecurityAuthenticationResponseTest extends RhnIntegrationTestSupport {
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().doesNotExist(HttpHeaders.WWW_AUTHENTICATE))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.message").value("登录信息已失效，请重新登录"));
+                .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"))
+                .andExpect(jsonPath("$.message").value("用户名或密码不正确，请核对后重试"));
     }
 }

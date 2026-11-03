@@ -16,7 +16,7 @@ export interface WorkContextSelection {
 export const SESSION_ENDED_EVENT = 'rhn:session-ended'
 
 export interface SessionEndedDetail {
-  code: 'SESSION_TERMINATED' | 'AUTHENTICATION_REQUIRED'
+  code: 'SESSION_TERMINATED' | 'AUTHENTICATION_REQUIRED' | 'INVALID_CREDENTIALS'
   message: string
 }
 
@@ -106,7 +106,7 @@ export class ApiClient {
   private async readError(response: Response, notifySessionEnded = true): Promise<ApiError> {
     try {
       const error = await response.json() as ApiError
-      if (notifySessionEnded && (error.code === 'SESSION_TERMINATED' || error.code === 'AUTHENTICATION_REQUIRED')) {
+      if (notifySessionEnded && (error.code === 'SESSION_TERMINATED' || error.code === 'AUTHENTICATION_REQUIRED' || error.code === 'INVALID_CREDENTIALS')) {
         window.dispatchEvent(new CustomEvent<SessionEndedDetail>(SESSION_ENDED_EVENT, {
           detail: { code: error.code, message: error.message },
         }))

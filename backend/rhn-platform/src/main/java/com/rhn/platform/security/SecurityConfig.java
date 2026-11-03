@@ -24,6 +24,8 @@ import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
+import org.springframework.http.HttpHeaders;
+import org.springframework.security.authentication.BadCredentialsException;
 import jakarta.servlet.DispatcherType;
 
 import java.nio.charset.StandardCharsets;
@@ -110,8 +112,12 @@ public class SecurityConfig {
             response.setStatus(401);
             response.setContentType("application/json");
             response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+            // A rejected Basic credential is a wrong username/password, not an expired session; say so explicitly.
+            boolean invalidCredentials = exception instanceof BadCredentialsException
+                    && request.getHeader(HttpHeaders.AUTHORIZATION) != null;
             response.getWriter().write(jsonCodec.write(new ApiError(
-                    "AUTHENTICATION_REQUIRED", "登录信息已失效，请重新登录",
+                    invalidCredentials ? "INVALID_CREDENTIALS" : "AUTHENTICATION_REQUIRED",
+                    invalidCredentials ? "用户名或密码不正确，请核对后重试" : "登录信息已失效，请重新登录",
                     correlationId == null ? "" : correlationId.toString(), Instant.now(), List.of())));
         };
         return http
