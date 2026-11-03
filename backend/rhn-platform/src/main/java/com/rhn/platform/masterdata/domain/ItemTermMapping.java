@@ -49,7 +49,7 @@ public class ItemTermMapping {
         this.validTo = validTo;
         this.status = "ACTIVE";
         this.replacesMappingId = replacesMappingId;
-        this.createdAt = Instant.now();
+        this.createdAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         this.createdBy = actorId;
         this.updatedAt = this.createdAt;
         this.updatedBy = actorId;
@@ -69,7 +69,7 @@ public class ItemTermMapping {
         }
         this.status = status;
         if ("RETIRED".equals(status)) this.validTo = validTo;
-        this.updatedAt = Instant.now();
+        this.updatedAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         this.updatedBy = actorId;
     }
 
@@ -80,7 +80,7 @@ public class ItemTermMapping {
         }
         this.status = "SUPERSEDED";
         this.validTo = replacementFrom.minusDays(1);
-        this.updatedAt = Instant.now();
+        this.updatedAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         this.updatedBy = actorId;
     }
 

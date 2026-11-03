@@ -77,13 +77,13 @@ public class InpatientShiftHandoff {
     public void submit() {
         if (status != InpatientShiftHandoffStatus.DRAFT) throw new IllegalStateException("NOT_DRAFT");
         status = InpatientShiftHandoffStatus.SUBMITTED;
-        updatedAt = Instant.now();
+        updatedAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
     }
 
     public void accept() {
         if (status != InpatientShiftHandoffStatus.SUBMITTED) throw new IllegalStateException("NOT_SUBMITTED");
         status = InpatientShiftHandoffStatus.ACCEPTED;
-        updatedAt = Instant.now();
+        updatedAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
     }
 
     public Long id() { return id; }

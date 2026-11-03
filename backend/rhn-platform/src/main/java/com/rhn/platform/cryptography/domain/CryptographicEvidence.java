@@ -131,11 +131,11 @@ public class CryptographicEvidence {
         this.verificationMaterial = signature.verificationMaterial();
         this.certificateSerial = signature.certificateSerial();
         this.certificateIssuer = signature.certificateIssuer();
-        this.signedAt = signature.signedAt();
+        this.signedAt = signature.signedAt() == null ? null : signature.signedAt().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         this.timestampAuthority = signature.timestampAuthority();
         this.timestampToken = signature.timestampToken();
         this.correlationId = correlationId;
-        this.recordedAt = Instant.now();
+        this.recordedAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
     }
 
     public Long id() { return id; }
