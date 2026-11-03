@@ -363,6 +363,14 @@ export function OrdersPanel({ encounter: savedEncounter, draftDiagnoses, onSaveC
     && prescription.medicationRequests.some((request) => request.status === 'DRAFT')), [prescriptions.data])
   const persistedDraftSignature = persistedDraftPrescriptions
     .map((prescription) => `${prescription.id}:${prescription.revision}`).join('|')
+  // 在原医嘱上“修改”会生成带 revises 的本地草稿；它保存时替换原医嘱，核查窗只应展示修改后的一份。
+  const revisedRequestIds = useMemo(() => new Set(medicationDrafts.flatMap((draft) => draft.revises ? [String(draft.revises.id)] : [])),
+    [medicationDrafts])
+  const reviewDraftPrescriptions = useMemo(() => persistedDraftPrescriptions.filter((prescription) => prescription.medicationRequests
+    .some((request) => request.status === 'DRAFT' && !revisedRequestIds.has(String(request.id)))),
+  [persistedDraftPrescriptions, revisedRequestIds])
+  const revisedPersistedCount = persistedDraftPrescriptions.reduce((sum, prescription) => sum + prescription.medicationRequests
+    .filter((request) => request.status === 'DRAFT' && revisedRequestIds.has(String(request.id))).length, 0)
   const previewPersistedSafety = previewSafetyReview.mutate
   useEffect(() => {
     if (!reviewOpen || !persistedDraftSignature || safetyPreviewKey.current === persistedDraftSignature) return
@@ -370,12 +378,12 @@ export function OrdersPanel({ encounter: savedEncounter, draftDiagnoses, onSaveC
     previewPersistedSafety(persistedDraftPrescriptions)
   }, [reviewOpen, persistedDraftSignature, persistedDraftPrescriptions, previewPersistedSafety])
   const previewPrescriptionDocumentCount = splitPreview.plans.length
-  const pendingPrescriptionDocumentCount = previewPrescriptionDocumentCount + persistedDraftPrescriptions.length
+  const pendingPrescriptionDocumentCount = previewPrescriptionDocumentCount + reviewDraftPrescriptions.length
   const reviewDocumentCount = planCount === 0 ? documents.length
     : pendingPrescriptionDocumentCount + serviceDocumentPreview.plans.length + persistedServiceDocuments.length
   const reviewItemCount = planCount === 0
     ? documents.reduce((sum, document) => sum + document.items.length, 0)
-    : medicationDrafts.length + persistedDraftCount + serviceDrafts.length
+    : medicationDrafts.length + persistedDraftCount - revisedPersistedCount + serviceDrafts.length
       + persistedServiceDocuments.reduce((sum, document) => sum + document.items.length, 0)
   const reviewTypeCounts = new Map<string, number>()
   const countPrescription = (category: string) => {
@@ -387,7 +395,7 @@ export function OrdersPanel({ encounter: savedEncounter, draftDiagnoses, onSaveC
     reviewTypeCounts.set(label, (reviewTypeCounts.get(label) ?? 0) + 1)
   }
   ;splitPreview.plans.forEach(plan => countPrescription(plan.categoryCode))
-  persistedDraftPrescriptions.forEach(rx => countPrescription(rx.categoryCode))
+  reviewDraftPrescriptions.forEach(rx => countPrescription(rx.categoryCode))
   serviceDocumentPreview.plans.forEach(plan => countService(plan.serviceType))
   documents.filter(doc => doc.kind === 'service' || (planCount === 0 && doc.value.status !== 'DRAFT'))
     .forEach(doc => doc.kind === 'service' ? countService((doc.value as ServiceRequest).serviceType)
@@ -608,7 +616,7 @@ export function OrdersPanel({ encounter: savedEncounter, draftDiagnoses, onSaveC
               const matchDraft = matchSplitPreviewDraft(medicationDrafts, pi.item)
               return {
                 id: iIdx,
-                name: matchDraft?.medicationName || '未匹配药品，请返回核对',
+                name: matchDraft?.productName || matchDraft?.medicationName || '未匹配药品，请返回核对',
                 spec: matchDraft?.productSpec || matchDraft?.preparationSpec || '',
                 manufacturer: matchDraft?.manufacturerName,
                 doseText: pi.item.doseValue ? `${pi.item.doseValue} ${pi.item.doseUnit || ''}` : '—',
@@ -679,17 +687,19 @@ export function OrdersPanel({ encounter: savedEncounter, draftDiagnoses, onSaveC
           })}
 
           {/* 3. 此前已保存、仍待提交的处方草稿 */}
-          {persistedDraftPrescriptions
+          {reviewDraftPrescriptions
             .map((rx, rxIdx) => {
               const cardKey = `prescription:${rx.id}`
               const kind = rx.categoryCode === 'CHINESE_PATENT' ? 'patent'
                 : rx.categoryCode === 'HERBAL' ? 'herbal' : 'western'
               const categoryIndex = splitPreview.plans.filter(plan => plan.categoryCode === rx.categoryCode).length
-                + persistedDraftPrescriptions.slice(0, rxIdx + 1)
+                + reviewDraftPrescriptions.slice(0, rxIdx + 1)
                   .filter((candidate) => candidate.categoryCode === rx.categoryCode).length
               const currentInfo = reviewDocumentInfos[cardKey]
                 || (rx.documentInfo?.diagnoses?.length ? rx.documentInfo : buildDefaultDocumentInfo(encounter, 'prescription'))
-              const items = rx.medicationRequests.filter((m) => m.status !== 'CANCELLED').map((m) => ({
+              const activeRequests = rx.medicationRequests
+                .filter((m) => m.status !== 'CANCELLED' && !revisedRequestIds.has(String(m.id)))
+              const items = activeRequests.map((m) => ({
                 id: m.id,
                 name: m.itemName || m.medicationName,
                 spec: m.packageSpec || m.preparationSpec,
@@ -708,7 +718,9 @@ export function OrdersPanel({ encounter: savedEncounter, draftDiagnoses, onSaveC
                   title={prescriptionReviewTitle(rx.categoryCode, categoryIndex)}
                   defaultExpanded={documentKey === cardKey}
                   kind={kind}
-                  deptOrSite={resolveExecutingDepartment({ kind: 'medication' })}
+                  deptOrSite={summarizeExecutingDepartments(activeRequests.map((m) => ({
+                    kind: 'medication', stockSiteName: m.stockSiteName, stockSiteSource: m.stockSiteSource,
+                    selfProvided: m.selfProvided })))}
                   items={items}
                   info={currentInfo}
                   onChangeInfo={(next) => setReviewDocumentInfos((curr) => ({ ...curr, [cardKey]: next }))}
