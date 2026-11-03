@@ -1,0 +1,4 @@
+.medication-safety-failures ul { margin: 0; padding-left: 18px; }
+.medication-safety-failures li + li { margin-top: 6px; }
+.medication-safety-failures p { margin: 2px 0; }
+.medication-safety-failures small { margin-left: 4px; }

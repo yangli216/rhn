@@ -6,6 +6,7 @@ import { errorMessage } from '../../shared/rhnApi'
 import { Alert, Button, DataTable, DateRangePicker, Dialog, FormField, LoadingState, Pagination, Select, TableShell } from '../../shared/ui'
 import { WorkspacePane } from '../../shared/ui/templates/PageTemplates'
 import { decisionModes, labelOf, medicationEvaluationDecisions, observationDates, observationRange, observationTime } from '../../shared/presentation/decisionObservation'
+import { MedicationSafetyFailures } from '../../shared/MedicationSafetyFailures'
 import './medication-evaluation-log.css'
 
 const severityLabels: Record<string, { label: string; tone: string }> = {
@@ -139,7 +140,7 @@ function EvaluationDetail({ api, id, onClose }: { api: RhnApi; id: string; onClo
         {/* 异常与缺失信息提示 */}
         {failureCodes.length > 0 && (
           <div className="medication-evaluation-detail__failures">
-            异常与未完成项代码：<strong>{failureCodes.join('、')}</strong>
+            <MedicationSafetyFailures failureCodes={failureCodes} ruleExecutions={ruleExecutions} />
           </div>
         )}
 

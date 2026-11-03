@@ -19,6 +19,7 @@ import { IconPlaylistAdd, IconPrinter, IconStack2 } from "@tabler/icons-react";
 import { Alert, Button, Dialog, FormField, IconActionButton, LoadingState, Panel, PanelHead, StatusBadge } from "../../../shared/ui";
 import type { MedicationPlanDraft } from "./medicationDraft";
 import { UnifiedOrderListEditor, type AiOrderReviewCommand, type ServicePlanDraft } from "../UnifiedOrderListEditor";
+import { MedicationSafetyFailures } from '../../../shared/MedicationSafetyFailures'
 import { medicationSafetyBlocksSubmission, medicationSafetyNeedsReason, medicationSafetySeverityLabel, medicationSafetyDecisionLabel, medicationSafetyRuleNames, prescriptionReviewTitle, serviceReviewTitle } from '../workstation/workstationShared'
 import { ControlledPrintDialog, prescriptionCategoryLabel, serviceApplicationLabel, BatchPrintDialog } from '../printing/EncounterPrintPanel'
 import { retryAfterReleasingUnpaidSettlements } from './releaseUnpaidSettlements'
@@ -505,7 +506,10 @@ export function OrdersPanel({ encounter: savedEncounter, draftDiagnoses, onSaveC
           <header>
             <div>
               <strong>合理用药审查</strong>
-              <span>发现 {safetyReviews.reduce((sum, value) => sum + value.findings.length, 0)} 项用药风险</span>
+              <span>{safetyReviews.some((review) => review.failureCodes.length > 0)
+                ? `未能完成全部规则评价${safetyReviews.some((review) => review.findings.length > 0)
+                  ? `，已发现 ${safetyReviews.reduce((sum, value) => sum + value.findings.length, 0)} 项用药风险` : ''}`
+                : `发现 ${safetyReviews.reduce((sum, value) => sum + value.findings.length, 0)} 项用药风险`}</span>
             </div>
             <StatusBadge tone={safetyBlocked ? 'danger' : 'warning'}>
               {safetyReviews.every((review) => review.mode === 'SHADOW')
@@ -550,7 +554,8 @@ export function OrdersPanel({ encounter: savedEncounter, draftDiagnoses, onSaveC
                 <StatusBadge tone="warning">评价不完整</StatusBadge>
                 <span>部分规则未能完成评价，请人工核对</span>
               </div>
-              <p>{[...new Set(safetyReviews.flatMap((review) => review.failureCodes))].join('、')}</p>
+              <MedicationSafetyFailures failureCodes={safetyReviews.flatMap((review) => review.failureCodes)}
+                ruleExecutions={safetyReviews.flatMap((review) => review.ruleExecutions)} ruleNames={medicationSafetyRuleNames} />
             </article>}
           </div>
           {safetyReviews.filter((review) => review.mode !== 'SHADOW' && !medicationSafetyBlocksSubmission(review))

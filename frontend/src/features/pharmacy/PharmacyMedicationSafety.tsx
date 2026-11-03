@@ -1,4 +1,5 @@
 import type { PrescriptionSafetyReview } from '../../shared/api/pharmacyApi'
+import { MedicationSafetyFailures } from '../../shared/MedicationSafetyFailures'
 import { formatTime } from '../../shared/format'
 import { Alert, StatusBadge } from '../../shared/ui'
 
@@ -27,7 +28,7 @@ export function PharmacyMedicationSafety({ reviews }: { reviews?: PrescriptionSa
         </article>)}</div>
         {(review.evaluation.failureCodes.length > 0 || !review.evaluation.evaluationId) && <Alert tone="warning">
           提交时的规则评价不完整，请结合处方和患者资料核对。
-          {review.evaluation.failureCodes.join('、')}
+          <MedicationSafetyFailures failureCodes={review.evaluation.failureCodes} ruleExecutions={review.evaluation.ruleExecutions} />
         </Alert>}
         {review.evaluation.decision === 'PASS' && review.evaluation.evaluationId && !review.evaluation.failureCodes.length
           && <p>本次已执行规则未触发控制，仍需完成药学审核。</p>}
