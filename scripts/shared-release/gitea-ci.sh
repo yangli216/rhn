@@ -16,6 +16,8 @@ export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm_config_fetch_retries=1 npm_config_
 python3 -B -m unittest discover -s scripts/tests -p 'test_development_workflow.py' -v
 bash scripts/shared-release/test-release.sh
 bash scripts/shared-release/test-import-ci.sh
+bash scripts/shared-release/test-independent-build.sh
+bash scripts/shared-release/test-migration-release.sh
 # Frontend checks and backend tests are independent, so they run side by side; the backend tests dominate the
 # time and the frontend finishes well inside it. Each test JVM holds ~3.6GB and the runner container is capped at
 # 12GB, so the CI default is 2 test JVMs (3 plus the frontend was OOM-killed on 2026-11-02); override with RHN_TEST_FORKS.
