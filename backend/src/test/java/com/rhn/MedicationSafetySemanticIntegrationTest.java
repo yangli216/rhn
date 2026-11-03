@@ -75,7 +75,9 @@ class MedicationSafetySemanticIntegrationTest extends RhnIntegrationTestSupport 
         String path = "/api/encounters/"+encounter+"/prescriptions/"+prescription+"/safety-evaluations";
         String firstId = createItem(encounter, prescription);
         JsonNode unknownAllergy = evaluate(path);
-        assertThat(unknownAllergy.path("decision").asString()).isEqualTo("BLOCK");
+        // 过敏状态未登记不再由 QMED.DRUG_ALLERGY 阻断（由机构过敏核对模式提示，默认仅提醒），见 DrugAllergyRule。
+        assertThat(unknownAllergy.path("decision").asString()).isEqualTo("PASS");
+        assertThat(unknownAllergy.path("findings").size()).isZero();
         assertThat(jdbc.queryForObject("select SD_STATUS from RHN_EX_CARE_REQ where ID_CARE_REQ=?", String.class, firstId)).isEqualTo("DRAFT");
         recordInpatientNoKnownDrugAllergy(resident, encounter);
         JsonNode pass = evaluate(path);
