@@ -650,14 +650,14 @@ export function AiConfigurationManagement({ api }: { api: RhnApi }) {
                         <span>{testSpeech.isPending ? '正在测试…' : '测试语音连接'}</span>
                       </button>
 
-                      <button
-                        type="button"
-                        className="ai-config-preset-btn"
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         onClick={() => {
                           setDraft((current) => ({
                             ...current,
-                            'speech-endpoint': 'https://dashscope.aliyuncs.com/api/v1/services/audio/asr/transcription',
-                            'speech-model': 'qwen3-asr-flash-filetrans',
+                            'speech-endpoint': 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
+                            'speech-model': 'qwen-audio-3.0-asr-flash',
                           }))
                           setResetKeys((current) => {
                             const next = new Set(current)
@@ -665,13 +665,13 @@ export function AiConfigurationManagement({ api }: { api: RhnApi }) {
                             next.delete('speech-model')
                             return next
                           })
-                          setFeedback('已自动填入【通义千问官方语音】推荐服务地址与模型参数，确认后可点击保存变更')
+                          setFeedback('已填入千问一次性识别配置；实时识别使用相同地域和模型服务密钥，保存后生效')
                         }}
-                        title="一键填入通义千问官方语音转写服务地址与推荐模型"
+                        title="一键填入通义千问一次性语音识别服务地址与模型"
                       >
                         <Icon name="sparkles" />
-                        <span>千问推荐配置</span>
-                      </button>
+                        <span>千问一次性识别配置</span>
+                      </Button>
                     </div>
                   )}
 

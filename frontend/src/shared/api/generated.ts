@@ -6436,22 +6436,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/inpatient/episodes/{episodeId}/insurance-registration": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["retryInsuranceRegistration"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/inpatient/episodes/{episodeId}/nursing-records": {
         parameters: {
             query?: never;
@@ -6462,6 +6446,22 @@ export interface paths {
         get: operations["nursingRecords"];
         put?: never;
         post: operations["appendNursingRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inpatient/episodes/{episodeId}/insurance-registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retryInsuranceRegistration"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6574,6 +6574,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["postBedDays"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inpatient/episodes/{episodeId}/assign-bed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["assignBed"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8831,6 +8847,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["recordQualityFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/clinical-assistant/encounters/{encounterId}/realtime-speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["startRealtimeSpeech"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/clinical-assistant/encounters/{encounterId}/realtime-speech/{sessionId}/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["realtimeAudio"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12789,6 +12837,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/billing/registration-intents/insurance-timings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["insuranceTimings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/billing/registration-intents/insurance-timing": {
         parameters: {
             query?: never;
@@ -13510,7 +13574,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/inpatient/episodes/{episodeId}/assign-bed": {
+    "/api/ai/clinical-assistant/encounters/{encounterId}/realtime-speech/{sessionId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -13519,8 +13583,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["assignBed"];
-        delete?: never;
+        post?: never;
+        delete: operations["cancelRealtimeSpeech"];
         options?: never;
         head?: never;
         patch?: never;
@@ -30961,6 +31025,22 @@ export interface components {
             registeredAt?: string;
             message?: string;
         };
+        RealtimeAudioRequest: {
+            audio?: string;
+            finish?: boolean;
+        };
+        RealtimeSpeechStarted: {
+            sessionId?: string;
+        };
+        RealtimeSpeechEvents: {
+            events?: components["schemas"]["RealtimeSpeechEvent"][];
+            closed?: boolean;
+        };
+        RealtimeSpeechEvent: {
+            type?: string;
+            text?: string;
+            sentenceEnd?: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -47881,37 +47961,6 @@ export interface operations {
             };
         };
     };
-    retryInsuranceRegistration: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 当前县域医共体租户标识 */
-                "X-Tenant-Id": string;
-                /** @description 调用链关联号；未提供时由服务端生成 */
-                "X-Correlation-Id"?: string;
-                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
-                "X-Organization-Id"?: string;
-                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
-                "X-Department-Id"?: string;
-            };
-            path: {
-                episodeId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["EpisodeView"];
-                };
-            };
-        };
-    };
     nursingRecords: {
         parameters: {
             query: {
@@ -47977,6 +48026,37 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["NursingRecordView"];
+                };
+            };
+        };
+    };
+    retryInsuranceRegistration: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                episodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EpisodeView"];
                 };
             };
         };
@@ -48222,6 +48302,41 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["BedDayPostingView"];
+                };
+            };
+        };
+    };
+    assignBed: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                episodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignBedRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EpisodeView"];
                 };
             };
         };
@@ -53697,6 +53812,73 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RecordQualityFeedback"][];
+                };
+            };
+        };
+    };
+    startRealtimeSpeech: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                encounterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RealtimeSpeechStarted"];
+                };
+            };
+        };
+    };
+    realtimeAudio: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                encounterId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RealtimeAudioRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RealtimeSpeechEvents"];
                 };
             };
         };
@@ -61629,6 +61811,39 @@ export interface operations {
             };
         };
     };
+    insuranceTimings: {
+        parameters: {
+            query: {
+                encounterIds: string[];
+            };
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+    };
     insuranceTiming: {
         parameters: {
             query: {
@@ -63023,7 +63238,7 @@ export interface operations {
             };
         };
     };
-    assignBed: {
+    cancelRealtimeSpeech: {
         parameters: {
             query?: never;
             header: {
@@ -63037,24 +63252,19 @@ export interface operations {
                 "X-Department-Id"?: string;
             };
             path: {
-                episodeId: string;
+                encounterId: string;
+                sessionId: string;
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssignBedRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "*/*": components["schemas"]["EpisodeView"];
-                };
+                content?: never;
             };
         };
     };

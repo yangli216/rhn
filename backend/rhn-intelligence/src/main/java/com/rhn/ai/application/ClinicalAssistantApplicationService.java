@@ -156,6 +156,7 @@ public class ClinicalAssistantApplicationService {
         ExecutionContext context = contextProvider.requireCurrent();
         ClinicalAssistantSettings runtime = runtimePolicy.current(context);
         var features = new java.util.ArrayList<>(runtime.featuresFor(context));
+        if (runtime.availableFor(context) && ClinicalRealtimeSpeechService.isAvailable(runtime)) features.add("REALTIME_SPEECH");
         if (runtime.availableFor(context)
                 && runtimePolicy.booleanValue(context.tenantId(), DecisionScene.RECORD_QUALITY.settingKey(), false)) {
             var decision = DecisionModelSettings.current(runtimePolicy, context.tenantId());
@@ -163,6 +164,17 @@ public class ClinicalAssistantApplicationService {
         }
         return new Capabilities(runtime.mode().name(), runtime.availableFor(context), runtime.provider(), runtime.model(),
                 runtime.messageFor(context), features);
+    }
+
+    /** Re-evaluated on every realtime request, including audio and close. */
+    public ClinicalAssistantSettings authorizeRealtimeSpeech(Long encounterId) {
+        Access access = requireAccess(encounterId, true);
+        ClinicalAssistantSettings runtime = runtimePolicy.current(access.context());
+        requireAvailable(runtime, access.context());
+        if (!runtime.speechAvailable()) {
+            throw new BusinessException("AI_SPEECH_UNAVAILABLE", "语音转写尚未配置。", HttpStatus.SERVICE_UNAVAILABLE);
+        }
+        return runtime;
     }
 
     public Transcription transcribe(Long encounterId, String contentType, byte[] audio) {
@@ -194,6 +206,13 @@ public class ClinicalAssistantApplicationService {
         try {
             transcript = speechGateway.transcribe(new ClinicalAiSpeechGateway.SpeechRequest(
                     normalizedType, "clinical-dictation." + extension, audio, "zh"), runtime);
+        } catch (ClinicalAiModelException exception) {
+            if (exception.reason() == ClinicalAiModelException.Reason.QUOTA_EXHAUSTED) {
+                throw new BusinessException("AI_SPEECH_QUOTA_EXHAUSTED",
+                        "语音识别额度已用尽，请联系管理员核对百炼额度或切换可用模型。", HttpStatus.SERVICE_UNAVAILABLE);
+            }
+            throw new BusinessException("AI_SPEECH_PROVIDER_UNAVAILABLE",
+                    "语音转写暂时不可用，请改用文字输入或稍后重试。", HttpStatus.BAD_GATEWAY);
         } catch (RuntimeException exception) {
             throw new BusinessException("AI_SPEECH_PROVIDER_UNAVAILABLE",
                     "语音转写暂时不可用，请改用文字输入或稍后重试。", HttpStatus.BAD_GATEWAY);
@@ -604,6 +623,9 @@ public class ClinicalAssistantApplicationService {
                     contextProvider.requireCurrent().correlationId(),
                     modelException == null ? ClinicalAiModelException.Reason.UNKNOWN : modelException.reason(),
                     modelException == null ? null : modelException.providerStatus(), exception.getClass().getSimpleName());
+            if (modelException != null && modelException.reason() == ClinicalAiModelException.Reason.QUOTA_EXHAUSTED) {
+                throw new BusinessException("AI_MODEL_QUOTA_EXHAUSTED", modelException.userMessage(), HttpStatus.SERVICE_UNAVAILABLE);
+            }
             throw new BusinessException("AI_MODEL_UNAVAILABLE",
                     modelException == null ? "模型辅助暂时不可用，请稍后重试；医生站其他功能不受影响。"
                             : modelException.userMessage(), HttpStatus.BAD_GATEWAY);

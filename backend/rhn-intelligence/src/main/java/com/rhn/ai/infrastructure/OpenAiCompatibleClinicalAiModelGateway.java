@@ -450,8 +450,7 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
             HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 int status = response.statusCode();
-                Reason reason = status == 401 || status == 403 ? Reason.AUTHENTICATION
-                        : status == 429 ? Reason.RATE_LIMIT : Reason.PROVIDER_REJECTED;
+                Reason reason = providerFailureReason(status, response.body());
                 throw new ClinicalAiModelException(reason, status, "模型服务返回非成功状态：" + status, null);
             }
             recordUsage(response.body(), active);
@@ -550,8 +549,7 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
             HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 int status = response.statusCode();
-                Reason reason = status == 401 || status == 403 ? Reason.AUTHENTICATION
-                        : status == 429 ? Reason.RATE_LIMIT : Reason.PROVIDER_REJECTED;
+                Reason reason = providerFailureReason(status, response.body());
                 throw new ClinicalAiModelException(reason, status, "模型服务返回非成功状态：" + status, null);
             }
             recordUsage(response.body(), active);
@@ -747,6 +745,16 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
         }
     }
 
+    private Reason providerFailureReason(int status, String body) {
+        try {
+            JsonNode root = jsonCodec.readTree(body);
+            String code = root.path("error").path("code").asString(root.path("code").asString(""));
+            if ("insufficient_quota".equalsIgnoreCase(code)) return Reason.QUOTA_EXHAUSTED;
+        } catch (RuntimeException ignored) { /* Provider error details remain private. */ }
+        return status == 401 || status == 403 ? Reason.AUTHENTICATION
+                : status == 429 ? Reason.RATE_LIMIT : Reason.PROVIDER_REJECTED;
+    }
+
     private HttpResponse<java.io.InputStream> openSseStream(ClinicalAssistantSettings active,
                                                             java.util.function.Supplier<HttpRequest.Builder> requestSupplier)
             throws IOException, InterruptedException {
@@ -768,8 +776,7 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
         try (var input = response.body()) {
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 int status = response.statusCode();
-                Reason reason = status == 401 || status == 403 ? Reason.AUTHENTICATION
-                        : status == 429 ? Reason.RATE_LIMIT : Reason.PROVIDER_REJECTED;
+                Reason reason = providerFailureReason(status, new String(input.readNBytes(8192), java.nio.charset.StandardCharsets.UTF_8));
                 throw new ClinicalAiModelException(reason, status, "模型服务返回非成功状态：" + status, null);
             }
             long remaining = active.requestTimeout().toNanos() - (System.nanoTime() - started);

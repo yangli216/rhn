@@ -249,6 +249,7 @@ function ThermalReceiptModal({
   paymentMethodName,
   cashTendered,
   cashChange,
+  feeDeferred,
   onClose,
 }: {
   api?: RhnApi
@@ -260,6 +261,8 @@ function ThermalReceiptModal({
   paymentMethodName?: string
   cashTendered?: number
   cashChange?: number
+  /** 医保诊间统一结算：挂号费并入后续门诊统一结算，挂号时未收款。 */
+  feeDeferred?: boolean
   onClose: () => void
 }) {
   const breakdown = feeBreakdown ?? { baseFee: 0, seniorDiscount: 0, insuranceDeduction: 0, payableAmount: 0 }
@@ -368,8 +371,10 @@ function ThermalReceiptModal({
           <dt>门诊诊查费</dt><dd>¥{breakdown.baseFee.toFixed(2)}</dd>
           {breakdown.insuranceDeduction > 0 && <><dt>医保基金抵扣</dt><dd>-¥{breakdown.insuranceDeduction.toFixed(2)}</dd></>}
           {breakdown.seniorDiscount > 0 && <><dt>优待政策减免</dt><dd>-¥{breakdown.seniorDiscount.toFixed(2)}</dd></>}
-          <dt>自费实收金额</dt><dd>¥{breakdown.payableAmount.toFixed(2)} ({paymentMethodName || '现金/移动支付'})</dd>
-          {cashTendered !== undefined && cashTendered >= breakdown.payableAmount && (
+          {feeDeferred
+            ? <><dt>挂号费</dt><dd>¥{breakdown.payableAmount.toFixed(2)}，并入诊间统一结算，挂号时未收款</dd></>
+            : <><dt>自费实收金额</dt><dd>¥{breakdown.payableAmount.toFixed(2)} ({paymentMethodName || '现金/移动支付'})</dd></>}
+          {!feeDeferred && cashTendered !== undefined && cashTendered >= breakdown.payableAmount && (
             <>
               <dt>实收现金</dt><dd>¥{cashTendered.toFixed(2)}</dd>
               <dt>现金找零</dt><dd style={{ color: 'var(--color-success)', fontWeight: 700 }}>¥{(cashChange ?? 0).toFixed(2)}</dd>
@@ -443,6 +448,8 @@ export function OutpatientRegistrationWorkspace({ api, clinicalContext, onNaviga
   const [showQuickCreate, setShowQuickCreate] = useState(false)
   const [showReceiptModal, setShowReceiptModal] = useState(false)
   const [activeReceiptItem, setActiveReceiptItem] = useState<ReceptionQueueItem | null>(null)
+  // 本次会话中按诊间统一结算办理的挂号（就诊 ID），用于凭条不显示已收款。
+  const [visitUnifiedEncounterIds, setVisitUnifiedEncounterIds] = useState<ReadonlySet<string>>(new Set())
   const [cancellingItem, setCancellingItem] = useState<ReceptionQueueItem | null>(null)
   const [cancellationResult, setCancellationResult] = useState<CancelEncounterResult | null>(null)
   const [deptSearch, setDeptSearch] = useState('')
@@ -683,7 +690,9 @@ export function OutpatientRegistrationWorkspace({ api, clinicalContext, onNaviga
     }
   }, [selectedSchedule, visitType])
 
-  const showPaymentShortcuts = Boolean(selected) && Boolean(scheduleId) && feeBreakdown.feeConfigured && feeBreakdown.payableAmount > 0
+  // 医保诊间统一结算：挂号时不收款、不建结算单，挂号费随后续门诊统一医保结算。
+  const isVisitUnified = Boolean(selectedCoverage) && insuranceTiming.data?.timing === 'VISIT_UNIFIED'
+  const showPaymentShortcuts = !isVisitUnified && Boolean(selected) && Boolean(scheduleId) && feeBreakdown.feeConfigured && feeBreakdown.payableAmount > 0
 
   useEffect(() => {
     if (!paymentMethods.options.some((item) => item.code === selectedPaymentMethod)) {
@@ -919,6 +928,9 @@ export function OutpatientRegistrationWorkspace({ api, clinicalContext, onNaviga
     const encounter = encounters.find((item) => item.id === value.encounterId)
       ?? ({ id: value.encounterId, encounterNo: `ENC-${value.encounterId}`, residentId: value.residentId, status: 'REGISTERED' } as Encounter)
     const receiptItem = queue.find((item) => item.encounterId === value.encounterId)
+    if (value.insuranceTiming === 'VISIT_UNIFIED') {
+      setVisitUnifiedEncounterIds((previous) => new Set(previous).add(value.encounterId!))
+    }
     setSuccess({ encounter, receipt: receiptItem })
     setActiveReceiptItem(receiptItem ?? null)
     setIntentId('')
@@ -1050,6 +1062,12 @@ export function OutpatientRegistrationWorkspace({ api, clinicalContext, onNaviga
     queryFn: () => api.billing.registrationSettlementModes(todayEncounterIds),
     enabled: todayEncounterIds.length > 0,
   })
+  const timingEncounterIds = [...new Set([...todayEncounterIds, activeReceiptItem?.encounterId].filter((id): id is string => Boolean(id)))]
+  const insuranceTimingsByEncounter = useQuery({
+    queryKey: ['registration-insurance-timings', timingEncounterIds],
+    queryFn: () => api.billing.registrationInsuranceTimings(timingEncounterIds),
+    enabled: timingEncounterIds.length > 0,
+  })
   const todayWaitingCount = todayRecords.filter((item) =>
     item.status === 'WAITING' && item.registrationStatus !== 'CANCELLED').length
 
@@ -1092,6 +1110,8 @@ export function OutpatientRegistrationWorkspace({ api, clinicalContext, onNaviga
         locationName={activeLocation}
         feeBreakdown={feeBreakdown}
         paymentMethodName={paymentMethods.options.find((item) => item.code === selectedPaymentMethod)?.name || '自费/医保'}
+        feeDeferred={visitUnifiedEncounterIds.has(activeReceiptItem.encounterId)
+          || insuranceTimingsByEncounter.data?.[activeReceiptItem.encounterId] === 'VISIT_UNIFIED'}
         cashTendered={isCashMethod && cashTendered ? numericTendered : undefined}
         cashChange={isCashMethod ? cashChange : undefined}
         onClose={() => {
@@ -1265,8 +1285,8 @@ export function OutpatientRegistrationWorkspace({ api, clinicalContext, onNaviga
 
       <div className="registration-workbench">
         <CashierPanel className="registration-cashier" title="挂号收银"
-          amountLabel={feeBreakdown.isExpert ? '专家门诊应收' : '普通门诊应收'}
-          amount={feeBreakdown.feeConfigured ? `¥${feeBreakdown.payableAmount.toFixed(2)}` : '未配置'}
+          amountLabel={isVisitUnified ? '挂号时实收' : feeBreakdown.isExpert ? '专家门诊应收' : '普通门诊应收'}
+          amount={!feeBreakdown.feeConfigured ? '未配置' : isVisitUnified ? '¥0.00' : `¥${feeBreakdown.payableAmount.toFixed(2)}`}
           amountAction={currentIntent && currentIntent.status === 'PAYMENT_PENDING' && !currentIntent.paymentOrderId ? <Button
             size="sm" variant="text" busy={cancelIntent.isPending} onClick={() => cancelIntent.mutate()}>取消挂号并释放号源</Button> : undefined}
           footer={<div className="registration-settlement-options">
@@ -1292,7 +1312,7 @@ export function OutpatientRegistrationWorkspace({ api, clinicalContext, onNaviga
             {selectedSchedule && !feeBreakdown.feeConfigured && <Alert tone="warning">该挂号项目尚未配置当前有效价格，请先在“排班与号源”的挂号费维护中定价。</Alert>}
 
             {/* 建单后由下方 SettlementPaymentPanel 的“缴款信息”接管，避免重复的支付方式卡片。 */}
-            {!intentId && !currentIntent && !(selectedCoverage && insuranceTiming.data?.timing === 'REGISTRATION') && <div className="registration-pay-card settlement-payment-panel__pay-card settlement-payment-panel__grid">
+            {!intentId && !currentIntent && !isVisitUnified && !(selectedCoverage && insuranceTiming.data?.timing === 'REGISTRATION') && <div className="registration-pay-card settlement-payment-panel__pay-card settlement-payment-panel__grid">
               <FormField className="settlement-payment-panel__inline-field" label="支付方式">
                 <PaymentMethodSelector
                   value={selectedPaymentMethod}
@@ -1317,9 +1337,9 @@ export function OutpatientRegistrationWorkspace({ api, clinicalContext, onNaviga
               )}
             </div>}
 
-            {selectedCoverage && insuranceTiming.data?.timing === 'VISIT_UNIFIED' && (
+            {isVisitUnified && (
               <Alert tone="info">
-                本院医保挂号费并入诊间统一结算：挂号时不做医保交易，挂号成功后挂号费随本次门诊费用一并办理医保结算。
+                本院医保挂号费并入诊间统一结算：挂号费 ¥{feeBreakdown.payableAmount.toFixed(2)} 挂号时不收款，不做医保交易，挂号成功后挂号费随本次门诊费用一并办理医保结算。
               </Alert>
             )}
             {selectedCoverage && insuranceTiming.isError && (

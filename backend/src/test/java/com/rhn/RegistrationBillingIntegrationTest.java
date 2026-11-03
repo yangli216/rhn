@@ -891,6 +891,10 @@ class RegistrationBillingIntegrationTest extends RhnIntegrationTestSupport {
                 .andExpect(jsonPath("$.paymentOrderId").doesNotExist())
                 .andExpect(jsonPath("$.encounterId").isNotEmpty())
                 .andReturn().getResponse().getContentAsString());
+        String encounterId = intent.get("encounterId").asText();
+        mockMvc.perform(get("/api/billing/registration-intents/insurance-timings")
+                        .param("encounterIds", encounterId).with(rhnWorkContext()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$['" + encounterId + "']").value("VISIT_UNIFIED"));
         long accountId = intent.get("patientAccountId").asLong();
         assertEquals("OUTPATIENT", jdbc.queryForObject("select SD_ACCT_TYPE from RHN_BIL_PAT_ACCT where ID_PAT_ACCT = ?",
                 String.class, accountId));

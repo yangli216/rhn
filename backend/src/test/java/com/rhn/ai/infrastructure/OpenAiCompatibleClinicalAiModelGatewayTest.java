@@ -452,6 +452,17 @@ class OpenAiCompatibleClinicalAiModelGatewayTest {
         assertEquals(503, error.providerStatus());
     }
 
+    @Test
+    void identifiesProviderQuotaFailureInNonStreamingAndStreamingCalls() throws Exception {
+        stubResponse(403, "{\"error\":{\"code\":\"insufficient_quota\",\"message\":\"private detail\"}}");
+        var gateway = new OpenAiCompatibleClinicalAiModelGateway(settings(null), jsonCodec);
+        var ordinary = assertThrows(ClinicalAiModelException.class, () -> gateway.analyze(request()));
+        assertEquals(ClinicalAiModelException.Reason.QUOTA_EXHAUSTED, ordinary.reason());
+        var streaming = assertThrows(ClinicalAiModelException.class, () -> gateway.analyzeStreaming(request(), null, ignored -> {}));
+        assertEquals(ClinicalAiModelException.Reason.QUOTA_EXHAUSTED, streaming.reason());
+        assertFalse(streaming.getMessage().contains("private detail"));
+    }
+
     @ParameterizedTest
     @CsvSource({"400,PROVIDER_REJECTED", "401,AUTHENTICATION", "403,AUTHENTICATION", "429,RATE_LIMIT"})
     void classifiesProviderErrorsWithoutLeakingResponse(int status, ClinicalAiModelException.Reason reason) throws Exception {

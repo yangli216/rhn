@@ -455,6 +455,21 @@ class RegistrationBillingIntentTransactionService {
         return result;
     }
 
+    /** 就诊 → 医保挂号结算时机（REGISTRATION / VISIT_UNIFIED），自费就诊不返回；判定与 view 的 insuranceTiming 一致。 */
+    @Transactional(readOnly = true)
+    java.util.Map<Long, String> insuranceTimingsByEncounter(java.util.Collection<Long> encounterIds) {
+        ExecutionContext context = contextProvider.requireCurrent();
+        if (encounterIds.isEmpty()) return java.util.Map.of();
+        var result = new java.util.LinkedHashMap<Long, String>();
+        for (RegistrationBillingIntent value : intents.findByTenantIdAndEncounterIdIn(context.tenantId(), encounterIds)) {
+            if (value.encounterId() != null && value.organizationId().equals(context.organizationId())
+                    && "MEDICAL_INSURANCE".equals(value.settlementMode())) {
+                result.put(value.encounterId(), value.settlementId() != null ? "REGISTRATION" : "VISIT_UNIFIED");
+            }
+        }
+        return result;
+    }
+
     @Transactional(readOnly = true)
     RegistrationIntentView get(Long intentId) {
         return get(intentId, false);

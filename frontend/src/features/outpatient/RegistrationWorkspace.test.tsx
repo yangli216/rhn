@@ -636,6 +636,38 @@ describe('OutpatientRegistrationWorkspace', () => {
     expect(screen.getByText('诊室地址').nextElementSibling).not.toHaveTextContent('全科门诊 诊室')
   })
 
+  it('reprints a visit-unified registration receipt without cash after a page refresh using the backend timing', async () => {
+    const registrationInsuranceTimings = vi.fn().mockResolvedValue({ [receipt.encounterId]: 'VISIT_UNIFIED' })
+    const api = {
+      residents: { get: vi.fn(), search: vi.fn(), profile: vi.fn() },
+      scheduling: {
+        schedules: vi.fn().mockResolvedValue([schedule]),
+        receptionQueue: vi.fn().mockResolvedValue([receipt]),
+      },
+      dictionaries: { systemEnum: vi.fn().mockResolvedValue(visitTypes), applicable: vi.fn().mockResolvedValue([]) },
+      billing: { registrationSettlementModes: vi.fn().mockResolvedValue({ [receipt.encounterId]: 'MEDICAL_INSURANCE' }), registrationInsuranceTimings },
+      encounters: { byResident: vi.fn().mockResolvedValue([]) },
+      organization: { departments: vi.fn().mockResolvedValue([]) },
+    } as unknown as RhnApi
+    const clinicalContext = {
+      organization: { id: 'org-1', name: '基层医疗机构' },
+      department: { id: 'dept-1', name: '全科医疗科' },
+    } as ClinicalContext
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/outpatient/registration']}>
+        <OutpatientRegistrationWorkspace api={api} clinicalContext={clinicalContext} onNavigate={vi.fn()} />
+      </MemoryRouter>
+    </QueryClientProvider>)
+
+    await userEvent.click(screen.getByRole('radio', { name: '全天' }))
+    await userEvent.click(await screen.findByRole('button', { name: '补打凭条' }))
+    const preview = await screen.findByLabelText('热敏就诊凭条')
+    await waitFor(() => expect(preview).toHaveTextContent('并入诊间统一结算，挂号时未收款'))
+    expect(registrationInsuranceTimings).toHaveBeenCalledWith([receipt.encounterId])
+    expect(preview).not.toHaveTextContent('实收现金')
+    expect(preview).not.toHaveTextContent('找零')
+  })
+
   it('displays explicit error alert in modal when controlled printing fails', async () => {
     const registrationIntent = {
       id: 'intent-err-1', revision: 1, residentId: resident.id, organizationId: 'org-1', departmentId: 'dept-1',
@@ -1393,5 +1425,104 @@ describe('OutpatientRegistrationWorkspace', () => {
     expect(dialog).toBeInTheDocument()
     expect(within(dialog).getByText('T008')).toBeInTheDocument()
     expect(within(dialog).getByText('REG-CASH-888')).toBeInTheDocument()
+  })
+
+  it('shows zero collected amount and a deferred-fee receipt for insured visit-unified registration', async () => {
+    const selectedResident = { ...resident }
+    const pendingIntent: RegistrationBillingIntent = {
+      id: 'intent-cash-1', revision: 1, residentId: resident.id, organizationId: 'org-1', departmentId: 'dept-1',
+      scheduleId: schedule.id, slotHoldId: 'hold-1',
+      idempotencyCode: 'REG-INTENT-request-cash-1', registrationSource: 'WINDOW', visitType: 'GENERAL',
+      settlementMode: 'MEDICAL_INSURANCE', insuranceTiming: 'VISIT_UNIFIED',
+      status: 'COMPLETED', feeAmount: 10, currencyCode: 'CNY', completionAttempts: 0,
+      createdAt: '2026-08-29T01:59:00Z', updatedAt: '2026-08-29T02:00:00Z', duplicate: false,
+    }
+    const completedIntent: RegistrationBillingIntent = {
+      ...pendingIntent,
+      status: 'COMPLETED',
+      encounterId: 'enc-cash-1',
+    }
+    const cashReceipt: ReceptionQueueItem = {
+      ...receipt,
+      encounterId: 'enc-cash-1',
+      registrationNo: 'REG-CASH-888',
+      ticketNo: 'T008',
+    }
+    const createRegistrationIntent = vi.fn().mockResolvedValue(pendingIntent)
+    const createPaymentOrder = vi.fn()
+    const registrationIntent = vi.fn().mockResolvedValue(completedIntent)
+    const receptionQueue = vi.fn().mockResolvedValue([cashReceipt])
+
+    const api = {
+      residents: {
+        get: vi.fn().mockResolvedValue(selectedResident),
+        search: vi.fn(),
+        profile: vi.fn().mockResolvedValue({
+          resident: selectedResident,
+          demographicProfile: {},
+          addresses: [],
+          relatedPersons: [],
+          coverages: [{
+            id: 'cov-u', sdCoverageType: '01', sdCoverageTypeText: '城镇职工基本医疗保险',
+            payerName: '市社保医保中心', primary: true, validFrom: '2020-01-01',
+          }],
+          employments: [],
+        }),
+      },
+      scheduling: { schedules: vi.fn().mockResolvedValue([schedule]), receptionQueue },
+      dictionaries: {
+        systemEnum: vi.fn().mockResolvedValue(visitTypes),
+        applicable: vi.fn().mockResolvedValue([{
+          code: 'CASH', name: '现金收款', sortOrder: 10,
+          attributes: { TENDER_TYPE: 'CASH', PAYMENT_PRECISION: '0.01', ROUNDING_MODE: 'HALF_UP' },
+        }]),
+      },
+      billing: {
+        createRegistrationIntent,
+        createPaymentOrder,
+        registrationIntent,
+        registrationInsuranceTiming: vi.fn().mockResolvedValue({ timing: 'VISIT_UNIFIED' }),
+      },
+      encounters: { byResident: vi.fn().mockResolvedValue([{ id: 'enc-cash-1', encounterNo: 'ENC-008' }]) },
+      organization: { departments: vi.fn().mockResolvedValue([]) },
+    } as unknown as RhnApi
+
+    const clinicalContext = {
+      organization: { id: 'org-1', name: '基层医疗机构' },
+      department: { id: 'dept-1', name: '全科医疗科' },
+    } as ClinicalContext
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/outpatient/registration?residentId=resident-1']}>
+          <OutpatientRegistrationWorkspace api={api} clinicalContext={clinicalContext} onNavigate={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    await screen.findByText(/健康档案号/)
+    await userEvent.click(await screen.findByRole('button', { name: /一键切换为医保/ }))
+    expect(await screen.findByText(/挂号费并入诊间统一结算/)).toBeInTheDocument()
+
+    // 诊间统一结算：收银面板展示挂号时实收 0，不再展示支付方式与收款快捷键。
+    expect(screen.getByText('挂号时实收')).toBeInTheDocument()
+    expect(screen.getAllByText('¥0.00').length).toBeGreaterThan(0)
+    expect(screen.queryByText('支付方式')).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('10')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /确认挂号并出单/ }))
+    await waitFor(() => expect(createRegistrationIntent).toHaveBeenCalledTimes(1))
+    expect(createPaymentOrder).not.toHaveBeenCalled()
+
+    const dialog = await screen.findByRole('dialog', { name: '门诊挂号热敏凭条' })
+    expect(within(dialog).getByText('T008')).toBeInTheDocument()
+    expect(within(dialog).getByText('门诊诊查费')).toBeInTheDocument()
+    expect(within(dialog).getByText(/并入诊间统一结算，挂号时未收款/)).toBeInTheDocument()
+    expect(within(dialog).queryByText('自费实收金额')).not.toBeInTheDocument()
+    expect(within(dialog).queryByText('实收现金')).not.toBeInTheDocument()
+    expect(within(dialog).queryByText('现金找零')).not.toBeInTheDocument()
   })
 })

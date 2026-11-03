@@ -444,6 +444,31 @@ class ClinicalAiModelModeTest extends RhnIntegrationTestSupport {
     }
 
     @Test
+    void streamFailureBeforeFirstEventReturnsJsonForEventStreamAccept() throws Exception {
+        String encounterId = createStartedEncounter();
+        when(modelGateway.analyzeStreaming(any(), any(), any())).thenThrow(new ClinicalAiModelException(
+                ClinicalAiModelException.Reason.AUTHENTICATION, 403, "private detail", null));
+        mockMvc.perform(post("/api/ai/clinical-assistant/encounters/{encounterId}/suggestions/stream", encounterId)
+                        .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON).accept(MediaType.TEXT_EVENT_STREAM)
+                        .content("{\"clientContextFingerprint\":\"SSE-PRECOMMIT\",\"draft\":{\"diagnoses\":[]}}"))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("AI_MODEL_UNAVAILABLE"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("private detail"))));
+    }
+
+    @Test
+    void streamReportsModelQuotaWithStableCode() throws Exception {
+        String encounterId = createStartedEncounter();
+        when(modelGateway.analyzeStreaming(any(), any(), any())).thenThrow(new ClinicalAiModelException(
+                ClinicalAiModelException.Reason.QUOTA_EXHAUSTED, 403, "private detail", null));
+        mockMvc.perform(post("/api/ai/clinical-assistant/encounters/{encounterId}/suggestions/stream", encounterId)
+                        .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON).accept(MediaType.TEXT_EVENT_STREAM)
+                        .content("{\"clientContextFingerprint\":\"SSE-QUOTA\",\"draft\":{\"diagnoses\":[]}}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("AI_MODEL_QUOTA_EXHAUSTED"));
+    }
+
+    @Test
     void providerFailureReturnsActionableMessageAndDoesNotSaveSuggestion() throws Exception {
         when(modelGateway.analyze(any(), any())).thenThrow(new ClinicalAiModelException(
                 ClinicalAiModelException.Reason.PROVIDER_REJECTED, 400, "secret provider response", null));

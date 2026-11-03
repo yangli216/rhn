@@ -1,0 +1,178 @@
+package com.rhn.ai.application;
+
+import com.rhn.shared.api.BusinessException;
+import com.rhn.shared.context.ExecutionContext;
+import com.rhn.shared.context.ExecutionContextProvider;
+import com.rhn.shared.json.JsonCodec;
+import jakarta.annotation.PreDestroy;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.WebSocket;
+import java.nio.ByteBuffer;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.security.SecureRandom;
+import java.util.HexFormat;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
+/** Ephemeral sessions: audio is never persisted and every operation rechecks the encounter. */
+@Service
+public class ClinicalRealtimeSpeechService {
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private static final int MAX_SESSIONS = 64;
+    private static final int MAX_CHUNK = 32000;
+    private static final long IDLE_MILLIS = 30_000;
+    private static final long MAX_MILLIS = 10 * 60_000;
+    private final ClinicalAssistantApplicationService assistant;
+    private final ExecutionContextProvider contexts;
+    private final JsonCodec json;
+    private final HttpClient http;
+    private final Map<String, Session> sessions = new ConcurrentHashMap<>();
+    private final ScheduledExecutorService cleaner = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "rhn-speech-cleaner"); t.setDaemon(true); return t;
+    });
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ClinicalRealtimeSpeechService(ClinicalAssistantApplicationService assistant,
+                                         ExecutionContextProvider contexts, JsonCodec json) {
+        this(assistant, contexts, json, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
+    }
+    ClinicalRealtimeSpeechService(ClinicalAssistantApplicationService assistant, ExecutionContextProvider contexts,
+                                 JsonCodec json, HttpClient http) {
+        this.assistant = assistant; this.contexts = contexts; this.json = json; this.http = http;
+        cleaner.scheduleAtFixedRate(this::expire, 10, 10, TimeUnit.SECONDS);
+    }
+
+    public record RealtimeSpeechStarted(String sessionId) {}
+    public record RealtimeSpeechEvent(String type, String text, boolean sentenceEnd) {}
+    public record RealtimeSpeechEvents(List<RealtimeSpeechEvent> events, boolean closed) {}
+    private record Owner(Long tenant, Long user, Long organization, Long department, Long practitioner, Long encounter) {}
+
+    public RealtimeSpeechStarted start(Long encounter) {
+        ClinicalAssistantSettings settings = assistant.authorizeRealtimeSpeech(encounter);
+        ExecutionContext context = contexts.requireCurrent();
+        Owner owner = owner(context, encounter);
+        URI configured = settings.speechEndpoint();
+        String host = configured == null ? null : configured.getHost();
+        if (!isAvailable(settings)) {
+            throw failure("AI_REALTIME_SPEECH_UNAVAILABLE", "请先配置百炼语音地址及密钥。", HttpStatus.SERVICE_UNAVAILABLE);
+        }
+        URI uri = URI.create("wss://" + host + (configured.getPort() == -1 ? "" : ":" + configured.getPort()) + "/api-ws/v1/inference");
+        Session session = new Session(owner);
+        synchronized (sessions) {
+            if (sessions.size() >= MAX_SESSIONS) throw failure("AI_REALTIME_SPEECH_BUSY", "实时语音连接繁忙，请稍后重试。", HttpStatus.SERVICE_UNAVAILABLE);
+            sessions.put(session.id, session);
+        }
+        try {
+            session.socket = http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(5))
+                    .header("Authorization", "Bearer " + settings.apiKey()).buildAsync(uri, session).join();
+            session.socket.sendText(json.write(Map.of("header", Map.of("action", "run-task", "task_id", session.taskId, "streaming", "duplex"),
+                    "payload", Map.of("task_group", "audio", "task", "asr", "function", "recognition",
+                            "model", "qwen-audio-3.0-asr-flash-streaming", "parameters", Map.of("format", "pcm", "sample_rate", 16000, "heartbeat", true), "input", Map.of()))), true).join();
+            return new RealtimeSpeechStarted(session.id);
+        } catch (RuntimeException ex) {
+            sessions.remove(session.id); session.close();
+            throw failure("AI_REALTIME_SPEECH_CONNECT_FAILED", "实时语音连接失败，请检查百炼配置。", HttpStatus.BAD_GATEWAY);
+        }
+    }
+
+    public RealtimeSpeechEvents exchange(Long encounter, String id, byte[] audio, boolean finish) {
+        assistant.authorizeRealtimeSpeech(encounter);
+        Session s = sessions.get(id);
+        if (s == null || !s.owner.equals(owner(contexts.requireCurrent(), encounter)))
+            throw failure("AI_REALTIME_SPEECH_SESSION_NOT_FOUND", "实时语音会话不存在或已结束。", HttpStatus.NOT_FOUND);
+        synchronized (s) {
+            s.lastActivity = System.currentTimeMillis();
+            if (audio != null && audio.length > 0) {
+                if (audio.length > MAX_CHUNK || (audio.length & 1) != 0)
+                    throw failure("AI_REALTIME_SPEECH_AUDIO_INVALID", "音频数据格式或大小不正确。", HttpStatus.BAD_REQUEST);
+                if (!s.ready || s.closed || s.finishing) throw failure("AI_REALTIME_SPEECH_NOT_READY", "实时语音连接尚未就绪或已经结束。", HttpStatus.CONFLICT);
+                try { s.socket.sendBinary(ByteBuffer.wrap(audio), true).join(); }
+                catch (RuntimeException ex) { s.fail(); }
+            }
+            if (finish && !s.finishing && !s.closed) {
+                s.finishing = true;
+                try { s.socket.sendText(json.write(Map.of("header", Map.of("action", "finish-task", "task_id", s.taskId, "streaming", "duplex"), "payload", Map.of("input", Map.of()))), true).join(); }
+                catch (RuntimeException ex) { s.fail(); }
+            }
+            List<RealtimeSpeechEvent> events = List.copyOf(s.events); s.events.clear();
+            if (s.closed) sessions.remove(id, s);
+            return new RealtimeSpeechEvents(events, s.closed);
+        }
+    }
+
+    public void cancel(Long encounter, String id) {
+        assistant.authorizeRealtimeSpeech(encounter);
+        Session s = sessions.get(id);
+        if (s == null || !s.owner.equals(owner(contexts.requireCurrent(), encounter)))
+            throw failure("AI_REALTIME_SPEECH_SESSION_NOT_FOUND", "实时语音会话不存在或已结束。", HttpStatus.NOT_FOUND);
+        if (sessions.remove(id, s)) s.close();
+    }
+
+    public static boolean isAvailable(ClinicalAssistantSettings settings) {
+        URI endpoint = settings.speechEndpoint();
+        String host = endpoint == null ? null : endpoint.getHost();
+        return settings.speechAvailable() && settings.apiKey() != null && host != null
+                && "https".equalsIgnoreCase(endpoint.getScheme())
+                && (host.equalsIgnoreCase("dashscope.aliyuncs.com") || host.equalsIgnoreCase("dashscope-intl.aliyuncs.com")
+                || host.toLowerCase(java.util.Locale.ROOT).endsWith(".maas.aliyuncs.com"));
+    }
+
+    private static String randomId(boolean task) {
+        byte[] bytes = new byte[16]; RANDOM.nextBytes(bytes);
+        if (task) { bytes[6] = (byte) ((bytes[6] & 0x0f) | 0x40); bytes[8] = (byte) ((bytes[8] & 0x3f) | 0x80); }
+        String hex = HexFormat.of().formatHex(bytes);
+        return task ? hex.substring(0, 8) + "-" + hex.substring(8, 12) + "-" + hex.substring(12, 16)
+                + "-" + hex.substring(16, 20) + "-" + hex.substring(20) : hex;
+    }
+
+    private Owner owner(ExecutionContext c, Long encounter) { return new Owner(c.tenantId(), c.subjectId(), c.organizationId(), c.departmentId(), c.practitionerId(), encounter); }
+    private BusinessException failure(String code, String message, HttpStatus status) { return new BusinessException(code, message, status); }
+    void expire() {
+        long now = System.currentTimeMillis();
+        sessions.forEach((id, s) -> { if (now - s.lastActivity > IDLE_MILLIS || now - s.created > MAX_MILLIS) { if (sessions.remove(id, s)) s.close(); } });
+    }
+    @PreDestroy public void shutdown() { cleaner.shutdownNow(); sessions.values().forEach(Session::close); sessions.clear(); }
+
+    private final class Session implements WebSocket.Listener {
+        final String id = randomId(false); final String taskId = randomId(true);
+        final Owner owner; final long created = System.currentTimeMillis(); volatile long lastActivity = created;
+        final List<RealtimeSpeechEvent> events = new ArrayList<>(); final StringBuilder fragments = new StringBuilder();
+        volatile WebSocket socket; boolean ready; boolean finishing; boolean closed;
+        Session(Owner owner) { this.owner = owner; }
+        @Override public void onOpen(WebSocket ws) { ws.request(1); }
+        @Override public synchronized java.util.concurrent.CompletionStage<?> onText(WebSocket ws, CharSequence data, boolean last) {
+            fragments.append(data);
+            if (last) {
+                try {
+                    JsonNode root = json.readTree(fragments.toString());
+                    String type = root.path("header").path("event").asString("");
+                    if ("task-started".equals(type)) { ready = true; add(new RealtimeSpeechEvent("ready", "", false)); }
+                    else if ("result-generated".equals(type)) {
+                        JsonNode sentence = root.path("payload").path("output").path("sentence");
+                        String text = sentence.path("text").asString("");
+                        if (!text.isBlank()) add(new RealtimeSpeechEvent("text", text, sentence.path("sentence_end").asBoolean(false)));
+                    } else if ("task-finished".equals(type)) { closed = true; add(new RealtimeSpeechEvent("finished", "", true)); ws.sendClose(WebSocket.NORMAL_CLOSURE, "finished"); }
+                    else if ("task-failed".equals(type)) fail();
+                } catch (RuntimeException ex) { fail(); }
+                fragments.setLength(0);
+            }
+            ws.request(1); return CompletableFuture.completedFuture(null);
+        }
+        @Override public synchronized java.util.concurrent.CompletionStage<?> onClose(WebSocket ws, int code, String reason) { if (!closed) fail(); return CompletableFuture.completedFuture(null); }
+        @Override public synchronized void onError(WebSocket ws, Throwable error) { fail(); }
+        synchronized void add(RealtimeSpeechEvent e) { if (events.size() >= 256) { fail(); return; } events.add(e); }
+        synchronized void fail() { if (!closed) { closed = true; events.clear(); events.add(new RealtimeSpeechEvent("error", "实时语音连接中断，请重新开始。", false)); } if (socket != null) socket.abort(); }
+        synchronized void close() { closed = true; if (socket != null) socket.abort(); }
+    }
+}

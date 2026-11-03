@@ -370,6 +370,14 @@ export function createClinicalAiApi(client: ApiClient) {
       signal: AbortSignal, onDelta: (text: string) => void, onStage?: (stage: ClinicalAiStreamStage) => void) => consumeClinicalAiStream(
         await client.eventStream(`/api/ai/clinical-assistant/encounters/${encounterId}/suggestions/stream`,
           signal, undefined, { method: 'POST', body: JSON.stringify(input) }), onDelta, onStage),
+    startRealtimeSpeech: (encounterId: string) => client.request<{ sessionId: string }>(
+      `/api/ai/clinical-assistant/encounters/${encounterId}/realtime-speech`, { method: 'POST' }),
+    realtimeSpeechAudio: (encounterId: string, sessionId: string, audio: string, finish = false) =>
+      client.request<{ events: { type: string; text: string; sentenceEnd: boolean }[]; closed: boolean }>(
+        `/api/ai/clinical-assistant/encounters/${encounterId}/realtime-speech/${sessionId}/audio`,
+        { method: 'POST', body: JSON.stringify({ audio, finish }) }),
+    cancelRealtimeSpeech: (encounterId: string, sessionId: string) => client.request<void>(
+      `/api/ai/clinical-assistant/encounters/${encounterId}/realtime-speech/${sessionId}`, { method: 'DELETE' }),
     transcribe: (encounterId: string, audio: Blob) => {
       const body = new FormData()
       const extension = audio.type.includes('wav') ? 'wav' : audio.type.includes('mp4') ? 'mp4'

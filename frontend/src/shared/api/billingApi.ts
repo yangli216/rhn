@@ -536,6 +536,9 @@ export function createBillingApi(client: ApiClient) {
     /** 挂号流水按就诊批量取费用类别：{ 就诊ID: SELF_PAY | MEDICAL_INSURANCE }。 */
     registrationSettlementModes: (encounterIds: string[]) => client.request<Record<string, 'SELF_PAY' | 'MEDICAL_INSURANCE'>>(
       `/api/billing/registration-intents/settlement-modes?encounterIds=${encodeURIComponent(encounterIds.join(','))}`),
+    /** 挂号流水按就诊批量取医保挂号结算时机：{ 就诊ID: REGISTRATION | VISIT_UNIFIED }，自费就诊不在其中。 */
+    registrationInsuranceTimings: (encounterIds: string[]) => client.request<Record<string, RegistrationInsuranceTiming>>(
+      `/api/billing/registration-intents/insurance-timings?encounterIds=${encodeURIComponent(encounterIds.join(','))}`),
     registrationInsuranceTiming: (organizationId: string, departmentId: string) =>
       client.request<{ timing: RegistrationInsuranceTiming }>(
         `/api/billing/registration-intents/insurance-timing?organizationId=${encodeURIComponent(organizationId)}`

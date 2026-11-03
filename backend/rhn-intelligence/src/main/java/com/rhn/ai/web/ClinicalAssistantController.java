@@ -33,6 +33,7 @@ import static com.rhn.shared.api.BusinessErrors.conflict;
 @PreAuthorize("hasAnyAuthority('OUTPATIENT_RECEPTION.ACCESS','ROLE_ADMIN')")
 class ClinicalAssistantController {
     private final ClinicalAssistantApplicationService service;
+    private final com.rhn.ai.application.ClinicalRealtimeSpeechService realtimeSpeech;
     private final ClinicalPlanPreflightService planPreflightService;
     private final ClinicalPlanTemplateAiApplicationService planTemplateAiService;
     private final HistoricalPlanResolutionService historicalPlanService;
@@ -40,12 +41,14 @@ class ClinicalAssistantController {
     private final com.rhn.shared.json.JsonCodec jsonCodec;
 
     ClinicalAssistantController(ClinicalAssistantApplicationService service,
+                                com.rhn.ai.application.ClinicalRealtimeSpeechService realtimeSpeech,
                                 ClinicalPlanPreflightService planPreflightService,
                                 ClinicalPlanTemplateAiApplicationService planTemplateAiService,
                                 HistoricalPlanResolutionService historicalPlanService,
                                 HistoricalPlanComparisonService historicalPlanComparisonService,
                                 com.rhn.shared.json.JsonCodec jsonCodec) {
         this.service = service;
+        this.realtimeSpeech = realtimeSpeech;
         this.jsonCodec = jsonCodec;
         this.planPreflightService = planPreflightService;
         this.planTemplateAiService = planTemplateAiService;
@@ -84,12 +87,18 @@ class ClinicalAssistantController {
                     stage -> sendStreamEvent(response, "stage", stage));
             sendStreamEvent(response, "complete", result);
         } catch (RuntimeException exception) {
+            var error = exception instanceof com.rhn.shared.api.BusinessException value ? value : null;
             if (!response.isCommitted()) {
                 response.resetBuffer();
+                response.setStatus(error == null ? 500 : error.status().value());
                 response.setContentType("application/json");
-                throw exception;
+                response.getWriter().write(jsonCodec.write(new com.rhn.shared.api.ApiError(
+                        error == null ? "AI_STREAM_FAILED" : error.code(),
+                        error == null ? "生成中断，请重新整理。" : error.getMessage(),
+                        java.util.Objects.toString(request.getAttribute(com.rhn.shared.api.CorrelationIds.ATTRIBUTE_NAME), ""),
+                        java.time.Instant.now(), java.util.List.of())));
+                return;
             }
-            var error = exception instanceof com.rhn.shared.api.BusinessException value ? value : null;
             sendStreamEvent(response, "error", java.util.Map.of(
                     "code", error == null ? "AI_STREAM_FAILED" : error.code(),
                     "message", error == null ? "生成中断，请重新整理。" : error.getMessage(),
@@ -107,6 +116,28 @@ class ClinicalAssistantController {
         } catch (IOException exception) {
             throw new java.io.UncheckedIOException(exception);
         }
+    }
+
+    record RealtimeAudioRequest(@jakarta.validation.constraints.Size(max = 43000) String audio, boolean finish) {}
+
+    @PostMapping("/encounters/{encounterId}/realtime-speech")
+    com.rhn.ai.application.ClinicalRealtimeSpeechService.RealtimeSpeechStarted startRealtimeSpeech(@PathVariable Long encounterId) {
+        return realtimeSpeech.start(encounterId);
+    }
+
+    @PostMapping("/encounters/{encounterId}/realtime-speech/{sessionId}/audio")
+    com.rhn.ai.application.ClinicalRealtimeSpeechService.RealtimeSpeechEvents realtimeAudio(@PathVariable Long encounterId,
+            @PathVariable String sessionId, @Valid @RequestBody RealtimeAudioRequest input) {
+        byte[] audio;
+        try { audio = input.audio() == null ? new byte[0] : java.util.Base64.getDecoder().decode(input.audio()); }
+        catch (IllegalArgumentException ex) { throw com.rhn.shared.api.BusinessErrors.badRequest("AI_REALTIME_SPEECH_AUDIO_INVALID", "音频数据格式不正确。"); }
+        return realtimeSpeech.exchange(encounterId, sessionId, audio, input.finish());
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/encounters/{encounterId}/realtime-speech/{sessionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void cancelRealtimeSpeech(@PathVariable Long encounterId, @PathVariable String sessionId) {
+        realtimeSpeech.cancel(encounterId, sessionId);
     }
 
     @PostMapping(path = "/encounters/{encounterId}/transcriptions", consumes = "multipart/form-data")

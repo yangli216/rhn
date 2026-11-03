@@ -2,7 +2,7 @@ package com.rhn.ai.application;
 
 public final class ClinicalAiModelException extends RuntimeException {
     public enum Reason {
-        UNKNOWN, CONFIGURATION, AUTHENTICATION, RATE_LIMIT, PROVIDER_REJECTED,
+        UNKNOWN, CONFIGURATION, AUTHENTICATION, RATE_LIMIT, QUOTA_EXHAUSTED, PROVIDER_REJECTED,
         TIMEOUT, FIRST_VISIBLE_TIMEOUT, CONNECTION, CIRCUIT_OPEN, INTERRUPTED, OUTPUT_LIMIT, INVALID_RESPONSE
     }
 
@@ -31,6 +31,7 @@ public final class ClinicalAiModelException extends RuntimeException {
             case CONFIGURATION -> "模型服务配置不完整，请联系管理员核对。";
             case AUTHENTICATION -> "模型服务鉴权失败，请联系管理员核对 API Key 和模型访问权限。";
             case RATE_LIMIT -> "模型服务请求受限，请稍后重试；如持续出现，请管理员核对调用额度。";
+            case QUOTA_EXHAUSTED -> "模型服务额度已用尽，请联系管理员核对百炼额度或模型配置。";
             case PROVIDER_REJECTED -> "模型服务拒绝请求（HTTP " + providerStatus + "），请联系管理员核对模型及接口参数。";
             case TIMEOUT -> "模型生成超时，请重试；如持续出现，请管理员核对服务响应时间和超时配置。";
             case FIRST_VISIBLE_TIMEOUT -> "模型长时间未返回可见内容，请重试；医生站其他功能不受影响。";

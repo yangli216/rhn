@@ -6,6 +6,7 @@ import com.rhn.ai.application.ClinicalAssistantSettings;
 import com.rhn.shared.json.JsonCodec;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -75,6 +76,69 @@ class OpenAiCompatibleClinicalAiSpeechGatewayTest {
         assertTrue(body.contains("Content-Type: audio/webm"));
         assertTrue(body.contains("audio-payload"));
         assertTrue(body.endsWith("--\r\n"));
+    }
+
+    @Test
+    void sendsQwenCompatibleAudioAndReadsText() throws Exception {
+        AtomicReference<String> body = new AtomicReference<>();
+        AtomicReference<String> authorization = new AtomicReference<>();
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/chat/completions", exchange -> {
+            authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] response = "{\"choices\":[{\"message\":{\"content\":\" 咳嗽三天 \"}}]}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        server.start();
+        var settings = new ClinicalAssistantSettings("MODEL", "test", "model", Duration.ofMinutes(30),
+                "http://127.0.0.1:9/v1/chat/completions", "secret", Duration.ofSeconds(5), 1200,
+                "http://127.0.0.1:" + server.getAddress().getPort() + "/v1/chat/completions",
+                "qwen3-asr-flash", 1024, "", "", 5);
+        var gateway = new OpenAiCompatibleClinicalAiSpeechGateway(settings, jsonCodec);
+        assertEquals("咳嗽三天", gateway.transcribe(new SpeechRequest("audio/wav", "a.wav", new byte[]{1, 2, 3}, "zh")));
+        assertEquals("Bearer secret", authorization.get());
+        JsonNode request = jsonCodec.readTree(body.get());
+        assertEquals("data:audio/wav;base64,AQID", request.path("messages").path(0).path("content").path(0).path("input_audio").path("data").asString());
+        assertEquals("qwen3-asr-flash", request.path("model").asString());
+    }
+
+    @Test
+    void sendsQwenAudioNativeRequestAndReadsTranscript() throws Exception {
+        AtomicReference<String> body = new AtomicReference<>();
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/api/v1/services/aigc/multimodal-generation/generation", exchange -> {
+            body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] response = "{\"output\":{\"text\":\"患者咳嗽三天，没有发热。\"}}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, response.length); exchange.getResponseBody().write(response); exchange.close();
+        });
+        server.start();
+        var settings = new ClinicalAssistantSettings("MODEL", "test", "model", Duration.ofMinutes(30),
+                "http://127.0.0.1:9/v1/chat/completions", "secret", Duration.ofSeconds(5), 1200,
+                "http://127.0.0.1:" + server.getAddress().getPort() + "/api/v1/services/aigc/multimodal-generation/generation",
+                "qwen-audio-3.0-asr-flash", 1024, "", "", 5);
+        var gateway = new OpenAiCompatibleClinicalAiSpeechGateway(settings, jsonCodec);
+        assertEquals("患者咳嗽三天，没有发热。", gateway.transcribe(new SpeechRequest("audio/webm", "a.webm", new byte[]{1, 2, 3}, "zh")));
+        JsonNode request = jsonCodec.readTree(body.get());
+        assertEquals("webm", request.path("parameters").path("format").asString());
+        assertEquals("data:audio/webm;base64,AQID", request.path("input").path("messages").path(0).path("content").path(0).path("input_audio").path("data").asString());
+    }
+
+    @Test
+    void mapsQwenInsufficientQuotaWithoutExposingProviderDetails() throws Exception {
+        HttpClient client = mock(HttpClient.class);
+        @SuppressWarnings("unchecked") HttpResponse<String> response = mock(HttpResponse.class);
+        when(response.statusCode()).thenReturn(403);
+        when(response.body()).thenReturn("{\"error\":{\"code\":\"insufficient_quota\",\"message\":\"private detail\"}}");
+        when(client.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(response);
+        var settings = new ClinicalAssistantSettings("MODEL", "test", "model", Duration.ofMinutes(30),
+                "http://example.com/chat", "secret", Duration.ofSeconds(5), 1200,
+                "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions", "qwen3-asr-flash", 1024, "", "", 5);
+        var gateway = new OpenAiCompatibleClinicalAiSpeechGateway(settings, jsonCodec, client);
+        var error = assertThrows(ClinicalAiModelException.class, () -> gateway.transcribe(new SpeechRequest("audio/wav", "a.wav", new byte[]{1}, "zh")));
+        assertEquals(ClinicalAiModelException.Reason.QUOTA_EXHAUSTED, error.reason());
+        assertFalse(error.getMessage().contains("private detail"));
     }
 
     @ParameterizedTest

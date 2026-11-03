@@ -65,7 +65,7 @@ public class ClinicalAiAdministrationService {
             descriptor("decision-min-confidence-percent", "决策公共配置", "匹配置信度门槛", "试用门槛，仅表示分布集中程度，不代表医学正确率", "NUMBER"),
             descriptor("voice-enabled", "语音能力", "启用语音转写", "是否允许调用服务端语音转写", "BOOLEAN"),
             descriptor("voice-max-audio-mb", "语音能力", "单次录音上限", "上传音频的最大 MB 数", "NUMBER"),
-            descriptor("speech-endpoint", "语音能力", "语音服务地址", "Audio Transcriptions 完整 HTTP/HTTPS 地址", "STRING"),
+            descriptor("speech-endpoint", "语音能力", "语音服务地址", "一次性语音识别的完整 HTTP/HTTPS 地址；使用模型服务 API Key", "STRING"),
             descriptor("speech-model", "语音能力", "语音模型标识", "语音转写请求使用的模型名称", "STRING"),
             descriptor("knowledge-enabled", "知识能力", "启用临床知识库检索", "是否允许调用临床知识库服务", "BOOLEAN"),
             descriptor("knowledge-max-results", "知识能力", "知识结果上限", "单次返回的可追溯知识结果数量", "NUMBER"),
@@ -397,11 +397,17 @@ public class ClinicalAiAdministrationService {
         }
     }
 
-    private static final byte[] DUMMY_WAV = new byte[]{
-            'R', 'I', 'F', 'F', 36, 0, 0, 0, 'W', 'A', 'V', 'E',
-            'f', 'm', 't', ' ', 16, 0, 0, 0, 1, 0, 1, 0, 68, -84, 0, 0, -120, 88, 1, 0, 2, 0, 16, 0,
-            'd', 'a', 't', 'a', 0, 0, 0, 0
-    };
+    // Fixed synthetic "你好" sample; never contains user or patient recordings.
+    private static final byte[] SPEECH_PROBE_WAV = loadSpeechProbe();
+
+    private static byte[] loadSpeechProbe() {
+        try (var input = ClinicalAiAdministrationService.class.getResourceAsStream("/ai/speech-probe.wav")) {
+            if (input == null) throw new IllegalStateException("Speech probe audio is missing");
+            return input.readAllBytes();
+        } catch (java.io.IOException exception) {
+            throw new IllegalStateException("Unable to load speech probe audio", exception);
+        }
+    }
 
     private ConfigurationTestResult testSpeech(ConfigurationTestRequest request, ExecutionContext context) {
         String endpoint = Strings.trimToNull(request.endpoint());
@@ -432,7 +438,14 @@ public class ClinicalAiAdministrationService {
         try {
             boolean isDashScope = ClinicalAiRequestOptions.usesDashScopeSpeech(URI.create(endpoint), model);
             HttpRequest httpRequest;
-            if (isDashScope) {
+            boolean qwenCompatible = URI.create(endpoint).getPath().endsWith("/chat/completions")
+                    && model.toLowerCase(Locale.ROOT).startsWith("qwen3-asr-flash");
+            boolean qwenAudio = ClinicalAiRequestOptions.usesQwenAudioSpeech(URI.create(endpoint), model);
+            if (qwenAudio) {
+                httpRequest = qwenAudioSpeechRequest(endpoint, apiKey, model, timeout);
+            } else if (qwenCompatible) {
+                httpRequest = qwenSpeechRequest(endpoint, apiKey, model, timeout);
+            } else if (isDashScope) {
                 httpRequest = dashScopeRequest(endpoint, apiKey, model, timeout);
             } else {
                 httpRequest = openAiRequest(endpoint, apiKey, model, timeout);
@@ -444,6 +457,17 @@ public class ClinicalAiAdministrationService {
             String respBody = response.body() == null ? "" : response.body().trim();
             String truncatedBody = respBody.length() > 600 ? respBody.substring(0, 600) + "..." : respBody;
 
+            if ((qwenCompatible || qwenAudio) && (code < 200 || code >= 300)) {
+                String providerCode = "";
+                try {
+                    JsonNode root = jsonCodec.readTree(respBody);
+                    providerCode = root.path("error").path("code").asString(root.path("code").asString(""));
+                } catch (RuntimeException ignored) { /* Do not expose the provider response. */ }
+                String message = "insufficient_quota".equalsIgnoreCase(providerCode)
+                        ? "语音识别额度已用尽，请联系管理员核对百炼额度或切换可用模型。"
+                        : "语音识别测试失败，请检查服务地址、模型和密钥。";
+                return new ConfigurationTestResult("SPEECH", false, code, latencyMs, message, null);
+            }
             return speechProbeResult(code, latencyMs, respBody, truncatedBody, isDashScope);
         } catch (HttpTimeoutException exception) {
             long latencyMs = (System.nanoTime() - start) / 1_000_000;
@@ -463,9 +487,35 @@ public class ClinicalAiAdministrationService {
         }
     }
 
+    private HttpRequest qwenAudioSpeechRequest(String endpoint, String apiKey, String model, int timeout) {
+        String data = "data:audio/wav;base64," + java.util.Base64.getEncoder().encodeToString(SPEECH_PROBE_WAV);
+        String body = jsonCodec.write(Map.of("model", model,
+                "input", Map.of("messages", List.of(Map.of("role", "user", "content", List.of(
+                        Map.of("type", "input_audio", "input_audio", Map.of("data", data)))))),
+                "parameters", Map.of("format", "wav")));
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(endpoint))
+                .timeout(Duration.ofSeconds(timeout)).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
+        if (apiKey != null && !apiKey.isBlank()) builder.header("Authorization", "Bearer " + apiKey.trim());
+        return builder.build();
+    }
+
+    private HttpRequest qwenSpeechRequest(String endpoint, String apiKey, String model, int timeout) {
+        String data = "data:audio/wav;base64," + java.util.Base64.getEncoder().encodeToString(SPEECH_PROBE_WAV);
+        String body = jsonCodec.write(Map.of("model", model, "stream", false,
+                "messages", List.of(Map.of("role", "user", "content", List.of(
+                        Map.of("type", "input_audio", "input_audio", Map.of("data", data))))),
+                "asr_options", Map.of("enable_itn", true)));
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(endpoint))
+                .timeout(Duration.ofSeconds(timeout)).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
+        if (apiKey != null && !apiKey.isBlank()) builder.header("Authorization", "Bearer " + apiKey.trim());
+        return builder.build();
+    }
+
     private HttpRequest dashScopeRequest(String targetEndpoint, String apiKey, String model, int timeout) {
         // DashScope ASR 协议：JSON 负载 + X-DashScope-Async: enable + Data URI 音频
-        String dataUrl = "data:audio/wav;base64," + java.util.Base64.getEncoder().encodeToString(DUMMY_WAV);
+        String dataUrl = "data:audio/wav;base64," + java.util.Base64.getEncoder().encodeToString(SPEECH_PROBE_WAV);
         String effectiveModel = model;
         if ("qwen3-asr-flash".equalsIgnoreCase(effectiveModel)) {
             effectiveModel = "qwen3-asr-flash-filetrans";
@@ -499,7 +549,7 @@ public class ClinicalAiAdministrationService {
                 .timeout(Duration.ofSeconds(timeout))
                 .header("Content-Type", "multipart/form-data; boundary=" + boundary)
                 .header("Accept", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofByteArrays(List.of(prefix, DUMMY_WAV, suffix)));
+                .POST(HttpRequest.BodyPublishers.ofByteArrays(List.of(prefix, SPEECH_PROBE_WAV, suffix)));
         if (apiKey != null && !apiKey.isBlank()) {
             b.header("Authorization", "Bearer " + apiKey.trim());
         }

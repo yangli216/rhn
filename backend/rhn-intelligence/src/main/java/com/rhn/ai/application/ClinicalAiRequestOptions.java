@@ -24,6 +24,13 @@ public final class ClinicalAiRequestOptions {
         }
     }
 
+    public static boolean usesQwenAudioSpeech(URI endpoint, String model) {
+        return endpoint != null && endpoint.getPath() != null
+                && endpoint.getPath().endsWith("/services/aigc/multimodal-generation/generation")
+                && model != null && model.toLowerCase(Locale.ROOT).startsWith("qwen-audio-")
+                && model.toLowerCase(Locale.ROOT).contains("-asr-flash");
+    }
+
     public static boolean usesDashScopeSpeech(URI endpoint, String model) {
         if (endpoint != null) {
             String path = endpoint.getPath() == null ? "" : endpoint.getPath().toLowerCase(Locale.ROOT);

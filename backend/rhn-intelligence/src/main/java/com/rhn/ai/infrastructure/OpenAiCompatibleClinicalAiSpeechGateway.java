@@ -17,6 +17,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.function.LongSupplier;
 
 @Component
@@ -49,10 +50,92 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
         ClinicalAssistantSettings active = runtimeSettings == null ? settings : runtimeSettings;
         if (!active.speechAvailable()) throw new ClinicalAiModelException("语音转写服务配置不完整");
 
+        if (ClinicalAiRequestOptions.usesQwenAudioSpeech(active.speechEndpoint(), active.speechModel())) {
+            return transcribeQwenAudio(request, active);
+        }
+        if (active.speechEndpoint().getPath().endsWith("/chat/completions")
+                && active.speechModel().toLowerCase(java.util.Locale.ROOT).startsWith("qwen3-asr-flash")) {
+            return transcribeQwen(request, active);
+        }
         if (ClinicalAiRequestOptions.usesDashScopeSpeech(active.speechEndpoint(), active.speechModel())) {
             return transcribeDashScope(request, active);
         }
         return transcribeOpenAi(request, active);
+    }
+
+    private String transcribeQwen(SpeechRequest request, ClinicalAssistantSettings active) {
+        String mime = request.contentType().split(";", 2)[0].trim();
+        String data = "data:" + mime + ";base64," + java.util.Base64.getEncoder().encodeToString(request.audio());
+        String body = jsonCodec.write(Map.of(
+                "model", active.speechModel(),
+                "messages", List.of(Map.of("role", "user", "content", List.of(
+                        Map.of("type", "input_audio", "input_audio", Map.of("data", data))))),
+                "stream", false, "asr_options", Map.of("enable_itn", true)));
+        HttpRequest.Builder builder = HttpRequest.newBuilder(active.speechEndpoint())
+                .timeout(active.requestTimeout()).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
+        if (active.apiKey() != null) builder.header("Authorization", "Bearer " + active.apiKey());
+        try {
+            HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            requireQwenSuccess(response);
+            JsonNode root = jsonCodec.readTree(response.body());
+            String text = root.path("choices").path(0).path("message").path("content").asString("");
+            if (text.isBlank()) throw new ClinicalAiModelException("语音转写服务未返回文本");
+            return text.trim();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new ClinicalAiModelException("语音转写请求被中断", exception);
+        } catch (IOException exception) {
+            throw new ClinicalAiModelException("语音转写服务调用失败", exception);
+        }
+    }
+
+    private String transcribeQwenAudio(SpeechRequest request, ClinicalAssistantSettings active) {
+        String mime = request.contentType().split(";", 2)[0].trim();
+        String format = switch (mime) {
+            case "audio/wav", "audio/x-wav" -> "wav";
+            case "audio/mpeg" -> "mp3";
+            case "audio/mp4" -> "mp4";
+            case "audio/m4a", "audio/x-m4a" -> "m4a";
+            default -> "webm";
+        };
+        String data = "data:" + mime + ";base64," + java.util.Base64.getEncoder().encodeToString(request.audio());
+        String body = jsonCodec.write(Map.of("model", active.speechModel(),
+                "input", Map.of("messages", List.of(Map.of("role", "user", "content", List.of(
+                        Map.of("type", "input_audio", "input_audio", Map.of("data", data)))))),
+                "parameters", Map.of("format", format)));
+        HttpRequest.Builder builder = HttpRequest.newBuilder(active.speechEndpoint())
+                .timeout(active.requestTimeout()).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
+        if (active.apiKey() != null) builder.header("Authorization", "Bearer " + active.apiKey());
+        try {
+            HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            requireQwenSuccess(response);
+            JsonNode root = jsonCodec.readTree(response.body());
+            String text = root.path("output").path("text").asString("");
+            if (text.isBlank()) text = root.path("text").asString("");
+            if (text.isBlank()) throw new ClinicalAiModelException("语音转写服务未返回文本");
+            return text.trim();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new ClinicalAiModelException("语音转写请求被中断", exception);
+        } catch (IOException exception) {
+            throw new ClinicalAiModelException("语音转写服务调用失败", exception);
+        }
+    }
+
+    private void requireQwenSuccess(HttpResponse<String> response) {
+        if (response.statusCode() >= 200 && response.statusCode() < 300) return;
+        try {
+            JsonNode root = jsonCodec.readTree(response.body());
+            String code = root.path("error").path("code").asString(root.path("code").asString(""));
+            if ("insufficient_quota".equalsIgnoreCase(code)) {
+                throw new ClinicalAiModelException(ClinicalAiModelException.Reason.QUOTA_EXHAUSTED,
+                        response.statusCode(), "语音服务额度已用尽", null);
+            }
+        } catch (ClinicalAiModelException exception) { throw exception; }
+        catch (RuntimeException ignored) { /* Do not expose provider response. */ }
+        throw new ClinicalAiModelException("语音转写服务返回非成功状态：" + response.statusCode());
     }
 
     private String transcribeDashScope(SpeechRequest request, ClinicalAssistantSettings active) {

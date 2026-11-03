@@ -186,6 +186,30 @@ class ClinicalAiAdministrationServiceTest {
         }
     }
 
+    @Test
+    void speechProbeUsesNonemptySyntheticWavAndReportsQuota() throws Exception {
+        try (var audio = javax.sound.sampled.AudioSystem.getAudioInputStream(
+                ClinicalAiAdministrationService.class.getResource("/ai/speech-probe.wav"))) {
+            assertTrue(audio.getFrameLength() > 1600);
+            assertEquals(16000f, audio.getFormat().getSampleRate());
+        }
+        var builder = mock(HttpClient.Builder.class, RETURNS_SELF);
+        var client = mock(HttpClient.class);
+        @SuppressWarnings("unchecked") HttpResponse<String> response = mock(HttpResponse.class);
+        when(response.statusCode()).thenReturn(403);
+        when(response.body()).thenReturn("{\"error\":{\"code\":\"insufficient_quota\",\"message\":\"private detail\"}}");
+        when(builder.build()).thenReturn(client);
+        when(client.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(response);
+        try (var clients = mockStatic(HttpClient.class)) {
+            clients.when(HttpClient::newBuilder).thenReturn(builder);
+            var result = service.test(new ConfigurationTestRequest(Scope.TENANT, "SPEECH",
+                    "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions", "qwen3-asr-flash", "test-key", 30));
+            assertFalse(result.success());
+            assertTrue(result.message().contains("额度已用尽"));
+            assertNull(result.rawDetail());
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({
             "qwen3-asr-flash,https://speech.example:9443/private-asr?version=2",

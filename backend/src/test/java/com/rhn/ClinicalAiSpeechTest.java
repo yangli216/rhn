@@ -1,6 +1,7 @@
 package com.rhn;
 
 import com.rhn.ai.application.ClinicalAiModelGateway;
+import com.rhn.ai.application.ClinicalAiModelException;
 import com.rhn.ai.application.ClinicalAiSpeechGateway;
 import com.rhn.ai.application.ClinicalKnowledgeGateway;
 import org.junit.jupiter.api.Tag;
@@ -45,6 +46,25 @@ class ClinicalAiSpeechTest extends RhnIntegrationTestSupport {
     @MockitoBean ClinicalAiSpeechGateway speechGateway;
     @MockitoBean ClinicalKnowledgeGateway knowledgeGateway;
     @Autowired JdbcTemplate jdbcTemplate;
+
+    @Test
+    void realtimeRequestsRequireCurrentDoctorAndDoNotExposeOtherSessions() throws Exception {
+        String encounterId = createStartedEncounter();
+        String endpoint = "/api/ai/clinical-assistant/encounters/" + encounterId + "/realtime-speech";
+        mockMvc.perform(post(endpoint).with(rhn())).andExpect(status().isForbidden());
+        mockMvc.perform(post(endpoint + "/missing/audio").with(rhnWorkContext())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"audio\":\"\",\"finish\":false}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("AI_REALTIME_SPEECH_SESSION_NOT_FOUND"));
+        jdbcTemplate.update("update RHN_VIS_ENC set ID_CLNCN=? where ID_TNT=? and ID_ENC=?",
+                "another-doctor", Long.valueOf(TENANT), Long.valueOf(encounterId));
+        mockMvc.perform(post(endpoint).with(rhnWorkContext())).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("AI_ENCOUNTER_DOCTOR_FORBIDDEN"));
+        mockMvc.perform(post(endpoint + "/missing/audio").with(rhnWorkContext())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"audio\":\"\",\"finish\":false}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("AI_ENCOUNTER_DOCTOR_FORBIDDEN"));
+    }
 
     @Test
     void validatesAudioBeforeCallingSpeechProviderAndReturnsEditableTranscript() throws Exception {
@@ -110,6 +130,18 @@ class ClinicalAiSpeechTest extends RhnIntegrationTestSupport {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("AI_ENCOUNTER_NOT_ACTIVE"));
         verify(speechGateway, never()).transcribe(any(), any());
+    }
+
+    @Test
+    void reportsSpeechQuotaWithStableCode() throws Exception {
+        String encounterId = createStartedEncounter();
+        when(speechGateway.transcribe(any(), any())).thenThrow(new ClinicalAiModelException(
+                ClinicalAiModelException.Reason.QUOTA_EXHAUSTED, 403, "secret provider detail", null));
+        mockMvc.perform(multipart("/api/ai/clinical-assistant/encounters/{encounterId}/transcriptions", encounterId)
+                        .file(file("note.wav", "audio/wav", new byte[]{1})).with(rhnWorkContext()))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("AI_SPEECH_QUOTA_EXHAUSTED"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("secret"))));
     }
 
     @Test

@@ -52,6 +52,12 @@ public class RegistrationBillingController {
         return service.settlementModesByEncounter(encounterIds.stream().limit(200).toList());
     }
 
+    /** 按就诊批量查询医保挂号结算时机，返回 {就诊ID: REGISTRATION | VISIT_UNIFIED}，自费就诊不在其中。 */
+    @GetMapping("/insurance-timings")
+    java.util.Map<Long, String> insuranceTimings(@RequestParam java.util.List<Long> encounterIds) {
+        return service.insuranceTimingsByEncounter(encounterIds.stream().limit(200).toList());
+    }
+
     @GetMapping("/{intentId}")
     RegistrationIntentView get(@PathVariable Long intentId) { return service.get(intentId); }
 

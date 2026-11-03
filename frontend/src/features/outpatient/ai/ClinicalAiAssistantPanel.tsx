@@ -11,6 +11,8 @@ import { outpatientReportQueries } from '../outpatientReportQueries'
 import { ChronicRefillActionCard } from './ChronicRefillActionCard'
 import { useChronicRefill } from './useChronicRefill'
 import { speechRecognitionConstructor, type BrowserSpeechRecognition } from '../../../shared/utils/speechRecognition'
+import { useRecordedTranscription } from './useRecordedTranscription'
+import { useBailianRealtimeSpeech } from './useBailianRealtimeSpeech'
 import { pickRecordExpansion, recordExpansionTargets } from './recordExpansion'
 import type { AiRecordDraftField } from './aiDraftAdapter'
 import type {
@@ -181,6 +183,19 @@ export function ClinicalAiAssistantPanel({ encounter, currentContext, allergies,
     enabled: Boolean(!historicalView && suggestion?.recommendedPlans.length
       && capabilities.data?.features.includes('PLAN_RECOMMENDATIONS')),
   })
+  const recording = useRecordedTranscription(api, encounter.id, (value) => {
+    const text = value.trim()
+    if (!text) return
+    setVoiceTranscript((previous) => `${previous ? `${previous} ` : ''}${text}`.slice(-10000))
+    setQuestion((previous) => `${previous ? `${previous} ` : ''}${text}`.slice(-500))
+  }, setLocalError)
+  const bailian = useBailianRealtimeSpeech(api, encounter.id, (text, final) => {
+    if (final) {
+      setVoiceTranscript((previous) => `${previous ? `${previous} ` : ''}${text.trim()}`.slice(-10000))
+      setQuestion((previous) => `${previous ? `${previous} ` : ''}${text.trim()}`.slice(-500))
+      setInterimTranscript('')
+    } else setInterimTranscript(text)
+  }, (message) => { setInterimTranscript(''); setLocalError(message) })
   const [realtimeListening, setRealtimeListening] = useState(false)
   const [interimTranscript, setInterimTranscript] = useState('')
   const speechRecognitionRef = useRef<BrowserSpeechRecognition | null>(null)
@@ -529,11 +544,15 @@ export function ClinicalAiAssistantPanel({ encounter, currentContext, allergies,
   }
 
   const voiceInput = capability.features.includes('VOICE_TRANSCRIPTION') && (
-    <Button
+    <>
+    {capability.features.includes('REALTIME_SPEECH') ? <Button size="sm"
+      variant={bailian.state === 'recording' ? 'primary' : 'secondary'}
+      disabled={!bailian.supported || recording.state !== 'idle' || bailian.state === 'starting' || bailian.state === 'finishing' || (bailian.state === 'idle' && (disabled || inputBusy))}
+      onClick={() => { void bailian.toggle() }}><Icon name="mic" />{bailian.state === 'recording' ? '停止听写' : bailian.state === 'finishing' ? '正在结束…' : '语音输入'}</Button> : <Button
       size="sm"
       variant={realtimeListening ? 'primary' : 'secondary'}
       className={`doctor-ai-voice-btn ${realtimeListening ? 'is-listening' : ''}`}
-      disabled={!isRealtimeSupported || (!realtimeListening && (disabled || inputBusy))}
+      disabled={!isRealtimeSupported || (!realtimeListening && (disabled || inputBusy || recording.state !== 'idle'))}
       onClick={toggleRealtimeSpeech}
       title={!isRealtimeSupported
         ? '当前浏览器不支持实时语音听写（推荐使用最新版 Chrome 或 Edge 浏览器）'
@@ -544,7 +563,15 @@ export function ClinicalAiAssistantPanel({ encounter, currentContext, allergies,
       <Icon name="mic" />
       <span>{realtimeListening ? '停止听写' : '语音输入'}</span>
       {realtimeListening && <span className="doctor-ai-voice-pulse" aria-hidden="true" />}
+    </Button>}
+    <Button size="sm" variant={recording.state === 'recording' ? 'primary' : 'secondary'}
+      disabled={!recording.supported || realtimeListening || bailian.state !== 'idle' || recording.state === 'starting'
+        || recording.state === 'transcribing' || (recording.state === 'idle' && (disabled || inputBusy))}
+      onClick={() => { void recording.toggle() }}>
+      <Icon name="mic" />
+      {recording.state === 'recording' ? '停止录音并转写' : recording.state === 'transcribing' ? '正在转写…' : '录音转写'}
     </Button>
+    </>
   )
   const planReview = !historicalView && selectedPlan && <AiPlanReviewDialog recommendation={selectedPlan} api={api} encounterId={encounter.id} contextForPreflight={currentContext}
       template={templates.data?.find((value) => value.id === selectedPlan.templateId)}
