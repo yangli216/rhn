@@ -236,13 +236,17 @@ class InsuranceProbeServiceTest {
     void expiredSignInIsDiagnosedAndRecoveredByRetry() {
         var service = service(properties(true, Duration.ofSeconds(5), ChsGatewayStub.TOKEN), true);
         var first = through(service, "TEST-SIGN-EXPIRE", "XA01");
-        assertThat(first.status()).isEqualTo("FAIL");
-        assertThat(first.hint()).contains("签到");
-        // 客户端在拒绝后丢弃缓存签到，重试会重新签到并成功
-        var retry = service.run("PRE_SETTLE", lines("XA01", "2", "50"));
-        // 桩对该人员每次业务交易后都使签到失效，因此重试仍会失败；这里验证客户端确实重新签到（9001 先于业务交易再次出现）
-        assertThat(retry.exchanges().getFirst().infno()).isEqualTo("9001");
-        assertThat(retry.status()).isEqualTo("FAIL");
+        // 桩在每次业务交易后都使该人员的签到失效；客户端在平台因签到失效拒绝后丢弃缓存签到，
+        // 重新签到（新 9001）并以新报文重发一次，步骤因此恢复通过，而不是失败。
+        assertThat(first.status()).isEqualTo("PASS");
+        var exchanges = first.exchanges();
+        var rejected = exchanges.stream().filter(e -> "REJECTED".equals(e.outcome())).findFirst().orElseThrow();
+        assertThat(rejected.errMsg()).contains("签到");
+        assertThat(rejected.hint()).contains("签到");
+        int rejectedAt = exchanges.indexOf(rejected);
+        assertThat(exchanges.get(rejectedAt + 1).infno()).isEqualTo("9001");
+        assertThat(exchanges.get(rejectedAt + 2).infno()).isEqualTo(rejected.infno());
+        assertThat(exchanges.get(rejectedAt + 2).outcome()).isEqualTo("OK");
     }
 
     @Test
