@@ -33,7 +33,8 @@ class InpatientNursingAndShiftHandoffTest extends RhnIntegrationTestSupport {
                 """, ward, 201);
         String episodeId = admission.get("id").asString();
         String encounterId = admission.get("encounterId").asString();
-        Instant occurredAt = Instant.now();
+        // 加纳秒：Linux 上 Instant.now() 本身带纳秒，库内只存微秒；固定带上以便在任何平台复现精度问题。
+        Instant occurredAt = Instant.now().plusNanos(789);
         String nursingBody = """
                 {
                   "occurredAt":"%s","recordType":"CONDITION",

@@ -51,8 +51,9 @@ public class InpatientShiftHandoff {
         this.tenantId = tenantId;
         this.organizationId = organizationId;
         this.departmentId = departmentId;
-        this.shiftFrom = shiftFrom;
-        this.shiftTo = shiftTo;
+        // 完整性证据覆盖这些时间：必须与库内精度（微秒）一致，否则提交时按库内值重算内容会校验失败。
+        this.shiftFrom = shiftFrom.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        this.shiftTo = shiftTo.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         this.wardSummary = wardSummary;
         this.generalItemsJson = generalItemsJson;
         this.status = InpatientShiftHandoffStatus.DRAFT;
@@ -61,7 +62,7 @@ public class InpatientShiftHandoff {
         this.createdBySubjectId = createdBySubjectId;
         this.createdByPractitionerId = createdByPractitionerId;
         this.creatorName = creatorName;
-        this.createdAt = Instant.now();
+        this.createdAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         this.updatedAt = createdAt;
         this.contentSchema = contentSchema;
     }
