@@ -59,7 +59,8 @@ public class CareTask {
         task.priority = priority;
         task.ownerOrganizationId = organizationId;
         task.ownerDepartmentId = departmentId;
-        task.dueAt = dueAt;
+        // 与库内时间精度（微秒）一致，避免内存值与回读值、证据快照不一致。
+        task.dueAt = dueAt == null ? null : dueAt.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         task.escalationRuleCode = "WS_T_872_2025.INITIAL_REFERRAL";
         task.title = title;
         task.description = description;
@@ -74,7 +75,7 @@ public class CareTask {
         boolean earlier = dueAt == null || requiredAt.isBefore(dueAt);
         if (priority == CareTaskPriority.URGENT && !earlier) return false;
         priority = CareTaskPriority.URGENT;
-        if (earlier) dueAt = requiredAt;
+        if (earlier) dueAt = requiredAt.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         title = urgentTitle;
         description = urgentDescription;
         return true;

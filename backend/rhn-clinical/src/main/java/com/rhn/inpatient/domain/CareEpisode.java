@@ -64,7 +64,8 @@ public class CareEpisode {
     public void discharge(long expectedRevision, Long actorId) {
         requireAdmitted(expectedRevision);
         this.status = CareEpisodeStatus.DISCHARGED;
-        this.endAt = Instant.now();
+        // 与库内时间精度（微秒）一致，出院响应与回读的出院时间不应相差亚微秒。
+        this.endAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         this.updatedAt = endAt;
         this.updatedBy = actorId;
     }
