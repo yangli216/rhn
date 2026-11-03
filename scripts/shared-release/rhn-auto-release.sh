@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Scheduled / manual release driver for the RHN shared demo. Run as root on the server.
 #
-#   rhn-auto-release                  release the newest successful main CI run if it is newer than what is running
+#   rhn-auto-release                  release the newest main CI run whose full test run passed, if it is newer than what is running
 #   rhn-auto-release --dry-run        only report what would happen
 #   rhn-auto-release --run N          release one specific successful main CI run (the manual entry point)
 #   rhn-auto-release --quick          release the newest main build whose quick lane passed, even if the full test run is
-#                                     still going (for handing a build to acceptance; never used by the timer)
+#                                     still going or failed. This is what the timer runs: releases are decoupled from the
+#                                     full test run until that run is fast and stable again.
 #   rhn-auto-release --from-request   used by rhn-release-request.path: handle one request file written by the Hub (admin button)
 #
 # It adds no safety logic of its own beyond deciding *whether* to release: the artifact import
