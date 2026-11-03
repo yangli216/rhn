@@ -14443,7 +14443,7 @@
       {
         "logical": "single_order",
         "physical": "FG_SINGLE_ORDER",
-        "comment": "是否single医嘱"
+        "comment": "是否单列医嘱（一药一方）"
       },
       {
         "logical": "status",
@@ -23261,7 +23261,7 @@
       {
         "logical": "settlement_mode",
         "physical": "SD_STL_MODE",
-        "comment": "结算方式"
+        "comment": "结算方式，自费结算或医保结算；医保申请结算成功时置为医保结算，与基金金额是否为零无关"
       },
       {
         "logical": "settlement_scene",
