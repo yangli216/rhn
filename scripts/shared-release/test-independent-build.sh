@@ -4,6 +4,9 @@ scripts=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/repo" "$tmp/root" "$tmp/verify"
+# The minimal CI image has git itself but not the usual git-upload-pack hard link.
+ln -s "$(command -v git)" "$tmp/bin/git-upload-pack"
+export PATH="$tmp/bin:$PATH"
 (cd "$tmp/repo" && git init -q && git symbolic-ref HEAD refs/heads/main)
 git --git-dir="$tmp/repo/.git" config user.email test@example.invalid
 git --git-dir="$tmp/repo/.git" config user.name test
