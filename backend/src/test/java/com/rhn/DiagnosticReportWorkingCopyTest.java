@@ -303,8 +303,10 @@ class DiagnosticReportWorkingCopyTest extends SettlementWaivedDiagnosticsTestSup
             """,reviewer);
         jdbc.update("""
             insert into RHN_SYS_USER_ROLE_ASSIGN
+                (ID_USER_ROLE_ASSIGN, ID_TNT, ID_USER, ID_ACC_ROLE, ID_ORG, ID_DEPT, SD_DATA_SCOPE_TYPE,
+                 DT_VALID_FROM, DT_VALID_TO, ID_USER_GRANTED, DT_CREATED, SD_GRANT_SRC, ID_STAFF_ASSIGN)
             select ?, ID_TNT, ?, ID_ACC_ROLE, ID_ORG, ID_DEPT, SD_DATA_SCOPE_TYPE,
-                DT_VALID_FROM, DT_VALID_TO, ID_USER_GRANTED, DT_CREATED
+                DT_VALID_FROM, DT_VALID_TO, ID_USER_GRANTED, DT_CREATED, SD_GRANT_SRC, ID_STAFF_ASSIGN
             from RHN_SYS_USER_ROLE_ASSIGN where ID_USER_ROLE_ASSIGN=362387869796007
             """,GlobalIds.next(),reviewer);
         var auth=new UsernamePasswordAuthenticationToken(new RhnPrincipal(reviewer,Long.valueOf(TENANT),"diagnostic-reviewer"),"test",List.of());

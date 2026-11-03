@@ -249,7 +249,7 @@ class BillingReliefSettlementTest extends RhnIntegrationTestSupport {
         long coverageId = GlobalIds.next();
         jdbc.update("insert into RHN_INS_PAT_COVER (ID_PAT_COVER, REVISION, ID_TNT, ID_PAT, CD_COVER_TYPE, NA_PAYER, "
                         + "CD_MEMBER_NO, FG_PRIMARY_FLAG, DA_VALID_FROM, SD_STATUS, DT_CREATED, ID_USER_CREATED, DT_UPDATED, "
-                        + "ID_USER_UPDATED) values (?, 0, ?, ?, 'BASIC', '测试医保基金', 'MASKED', true, ?, 'ACTIVE', ?, 'test', ?, 'test')",
+                        + "ID_USER_UPDATED) values (?, 0, ?, ?, '01', '测试医保基金', 'MASKED', true, ?, 'ACTIVE', ?, 'test', ?, 'test')",
                 coverageId, Long.valueOf(TENANT), Long.valueOf(visit.residentId()), LocalDate.now().minusDays(1),
                 Instant.now(), Instant.now());
         jdbc.update("update RHN_SYS_ORG set CD_TZ = ? where ID_ORG = ?", "Asia/Shanghai", Long.valueOf(ORGANIZATION));
@@ -464,7 +464,7 @@ class BillingReliefSettlementTest extends RhnIntegrationTestSupport {
     private String preSettleBody(Visit visit, JsonNode invoice, long coverageId) throws Exception {
         JsonNode settlement = send(get("/api/billing/settlements/{id}", invoice.get("id").asString()), null, 200);
         return """
-                {"coverageId":"%s","idempotencyKey":"PRE-%s","regionCode":"TEST_REGION","insuranceTypeCode":"BASIC",
+                {"coverageId":"%s","idempotencyKey":"PRE-%s","regionCode":"TEST_REGION","insuranceTypeCode":"310",
                  "organizationCode":"HOSP-001","departmentCode":"DEPT-001","practitionerCode":"DOC-001",
                  "diagnosisPayloadDigest":"SHA256-%s","serviceStartedAt":"%s",
                  "lines":[{"settlementLineId":"%s","insuranceItemCode":"INS-SVC-001"}]}
