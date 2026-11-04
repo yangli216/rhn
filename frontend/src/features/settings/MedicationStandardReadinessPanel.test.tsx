@@ -18,13 +18,16 @@ function mount(fn = vi.fn().mockResolvedValue(data), onOpenCatalog = vi.fn()) {
   return { fn, onOpenCatalog }
 }
 
+const statChip = (label: string) => [...document.querySelectorAll('.ui-stat-chip')].find(chip => chip.textContent?.startsWith(label))
+
 it('keeps source verification separate from linked and computable, and exposes the remediation entry', async () => {
   const { onOpenCatalog } = mount()
   const row = (await screen.findByText('示例药品')).closest('tr')!
   expect(within(row).getByText('关联一致')).toBeInTheDocument()
   expect(within(row).getByText('待核验')).toBeInTheDocument()
   expect(within(row).getByText('制剂→含量')).toBeInTheDocument()
-  expect(screen.getByText(/不构成用药安全评分/)).toBeInTheDocument()
+  await userEvent.hover(screen.getByRole('button', {name: '统计口径'}))
+  expect(await screen.findByText(/不构成用药安全评分/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', {name: '前往标准参考目录'}))
   expect(onOpenCatalog).toHaveBeenCalledOnce()
 })
@@ -39,13 +42,13 @@ it('resets pagination when searching and keeps full-inventory metrics on an empt
   await userEvent.click(screen.getByRole('button', {name: '查询'}))
   await screen.findByText('当前条件下没有药品')
   expect(fn).toHaveBeenLastCalledWith('不匹配', 'ALL', 0, 20)
-  expect(screen.getByText('启用药品').parentElement).toHaveTextContent('90')
+  expect(statChip('启用药品')).toHaveTextContent('90')
 })
 
 it('shows a failed audit as an error, without a zero or complete result', async () => {
   mount(vi.fn().mockRejectedValue(new Error('核查服务不可用')))
   await screen.findByText('核查服务不可用')
-  expect(screen.queryByText('启用药品')).not.toBeInTheDocument()
+  expect(statChip('启用药品')).toBeUndefined()
   expect(screen.queryByText('当前条件下没有药品')).not.toBeInTheDocument()
 })
 
@@ -55,9 +58,10 @@ it('groups unmapped work by actual cause and filters without changing the invent
       matching: {status: 'DUPLICATE_LOCAL', candidateCount: 3, consistentCount: 1}}]})
   mount(fn)
   await screen.findByText(/多个历史本地档案对应同一规格/)
-  await userEvent.click(screen.getByRole('button', {name: '同规格历史档案待关联 · 2'}))
+  await userEvent.click(screen.getByRole('combobox', {name: '标准建设筛选'}))
+  await userEvent.click(screen.getByRole('option', {name: '同规格历史档案待关联 · 2'}))
   await waitFor(() => expect(fn).toHaveBeenLastCalledWith('', 'DUPLICATE_LOCAL', 0, 20))
-  expect(screen.getByText('启用药品').parentElement).toHaveTextContent('90')
+  expect(statChip('启用药品')).toHaveTextContent('90')
 })
 
 it('recognizes a concentration even when a container conversion is undefined', async () => {
@@ -67,6 +71,7 @@ it('recognizes a concentration even when a container conversion is undefined', a
   const row = (await screen.findByText('示例药品')).closest('tr')!
   expect(within(row).getByText('体积→含量')).toBeInTheDocument()
   expect(within(row).queryByText('当前不支持')).not.toBeInTheDocument()
-  expect(screen.getByText('关联后含量换算待补').parentElement).toHaveTextContent('0')
-  expect(screen.getByText(/不据此推算整支、整瓶用量/)).toBeInTheDocument()
+  expect(statChip('换算待补')).toHaveTextContent('0')
+  await userEvent.hover(screen.getByRole('button', {name: '统计口径'}))
+  expect(await screen.findByText(/不据此推算整支、整瓶用量/)).toBeInTheDocument()
 })

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { RhnApi } from '../../shared/rhnApi'
 import { errorMessage } from '../../shared/rhnApi'
-import { Alert, Button, DataTable, EmptyState, LoadingState, MetricStrip, Pagination, SearchField, Select, StatusBadge, TableShell, tableCellClass } from '../../shared/ui'
+import { Alert, Button, DataTable, EmptyState, Icon, IconActionButton, LoadingState, Pagination, SearchField, Select, StatChips, StatusBadge, TableShell, tableCellClass } from '../../shared/ui'
 import { MedicationStandardBindingDialog } from './MedicationStandardBindingDialog'
 import './clinical-medication-standards.css'
 import { formatLocaleDateTime } from '../../shared/format'
@@ -56,45 +56,42 @@ export function MedicationStandardReadinessPanel({ api, organizationId, onOpenCa
   })
   const value = query.data
   const pendingCount = value ? value.summary.totalActive - value.summary.referenceStatuses.LINKED : 0
+  const conversionGap = value ? value.summary.clinicalConversionUnavailable ?? value.summary.conversionUnavailable : 0
+  const matchingCounts = value?.summary.matchingStatuses
   return <section className="medication-readiness" aria-label="药品主档标准关联情况">
-    <div className="medication-readiness__summary">
-      {!compact && (
-        <div className="medication-readiness__heading">
-          <div>
-            <h4>药品主档标准关联情况</h4>
-            <p>用于关联标准目录规格与药品主档，并分别核查身份差异、来源和含量换算；不改变厂家产品或库存记录。</p>
-          </div>
-          {onOpenCatalog && <Button variant="secondary" onClick={onOpenCatalog}>前往标准参考目录</Button>}
+    {!compact && (
+      <div className="medication-readiness__heading">
+        <div>
+          <h4>药品主档标准关联情况</h4>
+          <p>用于关联标准目录规格与药品主档，并分别核查身份差异、来源和含量换算；不改变厂家产品或库存记录。</p>
         </div>
-      )}
-      {value && <>
-        <MetricStrip label="药品标准关联汇总" items={[
-          { label: '启用药品', value: value.summary.totalActive, note: '全量统计，筛选不改变分母' },
-          { label: '关联一致', value: value.summary.referenceStatuses.LINKED, note: '身份一致，不代表知识完备' },
-          { label: '待处理关联', value: pendingCount, note: '未关联、冲突、版本或信息异常', tone: pendingCount > 0 ? 'warning' : undefined },
-          { label: '关联后来源待核验', value: value.summary.sourceUnverified, note: '与换算缺口可重叠' },
-          { label: '关联后含量换算待补', value: value.summary.clinicalConversionUnavailable ?? value.summary.conversionUnavailable, note: '制剂或体积到含量的关系尚不完整' },
-        ]} />
-        <p className="medication-readiness__metrics-meta">核查时间：{formatLocaleDateTime(value.inspectedAt)}。来源与换算统计仅覆盖关联一致的药品，不构成用药安全评分。{value.summary.concentrationAvailable !== undefined && ` 已支持 ${value.summary.concentrationAvailable} 项明确浓度的体积到含量换算；不据此推算整支、整瓶用量。`}</p>
-      </>}
-      {value?.summary.matchingStatuses && <div className="medication-readiness__matching" role="group" aria-label="未关联药品处理分组">
-        <span className="medication-readiness__matching-label">未关联归因</span>
-        {Object.entries(matchingLabels).map(([status, label]) => <Button key={status} size="sm"
-          variant={filter === status ? 'primary' : 'secondary'} aria-pressed={filter === status}
-          onClick={() => {setFilter(filter === status ? 'ALL' : status); setPage(0)}}>
-          {label} · {value.summary.matchingStatuses?.[status] ?? 0}
-        </Button>)}
-      </div>}
-    </div>
-    <form className="master-data-toolbar ui-query-filters" onSubmit={event => { event.preventDefault(); setSearch(draft.trim()); setPage(0) }}>
+        {onOpenCatalog && <Button variant="secondary" onClick={onOpenCatalog}>前往标准参考目录</Button>}
+      </div>
+    )}
+    <form className="master-data-toolbar ui-query-filters medication-readiness__toolbar" onSubmit={event => { event.preventDefault(); setSearch(draft.trim()); setPage(0) }}>
       <SearchField label="搜索标准建设药品" value={draft} onChange={setDraft} onSearch={val => { setSearch(val.trim()); setPage(0) }} placeholder="药品名称、编码或规格（回车或点击查询）" />
       <Select className="ui-query-filter--wide" aria-label="标准建设筛选" value={filter} onChange={value => { setFilter(value || 'ALL'); setPage(0) }} options={[
         { value: 'ALL', label: '全部关联状态' }, ...Object.entries(statuses).map(([value, label]) => ({ value, label })),
-        ...Object.entries(matchingLabels).map(([value, label]) => ({ value, label })),
+        ...Object.entries(matchingLabels).map(([value, label]) => ({ value, label: matchingCounts ? `${label} · ${matchingCounts[value] ?? 0}` : label })),
         { value: 'SOURCE_UNVERIFIED', label: '关联后来源待核验' }, { value: 'CLINICAL_CONVERSION_UNAVAILABLE', label: '关联后含量换算待补' }, { value: 'CONCENTRATION_AVAILABLE', label: '已支持浓度换算' },
       ]} />
       <div className="ui-query-filters__actions"><Button type="submit" variant="primary">查询</Button>
       <Button type="button" variant="secondary" onClick={() => { void query.refetch() }} disabled={query.isFetching}>重新核查</Button></div>
+      {value && <div className="medication-readiness__stats">
+        <StatChips items={[
+          { label: '启用药品', value: value.summary.totalActive },
+          { label: '关联一致', value: value.summary.referenceStatuses.LINKED },
+          { label: '待处理', value: pendingCount, tone: pendingCount > 0 ? 'warning' : undefined },
+          { label: '来源待核验', value: value.summary.sourceUnverified },
+          { label: '换算待补', value: conversionGap },
+        ]} />
+        <IconActionButton label="统计口径" icon={<Icon name="info" />} tooltip={<div className="medication-readiness__stats-tip">
+          <p>核查时间：{formatLocaleDateTime(value.inspectedAt)}</p>
+          <p>启用药品为全量统计，筛选不改变分母；关联一致仅表示身份一致，不代表知识完备。</p>
+          <p>待处理含未关联、冲突、版本或信息异常，可在筛选中按未关联归因查看。</p>
+          <p>来源与换算统计仅覆盖关联一致的药品，二者可重叠，不构成用药安全评分。{value.summary.concentrationAvailable !== undefined && `已支持 ${value.summary.concentrationAvailable} 项明确浓度的体积到含量换算；不据此推算整支、整瓶用量。`}</p>
+        </div>} />
+      </div>}
     </form>
     {query.error && <Alert>{errorMessage(query.error)}</Alert>}
     {!value && query.isPending ? <LoadingState label="正在核查药品标准关联…" /> : value && <div className={`medication-readiness__content ${query.isFetching ? 'is-fetching' : ''}`}>

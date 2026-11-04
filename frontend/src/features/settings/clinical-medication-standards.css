@@ -62,19 +62,13 @@
   overflow: hidden;
 }
 
-.medication-readiness__summary {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  flex: none;
-  padding: var(--space-3) var(--space-4) var(--space-2);
-}
-
 .medication-readiness__heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
+  flex: none;
+  padding: var(--space-3) var(--space-4) 0;
 }
 
 .medication-readiness__heading h4 {
@@ -87,27 +81,26 @@
   font-size: var(--font-size-small);
 }
 
-.medication-readiness__metrics-meta {
-  margin: 0;
-  font-size: var(--font-size-small);
-  color: var(--color-text-secondary);
-  line-height: var(--line-height-body);
-}
-
-.medication-readiness__matching {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.medication-readiness__matching-label {
-  font-size: var(--font-size-small);
-  color: var(--color-text-secondary);
-}
-
 .medication-readiness > .master-data-toolbar {
   flex: none;
+}
+
+/* 汇总胶囊随查询栏同行，宽度不足时整体换到下一行 */
+.medication-readiness__stats {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.medication-readiness__stats-tip {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 24rem;
+}
+
+.medication-readiness__stats-tip p {
+  margin: 0;
 }
 
 .medication-readiness__content {
