@@ -71,7 +71,7 @@ export function LoginScreen({ onLogin, error, caLogin, onCaLoginConfirmed, secon
             <div className="mobile-brand"><div className="brand-mark">R</div> 健域智枢</div>
             <span className="ui-eyebrow">欢迎使用</span>
             <h2>登录统一工作门户</h2>
-            <p className="subtle">本页面连接阶段 1 本地开发环境</p>
+            <p className="subtle">使用账号登录工作门户</p>
             {tabs.length > 1 && <Tabs label="登录方式" value={caOptions ? mode : 'PASSWORD'} items={tabs} onChange={setMode} />}
             {!caMode && <>
               <FormField label="用户名" error={formState.errors.username?.message}>
@@ -109,7 +109,7 @@ export function LoginScreen({ onLogin, error, caLogin, onCaLoginConfirmed, secon
                 onConfirmed={() => onCaLoginConfirmed(tenantId)} />
               : <Button className="ui-wide" type="submit" busy={formState.isSubmitting}>进入工作台</Button>}
             {error && <Alert>{error}</Alert>}
-            <p className="security-note"><Icon name="info" />开发账号仅用于本地演示，禁止承载真实医疗数据</p>
+            <p className="security-note"><Icon name="info" />演示环境仅用于功能验证，请勿录入真实医疗数据</p>
           </form>}
       </div>
     </div>

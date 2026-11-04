@@ -35,6 +35,8 @@ describe('LoginScreen', () => {
     const passwordInput = screen.getByLabelText('密码') as HTMLInputElement
     const tenantIdInput = screen.getByLabelText('医共体租户') as HTMLInputElement
 
+    expect(screen.getByText('使用账号登录工作门户')).toBeInTheDocument()
+    expect(screen.getByText('演示环境仅用于功能验证，请勿录入真实医疗数据')).toBeInTheDocument()
     expect(usernameInput.value).toBe('doctor')
     expect(passwordInput.value).toBe('rhn-dev-2026')
     expect(tenantIdInput.value).toBe('362387869790209')
