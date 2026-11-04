@@ -27,6 +27,8 @@ export interface SettlementPaymentCommand {
   paymentMethodCode: string
   amount: number
   roundingAdjustment?: number
+  /** 现金收款时收银员录入的实收金额，供收费台结算后核对找零；非现金缺省。 */
+  cashTendered?: number
   idempotencyKey: string
 }
 
@@ -234,6 +236,7 @@ export function SettlementPaymentPanel({
         paymentMethodCode: paymentRequired ? methodCode : '',
         amount: paymentRequired ? numericAmount : 0,
         roundingAdjustment: paymentRequired ? roundingAdjustment : 0,
+        cashTendered: paymentRequired && isCashMethod && Number.isFinite(numericTendered) ? numericTendered : undefined,
         idempotencyKey: submissionKey.current,
       })
       submissionKey.current = null

@@ -26,6 +26,7 @@ import { BillingQueue, BillingTimeline, money } from './BillingShared'
 import { actionableRelief, SettlementReliefPanel, type SettlementReliefPlan } from './relief/SettlementReliefPanel'
 import { cancellableSettlements, lockedSettlementHint } from './unpaidSettlements'
 import { RecentSettlements, recentSettlementsQueryKey } from './RecentSettlements'
+import { SettlementSummaryCard, type SettlementSummary } from './SettlementSummaryCard'
 import '../../styles/features/billing-settlement.css'
 import { orderChargeLineIds } from '../../shared/billing/orderChargeLines'
 
@@ -136,6 +137,11 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
     paymentMethodName: '',
     amount: 0,
   })
+  /** 结算全部成功后留给收费员核对找零的摘要，仅保留最近一位；调入任何患者即清除，刷新页面不保留。 */
+  const [settlementSummary, setSettlementSummary] = useState<SettlementSummary | null>(null)
+  /** 提交收款时记下的实收与支付方式；后端不保存实收和找零，结算成功后据此生成摘要。 */
+  const pendingCapture = useRef<{ encounterId: string; settlementId?: string; methodName?: string; tendered?: number; amount: number } | null>(null)
+  const patientIdentity = useRef({ residentName: '', encounterNo: undefined as string | undefined })
   const [fiscalModalOpen, setFiscalModalOpen] = useState(false)
   const [activeReceipt, setActiveReceipt] = useState<ReceiptView | null>(null)
   const insuranceSession = useRef({ api, encounterId, context: '', revision: 0 })
@@ -312,8 +318,14 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
     }
   }
 
+  const copySettlementNo = (settlementNo: string) => {
+    void navigator.clipboard?.writeText(settlementNo).then(
+      () => setScanNotice({ tone: 'success', text: `已复制结算单号 ${settlementNo}` }),
+      () => setScanNotice({ tone: 'warning', text: '复制失败，请手动记录结算单号' }))
+  }
+
   /** 底部“最近结算”的快捷操作：不依赖当前调入患者，直接按结算单查询或开具电子票据。 */
-  const openRecentReceipt = async (record: SettlementRecord) => {
+  const openRecentReceipt = async (record: Pick<SettlementRecord, 'id' | 'residentName'>) => {
     try {
       const existing = await api.billing.settlementReceipts(record.id)
       if (existing.length > 0) { setActiveReceipt(existing[0]); setFiscalModalOpen(true); return }
@@ -324,6 +336,7 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
       })
       setActiveReceipt(issued)
       setFiscalModalOpen(true)
+      void queryClient.invalidateQueries({ queryKey: ['billing-settlement-summary-receipts', record.id] })
       setScanNotice({
         tone: issued.status === 'ISSUED' ? 'success' : issued.status === 'REQUESTED' ? 'info' : 'warning',
         text: issued.status === 'ISSUED' ? `财政电子票据已开具，票据号码：${issued.fiscalNumber || '未返回'}`
@@ -336,13 +349,36 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
 
   // 结算完成、患者离开待收费队列后，自动回到未调入患者的界面，直接接待下一位。
   const loadedEncounterRef = useRef('')
-  useEffect(() => {
-    if (selected) { loadedEncounterRef.current = encounterId; return }
-    if (!encounterId || loadedEncounterRef.current !== encounterId || !worklist.data || worklist.isFetching) return
-    loadedEncounterRef.current = ''
+  /** 结算全部成功：留下摘要供核对找零，再回到未调入患者状态。 */
+  const finishSettlement = useCallback((settlementId?: string) => {
+    const capture = pendingCapture.current
+    pendingCapture.current = null
+    if (capture && settlementId) {
+      setSettlementSummary({
+        settlementId, ...patientIdentity.current, methodName: capture.methodName, tendered: capture.tendered,
+        change: capture.tendered === undefined ? undefined : Math.max(0, Number((capture.tendered - capture.amount).toFixed(2))),
+      })
+    }
     setScanNotice({ tone: 'success', text: '结算已完成，请接待下一位患者' })
     clearPatient()
-  }, [clearPatient, encounterId, selected, worklist.data, worklist.isFetching])
+  }, [clearPatient])
+  useEffect(() => {
+    if (selected) {
+      loadedEncounterRef.current = encounterId
+      patientIdentity.current = { residentName: selected.residentName, encounterNo: selected.encounterNo }
+      return
+    }
+    if (!encounterId || loadedEncounterRef.current !== encounterId || !worklist.data || worklist.isFetching) return
+    loadedEncounterRef.current = ''
+    const capture = pendingCapture.current
+    finishSettlement(capture?.encounterId === encounterId ? capture.settlementId : undefined)
+  }, [encounterId, finishSettlement, selected, worklist.data, worklist.isFetching])
+  // 调入任何患者（双击、检索、扫码、读卡、链接带入）都回到待收银面板；上一位的实收记录同时作废。
+  useEffect(() => {
+    if (!encounterId) return
+    setSettlementSummary(null)
+    if (pendingCapture.current && pendingCapture.current.encounterId !== encounterId) pendingCapture.current = null
+  }, [encounterId])
 
   const synchronize = useMutation({
     mutationFn: () => api.billing.synchronize(encounterId, `BIL-SYNC-${encounterId}-${Date.now()}`), onSuccess: refresh,
@@ -658,6 +694,12 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
       const session = captureInsuranceSession()
       session.check()
       let settlementId = command.settlementId
+      const capture = {
+        encounterId, settlementId: settlementId === draftSettlementId ? undefined : settlementId,
+        methodName: paymentMethods.options.find((value) => value.code === command.paymentMethodCode)?.name,
+        tendered: command.cashTendered, amount: command.amount,
+      }
+      pendingCapture.current = capture
 
       // 医保模式且已试算：先执行医保正式结算 (2207)
       if (settlementMode === 'MEDICAL_INSURANCE' && insuranceClaimView) {
@@ -665,6 +707,7 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
         if (!Number.isFinite(command.amount) || command.amount < 0) throw new Error('收款金额无效，请重新核实。')
         const { settledClaim, payAmount } = await settleInsuranceWithRelief(command.settlementId, command.amount,
           command.roundingAdjustment ?? 0, session)
+        Object.assign(capture, { settlementId: settledClaim.settlementId, amount: payAmount })
 
         // 若有现金自付且选择了现金等方式支付：
         if (payAmount > 0 && command.paymentMethodCode) {
@@ -696,6 +739,7 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
           value.legacyInvoiceId === invoice.id && value.settlementType === 'NORMAL')
         if (!createdSettlement) throw new Error('结算单已生成，但暂未读取到支付信息，请刷新后继续。')
         settlementId = createdSettlement.id
+        capture.settlementId = settlementId
         const interruption = await reliefInterruption(createdSettlement.id, createdSettlement.outstandingAmount,
           selectedChargesAmount)
         if (interruption) throw new Error(interruption)
@@ -709,6 +753,7 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
       })
     },
     onError: (failure) => {
+      pendingCapture.current = null
       // 医保平台已丢失本次就诊登记：清掉旧试算，再点“执行医保预结算”由后端重新登记并试算。
       if (failureText(failure, '').includes('就诊未登记')) {
         setInsuranceClaimView(null)
@@ -719,6 +764,19 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
       try { await refresh() } finally { setCheckoutStage('IDLE') }
     },
   })
+  // 本次收款对应的结算单已结清，且无待付结算单、无未结清费用、无处理中的支付订单，才算全部成功。
+  useEffect(() => {
+    const capture = pendingCapture.current
+    if (!capture || capture.encounterId !== encounterId || !statement.data || checkout.isPending) return
+    const normal = statement.data.settlements.filter((value) => value.settlementType === 'NORMAL')
+    const target = capture.settlementId ? normal.find((value) => value.id === capture.settlementId)
+      : normal.filter((value) => value.status === 'SETTLED').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+    if (!target || target.status !== 'SETTLED' || target.outstandingAmount > 0) return
+    if (payableSettlements.length > 0 || activeCharges.length > 0) return
+    if ((paymentOrders.data ?? []).some((value) => ['CREATED', 'PENDING', 'PROCESSING', 'PARTIAL'].includes(value.status))) return
+    finishSettlement(target.id)
+  }, [activeCharges, checkout.isPending, encounterId, finishSettlement, paymentOrders.data, payableSettlements, statement.data])
+
   const cancelPaymentOrder = useMutation({
     mutationFn: (paymentOrderId: string) => api.billing.cancelPaymentOrder(paymentOrderId),
     onSuccess: refresh,
@@ -1243,7 +1301,10 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
         amount={money(canInvoice ? selectedChargesAmount : statement.data?.accountBalance ?? 0, currency)}
         meta={selected ? (settlementMode === 'MEDICAL_INSURANCE' ? '医保实时结算' : '自费结算') : '待选择患者'}>
         {!selected ? (
-          <EmptyState icon="billing" title="请先选择患者" copy="选定患者并确认费用明细后在此办理结算与支付。" />
+          settlementSummary ? <SettlementSummaryCard api={api} summary={settlementSummary}
+            onReceipt={(value) => { void openRecentReceipt({ id: value.settlementId, residentName: value.residentName }) }}
+            onCopy={copySettlementNo} />
+            : <EmptyState icon="billing" title="请先选择患者" copy="选定患者并确认费用明细后在此办理结算与支付。" />
         ) : !selected.accountId ? (
           <EmptyState icon="billing" title="等待生成收费事项" copy="请先在费用明细面板中同步计费以生成费用账户。" />
         ) : (
@@ -1334,11 +1395,7 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
       </div>
     </div>}
     <RecentSettlements api={api} clinicalContext={clinicalContext} username={username} onReceipt={(record) => { void openRecentReceipt(record) }}
-      onCopy={(record) => {
-        void navigator.clipboard?.writeText(record.settlementNo).then(
-          () => setScanNotice({ tone: 'success', text: `已复制结算单号 ${record.settlementNo}` }),
-          () => setScanNotice({ tone: 'warning', text: '复制失败，请手动记录结算单号' }))
-      }} />
+      onCopy={(record) => copySettlementNo(record.settlementNo)} />
     <AggregatedPaymentModal
       contextKey={JSON.stringify(clinicalContext)}
       open={scanModalState.open}
@@ -1350,6 +1407,8 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
       settlementId={scanModalState.settlementId}
       settlementCode={scanModalState.settlementCode}
       onPaymentSuccess={async (order) => {
+        pendingCapture.current = { encounterId, settlementId: scanModalState.settlementId,
+          methodName: scanModalState.paymentMethodName, amount: scanModalState.amount }
         setScanModalState((prev) => ({ ...prev, open: false }))
         setScanNotice({
           tone: 'success',

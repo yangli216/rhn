@@ -14,7 +14,7 @@ const BUSINESS_TIME_ZONE = 'Asia/Shanghai'
 
 export const recentSettlementsQueryKey = 'billing-recent-settlements'
 
-function clockTime(value?: string) {
+export function clockTime(value?: string) {
   if (!value) return '—'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return '—'
