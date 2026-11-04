@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { PaymentOrder } from '../api/billingApi'
@@ -260,6 +260,23 @@ describe('SettlementPaymentPanel payment recovery', () => {
     await user.type(tenderInput, '10')
     expect(screen.getByText(/缴款不足，还差 ¥10.00/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '确认收款并记账' })).toBeDisabled()
+  })
+
+  it('passes the tendered cash with the command only for cash payments', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+
+    render(<SettlementPaymentPanel
+      settlements={[{ id: 'settlement-1', code: 'INV-1', outstandingAmount: 20, currencyCode: 'CNY' }]}
+      methods={[{ code: 'CASH', name: '现金', tenderType: 'CASH', precision: '0.01', roundingMode: 'HALF_UP' }]}
+      orders={[]}
+      onSubmit={onSubmit}
+    />)
+
+    await user.click(screen.getByRole('button', { name: '¥50' }))
+    await user.click(screen.getByRole('button', { name: '确认收款并记账' }))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      paymentMethodCode: 'CASH', amount: 20, cashTendered: 50 })))
   })
 
   it('resets cash tendered amount when switching settlement or when payable amount changes', async () => {

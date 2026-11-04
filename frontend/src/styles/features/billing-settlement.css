@@ -883,3 +883,10 @@
 .billing-collaboration-guidance { white-space: normal; }
 .billing-refund-amount-input { text-align: right; font-variant-numeric: tabular-nums; }
 .billing-queue-filters { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); background: var(--color-surface); }
+
+/* 结算成功后收银面板的上一位患者摘要：只做布局，数值、标签、徽标样式由共享组件承担。 */
+.billing-settlement-summary { padding: var(--space-3); display: grid; gap: var(--space-3); align-content: start; }
+.billing-settlement-summary__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.billing-settlement-summary__head > div { min-width: 0; display: grid; gap: var(--space-1); }
+.billing-settlement-summary__foot { display: grid; gap: var(--space-2); }
+.billing-settlement-summary__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
