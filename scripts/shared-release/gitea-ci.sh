@@ -19,14 +19,14 @@ bash scripts/shared-release/test-import-ci.sh
 bash scripts/shared-release/test-independent-build.sh
 bash scripts/shared-release/test-migration-release.sh
 # Frontend checks and backend tests are independent, so they run side by side; the backend tests dominate the
-# time and the frontend finishes well inside it. Each test JVM holds ~3.6GB and the runner container is capped at
-# 12GB, so the CI default is 2 test JVMs (3 plus the frontend was OOM-killed on 2026-11-02); override with RHN_TEST_FORKS.
+# time and the frontend finishes well inside it. Two test JVMs alongside the frontend exceeded the 12GB
+# container limit, so default to one JVM; override with RHN_TEST_FORKS when more memory is available.
 if [[ "$mode" == quick ]]; then
   frontend_checks='npm run code:check && npm run ui:check && npm run build'
   backend_cmd=(mvn --batch-mode -DskipTests package)
 else
   frontend_checks='npm run code:check && npm run ui:check && npm run test -- --maxWorkers=2 && npm run schema:test && npm run build'
-  backend_cmd=(mvn --batch-mode -Drhn.test.forks="${RHN_TEST_FORKS:-2}" verify)
+  backend_cmd=(mvn --batch-mode -Drhn.test.forks="${RHN_TEST_FORKS:-1}" verify)
 fi
 (
   cd frontend
