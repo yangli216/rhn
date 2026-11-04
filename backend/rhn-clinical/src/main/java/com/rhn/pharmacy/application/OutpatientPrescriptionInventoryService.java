@@ -554,13 +554,22 @@ public class OutpatientPrescriptionInventoryService implements OutpatientPrescri
     @Override
     @Transactional
     public void releasePrescription(PrescriptionReleaseCommand command) {
-        List<PrescriptionInventoryFreeze> freezes = freezeRepository.lockActiveByPrescriptionId(
-                command.tenantId(), command.prescriptionId());
+        release(command.tenantId(), freezeRepository.lockActiveByPrescriptionId(command.tenantId(), command.prescriptionId()),
+                command.actorId(), command.reason());
+    }
 
+    @Override
+    @Transactional
+    public void releasePrescriptionRequest(PrescriptionRequestReleaseCommand command) {
+        release(command.tenantId(), freezeRepository.lockActiveByRequestId(command.tenantId(), command.prescriptionId(),
+                command.requestId()), command.actorId(), command.reason());
+    }
+
+    private void release(Long tenantId, List<PrescriptionInventoryFreeze> freezes, Long actorId, String reason) {
         Map<InventoryBalance, BigDecimal> releases = new java.util.LinkedHashMap<>();
         for (PrescriptionInventoryFreeze freeze : freezes) {
             InventoryBalance balance = availabilityService.lockDimension(
-                    command.tenantId(), freeze.stockBinId(), freeze.stockItemId(), freeze.stockLotId(), "AVAILABLE")
+                    tenantId, freeze.stockBinId(), freeze.stockItemId(), freeze.stockLotId(), "AVAILABLE")
                     .orElseThrow(() -> conflict("PRESCRIPTION_FREEZE_BALANCE_MISSING", "冻结对应的库存余额缺失，不能标记为已释放"));
             if (freeze.quantityFrozen() == null || freeze.quantityFrozen().signum() <= 0
                     || freeze.baseUnitCode() == null || !freeze.baseUnitCode().equals(balance.baseUnitCode())
@@ -578,7 +587,7 @@ public class OutpatientPrescriptionInventoryService implements OutpatientPrescri
             }
         });
         releases.forEach(InventoryBalance::unfreeze);
-        freezes.forEach(freeze -> freeze.release(command.actorId(), command.reason() == null ? "处方撤销释放" : command.reason()));
+        freezes.forEach(freeze -> freeze.release(actorId, reason == null ? "处方撤销释放" : reason));
         freezeRepository.flush();
         availabilityService.flush();
     }

@@ -77,6 +77,14 @@ class ServiceRequestController {
         return service.cancel(encounterId, requestId, request);
     }
 
+    /** 物理删除未签署或简单模式下执行科室未开始、未进结算单的诊疗申请；其余申请只能撤销。 */
+    @org.springframework.web.bind.annotation.DeleteMapping("/{requestId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@PathVariable Long encounterId, @PathVariable Long requestId,
+                @org.springframework.web.bind.annotation.RequestParam long expectedRevision) {
+        service.delete(encounterId, requestId, expectedRevision);
+    }
+
     @PostMapping("/{requestId}/print-jobs")
     @ResponseStatus(HttpStatus.CREATED)
     com.rhn.platform.printing.api.PrintReceipt print(@PathVariable Long encounterId,

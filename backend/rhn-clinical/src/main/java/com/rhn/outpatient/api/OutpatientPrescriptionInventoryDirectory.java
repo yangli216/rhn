@@ -66,6 +66,19 @@ public interface OutpatientPrescriptionInventoryDirectory {
      */
     void releasePrescription(PrescriptionReleaseCommand command);
 
+    /**
+     * 删除处方内单条药品时只释放该药品的冻结，同处方其他药品的冻结保持不变。无有效冻结时不做任何事。
+     */
+    void releasePrescriptionRequest(PrescriptionRequestReleaseCommand command);
+
+    record PrescriptionRequestReleaseCommand(
+            Long tenantId,
+            Long prescriptionId,
+            Long requestId,
+            String reason,
+            Long actorId
+    ) {}
+
     record OrderableMedicationView(
             Long id,
             Long revision,

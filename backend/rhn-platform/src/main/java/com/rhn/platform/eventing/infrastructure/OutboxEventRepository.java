@@ -28,6 +28,17 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> 
     @Query("select event from OutboxEvent event where event.eventId = :eventId")
     java.util.Optional<OutboxEvent> lockByEventId(@Param("eventId") Long eventId);
 
+    @Query("""
+            select event from OutboxEvent event
+             where event.tenantId = :tenantId and event.eventType in :eventTypes
+               and event.occurredAt >= :from and event.occurredAt < :to
+             order by event.occurredAt desc, event.eventId desc
+            """)
+    List<OutboxEvent> findHistory(@Param("tenantId") Long tenantId,
+                                  @Param("eventTypes") java.util.Collection<String> eventTypes,
+                                  @Param("from") Instant from, @Param("to") Instant to,
+                                  org.springframework.data.domain.Pageable pageable);
+
     @Query("select event.tenantId from OutboxEvent event where event.eventId=:eventId")
     java.util.Optional<Long> tenantOf(@Param("eventId") Long eventId);
 }

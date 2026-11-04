@@ -59,6 +59,20 @@ class OrderCancellationPolicy {
         }
     }
 
+    /**
+     * 简单模式已生效医嘱能否物理删除（只读，用于展示）：与取消签署同一判定，且未付款结算单也阻断——
+     * 进入结算单的医嘱保留“撤销”，由收费处处理。{@code null} 表示可删除。
+     */
+    String deleteBlockedReason(OrderRef issued) {
+        String reason = reason(issued, false, true);
+        if (reason != null) return reason;
+        return switch (payments.settlementLock(issued, false)) {
+            case LOCKED -> SETTLEMENT_LOCKED;
+            case UNPAID -> SETTLEMENT_UNPAID;
+            case NONE -> null;
+        };
+    }
+
     void releaseUnstarted(OrderRef order) {
         guards.forEach(guard -> guard.releaseUnstarted(order));
     }

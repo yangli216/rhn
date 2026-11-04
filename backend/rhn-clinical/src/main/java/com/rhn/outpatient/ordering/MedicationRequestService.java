@@ -60,6 +60,7 @@ class MedicationRequestService implements MedicationRequestDirectory {
     private final com.rhn.outpatient.api.OutpatientPrescriptionInventoryDirectory inventory;
     private static final String CANCEL_BLOCKED_CODE = "MEDICATION_REQUEST_CANCEL_BLOCKED";
     private final OrderCancellationPolicy cancellationPolicy;
+    private final OrderDeletionPolicy deletionPolicy;
 
     MedicationRequestService(MedicationRequestRepository repository,
                              PrescriptionRepository prescriptionRepository,
@@ -78,9 +79,11 @@ class MedicationRequestService implements MedicationRequestDirectory {
                              OutpatientAllergyVerificationPolicy allergyVerificationPolicy,
                              com.rhn.outpatient.api.OutpatientPrescriptionInventoryDirectory inventory,
                              OrderCancellationPolicy cancellationPolicy,
-                             BusinessNumberGenerator numbers) {
+                             BusinessNumberGenerator numbers,
+                             OrderDeletionPolicy deletionPolicy) {
         this.inventory = inventory;
         this.cancellationPolicy = cancellationPolicy;
+        this.deletionPolicy = deletionPolicy;
         this.numbers = numbers;
         this.semantics = semantics;
         this.allergyVerificationPolicy = allergyVerificationPolicy;
@@ -504,6 +507,90 @@ class MedicationRequestService implements MedicationRequestDirectory {
     }
 
     /**
+     * 物理删除药品医嘱（含输液组子医嘱）。草稿直接删除；简单模式已生效的先发撤回事件，由收费删除未结算记账、
+     * 执行模块删除未开始的执行项，再释放该药品的库存冻结。每条被删医嘱留一条带快照的删除事件；
+     * 处方内药品全部删除后空处方一并删除，处方号不回收。
+     */
+    @Transactional
+    void delete(Long encounterId, Long requestId, long expectedRevision) {
+        var encounter = encounterDirectory.lockActiveForOrdering(encounterId);
+        ExecutionContext context = contextProvider.requireCurrent();
+        MedicationRequest value = repository.findByIdAndTenantId(requestId, encounter.tenantId())
+                .filter(request -> request.encounterId().equals(encounterId))
+                .orElseThrow(() -> notFound("MEDICATION_REQUEST_NOT_FOUND", "医嘱已变化，请刷新后重试"));
+        if (value.revision() != expectedRevision) {
+            throw conflict("MEDICATION_REQUEST_REVISION_CONFLICT", "医嘱已变化，请刷新后重试");
+        }
+        List<MedicationRequest> children = value.requestGroupId() == null || value.parentRequestId() != null ? List.of()
+                : repository.findByTenantIdAndRequestGroupIdOrderByAuthoredAt(encounter.tenantId(), value.requestGroupId())
+                .stream().filter(child -> value.id().equals(child.parentRequestId())).toList();
+        List<MedicationRequest> targets = new java.util.ArrayList<>(children);
+        targets.add(value);
+        // 先全部校验再产生副作用：任一条不可删除时整组保持不变。已撤销的子医嘱没有在途下游，随组删除。
+        for (MedicationRequest target : targets) {
+            if (target.status() == MedicationRequestStatus.CANCELLED && target != value) continue;
+            deletionPolicy.requireDeletable(encounter, target.status() == MedicationRequestStatus.DRAFT,
+                    target.status() == MedicationRequestStatus.ACTIVE,
+                    OrderFulfillmentGuard.OrderRef.medication(target.tenantId(), target.id()));
+        }
+        Prescription prescription = value.requestGroupId() == null ? null
+                : prescriptionRepository.findByIdAndTenantId(value.requestGroupId(), encounter.tenantId()).orElse(null);
+        for (MedicationRequest target : targets) {
+            boolean active = target.status() == MedicationRequestStatus.ACTIVE;
+            if (active) {
+                var fulfillment = OrderFulfillmentGuard.OrderRef.medication(target.tenantId(), target.id());
+                publish(target, "MEDICATION_REQUEST_WITHDRAWN", "删除已生效药品前撤回记账与执行",
+                        financialEventDetails(target, encounter));
+                cancellationPolicy.releaseUnstarted(fulfillment);
+                if (target.requestGroupId() != null) {
+                    inventory.releasePrescriptionRequest(new com.rhn.outpatient.api.OutpatientPrescriptionInventoryDirectory
+                            .PrescriptionRequestReleaseCommand(target.tenantId(), target.requestGroupId(), target.id(),
+                            "删除药品释放", context.subjectId()));
+                }
+            }
+            publish(target, "MEDICATION_REQUEST_DELETED", "删除药品",
+                    deletionDetails(target, encounter, prescription, active, context.subjectId()));
+        }
+        repository.deleteAll(targets);
+        repository.flush();
+        if (prescription == null) return;
+        if (repository.findByTenantIdAndRequestGroupIdOrderByAuthoredAt(encounter.tenantId(), prescription.id()).isEmpty()) {
+            prescriptionRepository.delete(prescription);
+            prescriptionRepository.flush();
+        } else if (prescription.status() == PrescriptionStatus.ACTIVE) {
+            targets.forEach(target -> refreshSafetyReview(prescription, target.id()));
+        }
+    }
+
+    /** 删除留痕：被删医嘱的完整快照，写入只追加的业务事件表，供管理员按就诊、时间、操作人查询。 */
+    private Map<String, Object> deletionDetails(MedicationRequest value, EncounterDirectory.EncounterSnapshot encounter,
+                                                Prescription prescription, boolean chargeWithdrawn, Long actorId) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("orderType", "MEDICATION");
+        details.put("deletedBy", actorId);
+        details.put("encounterId", encounter.id());
+        details.put("residentId", encounter.residentId());
+        details.put("previousStatus", value.status().name());
+        if (prescription != null) {
+            details.put("prescriptionId", prescription.id());
+            details.put("prescriptionNo", prescription.groupNo());
+        }
+        if (value.parentRequestId() != null) details.put("parentRequestId", value.parentRequestId());
+        details.put("itemCode", value.itemCodeSnapshot());
+        details.put("itemName", value.itemNameSnapshot());
+        if (value.medicationNameSnapshot() != null) details.put("medicationName", value.medicationNameSnapshot());
+        if (value.quantity() != null) details.put("quantity", value.quantity());
+        if (value.quantityUnit() != null) details.put("quantityUnit", value.quantityUnit());
+        if (value.unitPrice() != null) details.put("unitPrice", value.unitPrice());
+        if (value.totalAmount() != null) details.put("totalAmount", value.totalAmount());
+        if (value.currencyCode() != null) details.put("currencyCode", value.currencyCode());
+        details.put("authoredBy", value.authoredBy());
+        details.put("authoredAt", value.authoredAt().toString());
+        details.put("chargeWithdrawn", chargeWithdrawn);
+        return details;
+    }
+
+    /**
      * 已签署处方内药品撤销后同步剔除审方快照中的该药品：药房与处方打印按快照核对，
      * 保留已撤销药品会让审方结论与实际处方不一致。
      */
@@ -778,7 +865,10 @@ class MedicationRequestService implements MedicationRequestDirectory {
                 .filter(value -> !value.selfProvided()).map(MedicationRequest::id).collect(java.util.stream.Collectors.toSet()));
         var parents = prescriptionNumbers(values, values.getFirst().tenantId());
         var planned = new java.util.HashMap<String, com.rhn.outpatient.api.OutpatientPrescriptionInventoryDirectory.DispensingPharmacy>();
+        var simpleModes = new java.util.HashMap<Long, Boolean>();
         return values.stream().map(value -> {
+            boolean simpleMode = value.status() == MedicationRequestStatus.ACTIVE && simpleModes.computeIfAbsent(
+                    value.encounterId(), id -> deletionPolicy.simpleMode(encounterDirectory.requireAccessible(id)));
             var pharmacy = value.selfProvided() ? null : saved.get(value.id());
             String source = pharmacy == null ? null : "RESERVATION";
             if (pharmacy == null && !value.selfProvided() && value.status() == MedicationRequestStatus.DRAFT) {
@@ -791,12 +881,14 @@ class MedicationRequestService implements MedicationRequestDirectory {
                 pharmacy = planned.get(key);
                 if (pharmacy != null) source = "ROUTING";
             }
-            return response(value, pharmacy, source, value.requestGroupId() == null ? null : parents.get(value.requestGroupId()));
+            return response(value, pharmacy, source, value.requestGroupId() == null ? null : parents.get(value.requestGroupId()),
+                    simpleMode);
         }).toList();
     }
 
     private MedicationRequestResponse response(MedicationRequest value,
-            com.rhn.outpatient.api.OutpatientPrescriptionInventoryDirectory.DispensingPharmacy pharmacy, String pharmacySource, String prescriptionNo) {
+            com.rhn.outpatient.api.OutpatientPrescriptionInventoryDirectory.DispensingPharmacy pharmacy, String pharmacySource,
+            String prescriptionNo, boolean simpleMode) {
         var fulfillment = OrderFulfillmentGuard.OrderRef.medication(value.tenantId(), value.id());
         String cancelBlockedReason = value.status() == MedicationRequestStatus.ACTIVE
                 ? cancellationPolicy.blockedReason(fulfillment) : null;
@@ -825,7 +917,9 @@ class MedicationRequestService implements MedicationRequestDirectory {
                 value.itemAttributeHash(), value.itemAttributeResolvedAt(), jsonCodec.readTree(value.standardMappingSnapshot()),
                 value.cancelledAt(), value.cancelledBy(), value.cancelReason(), cancelBlockedReason,
                 cancellationPolicy.editBlockedReason(value.status() == MedicationRequestStatus.CANCELLED,
-                        value.status() == MedicationRequestStatus.ACTIVE ? fulfillment : null));
+                        value.status() == MedicationRequestStatus.ACTIVE ? fulfillment : null),
+                deletionPolicy.deletable(value.status() == MedicationRequestStatus.DRAFT,
+                        value.status() == MedicationRequestStatus.ACTIVE, simpleMode, fulfillment));
     }
 
     private void requireEffective(String status, LocalDate from, LocalDate to, LocalDate date, String code, String message) {

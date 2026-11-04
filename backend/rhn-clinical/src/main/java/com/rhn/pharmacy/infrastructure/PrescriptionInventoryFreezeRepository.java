@@ -25,4 +25,16 @@ public interface PrescriptionInventoryFreezeRepository extends JpaRepository<Pre
     List<PrescriptionInventoryFreeze> lockActiveByPrescriptionId(
             @Param("tenantId") Long tenantId,
             @Param("prescriptionId") Long prescriptionId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select f from PrescriptionInventoryFreeze f
+            where f.tenantId = :tenantId and f.prescriptionId = :prescriptionId and f.requestId = :requestId
+              and f.status = com.rhn.pharmacy.domain.PrescriptionInventoryFreezeStatus.ACTIVE
+            order by f.createdAt, f.id
+            """)
+    List<PrescriptionInventoryFreeze> lockActiveByRequestId(
+            @Param("tenantId") Long tenantId,
+            @Param("prescriptionId") Long prescriptionId,
+            @Param("requestId") Long requestId);
 }

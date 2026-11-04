@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -640,6 +641,248 @@ class OutpatientPrescriptionInventoryFreezeIntegrationTest extends RhnIntegratio
         String encounterId = json(response).get("id").asString();
         mockMvc.perform(verifiedEncounterStart(encounterId)).andExpect(status().isOk());
         return encounterId;
+    }
+
+    // ---- 需求 8：未签署 / 简单模式未结算医嘱物理删除 ----
+
+    private static final String ORDER_REVIEW_MODE_DEFINITION = "362387869796210";
+
+    private String medicationInput() {
+        return """
+                {"catalogItemId":"%s","packageId":"%s","quantity":1,"quantityUnit":"BOX",
+                 "doseValue":5,"doseUnit":"mg","routeCode":"PO","frequencyCode":"QD",
+                 "durationValue":7,"durationUnit":"DAY","allergyReviewConfirmed":true,
+                 "substitutionAllowed":false,"selfProvided":false,"priceType":"SALE","pricingRequired":true}
+                """.formatted(PRODUCT_ID, PACKAGE_ID);
+    }
+
+    private JsonNode saveDrafts(String encounter, String command, String serviceId) throws Exception {
+        String services = serviceId == null ? "" :
+                "{\"catalogItemId\":\"%s\",\"quantity\":1,\"priceType\":\"SALE\",\"pricingRequired\":true}".formatted(serviceId);
+        return json(mockMvc.perform(post("/api/encounters/{id}/order-drafts", encounter).with(rhnWorkContext())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"commandCode\":\"%s\",\"medicationItems\":[%s],\"serviceItems\":[%s]}"
+                                .formatted(command, medicationInput(), services)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    }
+
+    private JsonNode submitAll(String encounter, JsonNode drafts) throws Exception {
+        var prescription = drafts.path("prescriptions").get(0);
+        var service = drafts.path("services").get(0);
+        String body = "{\"prescriptions\":[{\"id\":\"%s\",\"expectedRevision\":%d}],\"serviceDocuments\":[{\"id\":\"%s\",\"expectedRevision\":%d}]}"
+                .formatted(prescription.path("id").asString(), prescription.path("revision").asLong(),
+                        service.path("id").asString(), service.path("revision").asLong());
+        var result = json(mockMvc.perform(post("/api/encounters/{id}/order-submissions", encounter).with(rhnWorkContext())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        if ("REVIEW_REQUIRED".equals(result.path("status").asString())) {
+            result = json(mockMvc.perform(post("/api/encounters/{id}/order-submissions", encounter).with(rhnWorkContext())
+                            .contentType(MediaType.APPLICATION_JSON).content(body.replace("]}", "],\"acknowledgedReviewKey\":\""
+                                    + result.path("reviewKey").asString() + "\"}")))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        }
+        assertEquals("SUBMITTED", result.path("status").asString());
+        return result;
+    }
+
+    private void useSimpleReviewMode() throws Exception {
+        mockMvc.perform(put("/api/platform/configuration/definitions/{id}/values", ORDER_REVIEW_MODE_DEFINITION)
+                        .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "scopeType", "DEPARTMENT", "scopeId", DEPARTMENT, "organizationId", ORGANIZATION,
+                                "valueMode", "OVERRIDE", "valueJson", "\"SIMPLE\"", "reason", "删除医嘱验证",
+                                "requestCode", UUID.randomUUID().toString()))))
+                .andExpect(status().isOk());
+    }
+
+    private JsonNode medicationRow(String encounter, String requestId) throws Exception {
+        return json(mockMvc.perform(get("/api/encounters/{id}/medication-requests", encounter).with(rhnWorkContext()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).valueStream()
+                .filter(value -> value.path("id").asString().equals(requestId)).findFirst().orElseThrow();
+    }
+
+    private JsonNode serviceRow(String encounter, String requestId) throws Exception {
+        return json(mockMvc.perform(get("/api/encounters/{id}/service-requests", encounter).with(rhnWorkContext()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).valueStream()
+                .filter(value -> value.path("id").asString().equals(requestId)).findFirst().orElseThrow();
+    }
+
+    private int rowCount(String sql, Object... args) {
+        return jdbcTemplate.queryForObject(sql, Integer.class, args);
+    }
+
+    @Test
+    void draft_orders_are_physically_deleted_with_empty_containers_and_a_queryable_audit_trail() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String resident = createResident(suffix), encounter = createAndStartEncounter(resident);
+        recordNoKnownDrugAllergy(resident, encounter); saveClinicalRecord(encounter); createPharmacyWithStock(suffix, 2);
+        Instant before = Instant.now().minusSeconds(5);
+        var drafts = saveDrafts(encounter, "DEL-DRAFT-" + suffix, createOrderSaveService(suffix));
+        var prescription = drafts.path("prescriptions").get(0);
+        String prescriptionId = prescription.path("id").asString(), prescriptionNo = prescription.path("prescriptionNo").asString();
+        var medication = prescription.path("medicationRequests").get(0);
+        String medicationId = medication.path("id").asString();
+        var service = drafts.path("services").get(0);
+        String serviceId = service.path("id").asString(), documentId = service.path("documentId").asString();
+        assertEquals(true, medicationRow(encounter, medicationId).path("deletable").asBoolean());
+        assertEquals(true, serviceRow(encounter, serviceId).path("deletable").asBoolean());
+
+        // 旧版本删除失败，数据不变（AC10）；其他租户不能删除（AC11）。
+        mockMvc.perform(delete("/api/encounters/{id}/medication-requests/{requestId}", encounter, medicationId)
+                        .param("expectedRevision", String.valueOf(medication.path("revision").asLong() + 3)).with(rhnWorkContext()))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("MEDICATION_REQUEST_REVISION_CONFLICT"))
+                .andExpect(jsonPath("$.message").value("医嘱已变化，请刷新后重试"));
+        mockMvc.perform(delete("/api/encounters/{id}/medication-requests/{requestId}", encounter, medicationId)
+                        .param("expectedRevision", String.valueOf(medication.path("revision").asLong())).with(rhn("1")))
+                .andExpect(result -> org.junit.jupiter.api.Assertions.assertTrue(result.getResponse().getStatus() >= 400));
+        assertEquals(1, rowCount("select count(*) from RHN_EX_CARE_REQ where ID_CARE_REQ=?", Long.valueOf(medicationId)));
+
+        // 草稿西药：医嘱行与空处方物理删除，列表不再出现（AC1、AC4）。
+        mockMvc.perform(delete("/api/encounters/{id}/medication-requests/{requestId}", encounter, medicationId)
+                        .param("expectedRevision", String.valueOf(medication.path("revision").asLong())).with(rhnWorkContext()))
+                .andExpect(status().isNoContent());
+        assertEquals(0, rowCount("select count(*) from RHN_EX_CARE_REQ where ID_CARE_REQ=?", Long.valueOf(medicationId)));
+        assertEquals(0, rowCount("select count(*) from RHN_EX_MED_REQ where ID_CARE_REQ=?", Long.valueOf(medicationId)));
+        assertEquals(0, rowCount("select count(*) from RHN_EX_REQ_GRP where ID_REQ_GRP=?", Long.valueOf(prescriptionId)));
+        mockMvc.perform(get("/api/encounters/{id}/medication-requests", encounter).with(rhnWorkContext()))
+                .andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(get("/api/encounters/{id}/prescriptions", encounter).with(rhnWorkContext()))
+                .andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(delete("/api/encounters/{id}/medication-requests/{requestId}", encounter, medicationId)
+                        .param("expectedRevision", String.valueOf(medication.path("revision").asLong())).with(rhnWorkContext()))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.message").value("医嘱已变化，请刷新后重试"));
+
+        // 草稿检验检查/治疗：申请、部位与收费明细、空申请单一并删除（AC2、AC4）。
+        mockMvc.perform(delete("/api/encounters/{id}/service-requests/{requestId}", encounter, serviceId)
+                        .param("expectedRevision", String.valueOf(service.path("revision").asLong())).with(rhnWorkContext()))
+                .andExpect(status().isNoContent());
+        assertEquals(0, rowCount("select count(*) from RHN_EX_CARE_REQ where ID_CARE_REQ=?", Long.valueOf(serviceId)));
+        assertEquals(0, rowCount("select count(*) from RHN_EX_SVC_REQ_CHG where ID_CARE_REQ=?", Long.valueOf(serviceId)));
+        assertEquals(0, rowCount("select count(*) from RHN_EX_SVC_DOC where ID_SVC_DOC=?", Long.valueOf(documentId)));
+        mockMvc.perform(get("/api/encounters/{id}/service-requests", encounter).with(rhnWorkContext()))
+                .andExpect(jsonPath("$.length()").value(0));
+
+        // 处方号不回收（AC4）。
+        String nextNo = saveDrafts(encounter, "DEL-DRAFT2-" + suffix, null)
+                .path("prescriptions").get(0).path("prescriptionNo").asString();
+        org.junit.jupiter.api.Assertions.assertNotEquals(prescriptionNo, nextNo);
+
+        // 删除留痕只追加，管理员可按就诊查询，快照含类型、名称、数量、金额、原状态与操作人（AC8）。
+        var events = json(mockMvc.perform(get("/api/admin/order-deletion-events").with(rhnWorkContext())
+                        .param("from", before.toString()).param("encounterId", encounter))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(2, events.size());
+        var medicationEvent = events.valueStream()
+                .filter(value -> "MEDICATION_REQUEST_DELETED".equals(value.path("eventType").asString())).findFirst().orElseThrow();
+        assertEquals(medicationId, medicationEvent.path("requestId").asString());
+        assertEquals(encounter, medicationEvent.path("encounterId").asString());
+        org.junit.jupiter.api.Assertions.assertFalse(medicationEvent.path("deletedBy").isNull());
+        var snapshot = medicationEvent.path("snapshot");
+        assertEquals("MEDICATION", snapshot.path("orderType").asString());
+        assertEquals("DRAFT", snapshot.path("previousStatus").asString());
+        assertEquals(prescriptionNo, snapshot.path("prescriptionNo").asString());
+        org.junit.jupiter.api.Assertions.assertFalse(snapshot.path("itemName").asString().isBlank());
+        assertEquals(0, snapshot.path("quantity").decimalValue().compareTo(java.math.BigDecimal.ONE));
+        org.junit.jupiter.api.Assertions.assertTrue(snapshot.has("totalAmount"));
+        assertEquals(false, snapshot.path("chargeWithdrawn").asBoolean());
+        var serviceEvent = events.valueStream()
+                .filter(value -> "SERVICE_REQUEST_DELETED".equals(value.path("eventType").asString())).findFirst().orElseThrow();
+        assertEquals("TREATMENT", serviceEvent.path("snapshot").path("orderType").asString());
+        assertEquals(service.path("documentNo").asString(), serviceEvent.path("snapshot").path("documentNo").asString());
+        mockMvc.perform(get("/api/admin/order-deletion-events").with(rhnWorkContext())
+                        .param("from", before.toString()).param("to", before.minusSeconds(1).toString()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ORDER_DELETION_EVENT_RANGE_INVALID"));
+    }
+
+    @Test
+    void simple_mode_active_orders_are_deleted_after_voiding_unsettled_charges_tasks_and_freezes() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String resident = createResident(suffix), encounter = createAndStartEncounter(resident);
+        recordNoKnownDrugAllergy(resident, encounter); saveClinicalRecord(encounter); createPharmacyWithStock(suffix, 2);
+        useSimpleReviewMode();
+        mockMvc.perform(get("/api/encounters/{id}/ordering-policy", encounter).with(rhnWorkContext()))
+                .andExpect(jsonPath("$.reviewMode").value("SIMPLE"));
+        var submitted = submitAll(encounter, saveDrafts(encounter, "DEL-ACTIVE-" + suffix, createOrderSaveService(suffix)));
+        var prescription = submitted.path("prescriptions").get(0);
+        String prescriptionId = prescription.path("id").asString();
+        String medicationId = prescription.path("medicationRequests").get(0).path("id").asString();
+        String serviceId = submitted.path("services").get(0).path("id").asString();
+        assertEquals(1, medicationChargeCount(medicationId));
+        assertEquals(1, chargeCount(serviceId));
+        int frozen = rowCount("select count(*) from RHN_SUP_RX_INV_FREEZE where ID_CARE_REQ=? and SD_STATUS='ACTIVE'", Long.valueOf(medicationId));
+        org.junit.jupiter.api.Assertions.assertTrue(frozen > 0);
+        java.math.BigDecimal frozenBefore = jdbcTemplate.queryForObject(
+                "select coalesce(sum(QTY_FROZEN),0) from RHN_SUP_RX_INV_FREEZE where ID_CARE_REQ=? and SD_STATUS='ACTIVE'",
+                java.math.BigDecimal.class, Long.valueOf(medicationId));
+
+        var medication = medicationRow(encounter, medicationId);
+        assertEquals("ACTIVE", medication.path("status").asString());
+        assertEquals(true, medication.path("deletable").asBoolean());
+        var service = serviceRow(encounter, serviceId);
+        assertEquals(true, service.path("deletable").asBoolean());
+
+        // 已生效药品：作废未结算记账、释放该药品的库存冻结，医嘱与空处方物理删除，不产生冲销（AC3、AC4）。
+        mockMvc.perform(delete("/api/encounters/{id}/medication-requests/{requestId}", encounter, medicationId)
+                        .param("expectedRevision", String.valueOf(medication.path("revision").asLong())).with(rhnWorkContext()))
+                .andExpect(status().isNoContent());
+        assertEquals(0, medicationChargeCount(medicationId));
+        assertEquals(0, rowCount("select count(*) from RHN_BIL_CHARGE_ITEM where ID_SRC=? and SD_SRC_TYPE='MEDICATION_REQUEST_REVERSAL'", Long.valueOf(medicationId)));
+        assertEquals(0, rowCount("select count(*) from RHN_SUP_RX_INV_FREEZE where ID_CARE_REQ=? and SD_STATUS='ACTIVE'", Long.valueOf(medicationId)));
+        org.junit.jupiter.api.Assertions.assertTrue(frozenBefore.signum() > 0);
+        assertEquals(0, rowCount("select count(*) from RHN_EX_CARE_REQ where ID_CARE_REQ=?", Long.valueOf(medicationId)));
+        assertEquals(0, rowCount("select count(*) from RHN_EX_REQ_GRP where ID_REQ_GRP=?", Long.valueOf(prescriptionId)));
+
+        // 已生效治疗：作废记账、移除未开始的执行项，申请物理删除（AC3）。
+        mockMvc.perform(delete("/api/encounters/{id}/service-requests/{requestId}", encounter, serviceId)
+                        .param("expectedRevision", String.valueOf(service.path("revision").asLong())).with(rhnWorkContext()))
+                .andExpect(status().isNoContent());
+        assertEquals(0, chargeCount(serviceId));
+        assertEquals(0, rowCount("select count(*) from RHN_EX_TREAT_EXEC_ITEM where ID_CARE_REQ_SRC=?", Long.valueOf(serviceId)));
+        assertEquals(0, rowCount("select count(*) from RHN_EX_CARE_REQ where ID_CARE_REQ=?", Long.valueOf(serviceId)));
+
+        var events = json(mockMvc.perform(get("/api/admin/order-deletion-events").with(rhnWorkContext())
+                        .param("from", Instant.now().minusSeconds(600).toString()).param("encounterId", encounter))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(2, events.size());
+        events.forEach(event -> {
+            assertEquals("ACTIVE", event.path("snapshot").path("previousStatus").asString());
+            assertEquals(true, event.path("snapshot").path("chargeWithdrawn").asBoolean());
+        });
+    }
+
+    @Test
+    void signed_or_settled_orders_keep_cancel_and_reject_deletion() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String resident = createResident(suffix), encounter = createAndStartEncounter(resident);
+        recordNoKnownDrugAllergy(resident, encounter); saveClinicalRecord(encounter); createPharmacyWithStock(suffix, 2);
+        var submitted = submitAll(encounter, saveDrafts(encounter, "DEL-SIGNED-" + suffix, createOrderSaveService(suffix)));
+        String medicationId = submitted.path("prescriptions").get(0).path("medicationRequests").get(0).path("id").asString();
+
+        // 签署模式：已签署医嘱不能删除，须先取消签署（AC7）。
+        var signed = medicationRow(encounter, medicationId);
+        assertEquals(false, signed.path("deletable").asBoolean());
+        mockMvc.perform(delete("/api/encounters/{id}/medication-requests/{requestId}", encounter, medicationId)
+                        .param("expectedRevision", String.valueOf(signed.path("revision").asLong())).with(rhnWorkContext()))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORDER_DELETE_SIGNED"));
+        assertEquals(1, medicationChargeCount(medicationId));
+
+        // 简单模式但已进结算单：仍为撤销，不可删除，记账与医嘱不变（AC5）。
+        useSimpleReviewMode();
+        String accountId = json(mockMvc.perform(get("/api/billing/encounters/{id}/statement", encounter).with(rhnWorkContext()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("accountId").asString();
+        mockMvc.perform(post("/api/billing/accounts/{accountId}/invoices", accountId).with(rhnWorkContext())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"invoiceNo\":\"INV-DEL-%s\",\"terminalScene\":\"DOCTOR_STATION\"}".formatted(suffix)))
+                .andExpect(status().isCreated());
+        var settled = medicationRow(encounter, medicationId);
+        assertEquals(false, settled.path("deletable").asBoolean());
+        mockMvc.perform(delete("/api/encounters/{id}/medication-requests/{requestId}", encounter, medicationId)
+                        .param("expectedRevision", String.valueOf(settled.path("revision").asLong())).with(rhnWorkContext()))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORDER_SETTLEMENT_UNPAID"));
+        assertEquals(1, medicationChargeCount(medicationId));
+        assertEquals(1, rowCount("select count(*) from RHN_EX_CARE_REQ where ID_CARE_REQ=?", Long.valueOf(medicationId)));
+        assertEquals(0, rowCount("select count(*) from RHN_INT_OUTBOX_EVT where ID_AGG=? and SD_EVT_TYPE in ('MEDICATION_REQUEST_DELETED','MEDICATION_REQUEST_WITHDRAWN')",
+                Long.valueOf(medicationId)));
     }
 
     private void recordNoKnownDrugAllergy(String residentId, String encounterId) throws Exception {

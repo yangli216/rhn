@@ -4,7 +4,9 @@ import com.rhn.outpatient.api.OutpatientPermissions;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -36,5 +38,12 @@ class MedicationRequestController {
     MedicationRequestResponse cancel(@PathVariable Long encounterId, @PathVariable Long requestId,
                                      @Valid @RequestBody CancelServiceRequest request) {
         return service.cancel(encounterId, requestId, request);
+    }
+
+    /** 物理删除未签署或简单模式下未接收、未进结算单的药品医嘱；其余医嘱只能撤销。 */
+    @DeleteMapping("/{requestId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@PathVariable Long encounterId, @PathVariable Long requestId, @RequestParam long expectedRevision) {
+        service.delete(encounterId, requestId, expectedRevision);
     }
 }

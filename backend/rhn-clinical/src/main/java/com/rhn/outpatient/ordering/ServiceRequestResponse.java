@@ -30,7 +30,9 @@ record ServiceRequestResponse(
         /** 所属申请单；为空表示历史或单条开立的一项一单。 */
         Long documentId, String documentNo,
         /** 检查申请所选部位，按选择顺序；未选部位为空数组。 */
-        java.util.List<RequestBodySite> bodySites) {
+        java.util.List<RequestBodySite> bodySites,
+        /** 可物理删除：未签署，或简单模式下已生效且执行科室未开始、未进结算单。为 false 时界面显示“撤销”。 */
+        boolean deletable) {
 
     record RequestBodySite(String code, String name,
             @DictionaryBinding(MasterDataDictionaryCodes.SERVICE_VARIANT_METHOD) String methodType,

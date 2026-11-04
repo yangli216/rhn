@@ -58,6 +58,7 @@ class ServiceRequestService implements ServiceRequestDirectory {
     private final ExaminationSiteDirectory examinationSites;
     private final ServiceRequestSiteRepository siteRepository;
     private final ServiceRequestChargeLineRepository chargeLineRepository;
+    private final OrderDeletionPolicy deletionPolicy;
 
     ServiceRequestService(ServiceRequestRepository repository, EncounterDirectory encounterDirectory,
                           CatalogLifecycleDirectory catalogDirectory,
@@ -70,7 +71,9 @@ class ServiceRequestService implements ServiceRequestDirectory {
                           OrderCancellationPolicy cancellationPolicy, BusinessNumberGenerator numbers,
                           ServiceDocumentRepository documentRepository, ServiceDocumentGroupingPolicy groupingPolicy,
                           ExaminationSiteDirectory examinationSites, ServiceRequestSiteRepository siteRepository,
-                          ServiceRequestChargeLineRepository chargeLineRepository) {
+                          ServiceRequestChargeLineRepository chargeLineRepository,
+                          OrderDeletionPolicy deletionPolicy) {
+        this.deletionPolicy = deletionPolicy;
         this.examinationSites = examinationSites;
         this.siteRepository = siteRepository;
         this.chargeLineRepository = chargeLineRepository;
@@ -543,6 +546,68 @@ class ServiceRequestService implements ServiceRequestDirectory {
         return response(value);
     }
 
+    /**
+     * 物理删除诊疗申请。草稿直接删除；简单模式已生效的先发撤回事件，由收费删除未结算记账、检验检查与治疗删除
+     * 未开始的任务。留一条带快照的删除事件；申请单下项目全部删除后空申请单一并删除，申请单号不回收。
+     */
+    @Transactional
+    void delete(Long encounterId, Long requestId, long expectedRevision) {
+        var encounter = encounterDirectory.lockActiveForOrdering(encounterId);
+        ExecutionContext context = contextProvider.requireCurrent();
+        ServiceRequest value = repository.findByIdAndTenantId(requestId, encounter.tenantId())
+                .filter(request -> request.encounterId().equals(encounterId))
+                .orElseThrow(() -> notFound("SERVICE_REQUEST_NOT_FOUND", "医嘱已变化，请刷新后重试"));
+        if (value.revision() != expectedRevision) {
+            throw conflict("SERVICE_REQUEST_REVISION_CONFLICT", "医嘱已变化，请刷新后重试");
+        }
+        boolean active = value.status() == ServiceRequestStatus.ACTIVE;
+        deletionPolicy.requireDeletable(encounter, value.status() == ServiceRequestStatus.DRAFT, active,
+                fulfillmentRef(value));
+        ServiceDocument document = value.documentId() == null ? null
+                : documentRepository.findByIdAndTenantId(value.documentId(), encounter.tenantId()).orElse(null);
+        if (active) {
+            publish(value, "SERVICE_REQUEST_WITHDRAWN", "删除已生效诊疗项目前撤回记账与执行",
+                    financialEventDetails(value, encounter, null, false));
+            cancellationPolicy.releaseUnstarted(fulfillmentRef(value));
+        }
+        publish(value, "SERVICE_REQUEST_DELETED", "删除诊疗项目",
+                deletionDetails(value, encounter, document, active, context.subjectId()));
+        siteRepository.deleteAllInBatch(siteRepository.findByTenantIdAndRequestIdOrderByLineNoAsc(value.tenantId(), value.id()));
+        chargeLineRepository.deleteAllInBatch(chargeLineRepository.findByTenantIdAndRequestIdOrderByLineNoAsc(value.tenantId(), value.id()));
+        repository.delete(value);
+        repository.flush();
+        if (document != null && repository.findByTenantIdAndDocumentId(encounter.tenantId(), document.id()).isEmpty()) {
+            documentRepository.delete(document);
+            documentRepository.flush();
+        }
+    }
+
+    /** 删除留痕：被删申请的完整快照，写入只追加的业务事件表，供管理员按就诊、时间、操作人查询。 */
+    private Map<String, Object> deletionDetails(ServiceRequest value, EncounterDirectory.EncounterSnapshot encounter,
+                                                ServiceDocument document, boolean chargeWithdrawn, Long actorId) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("orderType", value.serviceTypeSnapshot());
+        details.put("deletedBy", actorId);
+        details.put("encounterId", encounter.id());
+        details.put("residentId", encounter.residentId());
+        details.put("previousStatus", value.status().name());
+        if (document != null) {
+            details.put("documentId", document.id());
+            details.put("documentNo", document.documentNo());
+        }
+        details.put("itemCode", value.itemCodeSnapshot());
+        details.put("itemName", value.itemNameSnapshot());
+        if (value.quantity() != null) details.put("quantity", value.quantity());
+        if (value.unitCodeSnapshot() != null) details.put("quantityUnit", value.unitCodeSnapshot());
+        if (value.unitPrice() != null) details.put("unitPrice", value.unitPrice());
+        if (value.totalAmount() != null) details.put("totalAmount", value.totalAmount());
+        if (value.currencyCode() != null) details.put("currencyCode", value.currencyCode());
+        details.put("authoredBy", value.authoredBy());
+        details.put("authoredAt", value.authoredAt().toString());
+        details.put("chargeWithdrawn", chargeWithdrawn);
+        return details;
+    }
+
     private List<ServiceRequestResponse> responses(List<ServiceRequest> values) {
         var documentIds = values.stream().map(ServiceRequest::documentId).filter(java.util.Objects::nonNull)
                 .collect(java.util.stream.Collectors.toSet());
@@ -554,7 +619,10 @@ class ServiceRequestService implements ServiceRequestDirectory {
                         values.stream().map(ServiceRequest::id).toList()).stream()
                 .collect(java.util.stream.Collectors.groupingBy(ServiceRequestSite::requestId,
                         java.util.stream.Collectors.mapping(ServiceRequestService::bodySite, java.util.stream.Collectors.toList())));
-        return values.stream().map(value -> response(value, documentNos, sites.getOrDefault(value.id(), List.of()))).toList();
+        var simpleModes = new HashMap<Long, Boolean>();
+        return values.stream().map(value -> response(value, documentNos, sites.getOrDefault(value.id(), List.of()),
+                value.status() == ServiceRequestStatus.ACTIVE && simpleModes.computeIfAbsent(value.encounterId(),
+                        id -> deletionPolicy.simpleMode(encounterDirectory.requireAccessible(id))))).toList();
     }
 
     private static ServiceRequestResponse.RequestBodySite bodySite(ServiceRequestSite site) {
@@ -566,7 +634,7 @@ class ServiceRequestService implements ServiceRequestDirectory {
     }
 
     private ServiceRequestResponse response(ServiceRequest value, Map<Long, String> documentNos,
-                                            List<ServiceRequestResponse.RequestBodySite> bodySites) {
+                                            List<ServiceRequestResponse.RequestBodySite> bodySites, boolean simpleMode) {
         String cancelBlockedReason = value.status() == ServiceRequestStatus.ACTIVE
                 ? cancellationPolicy.blockedReason(fulfillmentRef(value)) : null;
         return new ServiceRequestResponse(value.id(), value.revision(), value.residentId(), value.encounterId(),
@@ -588,7 +656,9 @@ class ServiceRequestService implements ServiceRequestDirectory {
                 cancellationPolicy.editBlockedReason(value.status() == ServiceRequestStatus.CANCELLED,
                         value.status() == ServiceRequestStatus.ACTIVE ? fulfillmentRef(value) : null),
                 value.documentId(), value.documentId() == null ? null : documentNos.get(value.documentId()),
-                List.copyOf(bodySites));
+                List.copyOf(bodySites),
+                deletionPolicy.deletable(value.status() == ServiceRequestStatus.DRAFT,
+                        value.status() == ServiceRequestStatus.ACTIVE, simpleMode, fulfillmentRef(value)));
     }
 
     /** 草稿只属于开立医生，执行科室与外部接口按不存在处理。 */

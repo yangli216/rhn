@@ -41,4 +41,6 @@ record MedicationRequestResponse(
         /** Why an ACTIVE request can no longer be cancelled (already dispensed or executed); null when it can. */
         String cancelBlockedReason,
         /** 不能直接修改的原因（已撤销、已发药或已缴费）；为空表示可以作为“修改”替换为新医嘱。 */
-        String editBlockedReason) {}
+        String editBlockedReason,
+        /** 可物理删除：未签署，或简单模式下已生效且执行模块未接收、未进结算单。为 false 时界面显示“撤销”。 */
+        boolean deletable) {}

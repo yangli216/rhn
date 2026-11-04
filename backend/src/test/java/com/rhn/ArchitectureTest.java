@@ -130,6 +130,16 @@ class ArchitectureTest {
                 }
             });
 
+    /** 医嘱物理删除的审计快照写在业务事件表；该表只追加，任何代码都不能经仓储删除事件（AC8）。 */
+    @ArchTest
+    static final ArchRule business_event_history_is_append_only = noClasses()
+            .should().callMethodWhere(com.tngtech.archunit.base.DescribedPredicate.describe(
+                    "a delete method of OutboxEventRepository",
+                    call -> call.getTargetOwner().isAssignableTo(
+                            com.rhn.platform.eventing.infrastructure.OutboxEventRepository.class)
+                            && call.getName().startsWith("delete")))
+            .because("业务事件留痕（含医嘱删除快照）只追加，不能删除");
+
     @ArchTest
     static final ArchRule every_production_class_belongs_to_a_registered_module = classes()
             .that().resideInAPackage("com.rhn..")
@@ -350,7 +360,9 @@ class ArchitectureTest {
 
     private static final Set<String> NOT_DICTIONARY_FIELDS = Set.of(
             "InsuranceResultDirectory.PersonInfoView#gender",
-            "StandardMedicationCatalogContracts.MedicationRecord#relationType");
+            "StandardMedicationCatalogContracts.MedicationRecord#relationType",
+            // 业务事件类型常量（MEDICATION_REQUEST_DELETED / SERVICE_REQUEST_DELETED），不是字典编码。
+            "OrderDeletionEventController.OrderDeletionEventView#eventType");
 
     /** Schema-name collisions that predate the check (2026-10-14); fix by renaming, never add to this list. */
     private static final Set<String> KNOWN_DUPLICATE_SCHEMA_NAMES = Set.of(
