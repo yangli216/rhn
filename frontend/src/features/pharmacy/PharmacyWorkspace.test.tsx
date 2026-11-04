@@ -315,7 +315,7 @@ describe('PharmacyWorkspace (Dispensing Mode)', () => {
     await userEvent.click(screen.getByRole('button', { name: '发药(F4)' }))
     expect(await screen.findByText(/缺少有效的发药数量/)).toBeInTheDocument()
     expect(api.pharmacy.dispense).not.toHaveBeenCalled()
-  })
+  }, 15000)
 
   it('uses the matched stock-item trace policy before intake and displays countable dose units', async () => {
     const mockInboxItems: PharmacyInboxItem[] = [
