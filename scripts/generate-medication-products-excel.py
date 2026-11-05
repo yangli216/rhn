@@ -292,7 +292,7 @@ PRODUCTS_DATA = [
 
     # 16. 基层常用中成药
     {
-        "med_code": "MED-2026-T136-01", "med_name": "复方丹参片（颗粒、胶囊、滴丸）", "med_type": "CHINESE_PATENT", "dose_form": "TABLET", "spec": "每片重 0.3g",
+        "med_code": "MED-2026-T136-01", "med_name": "复方丹参片", "med_type": "CHINESE_PATENT", "dose_form": "TABLET", "spec": "每片重 0.3g",
         "mfr": "安康制药有限公司", "prod_code": "PROD-FFDS-300", "trade_name": "复方丹参片（薄膜衣片）", "approval": "国药准字Z20010156",
         "pkg_spec": "0.3g*60片/瓶", "pkg_unit": "瓶", "factor": 60, "sale_price": 16.80, "purchase_price": 12.50,
         "shelf_life": 36, "stock": 150, "indication": "活血化瘀、理气止痛，用于胸闷心痛、冠心病心绞痛", "instruction": "口服，一次3片，一日3次",

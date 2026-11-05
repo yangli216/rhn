@@ -156,7 +156,7 @@
     {
       "medicationId": "362387880001292",
       "code": "MED-2026-T001-01",
-      "name": "九味羌活丸（颗粒）",
+      "name": "九味羌活丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -174,7 +174,7 @@
     {
       "medicationId": "362387880001293",
       "code": "MED-2026-T001-02",
-      "name": "九味羌活丸（颗粒）",
+      "name": "九味羌活丸",
       "preparationSpec": "每 10 丸重 1.8g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -192,7 +192,7 @@
     {
       "medicationId": "362387880001294",
       "code": "MED-2026-T001-03",
-      "name": "九味羌活丸（颗粒）",
+      "name": "九味羌活丸",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -210,7 +210,7 @@
     {
       "medicationId": "362387880001295",
       "code": "MED-2026-T001-04",
-      "name": "九味羌活丸（颗粒）",
+      "name": "九味羌活丸",
       "preparationSpec": "每袋装 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -228,7 +228,7 @@
     {
       "medicationId": "362387880001296",
       "code": "MED-2026-T001-05",
-      "name": "九味羌活丸（颗粒）",
+      "name": "九味羌活颗粒",
       "preparationSpec": "每袋装 5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -246,7 +246,7 @@
     {
       "medicationId": "362387880001297",
       "code": "MED-2026-T001-06",
-      "name": "九味羌活丸（颗粒）",
+      "name": "九味羌活颗粒",
       "preparationSpec": "每袋装 15g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -264,7 +264,7 @@
     {
       "medicationId": "362387880001298",
       "code": "MED-2026-T002-01",
-      "name": "感冒清热颗粒（胶囊）",
+      "name": "感冒清热颗粒",
       "preparationSpec": "每袋装 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -282,7 +282,7 @@
     {
       "medicationId": "362387880001299",
       "code": "MED-2026-T002-02",
-      "name": "感冒清热颗粒（胶囊）",
+      "name": "感冒清热颗粒",
       "preparationSpec": "每袋装 6g（相当于饮片 8.85g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -300,7 +300,7 @@
     {
       "medicationId": "362387880001300",
       "code": "MED-2026-T002-03",
-      "name": "感冒清热颗粒（胶囊）",
+      "name": "感冒清热颗粒",
       "preparationSpec": "每袋装 12g（相当于饮片 8.85g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -318,7 +318,7 @@
     {
       "medicationId": "362387880001301",
       "code": "MED-2026-T002-04",
-      "name": "感冒清热颗粒（胶囊）",
+      "name": "感冒清热胶囊",
       "preparationSpec": "每粒装 0.45g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -372,7 +372,7 @@
     {
       "medicationId": "362387880001304",
       "code": "MED-2026-T004-01",
-      "name": "荆防颗粒（合剂）",
+      "name": "荆防颗粒",
       "preparationSpec": "每袋装 15g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -390,7 +390,7 @@
     {
       "medicationId": "362387880001305",
       "code": "MED-2026-T004-02",
-      "name": "荆防颗粒（合剂）",
+      "name": "荆防合剂",
       "preparationSpec": "每瓶 （支）装 10ml （每 1ml 相当于饮片 1g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -444,7 +444,7 @@
     {
       "medicationId": "362387880001308",
       "code": "MED-2026-T007-01",
-      "name": "银翘解毒丸（颗粒、胶囊、软胶囊、片）",
+      "name": "银翘解毒丸",
       "preparationSpec": "每丸重 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -462,7 +462,7 @@
     {
       "medicationId": "362387880001309",
       "code": "MED-2026-T007-02",
-      "name": "银翘解毒丸（颗粒、胶囊、软胶囊、片）",
+      "name": "银翘解毒丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -480,7 +480,7 @@
     {
       "medicationId": "362387880001310",
       "code": "MED-2026-T007-03",
-      "name": "银翘解毒丸（颗粒、胶囊、软胶囊、片）",
+      "name": "银翘解毒丸",
       "preparationSpec": "每10 丸重 1.5g（每 1g 相当于饮片 0.61g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -498,7 +498,7 @@
     {
       "medicationId": "362387880001311",
       "code": "MED-2026-T007-04",
-      "name": "银翘解毒丸（颗粒、胶囊、软胶囊、片）",
+      "name": "银翘解毒颗粒",
       "preparationSpec": "每袋装 15g（相当于原药材 15g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -516,7 +516,7 @@
     {
       "medicationId": "362387880001312",
       "code": "MED-2026-T007-05",
-      "name": "银翘解毒丸（颗粒、胶囊、软胶囊、片）",
+      "name": "银翘解毒胶囊",
       "preparationSpec": "每粒装 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -534,7 +534,7 @@
     {
       "medicationId": "362387880001313",
       "code": "MED-2026-T007-06",
-      "name": "银翘解毒丸（颗粒、胶囊、软胶囊、片）",
+      "name": "银翘解毒软胶囊",
       "preparationSpec": "每粒装 0.45g（相当于饮片 2.24g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -552,7 +552,7 @@
     {
       "medicationId": "362387880001314",
       "code": "MED-2026-T007-07",
-      "name": "银翘解毒丸（颗粒、胶囊、软胶囊、片）",
+      "name": "银翘解毒片",
       "preparationSpec": "每片重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -570,7 +570,7 @@
     {
       "medicationId": "362387880001315",
       "code": "MED-2026-T007-08",
-      "name": "银翘解毒丸（颗粒、胶囊、软胶囊、片）",
+      "name": "银翘解毒片",
       "preparationSpec": "每片重 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -588,7 +588,7 @@
     {
       "medicationId": "362387880001316",
       "code": "MED-2026-T007-09",
-      "name": "银翘解毒丸（颗粒、胶囊、软胶囊、片）",
+      "name": "银翘解毒片",
       "preparationSpec": "每片重 0.52g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -606,7 +606,7 @@
     {
       "medicationId": "362387880001317",
       "code": "MED-2026-T008-01",
-      "name": "芎菊上清丸（颗粒、片）",
+      "name": "芎菊上清丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -624,7 +624,7 @@
     {
       "medicationId": "362387880001318",
       "code": "MED-2026-T008-02",
-      "name": "芎菊上清丸（颗粒、片）",
+      "name": "芎菊上清丸",
       "preparationSpec": "每 100丸重 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -642,7 +642,7 @@
     {
       "medicationId": "362387880001319",
       "code": "MED-2026-T008-03",
-      "name": "芎菊上清丸（颗粒、片）",
+      "name": "芎菊上清丸",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -660,7 +660,7 @@
     {
       "medicationId": "362387880001320",
       "code": "MED-2026-T008-04",
-      "name": "芎菊上清丸（颗粒、片）",
+      "name": "芎菊上清颗粒",
       "preparationSpec": "每袋装 10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -678,7 +678,7 @@
     {
       "medicationId": "362387880001321",
       "code": "MED-2026-T008-05",
-      "name": "芎菊上清丸（颗粒、片）",
+      "name": "芎菊上清片",
       "preparationSpec": "每片重 0.25g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -696,7 +696,7 @@
     {
       "medicationId": "362387880001322",
       "code": "MED-2026-T008-06",
-      "name": "芎菊上清丸（颗粒、片）",
+      "name": "芎菊上清片",
       "preparationSpec": "每片重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -786,7 +786,7 @@
     {
       "medicationId": "362387880001327",
       "code": "MED-2026-T012-01",
-      "name": "柴银颗粒（口服液）",
+      "name": "柴银颗粒",
       "preparationSpec": "每袋装 8g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -822,7 +822,7 @@
     {
       "medicationId": "362387880001329",
       "code": "MED-2026-T013-01",
-      "name": "防风通圣丸（颗粒）",
+      "name": "防风通圣丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -840,7 +840,7 @@
     {
       "medicationId": "362387880001330",
       "code": "MED-2026-T013-02",
-      "name": "防风通圣丸（颗粒）",
+      "name": "防风通圣丸",
       "preparationSpec": "每 8 丸相当于原药材 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -858,7 +858,7 @@
     {
       "medicationId": "362387880001332",
       "code": "MED-2026-T013-04",
-      "name": "防风通圣丸（颗粒）",
+      "name": "防风通圣丸",
       "preparationSpec": "每20 丸重 1g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -876,7 +876,7 @@
     {
       "medicationId": "362387880001333",
       "code": "MED-2026-T013-05",
-      "name": "防风通圣丸（颗粒）",
+      "name": "防风通圣颗粒",
       "preparationSpec": "每袋装 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -894,7 +894,7 @@
     {
       "medicationId": "362387880001334",
       "code": "MED-2026-T014-01",
-      "name": "小柴胡颗粒（片）",
+      "name": "小柴胡颗粒",
       "preparationSpec": "每袋装 10g（每袋相当于饮片 4.86g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -912,7 +912,7 @@
     {
       "medicationId": "362387880001335",
       "code": "MED-2026-T014-02",
-      "name": "小柴胡颗粒（片）",
+      "name": "小柴胡颗粒",
       "preparationSpec": "每袋装 4g （每袋相当于饮片 4.86g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -930,7 +930,7 @@
     {
       "medicationId": "362387880001336",
       "code": "MED-2026-T014-03",
-      "name": "小柴胡颗粒（片）",
+      "name": "小柴胡颗粒",
       "preparationSpec": "每袋装 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -948,7 +948,7 @@
     {
       "medicationId": "362387880001337",
       "code": "MED-2026-T014-04",
-      "name": "小柴胡颗粒（片）",
+      "name": "小柴胡颗粒",
       "preparationSpec": "每袋装 2.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -966,7 +966,7 @@
     {
       "medicationId": "362387880001338",
       "code": "MED-2026-T014-05",
-      "name": "小柴胡颗粒（片）",
+      "name": "小柴胡片",
       "preparationSpec": "每片重 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1002,7 +1002,7 @@
     {
       "medicationId": "362387880001340",
       "code": "MED-2026-T016-01",
-      "name": "麻仁润肠丸（软胶囊）",
+      "name": "麻仁润肠丸",
       "preparationSpec": "每丸重 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1020,7 +1020,7 @@
     {
       "medicationId": "362387880001341",
       "code": "MED-2026-T016-02",
-      "name": "麻仁润肠丸（软胶囊）",
+      "name": "麻仁润肠丸",
       "preparationSpec": "每 10 粒重 1.6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1038,7 +1038,7 @@
     {
       "medicationId": "362387880001342",
       "code": "MED-2026-T016-03",
-      "name": "麻仁润肠丸（软胶囊）",
+      "name": "麻仁润肠丸",
       "preparationSpec": "每袋装 6g（每 30丸重 6g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1056,7 +1056,7 @@
     {
       "medicationId": "362387880001343",
       "code": "MED-2026-T016-04",
-      "name": "麻仁润肠丸（软胶囊）",
+      "name": "麻仁润肠软胶囊",
       "preparationSpec": "每粒装 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1074,7 +1074,7 @@
     {
       "medicationId": "362387880001344",
       "code": "MED-2026-T017-01",
-      "name": "黄连上清丸（颗粒、胶囊、片）",
+      "name": "黄连上清丸",
       "preparationSpec": "每丸重 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1092,7 +1092,7 @@
     {
       "medicationId": "362387880001345",
       "code": "MED-2026-T017-02",
-      "name": "黄连上清丸（颗粒、胶囊、片）",
+      "name": "黄连上清丸",
       "preparationSpec": "每 10 丸重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1110,7 +1110,7 @@
     {
       "medicationId": "362387880001346",
       "code": "MED-2026-T017-03",
-      "name": "黄连上清丸（颗粒、胶囊、片）",
+      "name": "黄连上清丸",
       "preparationSpec": "每 40 丸重 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1128,7 +1128,7 @@
     {
       "medicationId": "362387880001347",
       "code": "MED-2026-T017-04",
-      "name": "黄连上清丸（颗粒、胶囊、片）",
+      "name": "黄连上清丸",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1146,7 +1146,7 @@
     {
       "medicationId": "362387880001348",
       "code": "MED-2026-T017-05",
-      "name": "黄连上清丸（颗粒、胶囊、片）",
+      "name": "黄连上清颗粒",
       "preparationSpec": "每袋装 2g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1164,7 +1164,7 @@
     {
       "medicationId": "362387880001349",
       "code": "MED-2026-T017-06",
-      "name": "黄连上清丸（颗粒、胶囊、片）",
+      "name": "黄连上清胶囊",
       "preparationSpec": "每粒装 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1182,7 +1182,7 @@
     {
       "medicationId": "362387880001350",
       "code": "MED-2026-T017-07",
-      "name": "黄连上清丸（颗粒、胶囊、片）",
+      "name": "黄连上清片",
       "preparationSpec": "每片重 0.25g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1200,7 +1200,7 @@
     {
       "medicationId": "362387880001351",
       "code": "MED-2026-T017-08",
-      "name": "黄连上清丸（颗粒、胶囊、片）",
+      "name": "黄连上清片",
       "preparationSpec": "每片重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1218,7 +1218,7 @@
     {
       "medicationId": "362387880001352",
       "code": "MED-2026-T017-09",
-      "name": "黄连上清丸（颗粒、胶囊、片）",
+      "name": "黄连上清片",
       "preparationSpec": "每片重 0.31g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1236,7 +1236,7 @@
     {
       "medicationId": "362387880001353",
       "code": "MED-2026-T018-01",
-      "name": "牛黄解毒丸（胶囊、软胶囊、片）",
+      "name": "牛黄解毒丸",
       "preparationSpec": "每丸重 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1254,7 +1254,7 @@
     {
       "medicationId": "362387880001354",
       "code": "MED-2026-T018-02",
-      "name": "牛黄解毒丸（胶囊、软胶囊、片）",
+      "name": "牛黄解毒丸",
       "preparationSpec": "每 100丸重 5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1272,7 +1272,7 @@
     {
       "medicationId": "362387880001355",
       "code": "MED-2026-T018-03",
-      "name": "牛黄解毒丸（胶囊、软胶囊、片）",
+      "name": "牛黄解毒丸",
       "preparationSpec": "每袋装 4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1290,7 +1290,7 @@
     {
       "medicationId": "362387880001356",
       "code": "MED-2026-T018-04",
-      "name": "牛黄解毒丸（胶囊、软胶囊、片）",
+      "name": "牛黄解毒胶囊",
       "preparationSpec": "每粒装 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1308,7 +1308,7 @@
     {
       "medicationId": "362387880001357",
       "code": "MED-2026-T018-05",
-      "name": "牛黄解毒丸（胶囊、软胶囊、片）",
+      "name": "牛黄解毒软胶囊",
       "preparationSpec": "每粒装 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1326,7 +1326,7 @@
     {
       "medicationId": "362387880001358",
       "code": "MED-2026-T018-06",
-      "name": "牛黄解毒丸（胶囊、软胶囊、片）",
+      "name": "牛黄解毒片",
       "preparationSpec": "每片重 0.25g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1344,7 +1344,7 @@
     {
       "medicationId": "362387880001359",
       "code": "MED-2026-T018-07",
-      "name": "牛黄解毒丸（胶囊、软胶囊、片）",
+      "name": "牛黄解毒片",
       "preparationSpec": "每片重 0.27g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1362,7 +1362,7 @@
     {
       "medicationId": "362387880001360",
       "code": "MED-2026-T018-08",
-      "name": "牛黄解毒丸（胶囊、软胶囊、片）",
+      "name": "牛黄解毒片",
       "preparationSpec": "每片重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1380,7 +1380,7 @@
     {
       "medicationId": "362387880001361",
       "code": "MED-2026-T019-01",
-      "name": "牛黄上清丸（胶囊、片）",
+      "name": "牛黄上清丸",
       "preparationSpec": "每丸重 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1398,7 +1398,7 @@
     {
       "medicationId": "362387880001362",
       "code": "MED-2026-T019-02",
-      "name": "牛黄上清丸（胶囊、片）",
+      "name": "牛黄上清丸",
       "preparationSpec": "每 16 粒重 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1416,7 +1416,7 @@
     {
       "medicationId": "362387880001363",
       "code": "MED-2026-T019-03",
-      "name": "牛黄上清丸（胶囊、片）",
+      "name": "牛黄上清丸",
       "preparationSpec": "每 100 粒重 10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1434,7 +1434,7 @@
     {
       "medicationId": "362387880001364",
       "code": "MED-2026-T019-04",
-      "name": "牛黄上清丸（胶囊、片）",
+      "name": "牛黄上清胶囊",
       "preparationSpec": "每粒装 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1452,7 +1452,7 @@
     {
       "medicationId": "362387880001365",
       "code": "MED-2026-T019-05",
-      "name": "牛黄上清丸（胶囊、片）",
+      "name": "牛黄上清片",
       "preparationSpec": "每片重 0.25g（相当于饮片 0.622g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1470,7 +1470,7 @@
     {
       "medicationId": "362387880001366",
       "code": "MED-2026-T019-06",
-      "name": "牛黄上清丸（胶囊、片）",
+      "name": "牛黄上清片",
       "preparationSpec": "每片重 0.265g（相当于饮片 0.62g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1488,7 +1488,7 @@
     {
       "medicationId": "362387880001367",
       "code": "MED-2026-T019-07",
-      "name": "牛黄上清丸（胶囊、片）",
+      "name": "牛黄上清片",
       "preparationSpec": "每片重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1506,7 +1506,7 @@
     {
       "medicationId": "362387880001368",
       "code": "MED-2026-T020-01",
-      "name": "一清颗粒（胶囊）",
+      "name": "一清颗粒",
       "preparationSpec": "每袋装 5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1524,7 +1524,7 @@
     {
       "medicationId": "362387880001369",
       "code": "MED-2026-T020-02",
-      "name": "一清颗粒（胶囊）",
+      "name": "一清颗粒",
       "preparationSpec": "每袋装 7.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1542,7 +1542,7 @@
     {
       "medicationId": "362387880001370",
       "code": "MED-2026-T020-03",
-      "name": "一清颗粒（胶囊）",
+      "name": "一清颗粒",
       "preparationSpec": "每 1g 相当于饮片 0.98g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1560,7 +1560,7 @@
     {
       "medicationId": "362387880001371",
       "code": "MED-2026-T020-04",
-      "name": "一清颗粒（胶囊）",
+      "name": "一清胶囊",
       "preparationSpec": "每粒装 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1668,7 +1668,7 @@
     {
       "medicationId": "362387880001377",
       "code": "MED-2026-T024-01",
-      "name": "清热解毒颗粒（口服液）",
+      "name": "清热解毒颗粒",
       "preparationSpec": "每袋装 5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1686,7 +1686,7 @@
     {
       "medicationId": "362387880001378",
       "code": "MED-2026-T024-02",
-      "name": "清热解毒颗粒（口服液）",
+      "name": "清热解毒颗粒",
       "preparationSpec": "每袋装 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1704,7 +1704,7 @@
     {
       "medicationId": "362387880001379",
       "code": "MED-2026-T024-03",
-      "name": "清热解毒颗粒（口服液）",
+      "name": "清热解毒颗粒",
       "preparationSpec": "每袋装 18g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1776,7 +1776,7 @@
     {
       "medicationId": "362387880001383",
       "code": "MED-2026-T027-01",
-      "name": "清热八味胶囊（散、丸）",
+      "name": "清热八味胶囊",
       "preparationSpec": "每粒装 0.3g（相当于饮片 1.134g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1794,7 +1794,7 @@
     {
       "medicationId": "362387880001384",
       "code": "MED-2026-T027-02",
-      "name": "清热八味胶囊（散、丸）",
+      "name": "清热八味散",
       "preparationSpec": "每袋装 15g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1812,7 +1812,7 @@
     {
       "medicationId": "362387880001385",
       "code": "MED-2026-T027-03",
-      "name": "清热八味胶囊（散、丸）",
+      "name": "清热八味丸",
       "preparationSpec": "每 10 粒重 2g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1848,7 +1848,7 @@
     {
       "medicationId": "362387880001387",
       "code": "MED-2026-T029-01",
-      "name": "保济丸（口服液）",
+      "name": "保济丸",
       "preparationSpec": "每瓶装 1.85g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1866,7 +1866,7 @@
     {
       "medicationId": "362387880001388",
       "code": "MED-2026-T029-02",
-      "name": "保济丸（口服液）",
+      "name": "保济丸",
       "preparationSpec": "每瓶装 3.7g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1902,7 +1902,7 @@
     {
       "medicationId": "362387880001390",
       "code": "MED-2026-T030-01",
-      "name": "藿香正气水酊剂",
+      "name": "藿香正气水",
       "preparationSpec": "每支装 10ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1920,7 +1920,7 @@
     {
       "medicationId": "362387880001392",
       "code": "MED-2026-T030-03",
-      "name": "藿香正气水1ml 相当于饮片 0.66g",
+      "name": "藿香正气水",
       "preparationSpec": "每支装 10ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1938,7 +1938,7 @@
     {
       "medicationId": "362387880001393",
       "code": "MED-2026-T030-04",
-      "name": "藿香正气水含甘草浸膏 9.76mg",
+      "name": "藿香正气水",
       "preparationSpec": "每支装 10ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1956,7 +1956,7 @@
     {
       "medicationId": "362387880001394",
       "code": "MED-2026-T030-05",
-      "name": "藿香正气水广藿香油 0.78μl",
+      "name": "藿香正气水",
       "preparationSpec": "每支装 10ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1974,7 +1974,7 @@
     {
       "medicationId": "362387880001395",
       "code": "MED-2026-T030-06",
-      "name": "藿香正气水紫苏叶油 0.39μl合剂",
+      "name": "藿香正气水",
       "preparationSpec": "每支装 10ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -1992,7 +1992,7 @@
     {
       "medicationId": "362387880001400",
       "code": "MED-2026-T030-11",
-      "name": "藿香正气水（口服液、软胶囊）",
+      "name": "藿香正气软胶囊",
       "preparationSpec": "每粒装 0.45g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2010,7 +2010,7 @@
     {
       "medicationId": "362387880001401",
       "code": "MED-2026-T031-01",
-      "name": "十滴水酊剂",
+      "name": "十滴水酊",
       "preparationSpec": "每瓶 （支）装 5ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2046,7 +2046,7 @@
     {
       "medicationId": "362387880001409",
       "code": "MED-2026-T033-01",
-      "name": "双黄连合剂（口服液、颗粒、胶囊、片）",
+      "name": "双黄连合剂",
       "preparationSpec": "每瓶装 100ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2064,7 +2064,7 @@
     {
       "medicationId": "362387880001414",
       "code": "MED-2026-T033-06",
-      "name": "双黄连合剂（口服液、颗粒、胶囊、片）",
+      "name": "双黄连颗粒",
       "preparationSpec": "每袋装 5g（相当于净饮片 15g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2082,7 +2082,7 @@
     {
       "medicationId": "362387880001415",
       "code": "MED-2026-T033-07",
-      "name": "双黄连合剂（口服液、颗粒、胶囊、片）",
+      "name": "双黄连颗粒",
       "preparationSpec": "每袋装 5g （相当于净饮片 30g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2100,7 +2100,7 @@
     {
       "medicationId": "362387880001416",
       "code": "MED-2026-T033-08",
-      "name": "双黄连合剂（口服液、颗粒、胶囊、片）",
+      "name": "双黄连胶囊",
       "preparationSpec": "每粒装 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2118,7 +2118,7 @@
     {
       "medicationId": "362387880001417",
       "code": "MED-2026-T033-09",
-      "name": "双黄连合剂（口服液、颗粒、胶囊、片）",
+      "name": "双黄连片",
       "preparationSpec": "每片重 0.53g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2154,7 +2154,7 @@
     {
       "medicationId": "362387880001421",
       "code": "MED-2026-T034-04",
-      "name": "银黄口服液（颗粒、胶囊、片）",
+      "name": "银黄颗粒",
       "preparationSpec": "每袋装 2g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2172,7 +2172,7 @@
     {
       "medicationId": "362387880001422",
       "code": "MED-2026-T034-05",
-      "name": "银黄口服液（颗粒、胶囊、片）",
+      "name": "银黄颗粒",
       "preparationSpec": "每袋装 4g（含金银花提取物 0.4g，黄芩提取物 0.16g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2190,7 +2190,7 @@
     {
       "medicationId": "362387880001423",
       "code": "MED-2026-T034-06",
-      "name": "银黄口服液（颗粒、胶囊、片）",
+      "name": "银黄胶囊",
       "preparationSpec": "每粒装 0.3g（含提取物 0.14g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2208,7 +2208,7 @@
     {
       "medicationId": "362387880001424",
       "code": "MED-2026-T034-07",
-      "name": "银黄口服液（颗粒、胶囊、片）",
+      "name": "银黄片",
       "preparationSpec": "每片重 0.25g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2244,7 +2244,7 @@
     {
       "medicationId": "362387880001426",
       "code": "MED-2026-T035-02",
-      "name": "茵栀黄口服液（颗粒）",
+      "name": "茵栀黄颗粒",
       "preparationSpec": "每袋装 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2280,7 +2280,7 @@
     {
       "medicationId": "362387880001428",
       "code": "MED-2026-T037-01",
-      "name": "连花清瘟胶囊（颗粒）",
+      "name": "连花清瘟胶囊",
       "preparationSpec": "每粒装 0.35g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2298,7 +2298,7 @@
     {
       "medicationId": "362387880001429",
       "code": "MED-2026-T037-02",
-      "name": "连花清瘟胶囊（颗粒）",
+      "name": "连花清瘟颗粒",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2406,7 +2406,7 @@
     {
       "medicationId": "362387880001435",
       "code": "MED-2026-T039-01",
-      "name": "金芪降糖片（胶囊、颗粒）",
+      "name": "金芪降糖片",
       "preparationSpec": "每片重 0.56g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2424,7 +2424,7 @@
     {
       "medicationId": "362387880001436",
       "code": "MED-2026-T039-02",
-      "name": "金芪降糖片（胶囊、颗粒）",
+      "name": "金芪降糖胶囊",
       "preparationSpec": "每粒装 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2442,7 +2442,7 @@
     {
       "medicationId": "362387880001437",
       "code": "MED-2026-T039-03",
-      "name": "金芪降糖片（胶囊、颗粒）",
+      "name": "金芪降糖颗粒",
       "preparationSpec": "每袋装 5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2460,7 +2460,7 @@
     {
       "medicationId": "362387880001438",
       "code": "MED-2026-T040-01",
-      "name": "附子理中丸（片）",
+      "name": "附子理中丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2478,7 +2478,7 @@
     {
       "medicationId": "362387880001439",
       "code": "MED-2026-T040-02",
-      "name": "附子理中丸（片）",
+      "name": "附子理中丸",
       "preparationSpec": "每 8 丸相当于原生药 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2496,7 +2496,7 @@
     {
       "medicationId": "362387880001440",
       "code": "MED-2026-T040-03",
-      "name": "附子理中丸（片）",
+      "name": "附子理中丸",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2514,7 +2514,7 @@
     {
       "medicationId": "362387880001441",
       "code": "MED-2026-T040-04",
-      "name": "附子理中丸（片）",
+      "name": "附子理中片",
       "preparationSpec": "每片重 0.25g（相当于饮片 0.43g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2532,7 +2532,7 @@
     {
       "medicationId": "362387880001442",
       "code": "MED-2026-T041-01",
-      "name": "香砂养胃丸（颗粒、片）",
+      "name": "香砂养胃丸",
       "preparationSpec": "每 8 丸相当于原药材（原生药、饮片）3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2550,7 +2550,7 @@
     {
       "medicationId": "362387880001443",
       "code": "MED-2026-T041-02",
-      "name": "香砂养胃丸（颗粒、片）",
+      "name": "香砂养胃丸",
       "preparationSpec": "每袋装 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2568,7 +2568,7 @@
     {
       "medicationId": "362387880001444",
       "code": "MED-2026-T041-03",
-      "name": "香砂养胃丸（颗粒、片）",
+      "name": "香砂养胃颗粒",
       "preparationSpec": "每袋装 5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2586,7 +2586,7 @@
     {
       "medicationId": "362387880001445",
       "code": "MED-2026-T041-04",
-      "name": "香砂养胃丸（颗粒、片）",
+      "name": "香砂养胃片",
       "preparationSpec": "每片重 0.6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2604,7 +2604,7 @@
     {
       "medicationId": "362387880001446",
       "code": "MED-2026-T042-01",
-      "name": "香砂平胃丸（颗粒）",
+      "name": "香砂平胃丸",
       "preparationSpec": "每袋 （瓶）装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2622,7 +2622,7 @@
     {
       "medicationId": "362387880001447",
       "code": "MED-2026-T042-02",
-      "name": "香砂平胃丸（颗粒）",
+      "name": "香砂平胃颗粒",
       "preparationSpec": "每袋装 5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2640,7 +2640,7 @@
     {
       "medicationId": "362387880001448",
       "code": "MED-2026-T042-03",
-      "name": "香砂平胃丸（颗粒）",
+      "name": "香砂平胃颗粒",
       "preparationSpec": "每袋装 10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2766,7 +2766,7 @@
     {
       "medicationId": "362387880001456",
       "code": "MED-2026-T045-02",
-      "name": "生脉饮（颗粒、胶囊、注射液）",
+      "name": "生脉颗粒",
       "preparationSpec": "每袋装 2g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2784,7 +2784,7 @@
     {
       "medicationId": "362387880001457",
       "code": "MED-2026-T045-03",
-      "name": "生脉饮（颗粒、胶囊、注射液）",
+      "name": "生脉颗粒",
       "preparationSpec": "每袋装 10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2802,7 +2802,7 @@
     {
       "medicationId": "362387880001458",
       "code": "MED-2026-T045-04",
-      "name": "生脉饮（颗粒、胶囊、注射液）",
+      "name": "生脉胶囊",
       "preparationSpec": "每粒装 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2820,7 +2820,7 @@
     {
       "medicationId": "362387880001459",
       "code": "MED-2026-T045-05",
-      "name": "生脉饮（颗粒、胶囊、注射液）",
+      "name": "生脉胶囊",
       "preparationSpec": "每粒装 0.35g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2838,7 +2838,7 @@
     {
       "medicationId": "362387880001460",
       "code": "MED-2026-T045-06",
-      "name": "生脉饮（颗粒、胶囊、注射液）",
+      "name": "生脉注射液",
       "preparationSpec": "每支装 10ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2856,7 +2856,7 @@
     {
       "medicationId": "362387880001461",
       "code": "MED-2026-T045-07",
-      "name": "生脉饮（颗粒、胶囊、注射液）",
+      "name": "生脉注射液",
       "preparationSpec": "每支装 20ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2910,7 +2910,7 @@
     {
       "medicationId": "362387880001464",
       "code": "MED-2026-T047-01",
-      "name": "通宣理肺丸（颗粒、胶囊、片）",
+      "name": "通宣理肺丸",
       "preparationSpec": "每丸重 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2928,7 +2928,7 @@
     {
       "medicationId": "362387880001465",
       "code": "MED-2026-T047-02",
-      "name": "通宣理肺丸（颗粒、胶囊、片）",
+      "name": "通宣理肺丸",
       "preparationSpec": "每 8 丸相当于原药材 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2946,7 +2946,7 @@
     {
       "medicationId": "362387880001466",
       "code": "MED-2026-T047-03",
-      "name": "通宣理肺丸（颗粒、胶囊、片）",
+      "name": "通宣理肺丸",
       "preparationSpec": "每 100丸重 10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2964,7 +2964,7 @@
     {
       "medicationId": "362387880001467",
       "code": "MED-2026-T047-04",
-      "name": "通宣理肺丸（颗粒、胶囊、片）",
+      "name": "通宣理肺颗粒",
       "preparationSpec": "每袋装 3g（相当于饮片 9.3g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -2982,7 +2982,7 @@
     {
       "medicationId": "362387880001468",
       "code": "MED-2026-T047-05",
-      "name": "通宣理肺丸（颗粒、胶囊、片）",
+      "name": "通宣理肺颗粒",
       "preparationSpec": "每袋装 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3000,7 +3000,7 @@
     {
       "medicationId": "362387880001469",
       "code": "MED-2026-T047-06",
-      "name": "通宣理肺丸（颗粒、胶囊、片）",
+      "name": "通宣理肺胶囊",
       "preparationSpec": "每粒装 0.36g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3018,7 +3018,7 @@
     {
       "medicationId": "362387880001470",
       "code": "MED-2026-T047-07",
-      "name": "通宣理肺丸（颗粒、胶囊、片）",
+      "name": "通宣理肺片",
       "preparationSpec": "每片重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3090,7 +3090,7 @@
     {
       "medicationId": "362387880001478",
       "code": "MED-2026-T050-01",
-      "name": "橘红丸（颗粒、胶囊、片）",
+      "name": "橘红丸",
       "preparationSpec": "每丸重 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3108,7 +3108,7 @@
     {
       "medicationId": "362387880001479",
       "code": "MED-2026-T050-02",
-      "name": "橘红丸（颗粒、胶囊、片）",
+      "name": "橘红丸",
       "preparationSpec": "每 100丸重 10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3126,7 +3126,7 @@
     {
       "medicationId": "362387880001480",
       "code": "MED-2026-T050-03",
-      "name": "橘红丸（颗粒、胶囊、片）",
+      "name": "橘红颗粒",
       "preparationSpec": "每袋装 11g（相当于原生药 7g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3144,7 +3144,7 @@
     {
       "medicationId": "362387880001481",
       "code": "MED-2026-T050-04",
-      "name": "橘红丸（颗粒、胶囊、片）",
+      "name": "橘红胶囊",
       "preparationSpec": "每粒装 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3162,7 +3162,7 @@
     {
       "medicationId": "362387880001482",
       "code": "MED-2026-T050-05",
-      "name": "橘红丸（颗粒、胶囊、片）",
+      "name": "橘红片",
       "preparationSpec": "每片重 0.6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3180,7 +3180,7 @@
     {
       "medicationId": "362387880001483",
       "code": "MED-2026-T051-01",
-      "name": "急支糖浆剂",
+      "name": "急支糖浆",
       "preparationSpec": "每 1ml 相当于饮片 0.66g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3198,7 +3198,7 @@
     {
       "medicationId": "362387880001484",
       "code": "MED-2026-T051-02",
-      "name": "急支糖浆（颗粒）",
+      "name": "急支颗粒",
       "preparationSpec": "每 1g 相当于饮片3.96g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3216,7 +3216,7 @@
     {
       "medicationId": "362387880001485",
       "code": "MED-2026-T052-01",
-      "name": "肺力咳合剂（胶囊）",
+      "name": "肺力咳合剂",
       "preparationSpec": "每 1ml 相当于饮片0.187g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3234,7 +3234,7 @@
     {
       "medicationId": "362387880001486",
       "code": "MED-2026-T052-02",
-      "name": "肺力咳合剂（胶囊）",
+      "name": "肺力咳胶囊",
       "preparationSpec": "每粒装 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3252,7 +3252,7 @@
     {
       "medicationId": "362387880001487",
       "code": "MED-2026-T053-01",
-      "name": "养阴清肺丸（膏、颗粒）",
+      "name": "养阴清肺丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3270,7 +3270,7 @@
     {
       "medicationId": "362387880001488",
       "code": "MED-2026-T053-02",
-      "name": "养阴清肺丸（膏、颗粒）",
+      "name": "养阴清肺丸",
       "preparationSpec": "每 100粒重 10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3360,7 +3360,7 @@
     {
       "medicationId": "362387880001493",
       "code": "MED-2026-T053-07",
-      "name": "养阴清肺丸（膏、颗粒）",
+      "name": "养阴清肺颗粒",
       "preparationSpec": "每袋装 15g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3378,7 +3378,7 @@
     {
       "medicationId": "362387880001494",
       "code": "MED-2026-T054-01",
-      "name": "二母宁嗽丸（颗粒、片）",
+      "name": "二母宁嗽丸",
       "preparationSpec": "每丸重 9g（相当于饮片 4g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3396,7 +3396,7 @@
     {
       "medicationId": "362387880001497",
       "code": "MED-2026-T054-04",
-      "name": "二母宁嗽丸（颗粒、片）",
+      "name": "二母宁嗽片",
       "preparationSpec": "每片重 0.55g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3414,7 +3414,7 @@
     {
       "medicationId": "362387880001503",
       "code": "MED-2026-T056-04",
-      "name": "强力枇杷膏（蜜炼）、\n强力枇杷露糖浆剂",
+      "name": "强力枇杷露",
       "preparationSpec": "每瓶装 100ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3432,7 +3432,7 @@
     {
       "medicationId": "362387880001504",
       "code": "MED-2026-T056-05",
-      "name": "强力枇杷膏（蜜炼）、\n强力枇杷露糖浆剂",
+      "name": "强力枇杷露",
       "preparationSpec": "每瓶装 150ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3450,7 +3450,7 @@
     {
       "medicationId": "362387880001505",
       "code": "MED-2026-T056-06",
-      "name": "强力枇杷膏（蜜炼）、\n强力枇杷露糖浆剂",
+      "name": "强力枇杷露",
       "preparationSpec": "每瓶装 250ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3468,7 +3468,7 @@
     {
       "medicationId": "362387880001506",
       "code": "MED-2026-T056-07",
-      "name": "强力枇杷膏（蜜炼）、\n强力枇杷露糖浆剂",
+      "name": "强力枇杷露",
       "preparationSpec": "每瓶装 330ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3522,7 +3522,7 @@
     {
       "medicationId": "362387880001511",
       "code": "MED-2026-T059-01",
-      "name": "蛤蚧定喘丸（胶囊）",
+      "name": "蛤蚧定喘丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3540,7 +3540,7 @@
     {
       "medicationId": "362387880001512",
       "code": "MED-2026-T059-02",
-      "name": "蛤蚧定喘丸（胶囊）",
+      "name": "蛤蚧定喘丸",
       "preparationSpec": "每 60丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3558,7 +3558,7 @@
     {
       "medicationId": "362387880001513",
       "code": "MED-2026-T059-03",
-      "name": "蛤蚧定喘丸（胶囊）",
+      "name": "蛤蚧定喘胶囊",
       "preparationSpec": "每粒装 0.5g（相当于饮片 1.57g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3576,7 +3576,7 @@
     {
       "medicationId": "362387880001514",
       "code": "MED-2026-T060-01",
-      "name": "桂龙咳喘宁胶囊（片）",
+      "name": "桂龙咳喘宁胶囊",
       "preparationSpec": "每粒装 0.5g（相当于饮片 1.67g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3594,7 +3594,7 @@
     {
       "medicationId": "362387880001515",
       "code": "MED-2026-T060-02",
-      "name": "桂龙咳喘宁胶囊（片）",
+      "name": "桂龙咳喘宁片",
       "preparationSpec": "每片重 0.33g（相当于原药材 1g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3612,7 +3612,7 @@
     {
       "medicationId": "362387880001516",
       "code": "MED-2026-T060-03",
-      "name": "桂龙咳喘宁胶囊（片）",
+      "name": "桂龙咳喘宁片",
       "preparationSpec": "每片重 0.34g（相当于原药材 1g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3630,7 +3630,7 @@
     {
       "medicationId": "362387880001517",
       "code": "MED-2026-T060-04",
-      "name": "桂龙咳喘宁胶囊（片）",
+      "name": "桂龙咳喘宁片",
       "preparationSpec": "每片重 0.41g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3648,7 +3648,7 @@
     {
       "medicationId": "362387880001518",
       "code": "MED-2026-T060-05",
-      "name": "桂龙咳喘宁胶囊（片）",
+      "name": "桂龙咳喘宁片",
       "preparationSpec": "每片重 0.54g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3666,7 +3666,7 @@
     {
       "medicationId": "362387880001519",
       "code": "MED-2026-T061-01",
-      "name": "固本咳喘片（颗粒、胶囊）",
+      "name": "固本咳喘片",
       "preparationSpec": "每片重 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3684,7 +3684,7 @@
     {
       "medicationId": "362387880001520",
       "code": "MED-2026-T061-02",
-      "name": "固本咳喘片（颗粒、胶囊）",
+      "name": "固本咳喘颗粒",
       "preparationSpec": "每袋装 2g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3702,7 +3702,7 @@
     {
       "medicationId": "362387880001521",
       "code": "MED-2026-T061-03",
-      "name": "固本咳喘片（颗粒、胶囊）",
+      "name": "固本咳喘胶囊",
       "preparationSpec": "每粒装 0.4g（相当于饮片 0.854g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3738,7 +3738,7 @@
     {
       "medicationId": "362387880001523",
       "code": "MED-2026-T063-01",
-      "name": "清开灵颗粒（胶囊、\n软胶囊、片、注射液）",
+      "name": "清开灵颗粒",
       "preparationSpec": "每袋装 3g（含黄芩苷 20mg）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3756,7 +3756,7 @@
     {
       "medicationId": "362387880001524",
       "code": "MED-2026-T063-02",
-      "name": "清开灵颗粒（胶囊、\n软胶囊、片、注射液）",
+      "name": "清开灵胶囊",
       "preparationSpec": "每粒装 0.25g（含黄芩苷 10mg）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3774,7 +3774,7 @@
     {
       "medicationId": "362387880001527",
       "code": "MED-2026-T063-05",
-      "name": "清开灵颗粒（胶囊、\n软胶囊、片、注射液）",
+      "name": "清开灵片",
       "preparationSpec": "每片重 0.5g（含黄芩苷 20mg）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3792,7 +3792,7 @@
     {
       "medicationId": "362387880001528",
       "code": "MED-2026-T063-06",
-      "name": "清开灵颗粒（胶囊、\n软胶囊、片、注射液）",
+      "name": "清开灵注射液",
       "preparationSpec": "每支装 2ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3810,7 +3810,7 @@
     {
       "medicationId": "362387880001529",
       "code": "MED-2026-T063-07",
-      "name": "清开灵颗粒（胶囊、\n软胶囊、片、注射液）",
+      "name": "清开灵注射液",
       "preparationSpec": "每支装 10ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -3990,7 +3990,7 @@
     {
       "medicationId": "362387880001539",
       "code": "MED-2026-T069-01",
-      "name": "补中益气丸（颗粒）",
+      "name": "补中益气丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4008,7 +4008,7 @@
     {
       "medicationId": "362387880001540",
       "code": "MED-2026-T069-02",
-      "name": "补中益气丸（颗粒）",
+      "name": "补中益气丸",
       "preparationSpec": "每 8 丸相当于原生药 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4026,7 +4026,7 @@
     {
       "medicationId": "362387880001541",
       "code": "MED-2026-T069-03",
-      "name": "补中益气丸（颗粒）",
+      "name": "补中益气丸",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4044,7 +4044,7 @@
     {
       "medicationId": "362387880001542",
       "code": "MED-2026-T069-04",
-      "name": "补中益气丸（颗粒）",
+      "name": "补中益气颗粒",
       "preparationSpec": "每袋装 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4062,7 +4062,7 @@
     {
       "medicationId": "362387880001543",
       "code": "MED-2026-T070-01",
-      "name": "参苓白术散（丸、颗粒）",
+      "name": "参苓白术散",
       "preparationSpec": "每袋装 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4080,7 +4080,7 @@
     {
       "medicationId": "362387880001544",
       "code": "MED-2026-T070-02",
-      "name": "参苓白术散（丸、颗粒）",
+      "name": "参苓白术散",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4098,7 +4098,7 @@
     {
       "medicationId": "362387880001545",
       "code": "MED-2026-T070-03",
-      "name": "参苓白术散（丸、颗粒）",
+      "name": "参苓白术散",
       "preparationSpec": "每1g 相当于饮片 1g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4116,7 +4116,7 @@
     {
       "medicationId": "362387880001546",
       "code": "MED-2026-T070-04",
-      "name": "参苓白术散（丸、颗粒）",
+      "name": "参苓白术丸",
       "preparationSpec": "每 100 粒重 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4134,7 +4134,7 @@
     {
       "medicationId": "362387880001547",
       "code": "MED-2026-T070-05",
-      "name": "参苓白术散（丸、颗粒）",
+      "name": "参苓白术颗粒",
       "preparationSpec": "每袋装 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4152,7 +4152,7 @@
     {
       "medicationId": "362387880001548",
       "code": "MED-2026-T070-06",
-      "name": "参苓白术散（丸、颗粒）",
+      "name": "参苓白术颗粒",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4170,7 +4170,7 @@
     {
       "medicationId": "362387880001549",
       "code": "MED-2026-T071-01",
-      "name": "肾衰宁胶囊（片、颗粒）",
+      "name": "肾衰宁胶囊",
       "preparationSpec": "每粒装 0.35g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4188,7 +4188,7 @@
     {
       "medicationId": "362387880001550",
       "code": "MED-2026-T071-02",
-      "name": "肾衰宁胶囊（片、颗粒）",
+      "name": "肾衰宁片",
       "preparationSpec": "每片重 0.36g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4206,7 +4206,7 @@
     {
       "medicationId": "362387880001551",
       "code": "MED-2026-T071-03",
-      "name": "肾衰宁胶囊（片、颗粒）",
+      "name": "肾衰宁片",
       "preparationSpec": "每片重 0.43g （相当于饮片 2.4g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4224,7 +4224,7 @@
     {
       "medicationId": "362387880001552",
       "code": "MED-2026-T071-04",
-      "name": "肾衰宁胶囊（片、颗粒）",
+      "name": "肾衰宁颗粒",
       "preparationSpec": "每袋装 5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4386,7 +4386,7 @@
     {
       "medicationId": "362387880001561",
       "code": "MED-2026-T076-01",
-      "name": "胃复春片（胶囊）",
+      "name": "胃复春片",
       "preparationSpec": "每片重 0.36g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4404,7 +4404,7 @@
     {
       "medicationId": "362387880001562",
       "code": "MED-2026-T076-02",
-      "name": "胃复春片（胶囊）",
+      "name": "胃复春胶囊",
       "preparationSpec": "每粒装 0.35g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4422,7 +4422,7 @@
     {
       "medicationId": "362387880001563",
       "code": "MED-2026-T077-01",
-      "name": "归脾丸（合剂）",
+      "name": "归脾丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4440,7 +4440,7 @@
     {
       "medicationId": "362387880001564",
       "code": "MED-2026-T077-02",
-      "name": "归脾丸（合剂）",
+      "name": "归脾丸",
       "preparationSpec": "每 8 丸相当于原生药 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4458,7 +4458,7 @@
     {
       "medicationId": "362387880001565",
       "code": "MED-2026-T077-03",
-      "name": "归脾丸（合剂）",
+      "name": "归脾丸",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4476,7 +4476,7 @@
     {
       "medicationId": "362387880001566",
       "code": "MED-2026-T077-04",
-      "name": "归脾丸（合剂）",
+      "name": "归脾丸",
       "preparationSpec": "每袋装 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4494,7 +4494,7 @@
     {
       "medicationId": "362387880001567",
       "code": "MED-2026-T077-05",
-      "name": "归脾丸（合剂）",
+      "name": "归脾合剂",
       "preparationSpec": "每支装 10ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4512,7 +4512,7 @@
     {
       "medicationId": "362387880001568",
       "code": "MED-2026-T077-06",
-      "name": "归脾丸（合剂）",
+      "name": "归脾合剂",
       "preparationSpec": "每瓶装 100ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4530,7 +4530,7 @@
     {
       "medicationId": "362387880001571",
       "code": "MED-2026-T078-03",
-      "name": "健脾生血颗粒（片）",
+      "name": "健脾生血片",
       "preparationSpec": "每片重 0.6g［含硫酸亚铁（FeSO4 ·7H2O） 100mg（相当于铁 20mg）］",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4548,7 +4548,7 @@
     {
       "medicationId": "362387880001572",
       "code": "MED-2026-T079-01",
-      "name": "六味地黄丸（胶囊）",
+      "name": "六味地黄丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4566,7 +4566,7 @@
     {
       "medicationId": "362387880001573",
       "code": "MED-2026-T079-02",
-      "name": "六味地黄丸（胶囊）",
+      "name": "六味地黄丸",
       "preparationSpec": "每 8 丸重 1.44g（每 8 丸相当于饮片、原药材 3g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4584,7 +4584,7 @@
     {
       "medicationId": "362387880001574",
       "code": "MED-2026-T079-03",
-      "name": "六味地黄丸（胶囊）",
+      "name": "六味地黄丸",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4602,7 +4602,7 @@
     {
       "medicationId": "362387880001575",
       "code": "MED-2026-T079-04",
-      "name": "六味地黄丸（胶囊）",
+      "name": "六味地黄丸",
       "preparationSpec": "每袋装 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4620,7 +4620,7 @@
     {
       "medicationId": "362387880001576",
       "code": "MED-2026-T079-05",
-      "name": "六味地黄丸（胶囊）",
+      "name": "六味地黄丸",
       "preparationSpec": "每瓶装 60g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4638,7 +4638,7 @@
     {
       "medicationId": "362387880001577",
       "code": "MED-2026-T079-06",
-      "name": "六味地黄丸（胶囊）",
+      "name": "六味地黄丸",
       "preparationSpec": "每瓶装 120g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4656,7 +4656,7 @@
     {
       "medicationId": "362387880001578",
       "code": "MED-2026-T079-07",
-      "name": "六味地黄丸（胶囊）",
+      "name": "六味地黄胶囊",
       "preparationSpec": "每粒装 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4674,7 +4674,7 @@
     {
       "medicationId": "362387880001579",
       "code": "MED-2026-T079-08",
-      "name": "六味地黄丸（胶囊）",
+      "name": "六味地黄胶囊",
       "preparationSpec": "每粒装 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4818,7 +4818,7 @@
     {
       "medicationId": "362387880001588",
       "code": "MED-2026-T081-01",
-      "name": "杞菊地黄丸（胶囊、片）",
+      "name": "杞菊地黄丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4836,7 +4836,7 @@
     {
       "medicationId": "362387880001589",
       "code": "MED-2026-T081-02",
-      "name": "杞菊地黄丸（胶囊、片）",
+      "name": "杞菊地黄丸",
       "preparationSpec": "每 8 丸相当于原药材（原生药） 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4854,7 +4854,7 @@
     {
       "medicationId": "362387880001590",
       "code": "MED-2026-T081-03",
-      "name": "杞菊地黄丸（胶囊、片）",
+      "name": "杞菊地黄丸",
       "preparationSpec": "每 100 丸重 10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4872,7 +4872,7 @@
     {
       "medicationId": "362387880001591",
       "code": "MED-2026-T081-04",
-      "name": "杞菊地黄丸（胶囊、片）",
+      "name": "杞菊地黄丸",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4890,7 +4890,7 @@
     {
       "medicationId": "362387880001592",
       "code": "MED-2026-T081-05",
-      "name": "杞菊地黄丸（胶囊、片）",
+      "name": "杞菊地黄丸",
       "preparationSpec": "每瓶装 60g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4908,7 +4908,7 @@
     {
       "medicationId": "362387880001593",
       "code": "MED-2026-T081-06",
-      "name": "杞菊地黄丸（胶囊、片）",
+      "name": "杞菊地黄胶囊",
       "preparationSpec": "每粒装 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4926,7 +4926,7 @@
     {
       "medicationId": "362387880001594",
       "code": "MED-2026-T081-07",
-      "name": "杞菊地黄丸（胶囊、片）",
+      "name": "杞菊地黄片",
       "preparationSpec": "每片重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4944,7 +4944,7 @@
     {
       "medicationId": "362387880001595",
       "code": "MED-2026-T082-01",
-      "name": "生血宝合剂（颗粒）",
+      "name": "生血宝合剂",
       "preparationSpec": "每 1ml 相当于饮片2.67g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4962,7 +4962,7 @@
     {
       "medicationId": "362387880001596",
       "code": "MED-2026-T082-02",
-      "name": "生血宝合剂（颗粒）",
+      "name": "生血宝颗粒",
       "preparationSpec": "每袋装 4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -4980,7 +4980,7 @@
     {
       "medicationId": "362387880001597",
       "code": "MED-2026-T082-03",
-      "name": "生血宝合剂（颗粒）",
+      "name": "生血宝颗粒",
       "preparationSpec": "每袋装 8g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5016,7 +5016,7 @@
     {
       "medicationId": "362387880001599",
       "code": "MED-2026-T084-01",
-      "name": "百令胶囊（片）",
+      "name": "百令胶囊",
       "preparationSpec": "每粒装 0.2g（相当于发酵冬虫夏草菌粉 0.2g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5034,7 +5034,7 @@
     {
       "medicationId": "362387880001600",
       "code": "MED-2026-T084-02",
-      "name": "百令胶囊（片）",
+      "name": "百令胶囊",
       "preparationSpec": "每粒装 0.5g（相当于发酵冬虫夏草菌粉 0.5g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5052,7 +5052,7 @@
     {
       "medicationId": "362387880001603",
       "code": "MED-2026-T085-01",
-      "name": "金水宝胶囊（片）",
+      "name": "金水宝胶囊",
       "preparationSpec": "每粒装 0.33g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5070,7 +5070,7 @@
     {
       "medicationId": "362387880001604",
       "code": "MED-2026-T085-02",
-      "name": "金水宝胶囊（片）",
+      "name": "金水宝片",
       "preparationSpec": "每片重 0.42g（含发酵虫草菌粉 0.25g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5088,7 +5088,7 @@
     {
       "medicationId": "362387880001605",
       "code": "MED-2026-T086-01",
-      "name": "金匮肾气丸（片）",
+      "name": "金匮肾气丸",
       "preparationSpec": "每丸重 6g（相当于饮片 2.7g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5106,7 +5106,7 @@
     {
       "medicationId": "362387880001606",
       "code": "MED-2026-T086-02",
-      "name": "金匮肾气丸（片）",
+      "name": "金匮肾气丸",
       "preparationSpec": "每 10 丸重 2g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5124,7 +5124,7 @@
     {
       "medicationId": "362387880001607",
       "code": "MED-2026-T086-03",
-      "name": "金匮肾气丸（片）",
+      "name": "金匮肾气丸",
       "preparationSpec": "每 25 粒重 5g（每 1g 相当于饮片 0.7g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5142,7 +5142,7 @@
     {
       "medicationId": "362387880001608",
       "code": "MED-2026-T086-04",
-      "name": "金匮肾气丸（片）",
+      "name": "金匮肾气丸",
       "preparationSpec": "每 100 丸 重 20g（每 1g 相当于饮片 0.7g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5160,7 +5160,7 @@
     {
       "medicationId": "362387880001609",
       "code": "MED-2026-T086-05",
-      "name": "金匮肾气丸（片）",
+      "name": "金匮肾气片",
       "preparationSpec": "每片重 0.27g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5178,7 +5178,7 @@
     {
       "medicationId": "362387880001610",
       "code": "MED-2026-T087-01",
-      "name": "四神丸（片）",
+      "name": "四神丸",
       "preparationSpec": "每袋装 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5196,7 +5196,7 @@
     {
       "medicationId": "362387880001611",
       "code": "MED-2026-T087-02",
-      "name": "四神丸（片）",
+      "name": "四神片",
       "preparationSpec": "每片重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5214,7 +5214,7 @@
     {
       "medicationId": "362387880001612",
       "code": "MED-2026-T087-03",
-      "name": "四神丸（片）",
+      "name": "四神片",
       "preparationSpec": "每片重 0.6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5286,7 +5286,7 @@
     {
       "medicationId": "362387880001616",
       "code": "MED-2026-T089-01",
-      "name": "八珍丸（颗粒、胶囊）",
+      "name": "八珍丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5304,7 +5304,7 @@
     {
       "medicationId": "362387880001617",
       "code": "MED-2026-T089-02",
-      "name": "八珍丸（颗粒、胶囊）",
+      "name": "八珍丸",
       "preparationSpec": "每 8 丸相当于原生药 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5322,7 +5322,7 @@
     {
       "medicationId": "362387880001618",
       "code": "MED-2026-T089-03",
-      "name": "八珍丸（颗粒、胶囊）",
+      "name": "八珍颗粒",
       "preparationSpec": "每袋装 3.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5340,7 +5340,7 @@
     {
       "medicationId": "362387880001619",
       "code": "MED-2026-T089-04",
-      "name": "八珍丸（颗粒、胶囊）",
+      "name": "八珍颗粒",
       "preparationSpec": "每袋装 8g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5358,7 +5358,7 @@
     {
       "medicationId": "362387880001620",
       "code": "MED-2026-T089-05",
-      "name": "八珍丸（颗粒、胶囊）",
+      "name": "八珍胶囊",
       "preparationSpec": "每粒装 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5394,7 +5394,7 @@
     {
       "medicationId": "362387880001622",
       "code": "MED-2026-T091-01",
-      "name": "贞芪扶正颗粒（胶囊）",
+      "name": "贞芪扶正颗粒",
       "preparationSpec": "每袋装 5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5412,7 +5412,7 @@
     {
       "medicationId": "362387880001623",
       "code": "MED-2026-T091-02",
-      "name": "贞芪扶正颗粒（胶囊）",
+      "name": "贞芪扶正颗粒",
       "preparationSpec": "每袋装 15g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5430,7 +5430,7 @@
     {
       "medicationId": "362387880001624",
       "code": "MED-2026-T091-03",
-      "name": "贞芪扶正颗粒（胶囊）",
+      "name": "贞芪扶正胶囊",
       "preparationSpec": "每粒装 0.35g（相当于原药材 3.125g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5448,7 +5448,7 @@
     {
       "medicationId": "362387880001625",
       "code": "MED-2026-T091-04",
-      "name": "贞芪扶正颗粒（胶囊）",
+      "name": "贞芪扶正胶囊",
       "preparationSpec": "每 6 粒相当于原生药 12.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5466,7 +5466,7 @@
     {
       "medicationId": "362387880001628",
       "code": "MED-2026-T092-03",
-      "name": "参芪降糖颗粒（胶囊、片）",
+      "name": "参芪降糖胶囊",
       "preparationSpec": "每粒装 0.35g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5484,7 +5484,7 @@
     {
       "medicationId": "362387880001629",
       "code": "MED-2026-T092-04",
-      "name": "参芪降糖颗粒（胶囊、片）",
+      "name": "参芪降糖片",
       "preparationSpec": "每片重 0.35g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5538,7 +5538,7 @@
     {
       "medicationId": "362387880001632",
       "code": "MED-2026-T095-01",
-      "name": "益气维血胶囊（片、颗粒）",
+      "name": "益气维血胶囊",
       "preparationSpec": "每粒装 0.45g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5556,7 +5556,7 @@
     {
       "medicationId": "362387880001633",
       "code": "MED-2026-T095-02",
-      "name": "益气维血胶囊（片、颗粒）",
+      "name": "益气维血片",
       "preparationSpec": "每片重 0.57g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5574,7 +5574,7 @@
     {
       "medicationId": "362387880001634",
       "code": "MED-2026-T095-03",
-      "name": "益气维血胶囊（片、颗粒）",
+      "name": "益气维血颗粒",
       "preparationSpec": "每袋装 10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5592,7 +5592,7 @@
     {
       "medicationId": "362387880001635",
       "code": "MED-2026-T096-01",
-      "name": "玉泉胶囊（颗粒）",
+      "name": "玉泉胶囊",
       "preparationSpec": "每粒装 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5610,7 +5610,7 @@
     {
       "medicationId": "362387880001636",
       "code": "MED-2026-T096-02",
-      "name": "玉泉胶囊（颗粒）",
+      "name": "玉泉胶囊",
       "preparationSpec": "每粒装 0.6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5628,7 +5628,7 @@
     {
       "medicationId": "362387880001637",
       "code": "MED-2026-T096-03",
-      "name": "玉泉胶囊（颗粒）",
+      "name": "玉泉颗粒",
       "preparationSpec": "每袋装 5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5664,7 +5664,7 @@
     {
       "medicationId": "362387880001639",
       "code": "MED-2026-T098-01",
-      "name": "养心定悸胶囊（颗粒）",
+      "name": "养心定悸胶囊",
       "preparationSpec": "每粒装 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5682,7 +5682,7 @@
     {
       "medicationId": "362387880001640",
       "code": "MED-2026-T098-02",
-      "name": "养心定悸胶囊（颗粒）",
+      "name": "养心定悸颗粒",
       "preparationSpec": "每袋装 12g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5700,7 +5700,7 @@
     {
       "medicationId": "362387880001641",
       "code": "MED-2026-T099-01",
-      "name": "天王补心丸（片）",
+      "name": "天王补心丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5718,7 +5718,7 @@
     {
       "medicationId": "362387880001642",
       "code": "MED-2026-T099-02",
-      "name": "天王补心丸（片）",
+      "name": "天王补心丸",
       "preparationSpec": "每 8 丸 相当于原生药（饮片）3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5736,7 +5736,7 @@
     {
       "medicationId": "362387880001643",
       "code": "MED-2026-T099-03",
-      "name": "天王补心丸（片）",
+      "name": "天王补心丸",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5754,7 +5754,7 @@
     {
       "medicationId": "362387880001644",
       "code": "MED-2026-T099-04",
-      "name": "天王补心丸（片）",
+      "name": "天王补心片",
       "preparationSpec": "每片重 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5772,7 +5772,7 @@
     {
       "medicationId": "362387880001645",
       "code": "MED-2026-T100-01",
-      "name": "柏子养心丸（片）",
+      "name": "柏子养心丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5790,7 +5790,7 @@
     {
       "medicationId": "362387880001646",
       "code": "MED-2026-T100-02",
-      "name": "柏子养心丸（片）",
+      "name": "柏子养心丸",
       "preparationSpec": "每 5 丸重 1g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5808,7 +5808,7 @@
     {
       "medicationId": "362387880001647",
       "code": "MED-2026-T100-03",
-      "name": "柏子养心丸（片）",
+      "name": "柏子养心丸",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5826,7 +5826,7 @@
     {
       "medicationId": "362387880001648",
       "code": "MED-2026-T100-04",
-      "name": "柏子养心丸（片）",
+      "name": "柏子养心丸",
       "preparationSpec": "每袋装 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5844,7 +5844,7 @@
     {
       "medicationId": "362387880001649",
       "code": "MED-2026-T100-05",
-      "name": "柏子养心丸（片）",
+      "name": "柏子养心丸",
       "preparationSpec": "每瓶装 60g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5862,7 +5862,7 @@
     {
       "medicationId": "362387880001650",
       "code": "MED-2026-T100-06",
-      "name": "柏子养心丸（片）",
+      "name": "柏子养心片",
       "preparationSpec": "每片重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5880,7 +5880,7 @@
     {
       "medicationId": "362387880001651",
       "code": "MED-2026-T101-01",
-      "name": "枣仁安神颗粒（胶囊、液）",
+      "name": "枣仁安神颗粒",
       "preparationSpec": "每袋装 5g（相当于饮片 9.98g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5898,7 +5898,7 @@
     {
       "medicationId": "362387880001652",
       "code": "MED-2026-T101-02",
-      "name": "枣仁安神颗粒（胶囊、液）",
+      "name": "枣仁安神胶囊",
       "preparationSpec": "每粒装 0.45g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -5952,7 +5952,7 @@
     {
       "medicationId": "362387880001655",
       "code": "MED-2026-T103-01",
-      "name": "甜梦胶囊（口服液）",
+      "name": "甜梦胶囊",
       "preparationSpec": "每粒装 0.4g（相当于饮片 2.18g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6078,7 +6078,7 @@
     {
       "medicationId": "362387880001662",
       "code": "MED-2026-T107-01",
-      "name": "地榆升白片（胶囊）",
+      "name": "地榆升白片",
       "preparationSpec": "每片重 0.1g（相当于饮片 5mg）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6096,7 +6096,7 @@
     {
       "medicationId": "362387880001663",
       "code": "MED-2026-T107-02",
-      "name": "地榆升白片（胶囊）",
+      "name": "地榆升白胶囊",
       "preparationSpec": "每粒装 0.1g（相当于饮片 5mg）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6114,7 +6114,7 @@
     {
       "medicationId": "362387880001664",
       "code": "MED-2026-T107-03",
-      "name": "地榆升白片（胶囊）",
+      "name": "地榆升白胶囊",
       "preparationSpec": "每粒装 0.2g（相当于饮片 10mg）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6132,7 +6132,7 @@
     {
       "medicationId": "362387880001665",
       "code": "MED-2026-T108-01",
-      "name": "血栓通胶囊（注射液）、注射用血栓通（冻干）",
+      "name": "血栓通胶囊",
       "preparationSpec": "每粒装 0.18g（含三七总皂苷 100mg）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6150,7 +6150,7 @@
     {
       "medicationId": "362387880001666",
       "code": "MED-2026-T108-02",
-      "name": "血栓通胶囊（注射液）、注射用血栓通（冻干）",
+      "name": "血栓通注射液",
       "preparationSpec": "每支装 2ml∶70mg （三七总皂苷）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6168,7 +6168,7 @@
     {
       "medicationId": "362387880001671",
       "code": "MED-2026-T109-01",
-      "name": "血塞通胶囊（软胶囊、滴丸、注射液）、注射用血塞通（冻干）",
+      "name": "血塞通胶囊",
       "preparationSpec": "50mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6186,7 +6186,7 @@
     {
       "medicationId": "362387880001672",
       "code": "MED-2026-T109-02",
-      "name": "血塞通胶囊（软胶囊、滴丸、注射液）、注射用血塞通（冻干）",
+      "name": "血塞通胶囊",
       "preparationSpec": "100mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6204,7 +6204,7 @@
     {
       "medicationId": "362387880001679",
       "code": "MED-2026-T109-09",
-      "name": "血塞通胶囊（软胶囊、滴丸、注射液）、注射用血塞通（冻干）",
+      "name": "血塞通注射液",
       "preparationSpec": "每支装 2ml∶100mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6222,7 +6222,7 @@
     {
       "medicationId": "362387880001680",
       "code": "MED-2026-T109-10",
-      "name": "血塞通胶囊（软胶囊、滴丸、注射液）、注射用血塞通（冻干）",
+      "name": "血塞通注射液",
       "preparationSpec": "每支装 5ml∶250mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6240,7 +6240,7 @@
     {
       "medicationId": "362387880001681",
       "code": "MED-2026-T109-11",
-      "name": "血塞通胶囊（软胶囊、滴丸、注射液）、注射用血塞通（冻干）",
+      "name": "血塞通注射液",
       "preparationSpec": "每支 装 10ml ∶250mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6258,7 +6258,7 @@
     {
       "medicationId": "362387880001682",
       "code": "MED-2026-T109-12",
-      "name": "血塞通注射用无菌粉末",
+      "name": "注射用血塞通（冻干）",
       "preparationSpec": "每支装 100mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6276,7 +6276,7 @@
     {
       "medicationId": "362387880001683",
       "code": "MED-2026-T109-13",
-      "name": "血塞通注射用无菌粉末",
+      "name": "注射用血塞通（冻干）",
       "preparationSpec": "每支装 200mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6294,7 +6294,7 @@
     {
       "medicationId": "362387880001684",
       "code": "MED-2026-T109-14",
-      "name": "血塞通注射用无菌粉末",
+      "name": "注射用血塞通（冻干）",
       "preparationSpec": "每支装 400mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6348,7 +6348,7 @@
     {
       "medicationId": "362387880001695",
       "code": "MED-2026-T111-09",
-      "name": "银杏叶滴丸剂",
+      "name": "银杏叶滴丸",
       "preparationSpec": "每丸重 60mg（相当于银杏叶提取物 16mg）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6366,7 +6366,7 @@
     {
       "medicationId": "362387880001696",
       "code": "MED-2026-T111-10",
-      "name": "银杏叶滴丸剂",
+      "name": "银杏叶滴丸",
       "preparationSpec": "每丸重 63mg（相当于银 杏叶提取物 16mg）（薄膜衣丸）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6402,7 +6402,7 @@
     {
       "medicationId": "362387880001698",
       "code": "MED-2026-T113-01",
-      "name": "瘀血痹胶囊（颗粒、片剂）",
+      "name": "瘀血痹胶囊",
       "preparationSpec": "每粒装 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6420,7 +6420,7 @@
     {
       "medicationId": "362387880001699",
       "code": "MED-2026-T113-02",
-      "name": "瘀血痹胶囊（颗粒、片剂）",
+      "name": "瘀血痹颗粒",
       "preparationSpec": "每袋装 10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6438,7 +6438,7 @@
     {
       "medicationId": "362387880001700",
       "code": "MED-2026-T113-03",
-      "name": "瘀血痹胶囊（颗粒、片剂）",
+      "name": "瘀血痹片",
       "preparationSpec": "每片重 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6474,7 +6474,7 @@
     {
       "medicationId": "362387880001702",
       "code": "MED-2026-T115-01",
-      "name": "脑心通丸（胶囊）",
+      "name": "脑心通丸",
       "preparationSpec": "每袋装 0.8g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6492,7 +6492,7 @@
     {
       "medicationId": "362387880001703",
       "code": "MED-2026-T115-02",
-      "name": "脑心通丸（胶囊）",
+      "name": "脑心通胶囊",
       "preparationSpec": "每粒装 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6510,7 +6510,7 @@
     {
       "medicationId": "362387880001704",
       "code": "MED-2026-T116-01",
-      "name": "诺迪康胶囊（颗粒）",
+      "name": "诺迪康胶囊",
       "preparationSpec": "每粒装 0.28g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6528,7 +6528,7 @@
     {
       "medicationId": "362387880001705",
       "code": "MED-2026-T116-02",
-      "name": "诺迪康胶囊（颗粒）",
+      "name": "诺迪康颗粒",
       "preparationSpec": "每袋装 5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6582,7 +6582,7 @@
     {
       "medicationId": "362387880001708",
       "code": "MED-2026-T119-01",
-      "name": "益心舒颗粒（胶囊、片）",
+      "name": "益心舒颗粒",
       "preparationSpec": "每袋装 4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6600,7 +6600,7 @@
     {
       "medicationId": "362387880001709",
       "code": "MED-2026-T119-02",
-      "name": "益心舒颗粒（胶囊、片）",
+      "name": "益心舒颗粒",
       "preparationSpec": "每袋 相当于饮片 4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6618,7 +6618,7 @@
     {
       "medicationId": "362387880001710",
       "code": "MED-2026-T119-03",
-      "name": "益心舒颗粒（胶囊、片）",
+      "name": "益心舒胶囊",
       "preparationSpec": "每粒装 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6636,7 +6636,7 @@
     {
       "medicationId": "362387880001711",
       "code": "MED-2026-T119-04",
-      "name": "益心舒颗粒（胶囊、片）",
+      "name": "益心舒片",
       "preparationSpec": "每片重 0.4g（相当于饮片 1g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6654,7 +6654,7 @@
     {
       "medicationId": "362387880001712",
       "code": "MED-2026-T119-05",
-      "name": "益心舒颗粒（胶囊、片）",
+      "name": "益心舒片",
       "preparationSpec": "每片重 0.6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6726,7 +6726,7 @@
     {
       "medicationId": "362387880001716",
       "code": "MED-2026-T123-01",
-      "name": "芪参益气滴丸滴丸剂",
+      "name": "芪参益气滴丸",
       "preparationSpec": "每袋装 0.5g（每 40 丸重 1g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6744,7 +6744,7 @@
     {
       "medicationId": "362387880001717",
       "code": "MED-2026-T123-02",
-      "name": "芪参益气滴丸滴丸剂",
+      "name": "芪参益气滴丸",
       "preparationSpec": "每袋装 0.52g （每 38 丸重 1g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6816,7 +6816,7 @@
     {
       "medicationId": "362387880001721",
       "code": "MED-2026-T126-01",
-      "name": "扶正化瘀片（胶囊）",
+      "name": "扶正化瘀片",
       "preparationSpec": "每片重 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6834,7 +6834,7 @@
     {
       "medicationId": "362387880001722",
       "code": "MED-2026-T126-02",
-      "name": "扶正化瘀片（胶囊）",
+      "name": "扶正化瘀片",
       "preparationSpec": "每片重 0.8g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6852,7 +6852,7 @@
     {
       "medicationId": "362387880001723",
       "code": "MED-2026-T126-03",
-      "name": "扶正化瘀片（胶囊）",
+      "name": "扶正化瘀胶囊",
       "preparationSpec": "每粒装 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6870,7 +6870,7 @@
     {
       "medicationId": "362387880001724",
       "code": "MED-2026-T126-04",
-      "name": "扶正化瘀片（胶囊）",
+      "name": "扶正化瘀胶囊",
       "preparationSpec": "每粒装 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6888,7 +6888,7 @@
     {
       "medicationId": "362387880001726",
       "code": "MED-2026-T128-01",
-      "name": "冠心苏合丸（胶囊、软胶囊）",
+      "name": "冠心苏合丸",
       "preparationSpec": "每丸重 1g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6906,7 +6906,7 @@
     {
       "medicationId": "362387880001727",
       "code": "MED-2026-T128-02",
-      "name": "冠心苏合丸（胶囊、软胶囊）",
+      "name": "冠心苏合胶囊",
       "preparationSpec": "每粒装 0.35g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6924,7 +6924,7 @@
     {
       "medicationId": "362387880001728",
       "code": "MED-2026-T128-03",
-      "name": "冠心苏合丸（胶囊、软胶囊）",
+      "name": "冠心苏合软胶囊",
       "preparationSpec": "每粒装 0.31g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6942,7 +6942,7 @@
     {
       "medicationId": "362387880001729",
       "code": "MED-2026-T128-04",
-      "name": "冠心苏合丸（胶囊、软胶囊）",
+      "name": "冠心苏合软胶囊",
       "preparationSpec": "每粒装 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6960,7 +6960,7 @@
     {
       "medicationId": "362387880001730",
       "code": "MED-2026-T129-01",
-      "name": "地奥心血康胶囊（软胶囊）",
+      "name": "地奥心血康胶囊",
       "preparationSpec": "每粒 含地奥心血康100mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -6978,7 +6978,7 @@
     {
       "medicationId": "362387880001731",
       "code": "MED-2026-T129-02",
-      "name": "地奥心血康胶囊（软胶囊）",
+      "name": "地奥心血康软胶囊",
       "preparationSpec": "每粒装 0.35g（含甾体总皂苷 100mg）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7014,7 +7014,7 @@
     {
       "medicationId": "362387880001735",
       "code": "MED-2026-T132-01",
-      "name": "脑安颗粒（胶囊、片、滴丸）",
+      "name": "脑安颗粒",
       "preparationSpec": "每袋装 1.2g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7032,7 +7032,7 @@
     {
       "medicationId": "362387880001736",
       "code": "MED-2026-T132-02",
-      "name": "脑安颗粒（胶囊、片、滴丸）",
+      "name": "脑安胶囊",
       "preparationSpec": "每粒装 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7050,7 +7050,7 @@
     {
       "medicationId": "362387880001737",
       "code": "MED-2026-T132-03",
-      "name": "脑安颗粒（胶囊、片、滴丸）",
+      "name": "脑安片",
       "preparationSpec": "每片重 0.53g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7068,7 +7068,7 @@
     {
       "medicationId": "362387880001738",
       "code": "MED-2026-T132-04",
-      "name": "脑安滴丸剂",
+      "name": "脑安滴丸",
       "preparationSpec": "每丸重 50mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7104,7 +7104,7 @@
     {
       "medicationId": "362387880001740",
       "code": "MED-2026-T134-01",
-      "name": "大黄䗪虫丸（片、胶囊）",
+      "name": "大黄䗪虫丸",
       "preparationSpec": "每丸重 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7122,7 +7122,7 @@
     {
       "medicationId": "362387880001741",
       "code": "MED-2026-T134-02",
-      "name": "大黄䗪虫丸（片、胶囊）",
+      "name": "大黄䗪虫片",
       "preparationSpec": "每片重 0.52g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7140,7 +7140,7 @@
     {
       "medicationId": "362387880001742",
       "code": "MED-2026-T134-03",
-      "name": "大黄䗪虫丸（片、胶囊）",
+      "name": "大黄䗪虫胶囊",
       "preparationSpec": "每粒装 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7158,7 +7158,7 @@
     {
       "medicationId": "362387880001743",
       "code": "MED-2026-T135-01",
-      "name": "血府逐瘀丸（片、口服液、胶囊）",
+      "name": "血府逐瘀丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7176,7 +7176,7 @@
     {
       "medicationId": "362387880001744",
       "code": "MED-2026-T135-02",
-      "name": "血府逐瘀丸（片、口服液、胶囊）",
+      "name": "血府逐瘀丸",
       "preparationSpec": "每 10 丸重 2g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7194,7 +7194,7 @@
     {
       "medicationId": "362387880001745",
       "code": "MED-2026-T135-03",
-      "name": "血府逐瘀丸（片、口服液、胶囊）",
+      "name": "血府逐瘀丸",
       "preparationSpec": "每 60 粒重 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7212,7 +7212,7 @@
     {
       "medicationId": "362387880001746",
       "code": "MED-2026-T135-04",
-      "name": "血府逐瘀丸（片、口服液、胶囊）",
+      "name": "血府逐瘀片",
       "preparationSpec": "每片重 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7230,7 +7230,7 @@
     {
       "medicationId": "362387880001749",
       "code": "MED-2026-T135-07",
-      "name": "血府逐瘀丸（片、口服液、胶囊）",
+      "name": "血府逐瘀胶囊",
       "preparationSpec": "每粒装 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7248,7 +7248,7 @@
     {
       "medicationId": "362387880001750",
       "code": "MED-2026-T136-01",
-      "name": "复方丹参片（颗粒、胶囊、滴丸）",
+      "name": "复方丹参片",
       "preparationSpec": "每片重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7266,7 +7266,7 @@
     {
       "medicationId": "362387880001753",
       "code": "MED-2026-T136-04",
-      "name": "复方丹参片（颗粒、胶囊、滴丸）",
+      "name": "复方丹参胶囊",
       "preparationSpec": "每粒装 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7284,7 +7284,7 @@
     {
       "medicationId": "362387880001754",
       "code": "MED-2026-T136-05",
-      "name": "复方丹参滴丸剂",
+      "name": "复方丹参滴丸",
       "preparationSpec": "薄膜衣滴丸每丸重 27mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7302,7 +7302,7 @@
     {
       "medicationId": "362387880001755",
       "code": "MED-2026-T137",
-      "name": "速效救心丸滴丸剂",
+      "name": "速效救心丸滴丸",
       "preparationSpec": "每丸重 40mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7320,7 +7320,7 @@
     {
       "medicationId": "362387880001756",
       "code": "MED-2026-T138-01",
-      "name": "心可舒胶囊（片）",
+      "name": "心可舒胶囊",
       "preparationSpec": "每粒装 0.3g（相当于饮片 1.175g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7338,7 +7338,7 @@
     {
       "medicationId": "362387880001757",
       "code": "MED-2026-T138-02",
-      "name": "心可舒胶囊（片）",
+      "name": "心可舒片",
       "preparationSpec": "每片重 0.31g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7356,7 +7356,7 @@
     {
       "medicationId": "362387880001758",
       "code": "MED-2026-T138-03",
-      "name": "心可舒胶囊（片）",
+      "name": "心可舒片",
       "preparationSpec": "每片重 0.62g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7392,7 +7392,7 @@
     {
       "medicationId": "362387880001760",
       "code": "MED-2026-T140-01",
-      "name": "平消胶囊（片）",
+      "name": "平消胶囊",
       "preparationSpec": "每粒装 0.23g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7410,7 +7410,7 @@
     {
       "medicationId": "362387880001761",
       "code": "MED-2026-T140-02",
-      "name": "平消胶囊（片）",
+      "name": "平消片",
       "preparationSpec": "每片重 0.23g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7428,7 +7428,7 @@
     {
       "medicationId": "362387880001762",
       "code": "MED-2026-T140-03",
-      "name": "平消胶囊（片）",
+      "name": "平消片",
       "preparationSpec": "每片重 0.24g （相当于饮片 0.405g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7446,7 +7446,7 @@
     {
       "medicationId": "362387880001763",
       "code": "MED-2026-T141-01",
-      "name": "华蟾素片（胶囊）",
+      "name": "华蟾素片",
       "preparationSpec": "每片重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7464,7 +7464,7 @@
     {
       "medicationId": "362387880001764",
       "code": "MED-2026-T141-02",
-      "name": "华蟾素片（胶囊）",
+      "name": "华蟾素胶囊",
       "preparationSpec": "每粒装 0.25g（相当于饮片 3.5g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7482,7 +7482,7 @@
     {
       "medicationId": "362387880001765",
       "code": "MED-2026-T141-03",
-      "name": "华蟾素片（胶囊）",
+      "name": "华蟾素胶囊",
       "preparationSpec": "每粒装 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7518,7 +7518,7 @@
     {
       "medicationId": "362387880001767",
       "code": "MED-2026-T143-01",
-      "name": "通关藤（消癌平）片（胶囊、口服液）",
+      "name": "通关藤片",
       "preparationSpec": "每片重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7536,7 +7536,7 @@
     {
       "medicationId": "362387880001768",
       "code": "MED-2026-T143-02",
-      "name": "通关藤（消癌平）片（胶囊、口服液）",
+      "name": "通关藤片",
       "preparationSpec": "每片重 0.32g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7554,7 +7554,7 @@
     {
       "medicationId": "362387880001769",
       "code": "MED-2026-T143-03",
-      "name": "通关藤（消癌平）片（胶囊、口服液）",
+      "name": "通关藤胶囊",
       "preparationSpec": "每粒装 0.2g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7608,7 +7608,7 @@
     {
       "medicationId": "362387880001772",
       "code": "MED-2026-T144-01",
-      "name": "红金消结胶囊（片）",
+      "name": "红金消结胶囊",
       "preparationSpec": "每粒装 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7626,7 +7626,7 @@
     {
       "medicationId": "362387880001773",
       "code": "MED-2026-T144-02",
-      "name": "红金消结胶囊（片）",
+      "name": "红金消结片",
       "preparationSpec": "每片重 0.42g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7644,7 +7644,7 @@
     {
       "medicationId": "362387880001774",
       "code": "MED-2026-T144-03",
-      "name": "红金消结胶囊（片）",
+      "name": "红金消结片",
       "preparationSpec": "每片重 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7662,7 +7662,7 @@
     {
       "medicationId": "362387880001775",
       "code": "MED-2026-T144-04",
-      "name": "红金消结胶囊（片）",
+      "name": "红金消结片",
       "preparationSpec": "每片重 0.55g（相当于饮片 3.055g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7680,7 +7680,7 @@
     {
       "medicationId": "362387880001776",
       "code": "MED-2026-T145-01",
-      "name": "逍遥丸（颗粒）",
+      "name": "逍遥丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7698,7 +7698,7 @@
     {
       "medicationId": "362387880001777",
       "code": "MED-2026-T145-02",
-      "name": "逍遥丸（颗粒）",
+      "name": "逍遥丸",
       "preparationSpec": "每 8 丸相当于原生药（原药材、饮片）3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7770,7 +7770,7 @@
     {
       "medicationId": "362387880001784",
       "code": "MED-2026-T149-01",
-      "name": "护肝片（颗粒、胶囊）",
+      "name": "护肝片",
       "preparationSpec": "每片重 0.35g（相当于饮片 1.255g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7788,7 +7788,7 @@
     {
       "medicationId": "362387880001787",
       "code": "MED-2026-T149-04",
-      "name": "护肝片（颗粒、胶囊）",
+      "name": "护肝胶囊",
       "preparationSpec": "每粒装 0.35g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7806,7 +7806,7 @@
     {
       "medicationId": "362387880001788",
       "code": "MED-2026-T150-01",
-      "name": "气滞胃痛颗粒（片）",
+      "name": "气滞胃痛颗粒",
       "preparationSpec": "每袋装 2.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7824,7 +7824,7 @@
     {
       "medicationId": "362387880001789",
       "code": "MED-2026-T150-02",
-      "name": "气滞胃痛颗粒（片）",
+      "name": "气滞胃痛颗粒",
       "preparationSpec": "每袋装 5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7842,7 +7842,7 @@
     {
       "medicationId": "362387880001790",
       "code": "MED-2026-T150-03",
-      "name": "气滞胃痛颗粒（片）",
+      "name": "气滞胃痛片",
       "preparationSpec": "每片重 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7878,7 +7878,7 @@
     {
       "medicationId": "362387880001792",
       "code": "MED-2026-T152-01",
-      "name": "元胡止痛片（颗粒、胶囊、滴丸）",
+      "name": "元胡止痛片",
       "preparationSpec": "每片重 0.25g（相当于饮片 0.67g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7896,7 +7896,7 @@
     {
       "medicationId": "362387880001793",
       "code": "MED-2026-T152-02",
-      "name": "元胡止痛片（颗粒、胶囊、滴丸）",
+      "name": "元胡止痛片",
       "preparationSpec": "每片重 0.26g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7914,7 +7914,7 @@
     {
       "medicationId": "362387880001794",
       "code": "MED-2026-T152-03",
-      "name": "元胡止痛片（颗粒、胶囊、滴丸）",
+      "name": "元胡止痛颗粒",
       "preparationSpec": "每袋装 5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7932,7 +7932,7 @@
     {
       "medicationId": "362387880001795",
       "code": "MED-2026-T152-04",
-      "name": "元胡止痛片（颗粒、胶囊、滴丸）",
+      "name": "元胡止痛胶囊",
       "preparationSpec": "每粒装 0.25g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7950,7 +7950,7 @@
     {
       "medicationId": "362387880001796",
       "code": "MED-2026-T152-05",
-      "name": "元胡止痛片（颗粒、胶囊、滴丸）",
+      "name": "元胡止痛胶囊",
       "preparationSpec": "每粒装 0.45g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7968,7 +7968,7 @@
     {
       "medicationId": "362387880001797",
       "code": "MED-2026-T152-06",
-      "name": "元胡止痛滴丸剂",
+      "name": "元胡止痛滴丸",
       "preparationSpec": "每 10 丸重 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -7986,7 +7986,7 @@
     {
       "medicationId": "362387880001798",
       "code": "MED-2026-T153-01",
-      "name": "三九胃泰颗粒（胶囊）",
+      "name": "三九胃泰颗粒",
       "preparationSpec": "每袋装 2.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8004,7 +8004,7 @@
     {
       "medicationId": "362387880001799",
       "code": "MED-2026-T153-02",
-      "name": "三九胃泰颗粒（胶囊）",
+      "name": "三九胃泰颗粒",
       "preparationSpec": "每袋装 10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8022,7 +8022,7 @@
     {
       "medicationId": "362387880001800",
       "code": "MED-2026-T153-03",
-      "name": "三九胃泰颗粒（胶囊）",
+      "name": "三九胃泰颗粒",
       "preparationSpec": "每袋装 20g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8040,7 +8040,7 @@
     {
       "medicationId": "362387880001801",
       "code": "MED-2026-T153-04",
-      "name": "三九胃泰颗粒（胶囊）",
+      "name": "三九胃泰胶囊",
       "preparationSpec": "每粒装 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8166,7 +8166,7 @@
     {
       "medicationId": "362387880001816",
       "code": "MED-2026-T161-01",
-      "name": "保和丸（颗粒、片）",
+      "name": "保和丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8184,7 +8184,7 @@
     {
       "medicationId": "362387880001817",
       "code": "MED-2026-T161-02",
-      "name": "保和丸（颗粒、片）",
+      "name": "保和丸",
       "preparationSpec": "每 8 丸相当于原生药 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8202,7 +8202,7 @@
     {
       "medicationId": "362387880001818",
       "code": "MED-2026-T161-03",
-      "name": "保和丸（颗粒、片）",
+      "name": "保和丸",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8220,7 +8220,7 @@
     {
       "medicationId": "362387880001819",
       "code": "MED-2026-T161-04",
-      "name": "保和丸（颗粒、片）",
+      "name": "保和丸",
       "preparationSpec": "每袋装 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8238,7 +8238,7 @@
     {
       "medicationId": "362387880001820",
       "code": "MED-2026-T161-05",
-      "name": "保和丸（颗粒、片）",
+      "name": "保和颗粒",
       "preparationSpec": "每袋装 4.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8256,7 +8256,7 @@
     {
       "medicationId": "362387880001821",
       "code": "MED-2026-T161-06",
-      "name": "保和丸（颗粒、片）",
+      "name": "保和片",
       "preparationSpec": "每片重 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8274,7 +8274,7 @@
     {
       "medicationId": "362387880001822",
       "code": "MED-2026-T162-01",
-      "name": "六味安消散（胶囊）",
+      "name": "六味安消散",
       "preparationSpec": "每袋装 18g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8292,7 +8292,7 @@
     {
       "medicationId": "362387880001823",
       "code": "MED-2026-T162-02",
-      "name": "六味安消散（胶囊）",
+      "name": "六味安消散",
       "preparationSpec": "每 1g相当于饮片 1g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8310,7 +8310,7 @@
     {
       "medicationId": "362387880001824",
       "code": "MED-2026-T162-03",
-      "name": "六味安消散（胶囊）",
+      "name": "六味安消胶囊",
       "preparationSpec": "每粒装 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8346,7 +8346,7 @@
     {
       "medicationId": "362387880001826",
       "code": "MED-2026-T164-01",
-      "name": "川芎茶调丸（散、颗粒、片）",
+      "name": "川芎茶调丸",
       "preparationSpec": "每 8 丸相当于原药材 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8364,7 +8364,7 @@
     {
       "medicationId": "362387880001828",
       "code": "MED-2026-T164-03",
-      "name": "川芎茶调丸（散、颗粒、片）",
+      "name": "川芎茶调散",
       "preparationSpec": "每袋装 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8382,7 +8382,7 @@
     {
       "medicationId": "362387880001829",
       "code": "MED-2026-T164-04",
-      "name": "川芎茶调丸（散、颗粒、片）",
+      "name": "川芎茶调散",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8400,7 +8400,7 @@
     {
       "medicationId": "362387880001830",
       "code": "MED-2026-T164-05",
-      "name": "川芎茶调丸（散、颗粒、片）",
+      "name": "川芎茶调颗粒",
       "preparationSpec": "每袋装 4g（相当于饮片 7.35g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8418,7 +8418,7 @@
     {
       "medicationId": "362387880001831",
       "code": "MED-2026-T164-06",
-      "name": "川芎茶调丸（散、颗粒、片）",
+      "name": "川芎茶调颗粒",
       "preparationSpec": "每袋装 7.8g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8436,7 +8436,7 @@
     {
       "medicationId": "362387880001832",
       "code": "MED-2026-T164-07",
-      "name": "川芎茶调丸（散、颗粒、片）",
+      "name": "川芎茶调片",
       "preparationSpec": "每片重 0.48g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8472,7 +8472,7 @@
     {
       "medicationId": "362387880001834",
       "code": "MED-2026-T166-01",
-      "name": "都梁滴滴丸剂",
+      "name": "都梁滴丸",
       "preparationSpec": "每丸重 30mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8490,7 +8490,7 @@
     {
       "medicationId": "362387880001835",
       "code": "MED-2026-T166-02",
-      "name": "都梁滴丸（软胶囊）",
+      "name": "都梁软胶囊",
       "preparationSpec": "每粒装 0.54g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8544,7 +8544,7 @@
     {
       "medicationId": "362387880001838",
       "code": "MED-2026-T169-01",
-      "name": "强力定眩片（胶囊）",
+      "name": "强力定眩片",
       "preparationSpec": "每片重 0.35g（相当于饮片 2.39g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8562,7 +8562,7 @@
     {
       "medicationId": "362387880001839",
       "code": "MED-2026-T169-02",
-      "name": "强力定眩片（胶囊）",
+      "name": "强力定眩胶囊",
       "preparationSpec": "每粒装 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8580,7 +8580,7 @@
     {
       "medicationId": "362387880001840",
       "code": "MED-2026-T170-01",
-      "name": "正天丸（胶囊）",
+      "name": "正天丸",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8598,7 +8598,7 @@
     {
       "medicationId": "362387880001841",
       "code": "MED-2026-T170-02",
-      "name": "正天丸（胶囊）",
+      "name": "正天胶囊",
       "preparationSpec": "每粒装 0.45g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8616,7 +8616,7 @@
     {
       "medicationId": "362387880001842",
       "code": "MED-2026-T171-01",
-      "name": "养血清脑丸（颗粒）",
+      "name": "养血清脑丸",
       "preparationSpec": "每袋装 2.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8634,7 +8634,7 @@
     {
       "medicationId": "362387880001843",
       "code": "MED-2026-T171-02",
-      "name": "养血清脑丸（颗粒）",
+      "name": "养血清脑颗粒",
       "preparationSpec": "每袋装 4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8652,7 +8652,7 @@
     {
       "medicationId": "362387880001844",
       "code": "MED-2026-T172-01",
-      "name": "消银颗粒（片）",
+      "name": "消银颗粒",
       "preparationSpec": "3.5g/ 袋",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8670,7 +8670,7 @@
     {
       "medicationId": "362387880001845",
       "code": "MED-2026-T172-02",
-      "name": "消银颗粒（片）",
+      "name": "消银片",
       "preparationSpec": "每片重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8688,7 +8688,7 @@
     {
       "medicationId": "362387880001846",
       "code": "MED-2026-T172-03",
-      "name": "消银颗粒（片）",
+      "name": "消银片",
       "preparationSpec": "每片重 0.32g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8760,7 +8760,7 @@
     {
       "medicationId": "362387880001851",
       "code": "MED-2026-T176-01",
-      "name": "复方风湿宁胶囊（片）",
+      "name": "复方风湿宁胶囊",
       "preparationSpec": "每粒装 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8778,7 +8778,7 @@
     {
       "medicationId": "362387880001852",
       "code": "MED-2026-T176-02",
-      "name": "复方风湿宁胶囊（片）",
+      "name": "复方风湿宁片",
       "preparationSpec": "每片重 0.2g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8796,7 +8796,7 @@
     {
       "medicationId": "362387880001853",
       "code": "MED-2026-T176-03",
-      "name": "复方风湿宁胶囊（片）",
+      "name": "复方风湿宁片",
       "preparationSpec": "每片重 0.21g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8814,7 +8814,7 @@
     {
       "medicationId": "362387880001854",
       "code": "MED-2026-T176-04",
-      "name": "复方风湿宁胶囊（片）",
+      "name": "复方风湿宁片",
       "preparationSpec": "每片重 0.48g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8832,7 +8832,7 @@
     {
       "medicationId": "362387880001855",
       "code": "MED-2026-T177-01",
-      "name": "风湿骨痛胶囊（片）",
+      "name": "风湿骨痛胶囊",
       "preparationSpec": "每粒装 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8850,7 +8850,7 @@
     {
       "medicationId": "362387880001856",
       "code": "MED-2026-T177-02",
-      "name": "风湿骨痛胶囊（片）",
+      "name": "风湿骨痛片",
       "preparationSpec": "每片重 0.36g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8868,7 +8868,7 @@
     {
       "medicationId": "362387880001857",
       "code": "MED-2026-T177-03",
-      "name": "风湿骨痛胶囊（片）",
+      "name": "风湿骨痛片",
       "preparationSpec": "每片重 0.37g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8976,7 +8976,7 @@
     {
       "medicationId": "362387880001863",
       "code": "MED-2026-T181-01",
-      "name": "五苓散（胶囊、片）",
+      "name": "五苓散",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -8994,7 +8994,7 @@
     {
       "medicationId": "362387880001864",
       "code": "MED-2026-T181-02",
-      "name": "五苓散（胶囊、片）",
+      "name": "五苓散",
       "preparationSpec": "每袋装 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9012,7 +9012,7 @@
     {
       "medicationId": "362387880001865",
       "code": "MED-2026-T181-03",
-      "name": "五苓散（胶囊、片）",
+      "name": "五苓胶囊",
       "preparationSpec": "每粒装 0.45g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9030,7 +9030,7 @@
     {
       "medicationId": "362387880001866",
       "code": "MED-2026-T181-04",
-      "name": "五苓散（胶囊、片）",
+      "name": "五苓片",
       "preparationSpec": "每片重 0.35g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9120,7 +9120,7 @@
     {
       "medicationId": "362387880001871",
       "code": "MED-2026-T185-01",
-      "name": "癃清片（胶囊）",
+      "name": "癃清片",
       "preparationSpec": "每片重 0.6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9138,7 +9138,7 @@
     {
       "medicationId": "362387880001872",
       "code": "MED-2026-T185-02",
-      "name": "癃清片（胶囊）",
+      "name": "癃清胶囊",
       "preparationSpec": "每粒装 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9156,7 +9156,7 @@
     {
       "medicationId": "362387880001873",
       "code": "MED-2026-T185-03",
-      "name": "癃清片（胶囊）",
+      "name": "癃清胶囊",
       "preparationSpec": "每粒装 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9282,7 +9282,7 @@
     {
       "medicationId": "362387880001880",
       "code": "MED-2026-T188-01",
-      "name": "癃闭舒胶囊（片）",
+      "name": "癃闭舒胶囊",
       "preparationSpec": "每粒装 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9300,7 +9300,7 @@
     {
       "medicationId": "362387880001881",
       "code": "MED-2026-T188-02",
-      "name": "癃闭舒胶囊（片）",
+      "name": "癃闭舒胶囊",
       "preparationSpec": "每粒装 0.45g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9318,7 +9318,7 @@
     {
       "medicationId": "362387880001882",
       "code": "MED-2026-T188-03",
-      "name": "癃闭舒胶囊（片）",
+      "name": "癃闭舒片",
       "preparationSpec": "每片重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9336,7 +9336,7 @@
     {
       "medicationId": "362387880001883",
       "code": "MED-2026-T188-04",
-      "name": "癃闭舒胶囊（片）",
+      "name": "癃闭舒片",
       "preparationSpec": "每片重 0.31g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9390,7 +9390,7 @@
     {
       "medicationId": "362387880001886",
       "code": "MED-2026-T191-01",
-      "name": "尪痹颗粒（胶囊、片）",
+      "name": "尪痹颗粒",
       "preparationSpec": "每袋装 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9408,7 +9408,7 @@
     {
       "medicationId": "362387880001887",
       "code": "MED-2026-T191-02",
-      "name": "尪痹颗粒（胶囊、片）",
+      "name": "尪痹颗粒",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9426,7 +9426,7 @@
     {
       "medicationId": "362387880001888",
       "code": "MED-2026-T191-03",
-      "name": "尪痹颗粒（胶囊、片）",
+      "name": "尪痹胶囊",
       "preparationSpec": "每粒 0.55g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9444,7 +9444,7 @@
     {
       "medicationId": "362387880001889",
       "code": "MED-2026-T191-04",
-      "name": "尪痹颗粒（胶囊、片）",
+      "name": "尪痹片",
       "preparationSpec": "每片重 0.25g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9462,7 +9462,7 @@
     {
       "medicationId": "362387880001890",
       "code": "MED-2026-T191-05",
-      "name": "尪痹颗粒（胶囊、片）",
+      "name": "尪痹片",
       "preparationSpec": "每片重 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9534,7 +9534,7 @@
     {
       "medicationId": "362387880001894",
       "code": "MED-2026-T193-01",
-      "name": "普乐安胶囊（片）",
+      "name": "普乐安胶囊",
       "preparationSpec": "每粒装 0.375g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9588,7 +9588,7 @@
     {
       "medicationId": "362387880001899",
       "code": "MED-2026-T196-01",
-      "name": "荷丹片（胶囊）",
+      "name": "荷丹片",
       "preparationSpec": "每片重 0.73g（相当于饮片 14.125g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9606,7 +9606,7 @@
     {
       "medicationId": "362387880001900",
       "code": "MED-2026-T196-02",
-      "name": "荷丹片（胶囊）",
+      "name": "荷丹胶囊",
       "preparationSpec": "每粒装 0.33g（相当于饮片 7.06g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9624,7 +9624,7 @@
     {
       "medicationId": "362387880001901",
       "code": "MED-2026-T197-01",
-      "name": "缩泉丸（胶囊）",
+      "name": "缩泉丸",
       "preparationSpec": "每 20 粒重 1g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9642,7 +9642,7 @@
     {
       "medicationId": "362387880001902",
       "code": "MED-2026-T197-02",
-      "name": "缩泉丸（胶囊）",
+      "name": "缩泉胶囊",
       "preparationSpec": "每粒装 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9660,7 +9660,7 @@
     {
       "medicationId": "362387880001903",
       "code": "MED-2026-T198-01",
-      "name": "消炎利胆片（颗粒、胶囊）",
+      "name": "消炎利胆片",
       "preparationSpec": "每片重 0.24g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9678,7 +9678,7 @@
     {
       "medicationId": "362387880001906",
       "code": "MED-2026-T198-04",
-      "name": "消炎利胆片（颗粒、胶囊）",
+      "name": "消炎利胆胶囊",
       "preparationSpec": "每粒装 0.45g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9714,7 +9714,7 @@
     {
       "medicationId": "362387880001908",
       "code": "MED-2026-T200-01",
-      "name": "银屑胶囊（颗粒）",
+      "name": "银屑胶囊",
       "preparationSpec": "每粒装 0.45g（相当于饮片 6.75g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9732,7 +9732,7 @@
     {
       "medicationId": "362387880001909",
       "code": "MED-2026-T200-02",
-      "name": "银屑胶囊（颗粒）",
+      "name": "银屑颗粒",
       "preparationSpec": "每袋装 6g（相当于饮片27g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9750,7 +9750,7 @@
     {
       "medicationId": "362387880001910",
       "code": "MED-2026-T200-03",
-      "name": "银屑胶囊（颗粒）",
+      "name": "银屑颗粒",
       "preparationSpec": "每袋装 15g（相当于原药材 27g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9768,7 +9768,7 @@
     {
       "medicationId": "362387880001911",
       "code": "MED-2026-T201-01",
-      "name": "除湿止痒软膏软膏剂",
+      "name": "除湿止痒软膏",
       "preparationSpec": "每支装 10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9786,7 +9786,7 @@
     {
       "medicationId": "362387880001912",
       "code": "MED-2026-T201-02",
-      "name": "除湿止痒软膏软膏剂",
+      "name": "除湿止痒软膏",
       "preparationSpec": "每支装 20g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9840,7 +9840,7 @@
     {
       "medicationId": "362387880001920",
       "code": "MED-2026-T205",
-      "name": "复方黄柏液涂剂（复\n方黄柏液）",
+      "name": "复方黄柏液涂剂（复方黄柏液）",
       "preparationSpec": "每 1ml 相当于饮片0.2g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9858,7 +9858,7 @@
     {
       "medicationId": "362387880001921",
       "code": "MED-2026-T206-01",
-      "name": "连翘败毒丸（膏、片）",
+      "name": "连翘败毒丸",
       "preparationSpec": "每袋装 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9876,7 +9876,7 @@
     {
       "medicationId": "362387880001922",
       "code": "MED-2026-T206-02",
-      "name": "连翘败毒丸（膏、片）",
+      "name": "连翘败毒丸",
       "preparationSpec": "每 100粒重 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -9948,7 +9948,7 @@
     {
       "medicationId": "362387880001926",
       "code": "MED-2026-T206-06",
-      "name": "连翘败毒丸（膏、片）",
+      "name": "连翘败毒片",
       "preparationSpec": "每片重 0.6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10020,7 +10020,7 @@
     {
       "medicationId": "362387880001932",
       "code": "MED-2026-T209",
-      "name": "湿润烧伤膏软膏剂",
+      "name": "湿润烧伤膏软膏",
       "preparationSpec": "每 1g 相当于饮片0.21g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10146,7 +10146,7 @@
     {
       "medicationId": "362387880001949",
       "code": "MED-2026-T216-01",
-      "name": "小金丸（胶囊、片）",
+      "name": "小金丸",
       "preparationSpec": "每 10 丸重 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10164,7 +10164,7 @@
     {
       "medicationId": "362387880001950",
       "code": "MED-2026-T216-02",
-      "name": "小金丸（胶囊、片）",
+      "name": "小金丸",
       "preparationSpec": "每100 丸重 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10182,7 +10182,7 @@
     {
       "medicationId": "362387880001952",
       "code": "MED-2026-T216-04",
-      "name": "小金丸（胶囊、片）",
+      "name": "小金胶囊",
       "preparationSpec": "每粒装 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10200,7 +10200,7 @@
     {
       "medicationId": "362387880001953",
       "code": "MED-2026-T216-05",
-      "name": "小金丸（胶囊、片）",
+      "name": "小金胶囊",
       "preparationSpec": "每粒装 0.35g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10218,7 +10218,7 @@
     {
       "medicationId": "362387880001954",
       "code": "MED-2026-T216-06",
-      "name": "小金丸（胶囊、片）",
+      "name": "小金片",
       "preparationSpec": "每片重 0.36g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10236,7 +10236,7 @@
     {
       "medicationId": "362387880001955",
       "code": "MED-2026-T217-01",
-      "name": "西黄丸（胶囊）",
+      "name": "西黄丸",
       "preparationSpec": "每 20 丸重 1g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10254,7 +10254,7 @@
     {
       "medicationId": "362387880001956",
       "code": "MED-2026-T217-02",
-      "name": "西黄丸（胶囊）",
+      "name": "西黄胶囊",
       "preparationSpec": "每粒装 0.25g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10272,7 +10272,7 @@
     {
       "medicationId": "362387880001957",
       "code": "MED-2026-T218-01",
-      "name": "脉管复康片（胶囊）",
+      "name": "脉管复康片",
       "preparationSpec": "每片重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10290,7 +10290,7 @@
     {
       "medicationId": "362387880001958",
       "code": "MED-2026-T218-02",
-      "name": "脉管复康片（胶囊）",
+      "name": "脉管复康片",
       "preparationSpec": "每片重 0.6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10308,7 +10308,7 @@
     {
       "medicationId": "362387880001959",
       "code": "MED-2026-T218-03",
-      "name": "脉管复康片（胶囊）",
+      "name": "脉管复康胶囊",
       "preparationSpec": "每粒装 0.45g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10344,7 +10344,7 @@
     {
       "medicationId": "362387880001961",
       "code": "MED-2026-T220-01",
-      "name": "京万红软膏软膏剂",
+      "name": "京万红软膏",
       "preparationSpec": "每 1g 相当于饮片 0.161g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10362,7 +10362,7 @@
     {
       "medicationId": "362387880001962",
       "code": "MED-2026-T220-02",
-      "name": "京万红软膏软膏剂",
+      "name": "京万红软膏",
       "preparationSpec": "每支装 10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10380,7 +10380,7 @@
     {
       "medicationId": "362387880001963",
       "code": "MED-2026-T220-03",
-      "name": "京万红软膏软膏剂",
+      "name": "京万红软膏",
       "preparationSpec": "每支装 20g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10398,7 +10398,7 @@
     {
       "medicationId": "362387880001964",
       "code": "MED-2026-T220-04",
-      "name": "京万红软膏软膏剂",
+      "name": "京万红软膏",
       "preparationSpec": "每支装 50g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10434,7 +10434,7 @@
     {
       "medicationId": "362387880001966",
       "code": "MED-2026-T222-01",
-      "name": "白灵片（胶囊）",
+      "name": "白灵片",
       "preparationSpec": "每片重 0.34g（相当于饮片 1.64g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10452,7 +10452,7 @@
     {
       "medicationId": "362387880001967",
       "code": "MED-2026-T222-02",
-      "name": "白灵片（胶囊）",
+      "name": "白灵胶囊",
       "preparationSpec": "每粒装 0.33g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10470,7 +10470,7 @@
     {
       "medicationId": "362387880001968",
       "code": "MED-2026-T223-01",
-      "name": "益母草膏煎膏剂",
+      "name": "益母草煎膏剂",
       "preparationSpec": "每瓶装 125g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10488,7 +10488,7 @@
     {
       "medicationId": "362387880001969",
       "code": "MED-2026-T223-02",
-      "name": "益母草膏煎膏剂",
+      "name": "益母草煎膏剂",
       "preparationSpec": "每瓶装 250g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10506,7 +10506,7 @@
     {
       "medicationId": "362387880001970",
       "code": "MED-2026-T223-03",
-      "name": "益母草膏（颗粒、胶囊、片）",
+      "name": "益母草颗粒",
       "preparationSpec": "每袋装 15g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10524,7 +10524,7 @@
     {
       "medicationId": "362387880001971",
       "code": "MED-2026-T223-04",
-      "name": "益母草膏（颗粒、胶囊、片）",
+      "name": "益母草胶囊",
       "preparationSpec": "每粒装 0.36g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10542,7 +10542,7 @@
     {
       "medicationId": "362387880001972",
       "code": "MED-2026-T223-05",
-      "name": "益母草膏（颗粒、胶囊、片）",
+      "name": "益母草片",
       "preparationSpec": "每片重 0.25g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10560,7 +10560,7 @@
     {
       "medicationId": "362387880001973",
       "code": "MED-2026-T223-06",
-      "name": "益母草膏（颗粒、胶囊、片）",
+      "name": "益母草片",
       "preparationSpec": "每片重 0.28g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10578,7 +10578,7 @@
     {
       "medicationId": "362387880001974",
       "code": "MED-2026-T223-07",
-      "name": "益母草膏（颗粒、胶囊、片）",
+      "name": "益母草片",
       "preparationSpec": "每片重 0.6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10596,7 +10596,7 @@
     {
       "medicationId": "362387880001975",
       "code": "MED-2026-T224-01",
-      "name": "少腹逐瘀丸（颗粒、胶囊）",
+      "name": "少腹逐瘀丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10614,7 +10614,7 @@
     {
       "medicationId": "362387880001976",
       "code": "MED-2026-T224-02",
-      "name": "少腹逐瘀丸（颗粒、胶囊）",
+      "name": "少腹逐瘀颗粒",
       "preparationSpec": "每袋装 1.6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10632,7 +10632,7 @@
     {
       "medicationId": "362387880001977",
       "code": "MED-2026-T224-03",
-      "name": "少腹逐瘀丸（颗粒、胶囊）",
+      "name": "少腹逐瘀颗粒",
       "preparationSpec": "每袋装 5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10650,7 +10650,7 @@
     {
       "medicationId": "362387880001978",
       "code": "MED-2026-T224-04",
-      "name": "少腹逐瘀丸（颗粒、胶囊）",
+      "name": "少腹逐瘀胶囊",
       "preparationSpec": "每粒装 0.45g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10686,7 +10686,7 @@
     {
       "medicationId": "362387880001980",
       "code": "MED-2026-T226-01",
-      "name": "坤宁颗粒（口服液）",
+      "name": "坤宁颗粒",
       "preparationSpec": "每袋装 8g（相当于饮片 25g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10704,7 +10704,7 @@
     {
       "medicationId": "362387880001981",
       "code": "MED-2026-T226-02",
-      "name": "坤宁颗粒（口服液）",
+      "name": "坤宁颗粒",
       "preparationSpec": "每袋装 15g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10794,7 +10794,7 @@
     {
       "medicationId": "362387880001987",
       "code": "MED-2026-T230-02",
-      "name": "妇科千金片（胶囊）",
+      "name": "妇科千金胶囊",
       "preparationSpec": "每粒装 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10812,7 +10812,7 @@
     {
       "medicationId": "362387880001988",
       "code": "MED-2026-T231-01",
-      "name": "花红片（颗粒、胶囊）",
+      "name": "花红片",
       "preparationSpec": "每片重 0.28g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10830,7 +10830,7 @@
     {
       "medicationId": "362387880001989",
       "code": "MED-2026-T231-02",
-      "name": "花红片（颗粒、胶囊）",
+      "name": "花红片",
       "preparationSpec": "每片重 0.29g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10848,7 +10848,7 @@
     {
       "medicationId": "362387880001990",
       "code": "MED-2026-T231-03",
-      "name": "花红片（颗粒、胶囊）",
+      "name": "花红颗粒",
       "preparationSpec": "每袋装 2.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10866,7 +10866,7 @@
     {
       "medicationId": "362387880001991",
       "code": "MED-2026-T231-04",
-      "name": "花红片（颗粒、胶囊）",
+      "name": "花红颗粒",
       "preparationSpec": "每袋装 10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10884,7 +10884,7 @@
     {
       "medicationId": "362387880001992",
       "code": "MED-2026-T231-05",
-      "name": "花红片（颗粒、胶囊）",
+      "name": "花红胶囊",
       "preparationSpec": "每粒装 0.25g（相当于饮片 9.334g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10902,7 +10902,7 @@
     {
       "medicationId": "362387880001993",
       "code": "MED-2026-T232-01",
-      "name": "宫炎平片（胶囊）",
+      "name": "宫炎平片",
       "preparationSpec": "每片重 0.25g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10920,7 +10920,7 @@
     {
       "medicationId": "362387880001994",
       "code": "MED-2026-T232-02",
-      "name": "宫炎平片（胶囊）",
+      "name": "宫炎平片",
       "preparationSpec": "每片重 0.26g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10938,7 +10938,7 @@
     {
       "medicationId": "362387880001995",
       "code": "MED-2026-T232-03",
-      "name": "宫炎平片（胶囊）",
+      "name": "宫炎平胶囊",
       "preparationSpec": "每粒装 0.2g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10956,7 +10956,7 @@
     {
       "medicationId": "362387880001996",
       "code": "MED-2026-T232-04",
-      "name": "宫炎平片（胶囊）",
+      "name": "宫炎平胶囊",
       "preparationSpec": "每粒装 0.25g （相当于饮片 1g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -10974,7 +10974,7 @@
     {
       "medicationId": "362387880001997",
       "code": "MED-2026-T232-05",
-      "name": "宫炎平片（胶囊）",
+      "name": "宫炎平胶囊",
       "preparationSpec": "每粒装 0.35g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11010,7 +11010,7 @@
     {
       "medicationId": "362387880001999",
       "code": "MED-2026-T234",
-      "name": "金刚藤糖浆糖浆剂",
+      "name": "金刚藤糖浆",
       "preparationSpec": "每瓶装 150ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11172,7 +11172,7 @@
     {
       "medicationId": "362387880002009",
       "code": "MED-2026-T239-01",
-      "name": "乌鸡白凤丸（胶囊、片）",
+      "name": "乌鸡白凤丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11190,7 +11190,7 @@
     {
       "medicationId": "362387880002010",
       "code": "MED-2026-T239-02",
-      "name": "乌鸡白凤丸（胶囊、片）",
+      "name": "乌鸡白凤丸",
       "preparationSpec": "每 10 丸重 1g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11208,7 +11208,7 @@
     {
       "medicationId": "362387880002011",
       "code": "MED-2026-T239-03",
-      "name": "乌鸡白凤丸（胶囊、片）",
+      "name": "乌鸡白凤丸",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11226,7 +11226,7 @@
     {
       "medicationId": "362387880002012",
       "code": "MED-2026-T239-04",
-      "name": "乌鸡白凤丸（胶囊、片）",
+      "name": "乌鸡白凤丸",
       "preparationSpec": "每袋装 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11244,7 +11244,7 @@
     {
       "medicationId": "362387880002013",
       "code": "MED-2026-T239-05",
-      "name": "乌鸡白凤丸（胶囊、片）",
+      "name": "乌鸡白凤胶囊",
       "preparationSpec": "每粒装 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11262,7 +11262,7 @@
     {
       "medicationId": "362387880002014",
       "code": "MED-2026-T239-06",
-      "name": "乌鸡白凤丸（胶囊、片）",
+      "name": "乌鸡白凤片",
       "preparationSpec": "每片重 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11280,7 +11280,7 @@
     {
       "medicationId": "362387880002015",
       "code": "MED-2026-T240-01",
-      "name": "八珍益母丸（胶囊）",
+      "name": "八珍益母丸",
       "preparationSpec": "每丸重 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11298,7 +11298,7 @@
     {
       "medicationId": "362387880002016",
       "code": "MED-2026-T240-02",
-      "name": "八珍益母丸（胶囊）",
+      "name": "八珍益母丸",
       "preparationSpec": "每袋装 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11316,7 +11316,7 @@
     {
       "medicationId": "362387880002017",
       "code": "MED-2026-T240-03",
-      "name": "八珍益母丸（胶囊）",
+      "name": "八珍益母丸",
       "preparationSpec": "每袋装 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11334,7 +11334,7 @@
     {
       "medicationId": "362387880002018",
       "code": "MED-2026-T240-04",
-      "name": "八珍益母丸（胶囊）",
+      "name": "八珍益母胶囊",
       "preparationSpec": "每粒装 0.35g（相当于饮片 0.921g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11352,7 +11352,7 @@
     {
       "medicationId": "362387880002019",
       "code": "MED-2026-T241-01",
-      "name": "补血益母丸（颗粒）",
+      "name": "补血益母丸",
       "preparationSpec": "每袋装 12g（每 200丸重 12g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11370,7 +11370,7 @@
     {
       "medicationId": "362387880002020",
       "code": "MED-2026-T241-02",
-      "name": "补血益母丸（颗粒）",
+      "name": "补血益母颗粒",
       "preparationSpec": "每 1g 相当于饮片1.5959g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11406,7 +11406,7 @@
     {
       "medicationId": "362387880002023",
       "code": "MED-2026-T243-01",
-      "name": "更年安片（胶囊）",
+      "name": "更年安片",
       "preparationSpec": "每片重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11424,7 +11424,7 @@
     {
       "medicationId": "362387880002024",
       "code": "MED-2026-T243-02",
-      "name": "更年安片（胶囊）",
+      "name": "更年安片",
       "preparationSpec": "每片重 0.31g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11442,7 +11442,7 @@
     {
       "medicationId": "362387880002025",
       "code": "MED-2026-T243-03",
-      "name": "更年安片（胶囊）",
+      "name": "更年安胶囊",
       "preparationSpec": "每粒装 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11478,7 +11478,7 @@
     {
       "medicationId": "362387880002028",
       "code": "MED-2026-T246-01",
-      "name": "乳癖消颗粒（胶囊、片）",
+      "name": "乳癖消颗粒",
       "preparationSpec": "每袋装 8g（相当于原药材 6g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11496,7 +11496,7 @@
     {
       "medicationId": "362387880002029",
       "code": "MED-2026-T246-02",
-      "name": "乳癖消颗粒（胶囊、片）",
+      "name": "乳癖消胶囊",
       "preparationSpec": "每粒装 0.32g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11514,7 +11514,7 @@
     {
       "medicationId": "362387880002030",
       "code": "MED-2026-T246-03",
-      "name": "乳癖消颗粒（胶囊、片）",
+      "name": "乳癖消片",
       "preparationSpec": "每片重 0.32g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11532,7 +11532,7 @@
     {
       "medicationId": "362387880002031",
       "code": "MED-2026-T246-04",
-      "name": "乳癖消颗粒（胶囊、片）",
+      "name": "乳癖消片",
       "preparationSpec": "每片重 0.34g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11550,7 +11550,7 @@
     {
       "medicationId": "362387880002032",
       "code": "MED-2026-T246-05",
-      "name": "乳癖消颗粒（胶囊、片）",
+      "name": "乳癖消片",
       "preparationSpec": "每片重 0.67g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11568,7 +11568,7 @@
     {
       "medicationId": "362387880002033",
       "code": "MED-2026-T247-01",
-      "name": "桂枝茯苓丸（胶囊）",
+      "name": "桂枝茯苓丸",
       "preparationSpec": "每丸重 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11586,7 +11586,7 @@
     {
       "medicationId": "362387880002034",
       "code": "MED-2026-T247-02",
-      "name": "桂枝茯苓丸（胶囊）",
+      "name": "桂枝茯苓丸",
       "preparationSpec": "素丸每10 丸重 1.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11604,7 +11604,7 @@
     {
       "medicationId": "362387880002036",
       "code": "MED-2026-T247-04",
-      "name": "桂枝茯苓丸（胶囊）",
+      "name": "桂枝茯苓丸",
       "preparationSpec": "每 100丸重 10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11622,7 +11622,7 @@
     {
       "medicationId": "362387880002037",
       "code": "MED-2026-T247-05",
-      "name": "桂枝茯苓丸（胶囊）",
+      "name": "桂枝茯苓胶囊",
       "preparationSpec": "每粒装 0.31g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11640,7 +11640,7 @@
     {
       "medicationId": "362387880002038",
       "code": "MED-2026-T248-01",
-      "name": "乳块消颗粒（胶囊、片）",
+      "name": "乳块消颗粒",
       "preparationSpec": "每袋装 5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11658,7 +11658,7 @@
     {
       "medicationId": "362387880002039",
       "code": "MED-2026-T248-02",
-      "name": "乳块消颗粒（胶囊、片）",
+      "name": "乳块消颗粒",
       "preparationSpec": "每袋装 10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11676,7 +11676,7 @@
     {
       "medicationId": "362387880002040",
       "code": "MED-2026-T248-03",
-      "name": "乳块消颗粒（胶囊、片）",
+      "name": "乳块消胶囊",
       "preparationSpec": "每粒装 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11694,7 +11694,7 @@
     {
       "medicationId": "362387880002041",
       "code": "MED-2026-T248-04",
-      "name": "乳块消颗粒（胶囊、片）",
+      "name": "乳块消片",
       "preparationSpec": "每片重 0.32g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11712,7 +11712,7 @@
     {
       "medicationId": "362387880002042",
       "code": "MED-2026-T248-05",
-      "name": "乳块消颗粒（胶囊、片）",
+      "name": "乳块消片",
       "preparationSpec": "每片重 0.36g （相当于饮片 3.85g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11730,7 +11730,7 @@
     {
       "medicationId": "362387880002043",
       "code": "MED-2026-T249-01",
-      "name": "宫瘤清胶囊（颗粒）",
+      "name": "宫瘤清胶囊",
       "preparationSpec": "每粒装 0.37g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11748,7 +11748,7 @@
     {
       "medicationId": "362387880002044",
       "code": "MED-2026-T249-02",
-      "name": "宫瘤清胶囊（颗粒）",
+      "name": "宫瘤清颗粒",
       "preparationSpec": "每袋装 4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11784,7 +11784,7 @@
     {
       "medicationId": "362387880002046",
       "code": "MED-2026-T251-01",
-      "name": "明目上清丸（片）",
+      "name": "明目上清丸",
       "preparationSpec": "每袋 （瓶）装 9g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11802,7 +11802,7 @@
     {
       "medicationId": "362387880002047",
       "code": "MED-2026-T251-02",
-      "name": "明目上清丸（片）",
+      "name": "明目上清片",
       "preparationSpec": "每片重 0.6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11820,7 +11820,7 @@
     {
       "medicationId": "362387880002048",
       "code": "MED-2026-T251-03",
-      "name": "明目上清丸（片）",
+      "name": "明目上清片",
       "preparationSpec": "每片重 0.63g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -11982,7 +11982,7 @@
     {
       "medicationId": "362387880002063",
       "code": "MED-2026-T256-01",
-      "name": "障眼明片（胶囊）",
+      "name": "障眼明片",
       "preparationSpec": "每片重 0.21g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12000,7 +12000,7 @@
     {
       "medicationId": "362387880002064",
       "code": "MED-2026-T256-02",
-      "name": "障眼明片（胶囊）",
+      "name": "障眼明片",
       "preparationSpec": "每片重 0.42g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12018,7 +12018,7 @@
     {
       "medicationId": "362387880002065",
       "code": "MED-2026-T256-03",
-      "name": "障眼明片（胶囊）",
+      "name": "障眼明胶囊",
       "preparationSpec": "每粒装 0.25g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12036,7 +12036,7 @@
     {
       "medicationId": "362387880002066",
       "code": "MED-2026-T256-04",
-      "name": "障眼明片（胶囊）",
+      "name": "障眼明胶囊",
       "preparationSpec": "每粒装 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12198,7 +12198,7 @@
     {
       "medicationId": "362387880002075",
       "code": "MED-2026-T260-01",
-      "name": "复方血栓通胶囊（片）",
+      "name": "复方血栓通胶囊",
       "preparationSpec": "每粒装 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12216,7 +12216,7 @@
     {
       "medicationId": "362387880002076",
       "code": "MED-2026-T260-02",
-      "name": "复方血栓通胶囊（片）",
+      "name": "复方血栓通片",
       "preparationSpec": "每片重 0.35g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12234,7 +12234,7 @@
     {
       "medicationId": "362387880002077",
       "code": "MED-2026-T260-03",
-      "name": "复方血栓通胶囊（片）",
+      "name": "复方血栓通片",
       "preparationSpec": "每片重 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12360,7 +12360,7 @@
     {
       "medicationId": "362387880002084",
       "code": "MED-2026-T265-01",
-      "name": "藿胆丸（片、滴丸）",
+      "name": "藿胆丸",
       "preparationSpec": "每 10 丸重 0.17g（每1g 相当于饮片 1g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12378,7 +12378,7 @@
     {
       "medicationId": "362387880002085",
       "code": "MED-2026-T265-02",
-      "name": "藿胆丸（片、滴丸）",
+      "name": "藿胆丸",
       "preparationSpec": "每 195粒约重 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12396,7 +12396,7 @@
     {
       "medicationId": "362387880002086",
       "code": "MED-2026-T265-03",
-      "name": "藿胆丸（片、滴丸）",
+      "name": "藿胆丸",
       "preparationSpec": "每瓶装 36g片剂",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12414,7 +12414,7 @@
     {
       "medicationId": "362387880002087",
       "code": "MED-2026-T265-04",
-      "name": "藿胆滴丸剂",
+      "name": "藿胆滴丸",
       "preparationSpec": "每丸重 50mg（每1g 含猪胆酸 100mg、广藿香油 100mg）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12450,7 +12450,7 @@
     {
       "medicationId": "362387880002089",
       "code": "MED-2026-T267-01",
-      "name": "香菊胶囊（片）",
+      "name": "香菊胶囊",
       "preparationSpec": "每粒装 0.3g（相当于饮片 3.186g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12468,7 +12468,7 @@
     {
       "medicationId": "362387880002090",
       "code": "MED-2026-T267-02",
-      "name": "香菊胶囊（片）",
+      "name": "香菊片",
       "preparationSpec": "每片重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12486,7 +12486,7 @@
     {
       "medicationId": "362387880002091",
       "code": "MED-2026-T267-03",
-      "name": "香菊胶囊（片）",
+      "name": "香菊片",
       "preparationSpec": "每片重 0.32g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12612,7 +12612,7 @@
     {
       "medicationId": "362387880002098",
       "code": "MED-2026-T271",
-      "name": "清咽滴丸滴丸剂",
+      "name": "清咽滴丸",
       "preparationSpec": "每丸重 20mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12630,7 +12630,7 @@
     {
       "medicationId": "362387880002099",
       "code": "MED-2026-T272-01",
-      "name": "金嗓散结胶囊（颗粒、丸）",
+      "name": "金嗓散结胶囊",
       "preparationSpec": "每粒装 0.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12648,7 +12648,7 @@
     {
       "medicationId": "362387880002100",
       "code": "MED-2026-T272-02",
-      "name": "金嗓散结胶囊（颗粒、丸）",
+      "name": "金嗓散结颗粒",
       "preparationSpec": "每 1g 相当于饮片1.67g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12666,7 +12666,7 @@
     {
       "medicationId": "362387880002101",
       "code": "MED-2026-T272-03",
-      "name": "金嗓散结胶囊（颗粒、丸）",
+      "name": "金嗓散结丸",
       "preparationSpec": "每 10 丸重 1g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12720,7 +12720,7 @@
     {
       "medicationId": "362387880002104",
       "code": "MED-2026-T274-01",
-      "name": "玄麦甘桔颗粒（胶囊）",
+      "name": "玄麦甘桔颗粒",
       "preparationSpec": "每袋装 10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12738,7 +12738,7 @@
     {
       "medicationId": "362387880002105",
       "code": "MED-2026-T274-02",
-      "name": "玄麦甘桔颗粒（胶囊）",
+      "name": "玄麦甘桔胶囊",
       "preparationSpec": "每粒装 0.35g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12810,7 +12810,7 @@
     {
       "medicationId": "362387880002112",
       "code": "MED-2026-T278-01",
-      "name": "六神丸（胶囊、凝胶）",
+      "name": "六神丸",
       "preparationSpec": "每 1000 粒重 3.125g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12828,7 +12828,7 @@
     {
       "medicationId": "362387880002113",
       "code": "MED-2026-T278-02",
-      "name": "六神丸（胶囊、凝胶）",
+      "name": "六神胶囊",
       "preparationSpec": "每粒装 0.19g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12846,7 +12846,7 @@
     {
       "medicationId": "362387880002114",
       "code": "MED-2026-T278-03",
-      "name": "六神凝胶剂",
+      "name": "六神凝胶",
       "preparationSpec": "每支装 10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12900,7 +12900,7 @@
     {
       "medicationId": "362387880002117",
       "code": "MED-2026-T281-01",
-      "name": "接骨七厘散（丸、片）",
+      "name": "接骨七厘散",
       "preparationSpec": "每袋装 1.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12918,7 +12918,7 @@
     {
       "medicationId": "362387880002119",
       "code": "MED-2026-T281-03",
-      "name": "接骨七厘散（丸、片）",
+      "name": "接骨七厘丸",
       "preparationSpec": "每袋装 2g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12936,7 +12936,7 @@
     {
       "medicationId": "362387880002120",
       "code": "MED-2026-T281-04",
-      "name": "接骨七厘散（丸、片）",
+      "name": "接骨七厘片",
       "preparationSpec": "每片 相当于原生药量 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12972,7 +12972,7 @@
     {
       "medicationId": "362387880002127",
       "code": "MED-2026-T284-01",
-      "name": "活血止痛散（胶囊、软胶囊）",
+      "name": "活血止痛散",
       "preparationSpec": "每袋 （瓶）装 1.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -12990,7 +12990,7 @@
     {
       "medicationId": "362387880002128",
       "code": "MED-2026-T284-02",
-      "name": "活血止痛散（胶囊、软胶囊）",
+      "name": "活血止痛胶囊",
       "preparationSpec": "每粒装 0.25g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13008,7 +13008,7 @@
     {
       "medicationId": "362387880002129",
       "code": "MED-2026-T284-03",
-      "name": "活血止痛散（胶囊、软胶囊）",
+      "name": "活血止痛胶囊",
       "preparationSpec": "每粒装 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13026,7 +13026,7 @@
     {
       "medicationId": "362387880002130",
       "code": "MED-2026-T284-04",
-      "name": "活血止痛散（胶囊、软胶囊）",
+      "name": "活血止痛软胶囊",
       "preparationSpec": "每粒装 0.65g（相当于饮片 0.5g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13044,7 +13044,7 @@
     {
       "medicationId": "362387880002131",
       "code": "MED-2026-T285-01",
-      "name": "七厘散（胶囊）",
+      "name": "七厘散",
       "preparationSpec": "每瓶装 1.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13062,7 +13062,7 @@
     {
       "medicationId": "362387880002132",
       "code": "MED-2026-T285-02",
-      "name": "七厘散（胶囊）",
+      "name": "七厘散",
       "preparationSpec": "每瓶装 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13080,7 +13080,7 @@
     {
       "medicationId": "362387880002133",
       "code": "MED-2026-T285-03",
-      "name": "七厘散（胶囊）",
+      "name": "七厘胶囊",
       "preparationSpec": "每粒装 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13098,7 +13098,7 @@
     {
       "medicationId": "362387880002134",
       "code": "MED-2026-T286-01",
-      "name": "消痛贴膏贴膏剂",
+      "name": "消痛贴膏",
       "preparationSpec": "每贴装 1.0g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13116,7 +13116,7 @@
     {
       "medicationId": "362387880002136",
       "code": "MED-2026-T287-01",
-      "name": "独一味胶囊（片）",
+      "name": "独一味胶囊",
       "preparationSpec": "每粒装 0.3g（相当于饮片 1.0g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13134,7 +13134,7 @@
     {
       "medicationId": "362387880002137",
       "code": "MED-2026-T287-02",
-      "name": "独一味胶囊（片）",
+      "name": "独一味片",
       "preparationSpec": "每片重 0.26g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13152,7 +13152,7 @@
     {
       "medicationId": "362387880002138",
       "code": "MED-2026-T287-03",
-      "name": "独一味胶囊（片）",
+      "name": "独一味片",
       "preparationSpec": "每片重 0.28g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13260,7 +13260,7 @@
     {
       "medicationId": "362387880002144",
       "code": "MED-2026-T293-01",
-      "name": "滑膜炎颗粒（片）",
+      "name": "滑膜炎颗粒",
       "preparationSpec": "每 1g 相当于饮片3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13278,7 +13278,7 @@
     {
       "medicationId": "362387880002145",
       "code": "MED-2026-T293-02",
-      "name": "滑膜炎颗粒（片）",
+      "name": "滑膜炎片",
       "preparationSpec": "每片重 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13296,7 +13296,7 @@
     {
       "medicationId": "362387880002146",
       "code": "MED-2026-T293-03",
-      "name": "滑膜炎颗粒（片）",
+      "name": "滑膜炎片",
       "preparationSpec": "每片重 0.6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13314,7 +13314,7 @@
     {
       "medicationId": "362387880002147",
       "code": "MED-2026-T294-01",
-      "name": "舒筋活血丸（片）",
+      "name": "舒筋活血丸",
       "preparationSpec": "每丸重 6g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13332,7 +13332,7 @@
     {
       "medicationId": "362387880002148",
       "code": "MED-2026-T294-02",
-      "name": "舒筋活血丸（片）",
+      "name": "舒筋活血片",
       "preparationSpec": "每片重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13368,7 +13368,7 @@
     {
       "medicationId": "362387880002153",
       "code": "MED-2026-T296-01",
-      "name": "骨痛灵酊酊剂",
+      "name": "骨痛灵酊",
       "preparationSpec": "每袋装 10ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13386,7 +13386,7 @@
     {
       "medicationId": "362387880002154",
       "code": "MED-2026-T296-02",
-      "name": "骨痛灵酊酊剂",
+      "name": "骨痛灵酊",
       "preparationSpec": "每瓶装 30ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13404,7 +13404,7 @@
     {
       "medicationId": "362387880002155",
       "code": "MED-2026-T296-03",
-      "name": "骨痛灵酊酊剂",
+      "name": "骨痛灵酊",
       "preparationSpec": "每瓶装 60ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13422,7 +13422,7 @@
     {
       "medicationId": "362387880002156",
       "code": "MED-2026-T296-04",
-      "name": "骨痛灵酊酊剂",
+      "name": "骨痛灵酊",
       "preparationSpec": "每瓶装 100ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13440,7 +13440,7 @@
     {
       "medicationId": "362387880002157",
       "code": "MED-2026-T296-05",
-      "name": "骨痛灵酊酊剂",
+      "name": "骨痛灵酊",
       "preparationSpec": "每瓶装 250ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13458,7 +13458,7 @@
     {
       "medicationId": "362387880002158",
       "code": "MED-2026-T297",
-      "name": "通络祛痛膏贴膏剂",
+      "name": "通络祛痛膏贴膏",
       "preparationSpec": "7cm × 10cm",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13476,7 +13476,7 @@
     {
       "medicationId": "362387880002159",
       "code": "MED-2026-T298",
-      "name": "复方南星止痛膏贴膏剂",
+      "name": "复方南星止痛膏贴膏",
       "preparationSpec": "10cm × 13cm",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13494,7 +13494,7 @@
     {
       "medicationId": "362387880002160",
       "code": "MED-2026-T299",
-      "name": "麝香追风止痛膏贴膏剂",
+      "name": "麝香追风止痛膏贴膏",
       "preparationSpec": "7cm × 10cm",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13512,7 +13512,7 @@
     {
       "medicationId": "362387880002161",
       "code": "MED-2026-T300-01",
-      "name": "仙灵骨葆胶囊（片）",
+      "name": "仙灵骨葆胶囊",
       "preparationSpec": "每粒装 0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13530,7 +13530,7 @@
     {
       "medicationId": "362387880002162",
       "code": "MED-2026-T300-02",
-      "name": "仙灵骨葆胶囊（片）",
+      "name": "仙灵骨葆片",
       "preparationSpec": "每片重 0.3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13584,7 +13584,7 @@
     {
       "medicationId": "362387880002165",
       "code": "MED-2026-T302-01",
-      "name": "小儿柴桂退热颗粒（口服液）",
+      "name": "小儿柴桂退热颗粒",
       "preparationSpec": "每袋装 2.5g（每 1g 相当于饮片1.0g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13782,7 +13782,7 @@
     {
       "medicationId": "362387880002180",
       "code": "MED-2026-T308-01",
-      "name": "小儿肺热咳喘颗粒（口服液）",
+      "name": "小儿肺热咳喘颗粒",
       "preparationSpec": "每袋装 3g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -13800,7 +13800,7 @@
     {
       "medicationId": "362387880002181",
       "code": "MED-2026-T308-02",
-      "name": "小儿肺热咳喘颗粒（口服液）",
+      "name": "小儿肺热咳喘颗粒",
       "preparationSpec": "每袋装 4g （相当于饮片 10.6g）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -14070,7 +14070,7 @@
     {
       "medicationId": "362387880002196",
       "code": "MED-2026-T318-01",
-      "name": "小儿化食丸（口服液）",
+      "name": "小儿化食丸",
       "preparationSpec": "每丸重 1.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -16536,7 +16536,7 @@
     {
       "medicationId": "362387880000152",
       "code": "MED-2026-W038-04",
-      "name": "伊曲康唑口服溶液剂",
+      "name": "伊曲康唑口服液",
       "preparationSpec": "150ml ∶1.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -17022,7 +17022,7 @@
     {
       "medicationId": "362387880000179",
       "code": "MED-2026-W045-06",
-      "name": "恩替卡韦口服溶液剂",
+      "name": "恩替卡韦口服液",
       "preparationSpec": "210ml ∶10.5mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -17454,7 +17454,7 @@
     {
       "medicationId": "362387880000212",
       "code": "MED-2026-W060-06",
-      "name": "利多卡因凝胶剂",
+      "name": "利多卡因凝胶",
       "preparationSpec": "2%",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -17634,7 +17634,7 @@
     {
       "medicationId": "362387880000222",
       "code": "MED-2026-W063-04",
-      "name": "丁卡因凝胶剂",
+      "name": "丁卡因凝胶",
       "preparationSpec": "1.5g∶70mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -18120,7 +18120,7 @@
     {
       "medicationId": "362387880000253",
       "code": "MED-2026-W075-03",
-      "name": "普瑞巴林口服溶液剂",
+      "name": "普瑞巴林口服液",
       "preparationSpec": "100ml ∶2g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -18174,7 +18174,7 @@
     {
       "medicationId": "362387880000256",
       "code": "MED-2026-W076-03",
-      "name": "对乙酰氨基酚口服溶液剂",
+      "name": "对乙酰氨基酚口服液",
       "preparationSpec": "100ml ∶2.4g颗粒剂",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -19416,7 +19416,7 @@
     {
       "medicationId": "362387880000331",
       "code": "MED-2026-W100-04",
-      "name": "丙戊酸钠口服溶液剂",
+      "name": "丙戊酸钠口服液",
       "preparationSpec": "300ml ∶12g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -19794,7 +19794,7 @@
     {
       "medicationId": "362387880000352",
       "code": "MED-2026-W104-05",
-      "name": "左乙拉西坦口服溶液剂",
+      "name": "左乙拉西坦口服液",
       "preparationSpec": "100ml ∶10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -19812,7 +19812,7 @@
     {
       "medicationId": "362387880000353",
       "code": "MED-2026-W104-06",
-      "name": "左乙拉西坦口服溶液剂",
+      "name": "左乙拉西坦口服液",
       "preparationSpec": "150ml ∶15g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -19830,7 +19830,7 @@
     {
       "medicationId": "362387880000354",
       "code": "MED-2026-W104-07",
-      "name": "左乙拉西坦口服溶液剂",
+      "name": "左乙拉西坦口服液",
       "preparationSpec": "300ml ∶30g 注射用浓溶液：5ml ∶0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -20856,7 +20856,7 @@
     {
       "medicationId": "362387880000411",
       "code": "MED-2026-W124-04",
-      "name": "利培酮口服溶液剂",
+      "name": "利培酮口服液",
       "preparationSpec": "0.1%",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -22080,7 +22080,7 @@
     {
       "medicationId": "362387880000479",
       "code": "MED-2026-W149-02",
-      "name": "咪达唑仑口服溶液剂",
+      "name": "咪达唑仑口服液",
       "preparationSpec": "0.2%",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -23034,7 +23034,7 @@
     {
       "medicationId": "362387880000534",
       "code": "MED-2026-W169-02",
-      "name": "地高辛口服溶液剂",
+      "name": "地高辛口服液",
       "preparationSpec": "10ml ∶0.5mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -23052,7 +23052,7 @@
     {
       "medicationId": "362387880000535",
       "code": "MED-2026-W169-03",
-      "name": "地高辛口服溶液剂",
+      "name": "地高辛口服液",
       "preparationSpec": "30ml ∶1.5mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -23070,7 +23070,7 @@
     {
       "medicationId": "362387880000536",
       "code": "MED-2026-W169-04",
-      "name": "地高辛口服溶液剂",
+      "name": "地高辛口服液",
       "preparationSpec": "50ml ∶2.5mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -23088,7 +23088,7 @@
     {
       "medicationId": "362387880000537",
       "code": "MED-2026-W169-05",
-      "name": "地高辛口服溶液剂",
+      "name": "地高辛口服液",
       "preparationSpec": "100ml ∶5mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -24672,7 +24672,7 @@
     {
       "medicationId": "362387880000628",
       "code": "MED-2026-W205-02",
-      "name": "溴己新口服溶液剂",
+      "name": "溴己新口服液",
       "preparationSpec": "40ml ∶80mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -24762,7 +24762,7 @@
     {
       "medicationId": "362387880000633",
       "code": "MED-2026-W206-04",
-      "name": "氨溴索口服溶液剂",
+      "name": "氨溴索口服液",
       "preparationSpec": "0.3%",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -24780,7 +24780,7 @@
     {
       "medicationId": "362387880000634",
       "code": "MED-2026-W206-05",
-      "name": "氨溴索口服溶液剂",
+      "name": "氨溴索口服液",
       "preparationSpec": "0.6%",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -24888,7 +24888,7 @@
     {
       "medicationId": "362387880000641",
       "code": "MED-2026-W208-03",
-      "name": "羧甲司坦口服溶液剂",
+      "name": "羧甲司坦口服液",
       "preparationSpec": "10ml ∶0.2g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -24906,7 +24906,7 @@
     {
       "medicationId": "362387880000642",
       "code": "MED-2026-W208-04",
-      "name": "羧甲司坦口服溶液剂",
+      "name": "羧甲司坦口服液",
       "preparationSpec": "10ml ∶0.5g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -25086,7 +25086,7 @@
     {
       "medicationId": "362387880000654",
       "code": "MED-2026-W213-03",
-      "name": "右美沙芬口服溶液剂",
+      "name": "右美沙芬口服液",
       "preparationSpec": "10ml ∶15mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -26238,7 +26238,7 @@
     {
       "medicationId": "362387880000750",
       "code": "MED-2026-W247-01",
-      "name": "乳果糖口服溶液剂",
+      "name": "乳果糖口服液",
       "preparationSpec": "15ml ∶10g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -26256,7 +26256,7 @@
     {
       "medicationId": "362387880000751",
       "code": "MED-2026-W247-02",
-      "name": "乳果糖口服溶液剂",
+      "name": "乳果糖口服液",
       "preparationSpec": "100ml ∶66.7g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -26274,7 +26274,7 @@
     {
       "medicationId": "362387880000752",
       "code": "MED-2026-W247-03",
-      "name": "乳果糖口服溶液剂",
+      "name": "乳果糖口服液",
       "preparationSpec": "200ml ∶133.4g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -26364,7 +26364,7 @@
     {
       "medicationId": "362387880000758",
       "code": "MED-2026-W252-02",
-      "name": "联苯双酯滴丸剂",
+      "name": "联苯双酯滴丸",
       "preparationSpec": "1.5mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -27102,7 +27102,7 @@
     {
       "medicationId": "362387880000800",
       "code": "MED-2026-W274-01",
-      "name": "右旋糖酐铁口服溶液剂",
+      "name": "右旋糖酐铁口服液",
       "preparationSpec": "5ml ∶25mg（Fe）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -27120,7 +27120,7 @@
     {
       "medicationId": "362387880000801",
       "code": "MED-2026-W274-02",
-      "name": "右旋糖酐铁口服溶液剂",
+      "name": "右旋糖酐铁口服液",
       "preparationSpec": "10ml ∶50mg（Fe）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -28362,7 +28362,7 @@
     {
       "medicationId": "362387880000872",
       "code": "MED-2026-W304-03",
-      "name": "去氨加压素口服溶液剂",
+      "name": "去氨加压素口服液",
       "preparationSpec": "15ml ∶5.4mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -29910,7 +29910,7 @@
     {
       "medicationId": "362387880000960",
       "code": "MED-2026-W338",
-      "name": "雌二醇凝胶剂",
+      "name": "雌二醇凝胶",
       "preparationSpec": "0.06%",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -30612,7 +30612,7 @@
     {
       "medicationId": "362387880001000",
       "code": "MED-2026-W351-04",
-      "name": "氯雷他定糖浆剂",
+      "name": "氯雷他定糖浆",
       "preparationSpec": "1mg/ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -30648,7 +30648,7 @@
     {
       "medicationId": "362387880001002",
       "code": "MED-2026-W352-02",
-      "name": "西替利嗪口服溶液剂",
+      "name": "西替利嗪口服液",
       "preparationSpec": "1mg/ml",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34158,7 +34158,7 @@
     {
       "medicationId": "362387880001211",
       "code": "MED-2026-W438",
-      "name": "磺胺嘧啶银乳膏剂",
+      "name": "磺胺嘧啶银乳膏",
       "preparationSpec": "1%",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34176,7 +34176,7 @@
     {
       "medicationId": "362387880001212",
       "code": "MED-2026-W439",
-      "name": "咪康唑乳膏剂",
+      "name": "咪康唑乳膏",
       "preparationSpec": "2%",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34230,7 +34230,7 @@
     {
       "medicationId": "362387880001215",
       "code": "MED-2026-W440-03",
-      "name": "特比萘芬乳膏剂",
+      "name": "特比萘芬乳膏",
       "preparationSpec": "1%",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34248,7 +34248,7 @@
     {
       "medicationId": "362387880001216",
       "code": "MED-2026-W441-01",
-      "name": "曲安奈德益康唑乳膏剂",
+      "name": "曲安奈德益康唑乳膏",
       "preparationSpec": "1g（曲安奈德 1mg 与硝酸益康唑 10mg）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34266,7 +34266,7 @@
     {
       "medicationId": "362387880001217",
       "code": "MED-2026-W441-02",
-      "name": "曲安奈德益康唑乳膏剂",
+      "name": "曲安奈德益康唑乳膏",
       "preparationSpec": "10g （硝酸益康唑0.10g 与曲安奈德 10mg）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34284,7 +34284,7 @@
     {
       "medicationId": "362387880001218",
       "code": "MED-2026-W441-03",
-      "name": "曲安奈德益康唑乳膏剂",
+      "name": "曲安奈德益康唑乳膏",
       "preparationSpec": "15g（硝酸益康唑 0.15g 与曲安奈德 15mg、醋酸曲安奈德 16.5mg 与硝酸益康唑 150mg）",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34302,7 +34302,7 @@
     {
       "medicationId": "362387880001219",
       "code": "MED-2026-W442",
-      "name": "莫匹罗星软膏剂",
+      "name": "莫匹罗星软膏",
       "preparationSpec": "2%",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34320,7 +34320,7 @@
     {
       "medicationId": "362387880001220",
       "code": "MED-2026-W443-01",
-      "name": "尿素软膏剂",
+      "name": "尿素软膏",
       "preparationSpec": "10%",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34338,7 +34338,7 @@
     {
       "medicationId": "362387880001221",
       "code": "MED-2026-W443-02",
-      "name": "尿素软膏剂",
+      "name": "尿素软膏",
       "preparationSpec": "20%",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34356,7 +34356,7 @@
     {
       "medicationId": "362387880001222",
       "code": "MED-2026-W443-03",
-      "name": "尿素乳膏剂",
+      "name": "尿素乳膏",
       "preparationSpec": "10%",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34374,7 +34374,7 @@
     {
       "medicationId": "362387880001223",
       "code": "MED-2026-W443-04",
-      "name": "尿素乳膏剂",
+      "name": "尿素乳膏",
       "preparationSpec": "20%",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34392,7 +34392,7 @@
     {
       "medicationId": "362387880001224",
       "code": "MED-2026-W444",
-      "name": "鱼石脂软膏剂",
+      "name": "鱼石脂软膏",
       "preparationSpec": "10%",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34410,7 +34410,7 @@
     {
       "medicationId": "362387880001225",
       "code": "MED-2026-W445-01",
-      "name": "水杨酸软膏剂",
+      "name": "水杨酸软膏",
       "preparationSpec": "2%",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34428,7 +34428,7 @@
     {
       "medicationId": "362387880001226",
       "code": "MED-2026-W445-02",
-      "name": "水杨酸软膏剂",
+      "name": "水杨酸软膏",
       "preparationSpec": "5%",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34446,7 +34446,7 @@
     {
       "medicationId": "362387880001227",
       "code": "MED-2026-W446",
-      "name": "糠酸莫米松乳膏剂",
+      "name": "糠酸莫米松乳膏",
       "preparationSpec": "0.1%",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34500,7 +34500,7 @@
     {
       "medicationId": "362387880001231",
       "code": "MED-2026-W450",
-      "name": "氯霉素滴眼剂",
+      "name": "氯霉素滴眼液",
       "preparationSpec": "8ml ∶20mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34518,7 +34518,7 @@
     {
       "medicationId": "362387880001234",
       "code": "MED-2026-W452-01",
-      "name": "利福平滴眼剂",
+      "name": "利福平滴眼液",
       "preparationSpec": "10ml ∶5mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34536,7 +34536,7 @@
     {
       "medicationId": "362387880001235",
       "code": "MED-2026-W452-02",
-      "name": "利福平滴眼剂",
+      "name": "利福平滴眼液",
       "preparationSpec": "10ml ∶10mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34572,7 +34572,7 @@
     {
       "medicationId": "362387880001237",
       "code": "MED-2026-W454",
-      "name": "他氟前列素滴眼剂",
+      "name": "他氟前列素滴眼液",
       "preparationSpec": "0.0015%",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34590,7 +34590,7 @@
     {
       "medicationId": "362387880001238",
       "code": "MED-2026-W455-01",
-      "name": "噻吗洛尔滴眼剂",
+      "name": "噻吗洛尔滴眼液",
       "preparationSpec": "5ml ∶12.5mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34608,7 +34608,7 @@
     {
       "medicationId": "362387880001239",
       "code": "MED-2026-W455-02",
-      "name": "噻吗洛尔滴眼剂",
+      "name": "噻吗洛尔滴眼液",
       "preparationSpec": "5ml ∶25mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -34698,7 +34698,7 @@
     {
       "medicationId": "362387880001244",
       "code": "MED-2026-W457-04",
-      "name": "可的松滴眼剂",
+      "name": "可的松滴眼液",
       "preparationSpec": "3ml ∶15mg",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",
@@ -35184,7 +35184,7 @@
     {
       "medicationId": "362387880001278",
       "code": "MED-2026-W475-01",
-      "name": "水合氯醛糖浆剂",
+      "name": "水合氯醛糖浆",
       "preparationSpec": "10ml ∶1g",
       "bindingStatus": "LINKED",
       "catalogId": "RHN-MEDICATION-REFERENCE",

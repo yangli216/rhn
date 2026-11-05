@@ -8,6 +8,7 @@ const root = process.cwd();
 const jsonPath = path.join(root, "docs/essential-drugs/legacy/essential_drugs_2026.json");
 const standardCatalogPath = path.join(root, "docs/essential-drugs/standard_medication_catalog.json");
 const csvPath = path.join(root, "output/essential-drugs-legacy/国家基本药物目录（2026年版）_药品基本信息导入表.csv");
+const legacyCsvPath = path.join(root, "docs/essential-drugs/legacy/国家基本药物目录（2026年版）_药品基本信息导入表.csv");
 const pgSqlPath = path.join(root, "output/essential-drugs-legacy/postgresql/V1_47_0__national_essential_medications_2026.sql");
 const oraSqlPath = path.join(root, "output/essential-drugs-legacy/oracle/V1_47_0__national_essential_medications_2026.sql");
 // The published catalog is part of the squashed baseline (B1_130_0); outputs go to .runtime/generated for review.
@@ -131,26 +132,101 @@ function mapLegacyDoseForm(text) {
   return ["OTHER", null];
 }
 
-function formatMedName(baseName, formName, part) {
+const DOSE_FORM_WORDS = ["片剂", "片", "胶囊", "胶囊剂", "软胶囊", "颗粒", "颗粒剂", "丸", "丸剂", "滴丸", "滴丸剂", "散", "散剂", "栓", "栓剂", "合剂", "口服液", "糖浆", "软膏", "膏", "滴眼液", "气雾剂", "酊剂", "酊", "注射液", "注射剂", "贴膏剂", "贴膏", "凝胶", "液", "肠溶片", "缓释片", "干混悬剂", "混悬液"];
+
+function isMultiDoseParen(prefix, inside) {
+  const tokens = inside.split(/[、，,\/]/).map(t => t.trim()).filter(Boolean);
+  const allDoseWords = tokens.length > 0 && tokens.every(t => DOSE_FORM_WORDS.some(w => t === w || t.includes(w)));
+  if (!allDoseWords) return false;
+  if (tokens.length > 1) return true;
+  return /(?:缓释片|肠溶片|缓释胶囊|肠溶胶囊|缓释|肠溶)?(?:丸|片|颗粒|胶囊|软胶囊|散|栓|合剂|口服液|糖浆|软膏|滴眼液|滴丸|膏|水)$/.test(prefix);
+}
+
+function cleanDoseSuffix(formName, doseForm) {
+  let cleanForm = (formName || "").replace(/^[（(][^）)]+[）)]/, "").trim();
+  if (cleanForm === "片剂") return "片";
+  if (cleanForm === "胶囊" || cleanForm === "胶囊剂") return "胶囊";
+  if (cleanForm === "软胶囊" || cleanForm === "软胶囊剂") return "软胶囊";
+  if (cleanForm === "颗粒剂") return "颗粒";
+  if (cleanForm === "丸剂") return "丸";
+  if (cleanForm === "滴丸剂") return "滴丸";
+  if (cleanForm === "散剂") return "散";
+  if (cleanForm === "栓剂") return "栓";
+  if (cleanForm === "软膏剂") return "软膏";
+  if (cleanForm === "乳膏剂") return "乳膏";
+  if (cleanForm === "凝胶剂") return "凝胶";
+  if (cleanForm === "糖浆剂") return "糖浆";
+  if (cleanForm === "合剂") return "合剂";
+  if (cleanForm === "口服液" || cleanForm === "口服溶液剂" || cleanForm === "口服溶液") return "口服液";
+  if (cleanForm === "滴眼液" || cleanForm === "滴眼剂") return "滴眼液";
+  if (cleanForm === "气雾剂") return "气雾剂";
+  if (cleanForm === "贴膏剂" || cleanForm === "贴膏") return "贴膏";
+  if (cleanForm === "酊剂" || cleanForm === "酊") return "酊";
+  if (cleanForm === "注射剂") return "注射液";
+  if (cleanForm.includes("（片剂、胶囊）") || cleanForm.includes("（片、胶囊）")) {
+    const isCapsule = doseForm === "CAPSULE";
+    const prefix = cleanForm.replace(/[（(].*?[）)]/, "").trim();
+    return prefix + (isCapsule ? "胶囊" : "片");
+  }
+  return cleanForm;
+}
+
+function formatMedName(rawBaseName, formName, part, doseForm) {
+  const baseName = (rawBaseName || "").replace(/[\r\n]/g, "").trim();
   let cleanForm = formName.replace(/^[（(][^）)]+[）)]/, "").trim();
   let stem = baseName;
   if (baseName.includes("（") || baseName.includes("(")) {
-    const stemMatch = baseName.match(/^([^\(（]+?)(?:丸|片|颗粒|胶囊|软胶囊|散|栓|合剂|口服液|糖浆|软膏|滴眼液)?(?:[（(].*?[）)])$/);
+    const stemMatch = baseName.match(/^([^\(（]+?)(?:缓释片|肠溶片|缓释胶囊|肠溶胶囊|缓释|肠溶)?(?:丸|片|颗粒|胶囊|软胶囊|散|栓|合剂|口服液|糖浆|软膏|滴眼液|滴丸|膏|水)?(?:[（(].*?[）)])$/);
     if (stemMatch) stem = stemMatch[1];
   }
-  let suffix = cleanForm;
-  if (cleanForm === "片剂") suffix = "片";
-  else if (cleanForm === "胶囊") suffix = "胶囊";
-  else if (cleanForm === "颗粒剂") suffix = "颗粒";
-  else if (cleanForm === "丸剂") suffix = "丸";
-  else if (cleanForm === "散剂") suffix = "散";
-  else if (cleanForm === "栓剂") suffix = "栓";
+
+  let suffix = cleanDoseSuffix(cleanForm, doseForm);
 
   // Check prefix salt like （钾盐）注射用无菌粉末
   const saltMatch = formName.match(/^[（(]([钾钠钙镁]+盐)[）)]/);
   if (saltMatch) {
     const salt = saltMatch[1].replace("盐", "");
     return `${stem}${salt}${cleanForm}`;
+  }
+
+  // Multi-form with trailing clauses like 血栓通胶囊（注射液）、注射用血栓通（冻干）
+  if (baseName.includes("、注射用") || baseName.includes("、 注射用")) {
+    const m = baseName.match(/^([^\(（、]+?)(?:丸|片|颗粒|胶囊|软胶囊|散|栓|合剂|口服液|糖浆|软膏|滴眼液|滴丸|膏|水)?(?:[（(、]|$)/);
+    const s = m ? m[1] : stem;
+    if (formName.includes("注射用") || (doseForm === "INJECTION" && formName.includes("粉"))) {
+      return baseName.includes("冻干") ? `注射用${s}（冻干）` : `注射用${s}`;
+    }
+    return `${s}${suffix}`;
+  }
+
+  // Special pair like 强力枇杷膏（蜜炼）、强力枇杷露
+  const topParts = splitOutsideParentheses(baseName, "、");
+  if (topParts.length > 1) {
+    for (const p of topParts) {
+      if (p.includes(suffix) || p.includes(cleanForm)) return p;
+    }
+    if (cleanForm.includes("煎膏") || cleanForm.includes("膏")) return topParts[0];
+    if (cleanForm.includes("露") || cleanForm.includes("糖浆")) return topParts[1] || topParts[0];
+  }
+
+  // If baseName had dose-form parentheses, we MUST construct stem + suffix:
+  const parenMatch = baseName.match(/^(.*?)[（\(]([^）\)]+)[）\)]$/);
+  if (parenMatch && isMultiDoseParen(parenMatch[1], parenMatch[2])) {
+    // Special cases
+    if (stem === "生脉饮") {
+      if (suffix === "合剂" || suffix === "口服液" || doseForm === "ORAL_LIQUID") return "生脉饮";
+      return "生脉" + suffix;
+    }
+    if (stem === "藿香正气水" || stem === "藿香正气") {
+      if (suffix === "口服液" || formName.includes("口服液")) return "藿香正气口服液";
+      if (suffix === "软胶囊" || formName.includes("软胶囊")) return "藿香正气软胶囊";
+      return "藿香正气水";
+    }
+    if (stem === "云南白药") {
+      if (doseForm === "POWDER" || formName.includes("散")) return "云南白药";
+      return "云南白药" + suffix;
+    }
+    return `${stem}${suffix}`;
   }
 
   if (baseName.includes(suffix) || baseName.includes(cleanForm)) return baseName;
@@ -356,7 +432,7 @@ const codeSet = new Set();
 for (const v of uniqueVarieties) {
   const specText = cleanText(v.spec);
   const baseCode = v.code;
-  const baseName = v.name;
+  const baseName = cleanText(v.name).replace(/[\r\n]/g, "").trim();
   const rawAlias = v.innName ? v.innName : v.pinyinCode;
   const cleanAlias = (rawAlias || "").replace(/\r?\n/g, " ").replace(/\s+/g, " ").trim();
 
@@ -406,7 +482,7 @@ for (const v of uniqueVarieties) {
     codeSet.add(subCode);
 
     const [sdDoseForm, prepUnit] = mapDoseForm(e.form, baseCode);
-    const fullName = formatMedName(baseName, e.form, v.part);
+    const fullName = formatMedName(baseName, e.form, v.part, sdDoseForm);
     const attrs = determineDrugAttributes(v, e.form, e.spec, sdDoseForm, prepUnit);
     const strengthInfo = extractStrength(e.spec);
 
@@ -503,7 +579,8 @@ for (const it of items) {
 }
 
 fs.writeFileSync(csvPath, "\ufeff" + csvLines.join("\n"), "utf8");
-console.log(`Updated CSV at: ${csvPath}`);
+fs.writeFileSync(legacyCsvPath, "\ufeff" + csvLines.join("\n"), "utf8");
+console.log(`Updated CSV at: ${csvPath} and ${legacyCsvPath}`);
 
 // 2. Generate Flyway SQL (PostgreSQL and Oracle)
 const baseMedId = 362387880000000n;
