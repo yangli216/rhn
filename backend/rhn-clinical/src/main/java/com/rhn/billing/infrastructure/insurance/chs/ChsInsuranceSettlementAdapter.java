@@ -1,5 +1,6 @@
 package com.rhn.billing.infrastructure.insurance.chs;
 
+import com.rhn.billing.domain.InsuranceClaim;
 import com.rhn.billing.api.InsuranceSettlementAdapter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -169,7 +170,7 @@ public class ChsInsuranceSettlementAdapter implements InsuranceSettlementAdapter
     }
     /** 平台明确拒绝的交易是确定失败，不同于超时等结果未知的情形。 */
     private static InsuranceResult rejected(ChsRejectedException exception) {
-        return unresolved(InsuranceResult.Outcome.FAILED, "CHS_REJECTED_" + exception.infoCode(), exception.getMessage(), null);
+        return unresolved(InsuranceResult.Outcome.FAILED, InsuranceClaim.rejectionCode(exception.infoCode(), exception.getMessage()), exception.getMessage(), null);
     }
     private static InsuranceResult unavailable(InsuranceResult.Outcome outcome) {
         return unresolved(outcome, StandardChsNationalInsuranceClient.UNAVAILABLE_CODE, StandardChsNationalInsuranceClient.UNAVAILABLE_MESSAGE, null);

@@ -68,7 +68,7 @@ class BillingDisplayDictionaryTest extends RhnIntegrationTestSupport {
         private ChargeItemView charge(String category) {
             return new ChargeItemView(null, null, null, null, null, null, "SERVICE_REQUEST", null,
                     null, null, null, "EA", null, null, "CNY", null, null, null, null, null,
-                    null, null, null, null, null, "项", category, null);
+                    null, null, null, null, null, "项", category, null, null, false);
         }
     }
 }

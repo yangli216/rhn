@@ -9,6 +9,23 @@ export interface InsuranceResultTarget {
   claimId?: string
 }
 
+/** 医保申请未成功时抛出的错误，携带申请上的稳定错误码，供调用方按 code 而非文案分支。 */
+export class InsuranceClaimError extends Error {
+  readonly code?: string
+  constructor(message: string, code?: string) {
+    super(message)
+    this.name = 'InsuranceClaimError'
+    this.code = code
+  }
+}
+
+/** 后端判定医保平台上的就诊登记已失效（需重新登记并预结算）的稳定错误码。 */
+export const INSURANCE_VISIT_REGISTRATION_STALE = 'INSURANCE_VISIT_REGISTRATION_STALE'
+
+export function isInsuranceVisitRegistrationStale(error: unknown): boolean {
+  return !!error && typeof error === 'object' && 'code' in error && error.code === INSURANCE_VISIT_REGISTRATION_STALE
+}
+
 function requireFact(value: unknown, detail: string): asserts value {
   if (!value) throw new Error(`医保结果未确认：${detail}，请核实原申请后继续。`)
 }
@@ -23,9 +40,9 @@ export function requireInsuranceResult(result: InsuranceSettlementView, expected
   if (result.status !== expected) {
     const operation = expected === 'PRE_SETTLED' ? '医保预结算' : '医保结算'
     const pending = typeof result.status === 'string' && result.status.endsWith('_PENDING')
-    throw new Error(result.errorMessage || (pending
+    throw new InsuranceClaimError(result.errorMessage || (pending
       ? `${operation}处理中，尚未确认成功，请查询医保处理结果后继续。`
-      : `${operation}未成功（${result.status || '状态缺失'}），请核实处理结果后重试。`))
+      : `${operation}未成功（${result.status || '状态缺失'}），请核实处理结果后重试。`), result.errorCode)
   }
   requireFact(text(result.claimId) && text(result.claimNo) && text(result.settlementNo), '申请标识缺失')
   requireFact(Number.isInteger(result.revision) && result.revision >= 0, '申请版本无效')

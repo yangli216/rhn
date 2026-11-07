@@ -90,10 +90,11 @@ class AppointmentApplicationService implements OutpatientAppointmentDirectory {
 
         String filter = normalizedQuery;
         Map<Long, ResidentDirectory.ResidentSnapshot> residentCache = new java.util.HashMap<>();
-        List<Appointment> appointments = appointmentRepository.findByTenantIdAndScheduleIdInAndStartAtBetweenOrderByStartAt(
-                        context.tenantId(), scheduleById.keySet(), start, end).stream()
-                .filter(value -> normalizedStatus == null || normalizedStatus.equals(value.status().name()))
-                .toList();
+        List<Appointment> appointments = normalizedStatus == null
+                ? appointmentRepository.findByTenantIdAndScheduleIdInAndStartAtBetweenOrderByStartAt(
+                        context.tenantId(), scheduleById.keySet(), start, end)
+                : appointmentRepository.findByTenantIdAndScheduleIdInAndStatusAndStartAtBetweenOrderByStartAt(
+                        context.tenantId(), scheduleById.keySet(), AppointmentStatus.valueOf(normalizedStatus), start, end);
         residentCache.putAll(residentDirectory.requireSnapshots(
                 appointments.stream().map(Appointment::residentId).toList()));
         return appointments.stream()

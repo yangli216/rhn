@@ -37,7 +37,7 @@ public record ResidentResponse(
                 .toList());
     }
 
-    private static String mask(String value) {
+    static String mask(String value) {
         if (value.length() <= 8) {
             return "****";
         }

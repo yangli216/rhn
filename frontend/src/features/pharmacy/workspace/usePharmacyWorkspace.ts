@@ -275,28 +275,21 @@ export function usePharmacyWorkspace({ api, clinicalContext, mode = 'dispensing'
   const selected = mode === 'ward' ? undefined : displayInbox.find((item) => item.request.id === requestId)
 
 
-  const residentsLookup = useQuery({
-    queryKey: ['pharmacy-residents-lookup', organizationId],
-    queryFn: () => api.residents.page({ size: 200 }),
-    enabled: mode === 'dispensing' || mode === 'cancel-dispense' || mode === 'query' || mode === 'returns',
-  })
-
+  // 居民基础信息随待发清单返回（后端已批量装载），不再单独拉取居民分页。
   const residentMap = useMemo(() => {
-    const byId = new Map<string, { fullName: string; gender?: string; birthDate?: string; maskedNationalId?: string; phone?: string }>()
-    const byNo = new Map<string, { fullName: string; gender?: string; birthDate?: string; maskedNationalId?: string; phone?: string }>()
-    const list = (residentsLookup.data as unknown as { content?: any[]; items?: any[] })?.content
-      ?? (residentsLookup.data as unknown as { content?: any[]; items?: any[] })?.items
-      ?? []
-    for (const r of list) {
-      const info = {
-        fullName: r.fullName,
-        gender: r.gender,
-        birthDate: r.birthDate,
-        maskedNationalId: r.maskedNationalId || undefined,
-        phone: r.phone,
+    type ResidentInfo = { fullName?: string; gender?: string; birthDate?: string; maskedNationalId?: string; phone?: string }
+    const byId = new Map<string, ResidentInfo>()
+    const byNo = new Map<string, ResidentInfo>()
+    for (const item of inbox.data ?? []) {
+      const info: ResidentInfo = {
+        fullName: item.residentName,
+        gender: item.residentGender,
+        birthDate: item.residentBirthDate,
+        maskedNationalId: item.residentMaskedNationalId || undefined,
+        phone: item.residentPhone,
       }
-      byId.set(r.id, info)
-      if (r.healthRecordNo) byNo.set(r.healthRecordNo, info)
+      if (item.request.residentId) byId.set(String(item.request.residentId), info)
+      if (item.healthRecordNo) byNo.set(item.healthRecordNo, info)
     }
     return {
       get(key?: string) {
@@ -304,7 +297,7 @@ export function usePharmacyWorkspace({ api, clinicalContext, mode = 'dispensing'
         return byId.get(key) || byNo.get(key)
       },
     }
-  }, [residentsLookup.data])
+  }, [inbox.data])
 
 
   // In dispensing, cancel-dispense and returns modes, we group inbox items by patient

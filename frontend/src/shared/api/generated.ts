@@ -17121,18 +17121,21 @@ export interface components {
             feeCurrencyCode?: string;
             feeConfigured?: boolean;
             feePriceDocumentCode?: string;
+            sdClinicLevel?: string;
+            /** @description 字典 SC_CLINIC_LEVEL 的显示文本 */
+            readonly sdClinicLevelText?: string;
+            /** @description 字典 SC_SLOT_MODE 的显示文本 */
+            readonly sdSlotModeText?: string;
+            /** @description 字典 SC_BOOKING_POLICY 的显示文本 */
+            readonly sdBookingPolicyText?: string;
+            /** @description 字典 SC_REGISTRATION_SCOPE 的显示文本 */
+            readonly sdRegistrationScopeText?: string;
+            /** @description 字典 SC_SCHEDULE_STATUS 的显示文本 */
+            readonly sdStatusText?: string;
             /** @description 字典 SC_SCHEDULE_DAY_PART 的显示文本 */
             readonly sdDayPartText?: string;
             /** @description 字典 SC_SCHEDULE_MANAGEMENT_MODE 的显示文本 */
             readonly sdManagementModeText?: string;
-            /** @description 字典 SC_REGISTRATION_SCOPE 的显示文本 */
-            readonly sdRegistrationScopeText?: string;
-            /** @description 字典 SC_BOOKING_POLICY 的显示文本 */
-            readonly sdBookingPolicyText?: string;
-            /** @description 字典 SC_SLOT_MODE 的显示文本 */
-            readonly sdSlotModeText?: string;
-            /** @description 字典 SC_SCHEDULE_STATUS 的显示文本 */
-            readonly sdStatusText?: string;
         };
         OutpatientPlanTemplateDiagnosisInput: {
             codeSystem?: string;
@@ -23754,6 +23757,8 @@ export interface components {
             capacity: number;
             locationName?: string;
             idempotencyCode: string;
+            /** @enum {string} */
+            clinicLevel?: "GENERAL" | "ASSOCIATE_EXPERT" | "EXPERT" | "FAMOUS";
         };
         QuickScheduleResult: {
             /** @example 824633720832983041 */
@@ -23802,6 +23807,8 @@ export interface components {
             locationName?: string;
             exceptions?: components["schemas"]["ProfessionalExceptionInput"][];
             idempotencyCode: string;
+            /** @enum {string} */
+            clinicLevel?: "GENERAL" | "ASSOCIATE_EXPERT" | "EXPERT" | "FAMOUS";
         };
         ProfessionalExceptionView: {
             /** @example 824633720832983041 */
@@ -23859,10 +23866,13 @@ export interface components {
             /** Format: date */
             validTo?: string;
             status?: string;
+            sdClinicLevel?: string;
             periods?: components["schemas"]["ProfessionalTemplatePeriodView"][];
             exceptions?: components["schemas"]["ProfessionalExceptionView"][];
             /** @description 字典 SC_REGISTRATION_SCOPE 的显示文本 */
             readonly sdRegistrationScopeText?: string;
+            /** @description 字典 SC_CLINIC_LEVEL 的显示文本 */
+            readonly sdClinicLevelText?: string;
         };
         RejectRequest: {
             commandCode: string;
@@ -26437,6 +26447,9 @@ export interface components {
             unitName?: string;
             accountingCategory?: string;
             ordering?: components["schemas"]["ChargeOrderingView"];
+            /** Format: date-time */
+            prescriptionValidUntil?: string;
+            prescriptionExpired?: boolean;
             /** @description 字典 BD_ACCOUNTING_CATEGORY 的显示文本 */
             readonly accountingCategoryText?: string;
             /** @description 字典 BIL_CHARGE_SOURCE_TYPE 的显示文本 */
@@ -29542,6 +29555,10 @@ export interface components {
             residentName?: string;
             healthRecordNo?: string;
             residentPhone?: string;
+            residentGender?: string;
+            /** Format: date */
+            residentBirthDate?: string;
+            residentMaskedNationalId?: string;
             /** Format: date-time */
             dispensedAt?: string;
             /** @example 824633720832983041 */
@@ -29753,14 +29770,17 @@ export interface components {
             /** @example 824633720832983041 */
             departmentId?: string;
             phone?: string;
+            clinicLevel?: string;
+            /** @description 字典 SC_CLINIC_LEVEL 的显示文本 */
+            readonly clinicLevelText?: string;
             /** @description 字典 SC_VISIT_TYPE 的显示文本 */
             readonly visitTypeText?: string;
+            /** @description 字典 SC_REGISTRATION_SOURCE 的显示文本 */
+            readonly registrationSourceText?: string;
             /** @description 字典 RESIDENT_GENDER 的显示文本 */
             readonly genderText?: string;
             /** @description 字典 SC_RECEPTION_STATUS 的显示文本 */
             readonly statusText?: string;
-            /** @description 字典 SC_REGISTRATION_SOURCE 的显示文本 */
-            readonly registrationSourceText?: string;
         };
         RegistrationPageView: {
             content?: components["schemas"]["ReceptionQueueItem"][];

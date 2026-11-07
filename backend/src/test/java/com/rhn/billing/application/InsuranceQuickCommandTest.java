@@ -91,7 +91,7 @@ class InsuranceQuickCommandTest {
         when(context.requireCurrent()).thenReturn(new ExecutionContext(1L,2L,"cashier","corr",Set.of()));
         var failed=mock(com.rhn.billing.api.InsuranceResultDirectory.InsuranceSettlementView.class);
         when(failed.status()).thenReturn("FAILED"); when(failed.currentOperation()).thenReturn("SETTLE");
-        when(failed.errorCode()).thenReturn("CHS_REJECTED_-1"); when(failed.errorMessage()).thenReturn("就诊未登记(2201)");
+        when(failed.errorCode()).thenReturn("INSURANCE_VISIT_REGISTRATION_STALE"); when(failed.errorMessage()).thenReturn("平台拒绝");
         when(failed.claimNo()).thenReturn("CLM-1"); when(failed.responses()).thenReturn(List.of());
         var done=mock(com.rhn.billing.api.InsuranceResultDirectory.InsuranceSettlementView.class);
         when(transactions.existingClaimId(3L)).thenReturn(java.util.Optional.of(9L));
@@ -116,7 +116,7 @@ class InsuranceQuickCommandTest {
         when(context.requireCurrent()).thenReturn(new ExecutionContext(1L,2L,"cashier","corr",Set.of()));
         var pending=mock(com.rhn.billing.api.InsuranceResultDirectory.InsuranceSettlementView.class);
         when(pending.status()).thenReturn("FAILED"); when(pending.currentOperation()).thenReturn("PRE_SETTLE");
-        when(pending.errorCode()).thenReturn("CHS_REJECTED_-1"); when(pending.errorMessage()).thenReturn("就诊未登记(2201)，不能上传诊断"); when(pending.claimNo()).thenReturn("CLM-1");
+        when(pending.errorCode()).thenReturn("INSURANCE_VISIT_REGISTRATION_STALE"); when(pending.errorMessage()).thenReturn("就诊未登记(2201)，不能上传诊断"); when(pending.claimNo()).thenReturn("CLM-1");
         when(pending.responses()).thenReturn(List.of());
         var done=mock(com.rhn.billing.api.InsuranceResultDirectory.InsuranceSettlementView.class);
         when(transactions.existingClaimId(3L)).thenReturn(java.util.Optional.of(9L));

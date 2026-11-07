@@ -78,6 +78,10 @@ interface ServiceScheduleRepository extends JpaRepository<ServiceSchedule, Long>
     List<ServiceSchedule> findByTenantIdAndOrganizationIdAndDepartmentIdAndServiceDateBetweenOrderByStartAt(
             Long tenantId, Long organizationId, Long departmentId, LocalDate dateFrom, LocalDate dateTo);
 
+    boolean existsByTenantIdAndOrganizationIdAndDepartmentIdAndServiceDateBetweenAndStatusAndRegistrationScopeAndPractitionerId(
+            Long tenantId, Long organizationId, Long departmentId, LocalDate dateFrom, LocalDate dateTo,
+            String status, String registrationScope, Long practitionerId);
+
     List<ServiceSchedule> findByTenantIdAndOrganizationIdAndServiceDateBetweenOrderByStartAt(
             Long tenantId, Long organizationId, LocalDate dateFrom, LocalDate dateTo);
 }

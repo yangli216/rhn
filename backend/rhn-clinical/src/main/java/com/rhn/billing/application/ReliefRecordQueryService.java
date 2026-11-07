@@ -6,7 +6,6 @@ import com.rhn.billing.domain.ReliefPolicyVersion;
 import com.rhn.billing.domain.ReliefSponsor;
 import com.rhn.billing.domain.ReliefTiming;
 import com.rhn.billing.domain.Settlement;
-import com.rhn.billing.domain.SettlementStatus;
 import com.rhn.billing.infrastructure.ReliefApplicationRepository;
 import com.rhn.billing.infrastructure.ReliefPolicyRepository;
 import com.rhn.billing.infrastructure.ReliefPolicyVersionRepository;
@@ -29,13 +28,10 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -50,8 +46,9 @@ import static com.rhn.shared.api.BusinessErrors.forbidden;
 @Service
 public class ReliefRecordQueryService {
     static final int MAX_RANGE_DAYS = 366;
-    static final int MAX_RECORDS = 20_000;
-    static final int MAX_PAGE_SIZE = 5_000;
+    static final int MAX_PAGE_SIZE = 200;
+    /** 关键字反查患者 id 的上限（IN 列表需兼容 Oracle 1000 项限制）。 */
+    static final int MAX_KEYWORD_RESIDENTS = 1_000;
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
 
     private final ExecutionContextProvider contextProvider;
@@ -85,30 +82,66 @@ public class ReliefRecordQueryService {
         }
         int size = Math.max(1, Math.min(query.size() == null ? 50 : query.size(), MAX_PAGE_SIZE));
         int page = Math.max(0, query.page() == null ? 0 : query.page());
-        List<ReliefApplication> found = applications.searchRecords(context.tenantId(), context.organizationId(),
-                query.from().atStartOfDay(BUSINESS_ZONE).toInstant(),
-                query.to().plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant(),
-                query.policyId(), query.sponsor(), query.timing(), PageRequest.of(0, MAX_RECORDS + 1));
-        if (found.size() > MAX_RECORDS) {
-            throw badRequest("RELIEF_QUERY_TOO_MANY", "查询结果超过 " + MAX_RECORDS + " 条，请缩小日期范围或增加条件");
+        String keyword = query.keyword() == null ? "" : query.keyword().trim();
+        boolean keywordEmpty = keyword.isEmpty();
+        List<Long> residentIds = List.of(-1L);
+        if (!keywordEmpty) {
+            List<Long> matched = residents.findResidentIdsByKeyword(keyword, MAX_KEYWORD_RESIDENTS + 1);
+            if (matched.size() > MAX_KEYWORD_RESIDENTS) {
+                throw badRequest("RELIEF_QUERY_TOO_MANY", "关键字命中患者过多，请补充关键字或缩小日期范围");
+            }
+            if (!matched.isEmpty()) residentIds = matched;
         }
-        List<ReliefRecordView> rows = rows(context, found).stream().filter(row -> matches(row, query)).toList();
+        String pattern = keywordEmpty ? "%" : "%" + keyword.toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        Instant start = query.from().atStartOfDay(BUSINESS_ZONE).toInstant();
+        Instant end = query.to().plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
+        boolean manualOnly = Boolean.TRUE.equals(query.manualOnly());
+        boolean settledOnly = Boolean.TRUE.equals(query.settledOnly());
 
-        Map<String, SummaryBuilder> groups = new LinkedHashMap<>();
-        Set<Long> patients = new HashSet<>();
-        BigDecimal relief = BigDecimal.ZERO;
-        BigDecimal reversal = BigDecimal.ZERO;
-        for (ReliefRecordView row : rows) {
-            groups.computeIfAbsent(row.policyId() + "|" + Objects.toString(row.payerName(), ""),
-                    key -> new SummaryBuilder(row)).add(row);
-            if (row.reversal()) reversal = reversal.add(row.reliefAmount().negate());
-            else { relief = relief.add(row.reliefAmount()); patients.add(row.residentId()); }
+        org.springframework.data.domain.Page<ReliefApplication> found = applications.searchRecordPage(
+                context.tenantId(), context.organizationId(), start, end, query.policyId(), query.sponsor(),
+                query.timing(), manualOnly, settledOnly, keywordEmpty, pattern, residentIds, PageRequest.of(page, size));
+        List<ReliefRecordView> rows = rows(context, found.getContent());
+
+        // 汇总由数据库按全部命中记录聚合，口径同原内存实现：按政策+承担方名称分组，冲销额取负后计入冲销。
+        List<Object[]> groupRows = applications.summarizeRecords(context.tenantId(), context.organizationId(), start, end,
+                query.policyId(), query.sponsor(), query.timing(), manualOnly, settledOnly, keywordEmpty, pattern, residentIds);
+        Map<Long, ReliefApplication> representatives = groupRows.isEmpty() ? Map.of()
+                : applications.findAllById(groupRows.stream().map(row -> (Long) row[7]).toList()).stream()
+                .collect(Collectors.toMap(ReliefApplication::id, Function.identity()));
+        Map<Long, ReliefPolicy> policyById = policies.findAllById(
+                        groupRows.stream().map(row -> (Long) row[0]).distinct().toList()).stream()
+                .collect(Collectors.toMap(ReliefPolicy::id, Function.identity()));
+        Map<Long, ReliefPolicyVersion> versionById = representatives.isEmpty() ? Map.of()
+                : versions.findByTenantIdAndIdIn(context.tenantId(), representatives.values().stream()
+                        .map(ReliefApplication::policyVersionId).distinct().toList()).stream()
+                .collect(Collectors.toMap(ReliefPolicyVersion::id, Function.identity()));
+        List<ReliefRecordSummaryView> summary = new ArrayList<>();
+        for (Object[] group : groupRows) {
+            ReliefApplication rep = representatives.get((Long) group[7]);
+            ReliefPolicy policy = policyById.get((Long) group[0]);
+            ReliefPolicyVersion version = rep == null ? null : versionById.get(rep.policyVersionId());
+            BigDecimal relief = amount(group[5]);
+            BigDecimal reversal = amount(group[6]).negate();
+            summary.add(new ReliefRecordSummaryView((Long) group[0], policy == null ? null : policy.code(),
+                    policy == null ? null : policy.name(), rep == null ? null : rep.sponsor().name(),
+                    version == null ? null : version.payerCode(), version == null ? null : version.payerName(),
+                    ((Number) group[2]).longValue(), ((Number) group[3]).longValue(), ((Number) group[4]).longValue(),
+                    money(relief), money(reversal), money(relief.subtract(reversal))));
         }
-        List<ReliefRecordSummaryView> summary = groups.values().stream().map(SummaryBuilder::view)
-                .sorted((a, b) -> b.netAmount().compareTo(a.netAmount())).toList();
-        int fromIndex = Math.min(rows.size(), page * size);
-        return new ReliefRecordPage(rows.subList(fromIndex, Math.min(rows.size(), fromIndex + size)), rows.size(), page, size,
-                summary, money(relief), money(reversal), money(relief.subtract(reversal)), patients.size());
+        summary.sort((a, b) -> b.netAmount().compareTo(a.netAmount()));
+        Object[] totals = applications.totalizeRecords(context.tenantId(), context.organizationId(), start, end,
+                query.policyId(), query.sponsor(), query.timing(), manualOnly, settledOnly, keywordEmpty, pattern,
+                residentIds).get(0);
+        BigDecimal relief = amount(totals[0]);
+        BigDecimal reversal = amount(totals[1]).negate();
+        return new ReliefRecordPage(rows, found.getTotalElements(), page, size, summary, money(relief), money(reversal),
+                money(relief.subtract(reversal)), ((Number) totals[2]).longValue());
+    }
+
+    private static BigDecimal amount(Object value) {
+        return value == null ? BigDecimal.ZERO : (BigDecimal) value;
     }
 
     private List<ReliefRecordView> rows(ExecutionContext context, List<ReliefApplication> found) {
@@ -129,7 +162,8 @@ public class ReliefRecordQueryService {
                 .collect(Collectors.toMap(ReliefPolicyVersion::id, Function.identity()));
         Map<String, String> qualificationTypes = dictionaries.resolveItemTexts(context.tenantId(),
                 ReliefPolicyApplicationService.QUALIFICATION_TYPE_DICTIONARY);
-        Map<Long, ResidentSnapshot> residentById = new HashMap<>();
+        Map<Long, ResidentSnapshot> residentById = residents.requireSnapshots(context.tenantId(),
+                found.stream().map(ReliefApplication::residentId).filter(java.util.Objects::nonNull).distinct().toList());
         Map<Long, String> userNames = new HashMap<>();
         Function<Long, String> userName = id -> id == null ? null : userNames.computeIfAbsent(id, key -> {
             BillingCashierResolver.Cashier user = users.resolve(context.tenantId(), key);
@@ -144,8 +178,7 @@ public class ReliefRecordQueryService {
             Settlement original = settlementById.get(source.settlementId());
             ReliefPolicy policy = policyById.get(value.policyId());
             ReliefPolicyVersion version = versionById.get(value.policyVersionId());
-            ResidentSnapshot resident = residentById.computeIfAbsent(value.residentId(),
-                    id -> residents.requireSnapshot(context.tenantId(), id));
+            ResidentSnapshot resident = residentById.get(value.residentId());
             rows.add(new ReliefRecordView(value.id(), value.createdAt(), value.settlementId(),
                     settlement == null ? null : settlement.settlementNo(),
                     settlement == null ? null : settlement.status().name(), value.settlementScene(),
@@ -161,18 +194,6 @@ public class ReliefRecordQueryService {
                     qualificationText(source.qualificationEvidenceJson(), qualificationTypes)));
         }
         return rows;
-    }
-
-    private static boolean matches(ReliefRecordView row, ReliefRecordQuery query) {
-        if (Boolean.TRUE.equals(query.manualOnly()) && !row.manual()) return false;
-        if (Boolean.TRUE.equals(query.settledOnly()) && !SettlementStatus.SETTLED.name().equals(row.settlementStatus())) {
-            return false;
-        }
-        String keyword = query.keyword() == null ? null : query.keyword().trim().toLowerCase(Locale.ROOT);
-        if (keyword == null || keyword.isEmpty()) return true;
-        return Stream.of(row.residentName(), row.healthRecordNo(), row.settlementNo(), row.originalSettlementNo(),
-                        row.policyName(), row.policyCode(), row.payerName(), row.manualEvidence())
-                .filter(Objects::nonNull).anyMatch(value -> value.toLowerCase(Locale.ROOT).contains(keyword));
     }
 
     /** 资格依据摘要：名单类别与证明编号、属性条件或全部患者。 */
@@ -197,28 +218,6 @@ public class ReliefRecordQueryService {
 
     private static BigDecimal money(BigDecimal value) {
         return value == null ? null : value.setScale(2, RoundingMode.HALF_UP);
-    }
-
-    private static final class SummaryBuilder {
-        private final ReliefRecordView first;
-        private final Set<Long> patients = new HashSet<>();
-        private long reliefCount;
-        private long reversalCount;
-        private BigDecimal relief = BigDecimal.ZERO;
-        private BigDecimal reversal = BigDecimal.ZERO;
-
-        SummaryBuilder(ReliefRecordView first) { this.first = first; }
-
-        void add(ReliefRecordView row) {
-            if (row.reversal()) { reversalCount++; reversal = reversal.add(row.reliefAmount().negate()); }
-            else { reliefCount++; relief = relief.add(row.reliefAmount()); patients.add(row.residentId()); }
-        }
-
-        ReliefRecordSummaryView view() {
-            return new ReliefRecordSummaryView(first.policyId(), first.policyCode(), first.policyName(), first.sponsor(),
-                    first.payerCode(), first.payerName(), reliefCount, reversalCount, patients.size(), money(relief),
-                    money(reversal), money(relief.subtract(reversal)));
-        }
     }
 
     /** 查询条件：日期按减免记录时间；manualOnly 只看人工核定，settledOnly 只看结算已完成的记录。 */

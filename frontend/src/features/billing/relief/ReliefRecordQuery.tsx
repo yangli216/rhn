@@ -17,6 +17,7 @@ import './billing-relief.css'
 
 const PAGE_SIZE = 50
 const EXPORT_LIMIT = 5000
+const EXPORT_PAGE_SIZE = 200
 type View = 'summary' | 'detail'
 
 function initialFilter(): ReliefRecordFilter {
@@ -50,7 +51,15 @@ export function ReliefRecordQuery({ api }: { api: RhnApi }) {
   const exportCsv = async () => {
     setExporting(true); setFeedback(null)
     try {
-      const all = await api.relief.records({ ...filter, page: 0, size: EXPORT_LIMIT })
+      // 服务端单页上限 200：按页拉取，最多导出 EXPORT_LIMIT 条。
+      const first = await api.relief.records({ ...filter, page: 0, size: EXPORT_PAGE_SIZE })
+      const items = [...first.items]
+      for (let nextPage = 1; items.length < Math.min(first.total, EXPORT_LIMIT); nextPage += 1) {
+        const next = await api.relief.records({ ...filter, page: nextPage, size: EXPORT_PAGE_SIZE })
+        if (!next.items.length) break
+        items.push(...next.items)
+      }
+      const all = { ...first, items: items.slice(0, EXPORT_LIMIT) }
       const url = URL.createObjectURL(new Blob(['﻿', recordsCsv(all.items)], { type: 'text/csv;charset=utf-8' }))
       const link = document.createElement('a')
       link.href = url; link.download = `惠民减免明细_${filter.from}_${filter.to}.csv`; link.click()

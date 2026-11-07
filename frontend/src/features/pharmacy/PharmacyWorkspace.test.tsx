@@ -727,6 +727,7 @@ describe('PharmacyWorkspace (Dispensing Mode)', () => {
           },
           taskId: 'task-query-1', taskNo: 'TASK-INTERNAL-001', taskStatus: 'COMPLETED',
           residentName: '李梅', healthRecordNo: 'HR20260001', residentPhone: '13800000000',
+          residentGender: '2', residentBirthDate: '1985-06-15',
           selectedProductName: '阿莫西林胶囊', dispensedAt: new Date().toISOString(),
           dispenserPractitionerId: 'pharmacist-1', plannedQuantity: 1, dispensedQuantity: 1,
           returnedQuantity: 0, dispenseUnitCode: 'BOX',

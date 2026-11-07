@@ -189,5 +189,14 @@ class MedicationSafetyGovernanceTest extends RhnIntegrationTestSupport {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("ANTIMICROBIAL_OUTPATIENT_DURATION_EXCEEDED"));
+
+        mockMvc.perform(post("/api/encounters/{id}/medication-requests", encounter).with(rhnWorkContext())
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"medicationId":"362387872000901","quantity":1,"quantityUnit":"瓶",
+                                "durationValue":2,"durationUnit":"fortnight","substitutionAllowed":false,
+                                "selfProvided":true,"allergyReviewConfirmed":true}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MEDICATION_DURATION_UNIT_UNSUPPORTED"));
     }
 }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useTabVisible } from '../../shared/hooks/focusLayout'
 import type { ClinicalContext } from '../../shared/clinical/workContext'
 import type { OutpatientFlowStage, OutpatientFlowStatus, OutpatientFlowVisit } from '../../shared/api/outpatientFlowApi'
 import { formatTime } from '../../shared/format'
@@ -73,11 +74,12 @@ export function OutpatientFlowWorkspace({ api, clinicalContext, onNavigate }: {
     setPage(0)
   }, [filter, dateRange, query, clinicalContext.organization.id, clinicalContext.department.id])
 
+  const tabVisible = useTabVisible()
   const board = useQuery({
     queryKey: ['outpatient-flow', clinicalContext.organization.id, clinicalContext.department.id, dateRange.from, dateRange.to, query],
     queryFn: async () => requireOutpatientFlowBoard(
       await api.outpatientFlow.board(dateRange.from, dateRange.to, undefined, query), dateRange.from),
-    refetchInterval: 20_000,
+    refetchInterval: tabVisible ? 20_000 : false,
   })
   const available = board.isSuccess && !board.isFetching && !!board.data
   const values = useMemo(() => (available ? board.data!.visits : []).filter((value) => {

@@ -441,6 +441,9 @@ export interface PharmacyInboxItem {
   residentName?: string
   healthRecordNo?: string
   residentPhone?: string
+  residentGender?: string
+  residentBirthDate?: string
+  residentMaskedNationalId?: string
   dispensedAt?: string
   dispenserPractitionerId?: string
   plannedQuantity?: number

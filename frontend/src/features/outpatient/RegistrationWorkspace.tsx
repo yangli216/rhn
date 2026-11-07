@@ -88,19 +88,16 @@ export function getSmartDayPart(schedules: ServiceSchedule[], now = Date.now()):
   return currentDayParts.size === 1 ? [...currentDayParts][0] : 'ALL'
 }
 
+/** 号别由排班的结构化字段（字典 SC_CLINIC_LEVEL）决定，非普通号即专家类号别。 */
 function isExpertSchedule(item?: ServiceSchedule) {
-  if (!item) return false
-  const text = (item.serviceName + ' ' + (item.practitionerName ?? '') + ' ' + (item.serviceCode ?? '')).toLowerCase()
-  return text.includes('专家') || text.includes('名医') || text.includes('名老中医')
-    || text.includes('主任医师') || text.includes('副主任医师') || text.includes('tcm-exp') || text.includes('im-exp')
+  return Boolean(item) && item?.sdClinicLevel !== undefined && item.sdClinicLevel !== 'GENERAL'
 }
 
 function getClinicTypeBadge(item: ServiceSchedule) {
-  const text = (item.serviceName + ' ' + (item.practitionerName ?? '') + ' ' + (item.serviceCode ?? '')).toLowerCase()
-  if (text.includes('名老中医') || text.includes('名医')) return { label: '名老中医', tone: 'gold' as const }
-  if (text.includes('主任医师') || text.includes('专家')) return { label: '专家门诊', tone: 'expert' as const }
-  if (text.includes('副主任医师')) return { label: '副高专家', tone: 'expert' as const }
-  return { label: '普通门诊', tone: 'regular' as const }
+  const label = item.sdClinicLevelText ?? '普通号'
+  if (item.sdClinicLevel === 'FAMOUS') return { label, tone: 'gold' as const }
+  if (item.sdClinicLevel === 'EXPERT' || item.sdClinicLevel === 'ASSOCIATE_EXPERT') return { label, tone: 'expert' as const }
+  return { label, tone: 'regular' as const }
 }
 
 function getScheduleBaseFee(item?: ServiceSchedule, visitType?: string) {
@@ -1548,7 +1545,7 @@ export function OutpatientRegistrationWorkspace({ api, clinicalContext, onNaviga
                     <div className="schedule-card-compact__badges">
                       <span className="schedule-badge-daypart">{item.sdDayPartText}</span>
                       <span className={`schedule-badge-clinic is-${badge.tone}`}>
-                        {isExpert ? badge.label : '普通号'}
+                        {badge.label}
                       </span>
                     </div>
                   </div>

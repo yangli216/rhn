@@ -8,5 +8,5 @@ public interface OutpatientScheduleAvailabilityDirectory {
     List<DepartmentAvailability> listDepartmentAvailability(Long tenantId, Long organizationId, LocalDate serviceDate);
 
     record DepartmentAvailability(Long departmentId, String departmentName, int availableSlotCount,
-                                  boolean scheduledToday) { }
+                                  boolean scheduledToday, String specialtyCode) { }
 }

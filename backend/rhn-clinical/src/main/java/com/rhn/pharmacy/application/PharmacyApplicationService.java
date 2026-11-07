@@ -63,6 +63,7 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 
 @Service
 public class PharmacyApplicationService implements com.rhn.pharmacy.api.PharmacyReviewDirectory {
+    private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Shanghai");
     private final BusinessNumberGenerator numbers;
     private static final Set<String> SITE_TYPES = Set.of("WAREHOUSE", "PHARMACY", "DEPARTMENT_STORE", "VIRTUAL");
     private static final Set<String> SERVICE_SCOPES = Set.of("OUTPATIENT", "INPATIENT", "EMERGENCY", "COMMUNITY", "MIXED");
@@ -190,7 +191,7 @@ public class PharmacyApplicationService implements com.rhn.pharmacy.api.Pharmacy
     public List<StockItemView> createStockItems(Long siteId, List<CreateStockItemCommand> inputs) {
         ExecutionContext context = requireWorkContext();
         StockSite site = requireSite(context, siteId); requireOrganizationAccess(context, site.organizationId());
-        if (!site.effective(LocalDate.now())) throw conflict("STOCK_SITE_NOT_EFFECTIVE", "库存站点当前不可用");
+        if (!site.effective(LocalDate.now(BUSINESS_ZONE))) throw conflict("STOCK_SITE_NOT_EFFECTIVE", "库存站点当前不可用");
         if (inputs == null || inputs.isEmpty()) {
             throw badRequest("STOCK_ITEM_BATCH_EMPTY", "请至少选择一个药品产品");
         }
@@ -212,7 +213,7 @@ public class PharmacyApplicationService implements com.rhn.pharmacy.api.Pharmacy
                 throw badRequest("STOCK_ITEM_CONTROL_LEVEL_INVALID", "非受控药品不能配置管制级别");
             }
             var catalog = catalogDirectory.resolve(context.tenantId(), input.catalogItemId(), site.organizationId(),
-                    input.packageId(), "SALE", LocalDate.now());
+                    input.packageId(), "SALE", LocalDate.now(BUSINESS_ZONE));
             requireStockableCatalog(catalog, site);
             if (itemRepository.findByTenantIdAndStockSiteIdAndCatalogItemId(
                     context.tenantId(), siteId, input.catalogItemId()).isPresent()) {
@@ -271,6 +272,7 @@ public class PharmacyApplicationService implements com.rhn.pharmacy.api.Pharmacy
                     result.put(request.id(), new PharmacyInboxItem(
                             request, null, null, null, null, null, null, null,
                             resident.fullName(), resident.healthRecordNo(), resident.phone(),
+                            resident.gender(), resident.birthDate(), resident.maskedNationalId(),
                             null, null, null, null, null, null,
                             clinicalContext(request, clinical), prescriptionRequests(activeRequests, request)));
                 }
@@ -285,6 +287,7 @@ public class PharmacyApplicationService implements com.rhn.pharmacy.api.Pharmacy
                     line.stockItemId(), line.productNameSnapshot(),
                     reviews.isEmpty() ? null : reviews.get(reviews.size() - 1).result(),
                     resident.fullName(), resident.healthRecordNo(), resident.phone(),
+                            resident.gender(), resident.birthDate(), resident.maskedNationalId(),
                     latestDispense == null ? null : latestDispense.occurredAt(),
                     latestDispense == null ? null : latestDispense.dispenserPractitionerId(),
                     line.plannedQuantity(), line.dispensedQuantity(), line.returnedQuantity(), line.dispenseUnitCode(),
@@ -336,6 +339,7 @@ public class PharmacyApplicationService implements com.rhn.pharmacy.api.Pharmacy
                     closure.status(), line.stockItemId(), line.productNameSnapshot(),
                     reviews.isEmpty() ? null : reviews.get(reviews.size() - 1).result(),
                     resident.fullName(), resident.healthRecordNo(), resident.phone(),
+                            resident.gender(), resident.birthDate(), resident.maskedNationalId(),
                     latestDispense == null ? null : latestDispense.occurredAt(),
                     latestDispense == null ? null : latestDispense.dispenserPractitionerId(),
                     line.plannedQuantity(), line.dispensedQuantity(), line.returnedQuantity(), line.dispenseUnitCode(),
@@ -651,7 +655,7 @@ public class PharmacyApplicationService implements com.rhn.pharmacy.api.Pharmacy
 
     private void validateReviewer(ExecutionContext context, StockSite site, Long practitionerId, Long assignmentId) {
         var staff = organizationDirectory.requireStaff(context.tenantId(), practitionerId);
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(BUSINESS_ZONE);
         boolean employed = staff.employments().stream().anyMatch(value ->
                 value.organizationId().equals(site.organizationId()) && "ACTIVE".equals(value.sdPersonnelStatus())
                         && !value.hireDate().isAfter(today)
@@ -744,7 +748,7 @@ public class PharmacyApplicationService implements com.rhn.pharmacy.api.Pharmacy
         Map<Long, Long> packageByCatalogItemId = new LinkedHashMap<>();
         for (StockItem value : values) packageByCatalogItemId.putIfAbsent(value.catalogItemId(), value.basePackageId());
         Map<Long, CatalogLifecycleDirectory.CatalogOperationalSnapshot> catalogs = catalogDirectory.resolveAll(
-                context.tenantId(), site.organizationId(), "SALE", packageByCatalogItemId, LocalDate.now());
+                context.tenantId(), site.organizationId(), "SALE", packageByCatalogItemId, LocalDate.now(BUSINESS_ZONE));
         return values.stream().map(value -> stockItemView(value, site, catalogs.get(value.catalogItemId()))).toList();
     }
 

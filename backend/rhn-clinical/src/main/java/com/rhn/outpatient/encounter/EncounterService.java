@@ -385,7 +385,7 @@ public class EncounterService implements EncounterDirectory {
 
     private OutpatientBloodPressurePolicy.Requirement bloodPressureRequirement(Encounter encounter) {
         var birthDate = residentDirectory.requireSnapshot(encounter.residentId()).birthDate();
-        var visitDate = encounter.registeredAt().atZone(java.time.ZoneId.of("Asia/Shanghai")).toLocalDate();
+        var visitDate = encounter.registeredAt().atZone(BUSINESS_ZONE).toLocalDate();
         return bloodPressurePolicy.evaluate(encounter, birthDate, visitDate);
     }
 
@@ -758,6 +758,19 @@ public class EncounterService implements EncounterDirectory {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Long> findEncounterIdsByNoKeyword(String keyword, int limit) {
+        String trimmed = Strings.trimToNull(keyword);
+        if (trimmed == null || limit <= 0) return List.of();
+        ExecutionContext context = executionContextProvider.requireCurrent();
+        if (!context.hasWorkContext()) return List.of();
+        String pattern = "%" + trimmed.toLowerCase(java.util.Locale.ROOT)
+                .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        return encounterRepository.findIdsByEncounterNoPattern(TenantContext.requireTenantId(),
+                context.organizationId(), pattern, org.springframework.data.domain.PageRequest.of(0, limit));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<EncounterSnapshot> findOrganizationAccessible(Collection<Long> encounterIds) {
         if (encounterIds == null || encounterIds.isEmpty()) return List.of();
         Long tenantId = TenantContext.requireTenantId();
@@ -837,7 +850,7 @@ public class EncounterService implements EncounterDirectory {
             try {
                 departmentName = organizationDirectory.requireDepartment(
                         encounter.tenantId(), encounter.organizationId(), encounter.departmentId()).name();
-            } catch (Exception ignored) {
+            } catch (BusinessException ignored) {
                 // 科室已停用或对当前用户不可见时，快照中科室名留空。
             }
         }
@@ -982,8 +995,8 @@ public class EncounterService implements EncounterDirectory {
 
     private static final long MAX_QUERY_RANGE_DAYS = 92;
     private static final int IN_CHUNK = 500;
-    /** 关键字查询需对候选逐条匹配登记、诊断与居民信息，命中过多时要求缩小范围，避免一次性装载过量明细。 */
-    private static final int MAX_KEYWORD_CANDIDATES = 10000;
+    /** 关键字反查居民 id 的上限（IN 列表需兼容 Oracle 1000 项限制），超出要求补充关键字。 */
+    private static final int MAX_KEYWORD_RESIDENTS = 1000;
     private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Shanghai");
 
     @Transactional(readOnly = true)
@@ -1014,12 +1027,6 @@ public class EncounterService implements EncounterDirectory {
         Instant from = start.atStartOfDay(BUSINESS_ZONE).toInstant();
         Instant to = end.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
 
-        List<Encounter> encounters = organizationScope
-                ? encounterRepository.findByTenantIdAndOrganizationIdAndRegisteredAtGreaterThanEqualAndRegisteredAtLessThanOrderByRegisteredAtDesc(
-                        context.tenantId(), context.organizationId(), from, to)
-                : encounterRepository.findByTenantIdAndOrganizationIdAndDepartmentIdAndRegisteredAtGreaterThanEqualAndRegisteredAtLessThanOrderByRegisteredAtDesc(
-                        context.tenantId(), context.organizationId(), context.departmentId(), from, to);
-
         String normalizedStatus = Strings.trimToNull(status);
         String normalizedQuery = Strings.trimToNull(query);
         EncounterStatus parsedStatus = null;
@@ -1027,7 +1034,7 @@ public class EncounterService implements EncounterDirectory {
             try {
                 parsedStatus = EncounterStatus.valueOf(normalizedStatus.toUpperCase(java.util.Locale.ROOT));
             } catch (IllegalArgumentException ignored) {
-                return new EncounterPageView(List.of(), safePage, safeSize, 0, 0, safePage == 0, true);
+                throw badRequest("ENCOUNTER_STATUS_INVALID", "就诊状态不合法");
             }
         }
         final EncounterStatus statusFilter = parsedStatus;
@@ -1037,45 +1044,29 @@ public class EncounterService implements EncounterDirectory {
             return pageFromDatabase(context, organizationScope, from, to, statusFilter, safePage, safeSize);
         }
 
-        if (encounters.size() > MAX_KEYWORD_CANDIDATES) {
-            throw badRequest("ENCOUNTER_QUERY_TOO_BROAD", "关键字命中就诊过多，请缩小日期范围或补充关键字");
+        return pageByKeyword(context, organizationScope, from, to, statusFilter, normalizedQuery, safePage, safeSize);
+    }
+
+    /**
+     * 关键字分页：居民字段先经 ResidentDirectory 反查居民 id，其余字段（就诊号、主诉、接诊医生、诊断、登记号、
+     * 服务/医生名）在数据库内匹配，数据库分页；仅为当前页装载登记详情、诊断与居民快照。
+     */
+    private EncounterPageView pageByKeyword(ExecutionContext context, boolean organizationScope,
+                                            Instant from, Instant to, EncounterStatus status, String keyword,
+                                            int safePage, int safeSize) {
+        List<Long> residentIds = residentDirectory.findResidentIdsByKeyword(keyword, MAX_KEYWORD_RESIDENTS + 1);
+        if (residentIds.size() > MAX_KEYWORD_RESIDENTS) {
+            throw badRequest("ENCOUNTER_QUERY_TOO_BROAD", "关键字命中居民过多，请补充关键字");
         }
-        if (encounters.isEmpty()) {
-            return new EncounterPageView(List.of(), safePage, safeSize, 0, 0, safePage == 0, true);
-        }
-
-        String matchQuery = normalizedQuery.toLowerCase(java.util.Locale.ROOT);
-
-        // 状态过滤只看实体字段，先于详情/诊断加载，缩小后续范围
-        List<Encounter> candidates = statusFilter == null ? encounters : encounters.stream()
-                .filter(enc -> enc.status() == statusFilter).toList();
-
-        Map<Long, ResidentDirectory.ResidentSnapshot> residentCache = new java.util.HashMap<>();
-        Map<Long, String> departmentCache = new java.util.HashMap<>();
-        Map<Long, OutpatientRegistrationDirectory.EncounterRegistrationDetail> registrationDetails = new java.util.HashMap<>();
-        Map<Long, List<EncounterDiagnosis>> diagnosisMap = new java.util.HashMap<>();
-
-        // 关键字需匹配登记/诊断，须对候选全量加载(按 500 分片)
-        loadDetails(context.tenantId(), candidates, registrationDetails, diagnosisMap);
-        residentCache.putAll(residentDirectory.requireSnapshots(context.tenantId(),
-                candidates.stream().map(Encounter::residentId).toList()));
-        List<Encounter> filtered = candidates.stream()
-                .filter(enc -> matchesEncounter(enc, null, matchQuery,
-                        residentCache, registrationDetails, diagnosisMap))
-                .toList();
-
-        EncounterPageSlice pageSlice = pageOf(filtered, safePage, safeSize);
-        List<Encounter> slice = pageSlice.slice();
-        long totalElements = pageSlice.totalElements();
-        int totalPages = pageSlice.totalPages();
-
-        List<EncounterQueryItem> content = slice.stream()
-                .map(enc -> toQueryItem(enc, residentCache, departmentCache, context, registrationDetails, diagnosisMap))
-                .toList();
-
-        boolean first = safePage == 0;
-        boolean last = totalPages == 0 || safePage >= totalPages - 1;
-        return new EncounterPageView(content, safePage, safeSize, totalElements, totalPages, first, last);
+        String pattern = "%" + keyword.toLowerCase(java.util.Locale.ROOT)
+                .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        org.springframework.data.domain.Page<Encounter> result = encounterRepository.searchPage(
+                context.tenantId(), context.organizationId(), organizationScope,
+                organizationScope ? -1L : context.departmentId(), from, to,
+                status == null, status == null ? EncounterStatus.values()[0] : status,
+                pattern, residentIds.isEmpty() ? List.of(-1L) : residentIds,
+                org.springframework.data.domain.PageRequest.of(safePage, safeSize));
+        return toPageView(context, result, safePage, safeSize);
     }
 
     /** 无关键字分页：状态与日期条件下沉到数据库，仅返回当前页就诊，再为当前页批量装载明细。 */
@@ -1100,6 +1091,11 @@ public class EncounterService implements EncounterDirectory {
                                 .findPageByTenantIdAndOrganizationIdAndDepartmentIdAndRegisteredAtGreaterThanEqualAndRegisteredAtLessThanAndStatusOrderByRegisteredAtDesc(
                                         context.tenantId(), context.organizationId(), context.departmentId(), from, to,
                                         status, pageable));
+        return toPageView(context, result, safePage, safeSize);
+    }
+
+    private EncounterPageView toPageView(ExecutionContext context, org.springframework.data.domain.Page<Encounter> result,
+                                         int safePage, int safeSize) {
         List<Encounter> slice = result.getContent();
         Map<Long, ResidentDirectory.ResidentSnapshot> residentCache = new java.util.HashMap<>();
         Map<Long, String> departmentCache = new java.util.HashMap<>();
@@ -1133,59 +1129,6 @@ public class EncounterService implements EncounterDirectory {
         }
     }
 
-    private boolean matchesEncounter(Encounter enc, String normalizedStatus, String matchQuery,
-                                     Map<Long, ResidentDirectory.ResidentSnapshot> residentCache,
-                                     Map<Long, OutpatientRegistrationDirectory.EncounterRegistrationDetail> registrationDetails,
-                                     Map<Long, List<EncounterDiagnosis>> diagnosisMap) {
-        if (normalizedStatus != null && !enc.status().name().equalsIgnoreCase(normalizedStatus)) {
-            return false;
-        }
-        if (matchQuery != null) {
-            if (enc.encounterNo() != null && enc.encounterNo().toLowerCase(java.util.Locale.ROOT).contains(matchQuery)) return true;
-            if (enc.chiefComplaint() != null && enc.chiefComplaint().toLowerCase(java.util.Locale.ROOT).contains(matchQuery)) return true;
-
-            ResidentDirectory.ResidentSnapshot res = residentCache.computeIfAbsent(enc.residentId(),
-                    residentDirectory::requireSnapshot);
-            if (res != null) {
-                if (res.fullName() != null && res.fullName().toLowerCase(java.util.Locale.ROOT).contains(matchQuery)) return true;
-                if (res.healthRecordNo() != null && res.healthRecordNo().toLowerCase(java.util.Locale.ROOT).contains(matchQuery)) return true;
-                if (res.phone() != null && res.phone().contains(matchQuery)) return true;
-            }
-
-            OutpatientRegistrationDirectory.EncounterRegistrationDetail regDetail = registrationDetails.get(enc.id());
-            if (regDetail != null) {
-                if (regDetail.registrationNo() != null && regDetail.registrationNo().toLowerCase(java.util.Locale.ROOT).contains(matchQuery)) return true;
-                if (regDetail.practitionerName() != null && regDetail.practitionerName().toLowerCase(java.util.Locale.ROOT).contains(matchQuery)) return true;
-                if (regDetail.serviceName() != null && regDetail.serviceName().toLowerCase(java.util.Locale.ROOT).contains(matchQuery)) return true;
-            }
-
-            if (enc.clinicianId() != null && enc.clinicianId().toLowerCase(java.util.Locale.ROOT).contains(matchQuery)) return true;
-
-            List<EncounterDiagnosis> dxs = diagnosisMap.get(enc.id());
-            if (dxs != null) {
-                for (EncounterDiagnosis dx : dxs) {
-                    if (dx.display() != null && dx.display().toLowerCase(java.util.Locale.ROOT).contains(matchQuery)) return true;
-                    if (dx.code() != null && dx.code().toLowerCase(java.util.Locale.ROOT).contains(matchQuery)) return true;
-                }
-            }
-
-            return false;
-        }
-        return true;
-    }
-
-    private EncounterPageSlice pageOf(List<Encounter> filtered, int safePage, int safeSize) {
-        long totalElements = filtered.size();
-        int totalPages = (int) Math.ceil((double) totalElements / safeSize);
-        int fromIndex = Math.min((int) totalElements, safePage * safeSize);
-        int toIndex = Math.min((int) totalElements, fromIndex + safeSize);
-        List<Encounter> slice = filtered.subList(fromIndex, toIndex);
-        return new EncounterPageSlice(slice, totalElements, totalPages);
-    }
-
-    private record EncounterPageSlice(List<Encounter> slice, long totalElements, int totalPages) {
-    }
-
     private EncounterQueryItem toQueryItem(Encounter enc,
                                            Map<Long, ResidentDirectory.ResidentSnapshot> residentCache,
                                            Map<Long, String> departmentCache,
@@ -1198,7 +1141,7 @@ public class EncounterService implements EncounterDirectory {
             try {
                 var d = organizationDirectory.requireDepartment(context.tenantId(), enc.organizationId(), id);
                 return d != null ? d.name() : null;
-            } catch (Exception ignored) {
+            } catch (BusinessException ignored) {
                 // 科室不可解析时列表页科室名留空。
                 return null;
             }

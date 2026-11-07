@@ -16,7 +16,7 @@ import { AggregatedPaymentModal } from '../../shared/billing/AggregatedPaymentMo
 import type { InsuranceResultTarget } from '../../shared/billing/insuranceResult'
 import { InsuranceCredentialDialog } from '../../shared/billing/InsuranceCredentialDialog'
 import { InsuranceMediaButtons, useInsuranceMediaReader } from '../../shared/billing/insuranceMedia'
-import { insuranceFailureText as failureText, insuranceSettlementReady, isInsuranceCredentialError, preSettleInsurance, requireClaimTarget, requireInsuranceTarget, settleInsuranceClaim } from '../../shared/billing/insuranceCheckout'
+import { insuranceFailureText as failureText, insuranceSettlementReady, isInsuranceCredentialError, isInsuranceVisitRegistrationStale, preSettleInsurance, requireClaimTarget, requireInsuranceTarget, settleInsuranceClaim } from '../../shared/billing/insuranceCheckout'
 import { FiscalReceiptModal } from '../../shared/billing/FiscalReceiptModal'
 import { Alert, Button, DataTable, SearchField, tableCellClass, PanelHead, EmptyState, LoadingState, PageHeader, Panel, StatusBadge, Tooltip } from '../../shared/ui'
 import { Icon, type IconName } from '../../shared/ui/Icon'
@@ -295,7 +295,6 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
         idempotencyKey: `RCPT-${crypto.randomUUID()}`,
         receiptType: 'MEDICAL_E_INVOICE',
         issueChannel: 'CASHIER',
-        fiscalAuthorityCode: '360100',
         payerName: selected?.residentName,
       })
       queryClient.setQueryData<Record<string, ReceiptView[]>>(receiptQueryKey, (prev) => ({
@@ -332,7 +331,7 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
       setScanNotice({ tone: 'info', text: '正在向省财政电子票据平台申请开具电子票据...' })
       const issued = await api.billing.issueSettlementReceipt(record.id, {
         idempotencyKey: `RCPT-${crypto.randomUUID()}`, receiptType: 'MEDICAL_E_INVOICE', issueChannel: 'CASHIER',
-        fiscalAuthorityCode: '360100', payerName: record.residentName,
+        payerName: record.residentName,
       })
       setActiveReceipt(issued)
       setFiscalModalOpen(true)
@@ -440,8 +439,8 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
       const groupKey = `${docType}_${docNo}_${charge.ordering?.departmentId ?? ""}_${charge.ordering?.practitionerId ?? ""}`
       let group = map.get(groupKey)
       if (!group) {
-        const isExpired = docType === 'PRESCRIPTION' &&
-          (Date.now() - new Date(charge.occurredAt).getTime()) > 72 * 3600 * 1000
+        // 处方有效期由后端按机构参数判定，前端不再使用本机时钟。
+        const isExpired = docType === 'PRESCRIPTION' && charge.prescriptionExpired === true
         group = {
           id: groupKey,
           docType,
@@ -755,7 +754,7 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
     onError: (failure) => {
       pendingCapture.current = null
       // 医保平台已丢失本次就诊登记：清掉旧试算，再点“执行医保预结算”由后端重新登记并试算。
-      if (failureText(failure, '').includes('就诊未登记')) {
+      if (isInsuranceVisitRegistrationStale(failure)) {
         setInsuranceClaimView(null)
         setScanNotice({ tone: 'warning', text: '医保平台上的就诊登记已失效，请重新执行医保预结算（将自动重新登记）' })
       }
@@ -1192,7 +1191,7 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
                                     )}
                                   </div>
                                   {group.isExpired && (
-                                    <StatusBadge tone="warning">处方已超72小时</StatusBadge>
+                                    <StatusBadge tone="warning">处方已过有效期</StatusBadge>
                                   )}
                                 </div>
                                 <div className="billing-doc-card__right">

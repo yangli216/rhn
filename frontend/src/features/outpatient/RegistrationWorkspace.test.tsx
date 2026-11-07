@@ -33,6 +33,7 @@ const schedule: ServiceSchedule = {
   sdBookingPolicyText: '共享号源', sdSlotMode: 'POOL', sdSlotModeText: '号池模式',
   sdRegistrationScope: 'PRACTITIONER', sdRegistrationScopeText: '医生号',
   feeCurrencyCode: 'CNY', feeConfigured: true, registrationFee: 10,
+  sdClinicLevel: 'GENERAL', sdClinicLevelText: '普通号',
 }
 
 const internalSchedule: ServiceSchedule = {
@@ -46,6 +47,7 @@ const internalSchedule: ServiceSchedule = {
   sdBookingPolicyText: '共享号源', sdSlotMode: 'POOL', sdSlotModeText: '号池模式',
   sdRegistrationScope: 'PRACTITIONER', sdRegistrationScopeText: '医生号',
   feeCurrencyCode: 'CNY', feeConfigured: true,
+  sdClinicLevel: 'EXPERT', sdClinicLevelText: '专家号',
 }
 
 const encounter: Encounter = {

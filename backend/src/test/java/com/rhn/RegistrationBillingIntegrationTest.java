@@ -415,6 +415,75 @@ class RegistrationBillingIntegrationTest extends RhnIntegrationTestSupport {
     }
 
     @Test
+    void settled_encounters_database_page_paginates_filters_keyword_and_excludes_unsettled() throws Exception {
+        String tag = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        String nameKey = "分页" + tag;
+        // 同一医生同一时段只能生成一个排班，三位居民共用容量为 3 的排班。
+        String scheduleId = createTodaySchedule(tag, 3);
+        jdbc.update("update RHN_SC_SVC_SCHED set ID_DEPT = ? where ID_SVC_SCHED = ?",
+                Long.valueOf(INTERNAL_MEDICINE_DEPARTMENT), Long.valueOf(scheduleId));
+        String firstEncounter = settleRegistration(tag + "a", nameKey + "甲", scheduleId);
+        String secondEncounter = settleRegistration(tag + "b", nameKey + "乙", scheduleId);
+        String unsettledEncounter = settleRegistration(tag + "c", nameKey + "丙", scheduleId);
+        // 给丙追加一笔未清借方，使其回到待收款，不应再出现在已结算分页。
+        Long accountId = jdbc.queryForObject("select ID_PAT_ACCT from RHN_BIL_PAT_ACCT where ID_ENC = ?",
+                Long.class, Long.valueOf(unsettledEncounter));
+        jdbc.update("""
+                insert into RHN_BIL_LEDGER_ENTRY (ID_LEDGER_ENTRY, ID_TNT, ID_PAT_ACCT, SD_ENTRY_TYPE, SD_DIR,
+                    AMT_ENTRY, CD_CCY, DT_OCCRD, DT_RECDD, ID_USER_RECDD)
+                values (?, ?, ?, 'CHARGE', 'DEBIT', 5, 'CNY', current_timestamp, current_timestamp, 1)
+                """, GlobalIds.next(), Long.valueOf(TENANT), accountId);
+
+        JsonNode firstPage = json(mockMvc.perform(get("/api/billing/settled-encounters").with(rhnWorkContext())
+                        .queryParam("query", nameKey).queryParam("size", "1").queryParam("page", "0"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(false))
+                .andReturn().getResponse().getContentAsString());
+        JsonNode secondPage = json(mockMvc.perform(get("/api/billing/settled-encounters").with(rhnWorkContext())
+                        .queryParam("query", nameKey).queryParam("size", "1").queryParam("page", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.first").value(false))
+                .andExpect(jsonPath("$.last").value(true))
+                .andReturn().getResponse().getContentAsString());
+        // 按开户时间倒序：后结算的乙在第一页，甲在第二页；未结算的丙不出现。
+        assertEquals(secondEncounter, firstPage.at("/content/0/encounterId").asString());
+        assertEquals(firstEncounter, secondPage.at("/content/0/encounterId").asString());
+        mockMvc.perform(get("/api/billing/settled-encounters").with(rhnWorkContext())
+                        .queryParam("query", nameKey + "丙"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+        mockMvc.perform(get("/api/billing/settled-encounters").with(rhnWorkContext())
+                        .queryParam("query", nameKey + "甲"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].encounterId").value(Long.valueOf(firstEncounter)));
+    }
+
+    /** 创建居民并完成挂号收费（现金缴费），返回就诊 id；账户随之结清。 */
+    private String settleRegistration(String suffix, String residentName, String scheduleId) throws Exception {
+        String residentId = createResident(suffix, residentName);
+        JsonNode intent = createIntent(residentId, scheduleId, INTERNAL_MEDICINE_DEPARTMENT, "REG-PAGE-" + suffix);
+        mockMvc.perform(post("/api/billing/settlements/{settlementId}/payment-orders",
+                                intent.get("settlementId").asString()).with(rhnWorkContext())
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {
+                                  "idempotencyKey":"REG-PAGE-PAY-%s","businessScene":"REGISTRATION",
+                                  "paymentSceneCode":"CASHIER","paymentMethodCode":"CASH","amount":10.00,
+                                  "terminalCode":"CENTRAL-REGISTRATION"
+                                }
+                                """.formatted(suffix)))
+                .andExpect(status().isCreated());
+        return json(mockMvc.perform(get("/api/billing/registration-intents/{intentId}",
+                        intent.get("id").asString()).with(rhnWorkContext()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .get("encounterId").asString();
+    }
+
+    @Test
     void department_schedule_completes_paid_registration_without_a_practitioner_snapshot() throws Exception {
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
         String residentId = createResident(suffix);
@@ -1278,12 +1347,16 @@ class RegistrationBillingIntegrationTest extends RhnIntegrationTestSupport {
     }
 
     private String createResident(String suffix) throws Exception {
+        return createResident(suffix, "挂号收费验收患者");
+    }
+
+    private String createResident(String suffix, String fullName) throws Exception {
         String digits = "%04d".formatted(Math.floorMod(suffix.hashCode(), 10000));
         return json(mockMvc.perform(post("/api/residents").with(rhnWorkContext())
                         .contentType(MediaType.APPLICATION_JSON).content("""
-                                {"fullName":"挂号收费验收患者","identifiers":[{"system":"9","value":"33010219920303%s","useType":"SECONDARY"}],
+                                {"fullName":"%s","identifiers":[{"system":"9","value":"33010219920303%s","useType":"SECONDARY"}],
                                  "gender":"2","birthDate":"1992-03-03"}
-                                """.formatted(digits)))
+                                """.formatted(fullName, digits)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asString();
     }
 

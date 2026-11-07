@@ -16,6 +16,10 @@ public interface EncounterDirectory {
     EncounterSnapshot lockRegistrationCancellable(Long encounterId);
     List<EncounterSnapshot> findAccessible(Collection<Long> encounterIds);
     List<EncounterSnapshot> findOrganizationAccessible(Collection<Long> encounterIds);
+    /** 当前机构内就诊号包含关键字（大小写不敏感）的就诊 id，最多 limit 条；供收费等跨模块分页做关键字反查。 */
+    default List<Long> findEncounterIdsByNoKeyword(String keyword, int limit) {
+        throw new UnsupportedOperationException("findEncounterIdsByNoKeyword");
+    }
     /** Current organization/department's completed outpatient visits, filtered before the ten-visit limit. */
     List<EncounterSnapshot> recentCompletedForResident(Long residentId, Long excludedEncounterId,
                                                        java.time.Instant registeredSince, int limit);

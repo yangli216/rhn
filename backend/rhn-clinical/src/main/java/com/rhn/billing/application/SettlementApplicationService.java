@@ -520,7 +520,7 @@ public class SettlementApplicationService {
         List<Long> ids = new java.util.ArrayList<>();
         if (text != null) {
             var search = text.toLowerCase(java.util.Locale.ROOT);
-            for (Long id : settlements.findFinalizersInRange(context.tenantId(), context.organizationId(), SettlementStatus.SETTLED, start, end)) {
+            for (Long id : new java.util.LinkedHashSet<>(settlements.findFinalizersInRange(context.tenantId(), context.organizationId(), SettlementStatus.SETTLED, start, end))) {
                 var person = cashierResolver.resolve(context.tenantId(), id);
                 if (java.util.stream.Stream.of(person.name(), person.username(), id.toString()).filter(java.util.Objects::nonNull)
                         .anyMatch(v -> v.toLowerCase(java.util.Locale.ROOT).equals(search))) ids.add(id);

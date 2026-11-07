@@ -57,6 +57,6 @@ class JpaOutpatientScheduleAvailabilityDirectory implements OutpatientScheduleAv
                                                List<ServiceSchedule> schedules) {
         boolean scheduled = schedules.stream().anyMatch(value -> value.departmentId().equals(department.id()));
         return new DepartmentAvailability(department.id(), department.name(),
-                availability.getOrDefault(department.id(), 0), scheduled);
+                availability.getOrDefault(department.id(), 0), scheduled, department.sdDepartmentType());
     }
 }

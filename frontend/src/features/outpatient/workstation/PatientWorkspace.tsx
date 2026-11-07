@@ -183,12 +183,12 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
   const simpleOrdering = orderingPolicy.data?.reviewMode === 'SIMPLE'
   const unsignedOrderCount = orderingPolicy.data && !simpleOrdering ? draftState.unissuedOrderCount ?? 0 : 0
   const completionBlockers = [
-    !encounter?.chiefComplaint && '主诉',
-    !encounter?.diagnoses.some((item) => item.type === 'PRIMARY') && '主要诊断',
-    !outpatientNote && '门诊病历',
-    bloodPressureMissing(bloodPressureRequirement.data, encounter) && '血压',
-    unsignedOrderCount > 0 && `存在未签署医嘱 ${unsignedOrderCount} 项`,
-  ].filter((item): item is string => Boolean(item))
+    !encounter?.chiefComplaint && { code: 'CHIEF_COMPLAINT', label: '主诉' },
+    !encounter?.diagnoses.some((item) => item.type === 'PRIMARY') && { code: 'PRIMARY_DIAGNOSIS', label: '主要诊断' },
+    !outpatientNote && { code: 'OUTPATIENT_NOTE', label: '门诊病历' },
+    bloodPressureMissing(bloodPressureRequirement.data, encounter) && { code: 'BLOOD_PRESSURE', label: '血压' },
+    unsignedOrderCount > 0 && { code: 'UNSIGNED_ORDERS', label: `存在未签署医嘱 ${unsignedOrderCount} 项` },
+  ].filter((item): item is { code: string; label: string } => Boolean(item))
   const hasCompletionBasics = completionBlockers.length === 0
   // Read after an awaited save, when this render's closure still holds the pre-save encounter.
   const completionBlockersRef = useRef(completionBlockers)
@@ -383,9 +383,9 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
       // 必填未完成时留在当前页面提示，避免打开诊毕窗口后还要关闭才能修改。
       const blockers = completionBlockersRef.current
       if (!blockers.length) { setCompletionOpen(true); return }
-      handleSaveDraftNotice({ message: `${savedBeforeAction ? '门诊病历、诊断与医嘱已保存；' : ''}暂不能诊毕，请先完善：${blockers.join('、')}`, tone: 'warning' })
+      handleSaveDraftNotice({ message: `${savedBeforeAction ? '门诊病历、诊断与医嘱已保存；' : ''}暂不能诊毕，请先完善：${blockers.map((item) => item.label).join('、')}`, tone: 'warning' })
       // Put the cursor where the doctor has to type, so the missing vital is noticed and filled at once.
-      if (blockers.includes('血压')) window.requestAnimationFrame(() => {
+      if (blockers.some((item) => item.code === 'BLOOD_PRESSURE')) window.requestAnimationFrame(() => {
         const input = document.getElementById('doctor-vital-systolic')
         if (!(input instanceof HTMLInputElement) || input.disabled) return
         input.scrollIntoView?.({ block: 'center' })

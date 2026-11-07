@@ -39,6 +39,16 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 
 @Service
 class ServiceRequestService implements ServiceRequestDirectory {
+    private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Shanghai");
+    /** 检验、检查类服务：这两类申请需要单据诊断等信息。 */
+    static final List<String> DIAGNOSTIC_SERVICE_TYPES = List.of("LABORATORY", "EXAMINATION");
+
+    /** 一批解析内共享：执行上下文取一次，按执行机构缓存科室列表。 */
+    private static final class ResolveBatch {
+        final ExecutionContext context;
+        final Map<Long, List<com.rhn.platform.organization.api.DepartmentView>> departments = new HashMap<>();
+        ResolveBatch(ExecutionContext context) { this.context = context; }
+    }
     private final BusinessNumberGenerator numbers;
 
     private final OrderDocumentInfoSupport documentInfoSupport;
@@ -97,7 +107,8 @@ class ServiceRequestService implements ServiceRequestDirectory {
     @Transactional
     ServiceRequestResponse create(Long encounterId, CreateServiceRequest input) {
         var encounter = encounterDirectory.requireActiveForOrdering(encounterId);
-        return response(persist(encounter, resolve(encounter, input), false));
+        var batch = new ResolveBatch(contextProvider.requireCurrent());
+        return response(persist(encounter, resolve(encounter, input, batch), false));
     }
 
     /**
@@ -107,7 +118,8 @@ class ServiceRequestService implements ServiceRequestDirectory {
     @Transactional
     List<ServiceRequestResponse> createDrafts(Long encounterId, List<CreateServiceRequest> inputs) {
         var encounter = encounterDirectory.requireActiveForOrdering(encounterId);
-        List<Resolved> resolved = inputs.stream().map(input -> resolve(encounter, input)).toList();
+        var batch = new ResolveBatch(contextProvider.requireCurrent());
+        List<Resolved> resolved = inputs.stream().map(input -> resolve(encounter, input, batch)).toList();
         List<ServiceRequest> created = resolved.stream().map(value -> persist(encounter, value, true)).toList();
         Long authoredBy = contextProvider.requireCurrent().subjectId();
         for (ServiceDocumentPlan plan : groupingPlans(encounter, resolved)) {
@@ -126,7 +138,8 @@ class ServiceRequestService implements ServiceRequestDirectory {
     @Transactional(readOnly = true)
     List<ServiceDocumentPlan> previewDocuments(Long encounterId, List<CreateServiceRequest> inputs) {
         var encounter = encounterDirectory.requireActiveForOrdering(encounterId);
-        return groupingPlans(encounter, inputs.stream().map(input -> resolve(encounter, input)).toList());
+        var batch = new ResolveBatch(contextProvider.requireCurrent());
+        return groupingPlans(encounter, inputs.stream().map(input -> resolve(encounter, input, batch)).toList());
     }
 
     private List<ServiceDocumentPlan> groupingPlans(EncounterDirectory.EncounterSnapshot encounter, List<Resolved> resolved) {
@@ -168,10 +181,10 @@ class ServiceRequestService implements ServiceRequestDirectory {
         return new SiteSelection(rule.get().baseQuantity(rule.get().chargeableSiteCount(sites)), sites);
     }
 
-    private Resolved resolve(EncounterDirectory.EncounterSnapshot encounter, CreateServiceRequest input) {
-        ExecutionContext context = contextProvider.requireCurrent();
+    private Resolved resolve(EncounterDirectory.EncounterSnapshot encounter, CreateServiceRequest input, ResolveBatch batch) {
+        ExecutionContext context = batch.context;
         Long tenantId = TenantContext.requireTenantId();
-        LocalDate businessDate = input.businessDate() == null ? LocalDate.now() : input.businessDate();
+        LocalDate businessDate = input.businessDate() == null ? LocalDate.now(BUSINESS_ZONE) : input.businessDate();
         Long performerOrganizationId = input.performerOrganizationId() == null
                 ? encounter.organizationId() : input.performerOrganizationId();
         String priceType = Strings.trimToNull(input.priceType()) == null ? "SALE" : Strings.trimToNull(input.priceType()).toUpperCase();
@@ -191,7 +204,8 @@ class ServiceRequestService implements ServiceRequestDirectory {
         if (performerDepartmentId == null) {
             var defaultDepartment = com.rhn.platform.masterdata.api.ServiceExecutionDepartmentPolicy.resolve(
                     item.serviceType(), item.examinationType(), catalog.adoption() == null ? null : catalog.adoption().defaultDepartmentId(),
-                    performerOrganizationId, organizationDirectory.listDepartments(tenantId, performerOrganizationId), businessDate);
+                    performerOrganizationId, batch.departments.computeIfAbsent(performerOrganizationId,
+                            id -> organizationDirectory.listDepartments(tenantId, id)), businessDate);
             performerDepartmentId = defaultDepartment == null ? encounter.departmentId() : defaultDepartment.departmentId();
         }
         if (performerDepartmentId == null) throw badRequest("SERVICE_REQUEST_EXECUTION_DEPARTMENT_REQUIRED",
@@ -359,16 +373,20 @@ class ServiceRequestService implements ServiceRequestDirectory {
     }
 
     private void saveSites(ServiceRequest value, List<ExaminationSiteOption> sites) {
+        List<ServiceRequestSite> rows = new ArrayList<>(sites.size());
         for (int index = 0; index < sites.size(); index++) {
-            siteRepository.save(new ServiceRequestSite(value.tenantId(), value.id(), index + 1, sites.get(index)));
+            rows.add(new ServiceRequestSite(value.tenantId(), value.id(), index + 1, sites.get(index)));
         }
+        siteRepository.saveAll(rows);
         siteRepository.flush();
     }
 
     private void saveChargeLines(ServiceRequest value, List<ServiceRequestChargeLine.PricedLine> lines) {
+        List<ServiceRequestChargeLine> rows = new ArrayList<>(lines.size());
         for (int index = 0; index < lines.size(); index++) {
-            chargeLineRepository.save(new ServiceRequestChargeLine(value.tenantId(), value.id(), index + 1, lines.get(index)));
+            rows.add(new ServiceRequestChargeLine(value.tenantId(), value.id(), index + 1, lines.get(index)));
         }
+        chargeLineRepository.saveAll(rows);
         chargeLineRepository.flush();
     }
 
@@ -394,7 +412,7 @@ class ServiceRequestService implements ServiceRequestDirectory {
         var value = repository.findByIdAndTenantId(id, encounter.tenantId())
                 .filter(item -> item.encounterId().equals(encounterId))
                 .orElseThrow(() -> notFound("ORDER_DOCUMENT_NOT_FOUND", "未找到本次就诊的单据"));
-        if (!List.of("LABORATORY", "EXAMINATION").contains(value.serviceTypeSnapshot())) {
+        if (!DIAGNOSTIC_SERVICE_TYPES.contains(value.serviceTypeSnapshot())) {
             throw conflict("ORDER_DOCUMENT_TYPE_INVALID", "当前仅支持检验检查申请单信息修改");
         }
         diagnosticDocuments.requireAmendable(encounter.tenantId(), id);
@@ -426,7 +444,7 @@ class ServiceRequestService implements ServiceRequestDirectory {
             if (value == null || !value.encounterId().equals(encounterId)) {
                 throw notFound("ORDER_DOCUMENT_NOT_FOUND", "未找到本次就诊的单据");
             }
-            if (!List.of("LABORATORY", "EXAMINATION").contains(value.serviceTypeSnapshot())) {
+            if (!DIAGNOSTIC_SERVICE_TYPES.contains(value.serviceTypeSnapshot())) {
                 throw conflict("ORDER_DOCUMENT_TYPE_INVALID", "当前仅支持检验检查申请单信息修改");
             }
             diagnosticDocuments.requireAmendable(encounter.tenantId(), id);

@@ -23,7 +23,6 @@ import static com.rhn.shared.api.BusinessErrors.conflict;
  */
 @Service
 class OrderSubmissionService {
-    private static final Set<String> DIAGNOSTIC_SERVICE_TYPES = Set.of("LABORATORY", "EXAMINATION");
     private static final String SUBMIT_OPERATION = "OUTPATIENT.ORDER.SUBMIT";
     private final EncounterDirectory encounters;
     private final PrescriptionService prescriptions;
@@ -50,8 +49,10 @@ class OrderSubmissionService {
         var drafts = prescriptions.submittableDrafts(encounter.tenantId(), encounterId);
         // 先评价全部草稿，确认前不写任何单据。
         List<MedicationSafetyDecision> reviews = new ArrayList<>();
+        Map<Long, MedicationSafetyDecision> evaluations = new HashMap<>();
         for (var draft : drafts) {
             var evaluation = safetyEvaluations.evaluateShadow(encounterId, draft.id());
+            evaluations.put(draft.id(), evaluation);
             if (needsAcknowledgement(evaluation)) reviews.add(evaluation);
         }
         String reviewKey = reviews.isEmpty() ? null : reviewKey(reviews);
@@ -124,19 +125,22 @@ class OrderSubmissionService {
             OrderDocumentInfo info = entry.documentInfo();
             if (info == null && defaultInfo != null
                     && documentInfos.read(draft.documentInfoJson()).diagnoses().isEmpty()) info = defaultInfo;
+            // 单据诊断未变时复用预检评价；写过单据信息则诊断可能变化，须重新评价。
+            MedicationSafetyDecision known = evaluations.get(draft.id());
             if (info != null) {
                 revision = prescriptions.updateDocumentInfo(encounterId, draft.id(),
                         new UpdateOrderDocumentInfo(revision, info)).revision();
+                known = null;
             }
             submitted.add(prescriptions.submit(encounterId, draft.id(),
-                    new PrescriptionAction(revision, Strings.trimToNull(entry.safetyReason()))));
+                    new PrescriptionAction(revision, Strings.trimToNull(entry.safetyReason())), known));
         }
         List<ServiceRequestResponse> updatedServices = new ArrayList<>();
         for (var draft : serviceDrafts) {
             var entry = serviceEntries.get(draft.id());
             long revision = draft.revision();
             OrderDocumentInfo info = entry.documentInfo();
-            if (info == null && defaultInfo != null && DIAGNOSTIC_SERVICE_TYPES.contains(draft.serviceTypeSnapshot())
+            if (info == null && defaultInfo != null && ServiceRequestService.DIAGNOSTIC_SERVICE_TYPES.contains(draft.serviceTypeSnapshot())
                     && documentInfos.read(draft.documentInfoJson()).diagnoses().isEmpty()) info = defaultInfo;
             if (info != null) {
                 revision = services.updateDocumentInfo(encounterId, draft.id(), new UpdateOrderDocumentInfo(revision, info)).revision();

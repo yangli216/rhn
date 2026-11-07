@@ -103,6 +103,7 @@ public final class PharmacyViews {
             MedicationRequestSnapshot request, Long taskId, String taskNo, @DictionaryBinding("SUP_DISPENSE_TASK_STATUS") String taskStatus,
             String closureStatus, Long stockItemId, String selectedProductName, @DictionaryBinding("SUP_PHARMACIST_REVIEW_RESULT") String latestReviewResult,
             String residentName, String healthRecordNo, String residentPhone,
+            String residentGender, java.time.LocalDate residentBirthDate, String residentMaskedNationalId,
             Instant dispensedAt, Long dispenserPractitionerId,
             BigDecimal plannedQuantity, BigDecimal dispensedQuantity, BigDecimal returnedQuantity,
             String dispenseUnitCode,

@@ -51,13 +51,14 @@ class ReceiptTransactionService {
     private final ExternalMessageService messages;
     private final ReceiptFundingService funding;
     private final BillingCodes codes;
+    private final BillingPolicyParameters policyParameters;
 
     ReceiptTransactionService(ReceiptRepository receipts, ReceiptEventRepository events,
                               SettlementRepository settlements, ReceiptLineService receiptLines,
                               PatientAccountRepository accounts,
                               ExecutionContextProvider contextProvider, ExternalMessageService messages, ReceiptFundingService funding, BusinessNumberGenerator numbers,
-                              BillingCodes codes) {
-        this.numbers = numbers; this.codes = codes;
+                              BillingCodes codes, BillingPolicyParameters policyParameters) {
+        this.numbers = numbers; this.codes = codes; this.policyParameters = policyParameters;
         this.receipts = receipts; this.events = events; this.settlements = settlements;
         this.receiptLines = receiptLines; this.accounts = accounts;
         this.contextProvider = contextProvider;
@@ -140,7 +141,10 @@ class ReceiptTransactionService {
             throw badRequest("RECEIPT_CHANNEL_INVALID", "票据开具渠道不正确");
         }
         String authority = Strings.trimToNull(input.fiscalAuthorityCode());
-        if (authority == null) authority = List.of("RECEIPT", "VIRTUAL").contains(type) ? "LOCAL" : null;
+        if (authority == null) authority = List.of("RECEIPT", "VIRTUAL").contains(type) ? "LOCAL"
+                : "MEDICAL_E_INVOICE".equals(type)
+                ? policyParameters.defaultFiscalAuthorityCode(context, settlement.organizationId(), settlement.departmentId())
+                : null;
         if (authority == null) throw badRequest("FISCAL_AUTHORITY_REQUIRED", "财政票据必须指定财政平台编码");
         Receipt value = receipts.save(new Receipt(context.tenantId(), settlement.organizationId(), settlement.id(), command, type,
                 authority.toUpperCase(), settlement.netAmount(), settlement.currencyCode(), channel,
@@ -396,12 +400,19 @@ class ReceiptTransactionService {
         if (!value.settlementId().equals(input.settlementId())
                 || !value.receiptType().equals(upper(input.receiptType()))
                 || !value.issueChannel().equals(upper(input.issueChannel()))
-                || !Objects.equals(value.fiscalAuthorityCode(), normalizedAuthority(input))
+                || !authorityMatches(value, input)
                 || !Objects.equals(value.payerName(), Strings.trimToNull(input.payerName()))
                 || !Objects.equals(value.payerIdentityDigest(), Strings.trimToNull(input.payerIdentityDigest()))) {
             throw conflict("RECEIPT_IDEMPOTENCY_MISMATCH", "幂等编码已用于不同的票据请求");
         }
         return value;
+    }
+
+    /** 请求未指定财政平台时由服务端取默认值，重放时不应因默认值配置变化而判为冲突。 */
+    private boolean authorityMatches(Receipt value, CreateCommand input) {
+        String requested = normalizedAuthority(input);
+        if (requested == null && "MEDICAL_E_INVOICE".equals(upper(input.receiptType()))) return true;
+        return Objects.equals(value.fiscalAuthorityCode(), requested);
     }
 
     private String normalizedAuthority(CreateCommand input) {

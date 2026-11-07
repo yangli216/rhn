@@ -20,7 +20,9 @@ public final class BillingViews {
             String itemCode, String itemName, Instant occurredAt, Long enteredBy,
             Long reversesChargeItemId, String packageSpec, String manufacturerName, String unitName,
             @DictionaryBinding(MasterDataDictionaryCodes.ACCOUNTING_CATEGORY) String accountingCategory,
-            ChargeOrderingView ordering) {}
+            ChargeOrderingView ordering,
+            /** 处方类收费的有效截止时间及是否已过期（由服务端按机构参数判定；非处方类为 null/false）。 */
+            Instant prescriptionValidUntil, boolean prescriptionExpired) {}
 
     public record ChargeOrderingView(Long departmentId, String departmentName, Long practitionerId,
                                      String doctorName, @DictionaryBinding(MasterDataDictionaryCodes.SERVICE_TYPE) String serviceType) {}

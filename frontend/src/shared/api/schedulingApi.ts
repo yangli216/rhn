@@ -4,9 +4,12 @@ export type ScheduleDayPart = 'MORNING' | 'AFTERNOON' | 'EVENING' | 'CUSTOM'
 export type ProfessionalSlotMode = 'POOL' | 'TIMED'
 export type ScheduleExceptionType = 'CLOSED' | 'OVERRIDE'
 export type ScheduleRegistrationScope = 'DEPARTMENT' | 'PRACTITIONER'
+/** 号别（字典 SC_CLINIC_LEVEL）：普通号、副高专家号、专家号、名医号。 */
+export type ScheduleClinicLevel = 'GENERAL' | 'ASSOCIATE_EXPERT' | 'EXPERT' | 'FAMOUS'
 
 export const SCHEDULING_SYSTEM_ENUM = {
   visitType: 'SC_VISIT_TYPE',
+  clinicLevel: 'SC_CLINIC_LEVEL',
   receptionStatus: 'SC_RECEPTION_STATUS',
 } as const
 
@@ -55,6 +58,8 @@ export interface ServiceSchedule {
   feeCurrencyCode: string
   feeConfigured: boolean
   feePriceDocumentCode?: string
+  sdClinicLevel: ScheduleClinicLevel
+  sdClinicLevelText?: string
 }
 
 export interface QuickScheduleInput {
@@ -71,6 +76,7 @@ export interface QuickScheduleInput {
   afternoonEnd: string
   capacity: number
   locationName?: string
+  clinicLevel?: ScheduleClinicLevel
   idempotencyCode: string
 }
 
@@ -107,6 +113,7 @@ export interface ProfessionalScheduleInput {
   slotMinutes?: number
   locationName?: string
   exceptions: ProfessionalScheduleExceptionInput[]
+  clinicLevel?: ScheduleClinicLevel
   idempotencyCode: string
 }
 
@@ -145,6 +152,8 @@ export interface ProfessionalTemplate {
   validFrom: string
   validTo: string
   status: string
+  sdClinicLevel: ScheduleClinicLevel
+  sdClinicLevelText?: string
   periods: ProfessionalTemplatePeriod[]
   exceptions: ProfessionalScheduleException[]
 }
@@ -219,6 +228,8 @@ export interface ReceptionQueueItem {
   clinicianId?: string
   clinicianName?: string
   completedAt?: string
+  clinicLevel?: ScheduleClinicLevel
+  clinicLevelText?: string
 }
 
 /** 精确定位建议动作：ENTER 直接进入，CONFIRM_TAKEOVER 需确认接管，VIEW_ONLY 仅可查看。 */
