@@ -16,6 +16,7 @@ import com.rhn.shared.text.Strings;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.rhn.shared.api.BusinessException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import com.rhn.platform.tenant.TenantContext;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -43,8 +45,8 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
     private final BusinessNumberGenerator numbers;
     private final SystemEnumDirectory systemEnums;
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
-    /** 带状态或关键字筛选时需装载候选取号与排班信息，命中过多时要求缩小范围。 */
-    private static final int MAX_FILTER_CANDIDATES = 10000;
+    /** 关键字反查居民 id 的上限，超出时要求补充关键字。 */
+    private static final int MAX_KEYWORD_RESIDENTS = 1000;
     private static final int IN_CHUNK = 500;
 
     private final PatientRegistrationRepository registrationRepository;
@@ -57,6 +59,8 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
     private final OutpatientScheduleDirectory slotHolds;
     private final ResidentDirectory residentDirectory;
     private final ExecutionContextProvider contextProvider;
+    private static final Set<String> CANCELLABLE_TICKET_STATUSES = Set.of("WAITING", "CALLED", "MISSED");
+
     private final RegistrationValidityPolicy validityPolicy;
     private final EncounterFlowDirectory encounterFlowDirectory;
     private final IdentityAccessDirectory identityAccessDirectory;
@@ -276,7 +280,7 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
         TicketSnapshot ticket = queueing.requireBySource("PAT_REG", registration.id());
         Appointment appointment = lockAppointment(context, registration);
         if (registration.status() != PatientRegistrationStatus.CANCELLED) {
-            if (!List.of("WAITING", "CALLED", "MISSED").contains(ticket.status())) {
+            if (!CANCELLABLE_TICKET_STATUSES.contains(ticket.status())) {
                 throw conflict("REGISTRATION_ALREADY_IN_SERVICE", "该挂号已经开始接诊，不能退号");
             }
             if (appointment != null && appointment.status() != AppointmentStatus.REGISTERED) {
@@ -296,7 +300,7 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
         if (registration.status() == PatientRegistrationStatus.CANCELLED) {
             return cancellationSnapshot(registration, ticket, appointment);
         }
-        if (!List.of("WAITING", "CALLED", "MISSED").contains(ticket.status())) {
+        if (!CANCELLABLE_TICKET_STATUSES.contains(ticket.status())) {
             throw conflict("REGISTRATION_ALREADY_IN_SERVICE", "该挂号已经开始接诊，不能退号");
         }
         ticket = queueing.cancelBySource("PAT_REG", registration.id(), commandCode, reason);
@@ -342,6 +346,17 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
 
     @Transactional(readOnly = true)
     public List<ReceptionQueueItem> queue(LocalDate dateFrom, LocalDate dateTo, ReceptionQueueScope scope) {
+        return queue(dateFrom, dateTo, scope, null);
+    }
+
+    /** 机构范围内指定居民的挂号队列项；可见性、效期窗口与 {@link #queue(LocalDate, LocalDate, ReceptionQueueScope)} 一致。 */
+    @Transactional(readOnly = true)
+    public List<ReceptionQueueItem> queueForResident(Long residentId) {
+        return queue(null, null, ReceptionQueueScope.ORGANIZATION, residentId);
+    }
+
+    private List<ReceptionQueueItem> queue(LocalDate dateFrom, LocalDate dateTo, ReceptionQueueScope scope,
+                                           Long residentId) {
         ExecutionContext context = requireOrganizationContext(null);
         ReceptionQueueScope resolvedScope = scope == null ? ReceptionQueueScope.DEPARTMENT : scope;
         boolean registeredByMe = resolvedScope == ReceptionQueueScope.REGISTERED_BY_ME;
@@ -367,6 +382,10 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
                 ? registrationRepository
                     .findByTenantIdAndOrganizationIdAndRegisteredByAndRegisteredAtGreaterThanEqualAndRegisteredAtLessThanOrderByRegisteredAt(
                             context.tenantId(), context.organizationId(), context.subjectId(), from, to)
+                : organizationScope && residentId != null
+                ? registrationRepository
+                    .findByTenantIdAndOrganizationIdAndResidentIdAndRegisteredAtGreaterThanEqualAndRegisteredAtLessThanOrderByRegisteredAt(
+                            context.tenantId(), context.organizationId(), residentId, queryFrom, to)
                 : organizationScope
                 ? registrationRepository
                     .findByTenantIdAndOrganizationIdAndRegisteredAtGreaterThanEqualAndRegisteredAtLessThanOrderByRegisteredAt(
@@ -380,32 +399,30 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
         Map<Long, EncounterFlowSnapshot> encounters = loadEncounters(registrations, context);
 
         Map<Long, String> queueOperatorCache = new HashMap<>();
-        Map<Long, String> queueDepartmentCache = new HashMap<>();
+        DepartmentNames queueDepartmentCache = new DepartmentNames();
         Map<String, String> clinicianNameCache = new HashMap<>();
         Map<Long, ResidentDirectory.ResidentSnapshot> queueResidentCache = new HashMap<>();
+        Map<ValidityKey, RegistrationValidityPolicy.ValiditySetting> validityCache = new HashMap<>();
         Instant now = Instant.now();
 
         boolean hasPersonalSchedule = false;
         if (!organizationScope && context.practitionerId() != null && context.departmentId() != null) {
             hasPersonalSchedule = scheduleRepository
-                    .findByTenantIdAndOrganizationIdAndDepartmentIdAndServiceDateBetweenOrderByStartAt(
-                            context.tenantId(), context.organizationId(), context.departmentId(), start, end)
-                    .stream()
-                    .anyMatch(s -> "PUBLISHED".equals(s.status())
-                            && "PRACTITIONER".equalsIgnoreCase(s.registrationScope())
-                            && context.practitionerId().equals(s.practitionerId()));
+                    .existsByTenantIdAndOrganizationIdAndDepartmentIdAndServiceDateBetweenAndStatusAndRegistrationScopeAndPractitionerId(
+                            context.tenantId(), context.organizationId(), context.departmentId(), start, end,
+                            "PUBLISHED", ScheduleRegistrationScope.PRACTITIONER.name(), context.practitionerId());
         }
         final boolean doctorHasPersonalSchedule = hasPersonalSchedule;
 
         List<PatientRegistration> visibleRegistrations = registrations.stream()
-                .filter(reg -> registeredByMe || matchesQueue(reg, tickets, context, start, end, now))
+                .filter(reg -> registeredByMe || matchesQueue(reg, tickets, context, start, end, now, validityCache))
                 .filter(registration -> registeredByMe || isVisibleInQueue(
                         registration, schedules, encounters, tickets, context, resolvedScope, doctorHasPersonalSchedule
                 )).toList();
         preloadResidents(queueResidentCache, visibleRegistrations);
         return visibleRegistrations.stream()
                 .map(registration -> toQueueItem(registration, tickets, schedules, encounters, context,
-                        queueOperatorCache, queueDepartmentCache, clinicianNameCache, queueResidentCache))
+                        queueOperatorCache, queueDepartmentCache, clinicianNameCache, queueResidentCache, validityCache))
                 .sorted(Comparator.comparingInt(ReceptionQueueItem::priority).reversed()
                         .thenComparingInt(ReceptionQueueItem::sequenceNo)).toList();
     }
@@ -427,60 +444,50 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
             return pageFromDatabase(context, organizationScope, window, safePage, safeSize);
         }
 
-        Instant from = window.from();
-        Instant to = window.to();
-        List<PatientRegistration> registrations = organizationScope
-                ? registrationRepository
-                    .findByTenantIdAndOrganizationIdAndRegisteredAtGreaterThanEqualAndRegisteredAtLessThanOrderByRegisteredAt(
-                            context.tenantId(), context.organizationId(), from, to)
-                : registrationRepository
-                    .findByTenantIdAndOrganizationIdAndDepartmentIdAndRegisteredAtGreaterThanEqualAndRegisteredAtLessThanOrderByRegisteredAt(
-                            context.tenantId(), context.organizationId(), context.departmentId(), from, to);
-        if (registrations.isEmpty()) {
-            return new RegistrationPageView(List.of(), safePage, safeSize, 0, 0, safePage == 0, true);
+        return pageFiltered(context, organizationScope, window, normalizedStatus, normalizedQuery, safePage, safeSize);
+    }
+
+    /**
+     * 带状态/关键字筛选的分页：条件全部下沉到数据库并由数据库分页。居民字段先经 ResidentDirectory 反查居民 id，
+     * 科室名与登记操作人姓名先换算为 id 集合，票据状态/票号与排班医生、服务、位置在 JPQL 内匹配；
+     * 仅为当前页装载取号、居民与排班信息。
+     */
+    private RegistrationPageView pageFiltered(ExecutionContext context, boolean organizationScope, QueueWindow window,
+                                              String status, String keyword, int safePage, int safeSize) {
+        List<Long> residentIds = List.of();
+        List<Long> departmentIds = List.of();
+        List<Long> operatorIds = List.of();
+        String pattern = "%";
+        if (keyword != null) {
+            String lowered = keyword.toLowerCase(Locale.ROOT);
+            residentIds = residentDirectory.findResidentIdsByKeyword(keyword, MAX_KEYWORD_RESIDENTS + 1);
+            if (residentIds.size() > MAX_KEYWORD_RESIDENTS) {
+                throw badRequest("REGISTRATION_KEYWORD_TOO_BROAD", "关键字命中居民过多，请补充关键字");
+            }
+            pattern = "%" + lowered.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+            departmentIds = organizationDirectory.listDepartments(context.tenantId(), context.organizationId())
+                    .stream().filter(dept -> dept.name() != null && dept.name().toLowerCase(Locale.ROOT).contains(lowered))
+                    .map(dept -> dept.id()).toList();
+            Map<Long, String> operatorCache = new HashMap<>();
+            operatorIds = registrationRepository.findDistinctRegisteredBy(context.tenantId(), context.organizationId(),
+                            organizationScope, organizationScope ? -1L : context.departmentId(),
+                            window.from(), window.to()).stream()
+                    .filter(id -> id != null)
+                    .filter(id -> {
+                        String name = resolveOperatorName(context.tenantId(), id, operatorCache);
+                        return name != null && name.toLowerCase(Locale.ROOT).contains(lowered);
+                    }).toList();
         }
-        if (registrations.size() > MAX_FILTER_CANDIDATES) {
-            throw badRequest("REGISTRATION_QUERY_TOO_BROAD", "筛选条件命中挂号过多，请缩小日期范围或补充关键字");
-        }
-
-        Map<Long, TicketSnapshot> tickets = loadTickets(registrations);
-
-        if (normalizedQuery != null) {
-            normalizedQuery = normalizedQuery.toLowerCase(Locale.ROOT);
-        }
-        final String matchQuery = normalizedQuery;
-
-        Map<Long, ResidentDirectory.ResidentSnapshot> residentCache = new HashMap<>();
-        Map<Long, ServiceSchedule> scheduleCache = new HashMap<>();
-        Map<Long, String> operatorCache = new HashMap<>();
-        Map<Long, String> departmentCache = new HashMap<>();
-
-        if (matchQuery != null) {
-            preloadResidents(residentCache, registrations);
-            preloadSchedules(scheduleCache, registrations, context);
-        }
-        List<PatientRegistration> filtered = registrations.stream()
-                .filter(reg -> matchesRegistration(reg, normalizedStatus, matchQuery, tickets,
-                        residentCache, scheduleCache, operatorCache, departmentCache, context))
-                .sorted(Comparator.comparing(PatientRegistration::registeredAt, Comparator.nullsLast(Comparator.reverseOrder()))
-                .thenComparing(PatientRegistration::id, Comparator.nullsLast(Comparator.reverseOrder()))).toList();
-
-        long totalElements = filtered.size();
-        int totalPages = (int) Math.ceil((double) totalElements / safeSize);
-        int fromIndex = Math.min((int) totalElements, safePage * safeSize);
-        int toIndex = Math.min((int) totalElements, fromIndex + safeSize);
-        List<PatientRegistration> slice = filtered.subList(fromIndex, toIndex);
-
-        preloadResidents(residentCache, slice);
-        preloadSchedules(scheduleCache, slice, context);
-        List<ReceptionQueueItem> content = slice.stream()
-                .map(registration -> toPageItem(registration, tickets, residentCache, scheduleCache,
-                        operatorCache, departmentCache, context))
-                .toList();
-
-        boolean first = safePage == 0;
-        boolean last = totalPages == 0 || safePage >= totalPages - 1;
-        return new RegistrationPageView(content, safePage, safeSize, totalElements, totalPages, first, last);
+        org.springframework.data.domain.Page<PatientRegistration> result = registrationRepository.searchPage(
+                context.tenantId(), context.organizationId(), organizationScope,
+                organizationScope ? -1L : context.departmentId(), window.from(), window.to(),
+                status == null, status == null ? "" : status.toUpperCase(Locale.ROOT),
+                keyword == null, pattern,
+                residentIds.isEmpty() ? List.of(-1L) : residentIds,
+                departmentIds.isEmpty() ? List.of(-1L) : departmentIds,
+                operatorIds.isEmpty() ? List.of(-1L) : operatorIds,
+                org.springframework.data.domain.PageRequest.of(safePage, safeSize));
+        return toPageView(context, result, safePage, safeSize);
     }
 
     /** 无筛选条件分页：日期与科室条件下沉到数据库，仅返回当前页挂号，再为当前页批量装载取号、居民与排班。 */
@@ -496,12 +503,18 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
                         .findPageByTenantIdAndOrganizationIdAndDepartmentIdAndRegisteredAtGreaterThanEqualAndRegisteredAtLessThanOrderByRegisteredAtDescIdDesc(
                                 context.tenantId(), context.organizationId(), context.departmentId(),
                                 window.from(), window.to(), pageable);
+        return toPageView(context, result, safePage, safeSize);
+    }
+
+    private RegistrationPageView toPageView(ExecutionContext context,
+                                            org.springframework.data.domain.Page<PatientRegistration> result,
+                                            int safePage, int safeSize) {
         List<PatientRegistration> slice = result.getContent();
         Map<Long, TicketSnapshot> tickets = loadTickets(slice);
         Map<Long, ResidentDirectory.ResidentSnapshot> residentCache = new HashMap<>();
         Map<Long, ServiceSchedule> scheduleCache = new HashMap<>();
         Map<Long, String> operatorCache = new HashMap<>();
-        Map<Long, String> departmentCache = new HashMap<>();
+        DepartmentNames departmentCache = new DepartmentNames();
         preloadResidents(residentCache, slice);
         preloadSchedules(scheduleCache, slice, context);
         List<ReceptionQueueItem> content = slice.stream()
@@ -577,13 +590,14 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
     }
 
     private boolean matchesQueue(PatientRegistration reg, Map<Long, TicketSnapshot> tickets, ExecutionContext context,
-                                 LocalDate start, LocalDate end, Instant now) {
+                                 LocalDate start, LocalDate end, Instant now,
+                                 Map<ValidityKey, RegistrationValidityPolicy.ValiditySetting> validityCache) {
         LocalDate regDate = reg.registeredAt().atZone(BUSINESS_ZONE).toLocalDate();
         if (!regDate.isBefore(start) && !regDate.isAfter(end)) {
             return true;
         }
-        Instant validUntil = validityPolicy.calculateCutoffTime(reg.registeredAt(), context.tenantId(),
-                context.subjectId(), reg.organizationId(), reg.departmentId());
+        Instant validUntil = RegistrationValidityPolicy.calculateCutoffTime(reg.registeredAt(),
+                validitySetting(validityCache, context, reg.organizationId(), reg.departmentId()));
         boolean expired = now.isAfter(validUntil) || now.equals(validUntil);
         TicketSnapshot ticket = tickets.get(reg.id());
         String ticketStatus = ticket == null ? null : ticket.status();
@@ -597,16 +611,17 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
                                            Map<Long, ServiceSchedule> schedules,
                                            Map<Long, EncounterFlowSnapshot> encounters, ExecutionContext context,
                                            Map<Long, String> queueOperatorCache,
-                                           Map<Long, String> queueDepartmentCache,
+                                           DepartmentNames queueDepartmentCache,
                                            Map<String, String> clinicianNameCache,
-                                           Map<Long, ResidentDirectory.ResidentSnapshot> residentCache) {
+                                           Map<Long, ResidentDirectory.ResidentSnapshot> residentCache,
+                                           Map<ValidityKey, RegistrationValidityPolicy.ValiditySetting> validityCache) {
         TicketSnapshot ticket = tickets.get(registration.id());
         ResidentDirectory.ResidentSnapshot resident = residentCache.computeIfAbsent(registration.residentId(),
                 residentDirectory::requireSnapshot);
         ServiceSchedule schedule = registration.scheduleId() == null ? null : schedules.get(registration.scheduleId());
         EncounterFlowSnapshot encounter = encounters.get(registration.encounterId());
-        Instant validUntil = validityPolicy.calculateCutoffTime(registration.registeredAt(), context.tenantId(),
-                context.subjectId(), registration.organizationId(), registration.departmentId());
+        Instant validUntil = RegistrationValidityPolicy.calculateCutoffTime(registration.registeredAt(),
+                validitySetting(validityCache, context, registration.organizationId(), registration.departmentId()));
         String registeredByName = resolveOperatorName(context.tenantId(), registration.registeredBy(), queueOperatorCache);
         Long deptId = registration.departmentId() != null ? registration.departmentId() : (schedule != null ? schedule.departmentId() : null);
         String departmentName = resolveDepartmentName(context.tenantId(), context.organizationId(), deptId, queueDepartmentCache);
@@ -634,62 +649,14 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
                 schedule == null ? null : schedule.practitionerId(), clinicianId, clinicianName,
                 encounter != null && encounter.completedAt() != null
                         ? encounter.completedAt() : ticket == null ? null : ticket.completedAt(),
-                deptId, resident.phone());
-    }
-
-    private boolean matchesRegistration(PatientRegistration reg, String normalizedStatus, String matchQuery,
-                                        Map<Long, TicketSnapshot> tickets,
-                                        Map<Long, ResidentDirectory.ResidentSnapshot> residentCache,
-                                        Map<Long, ServiceSchedule> scheduleCache,
-                                        Map<Long, String> operatorCache,
-                                        Map<Long, String> departmentCache,
-                                        ExecutionContext context) {
-        TicketSnapshot ticket = tickets.get(reg.id());
-        if (normalizedStatus != null) {
-            String queueStatus = ticket == null ? null : ticket.status();
-            if (!normalizedStatus.equalsIgnoreCase(queueStatus) && !normalizedStatus.equalsIgnoreCase(reg.status().name())) {
-                return false;
-            }
-        }
-        if (matchQuery != null) {
-            String ticketNo = ticket == null ? null : ticket.ticketCode();
-            String regNo = reg.registrationNo();
-            if (regNo != null && regNo.toLowerCase(Locale.ROOT).contains(matchQuery)) return true;
-            if (ticketNo != null && ticketNo.toLowerCase(Locale.ROOT).contains(matchQuery)) return true;
-
-            ResidentDirectory.ResidentSnapshot resident = residentCache.computeIfAbsent(reg.residentId(),
-                    residentDirectory::requireSnapshot);
-            if (resident != null) {
-                if (resident.fullName() != null && resident.fullName().toLowerCase(Locale.ROOT).contains(matchQuery)) return true;
-                if (resident.healthRecordNo() != null && resident.healthRecordNo().toLowerCase(Locale.ROOT).contains(matchQuery)) return true;
-            }
-            if (reg.scheduleId() != null) {
-                ServiceSchedule schedule = scheduleCache.get(reg.scheduleId());
-                if (schedule != null) {
-                    if (schedule.practitionerName() != null && schedule.practitionerName().toLowerCase(Locale.ROOT).contains(matchQuery)) return true;
-                    if (schedule.serviceName() != null && schedule.serviceName().toLowerCase(Locale.ROOT).contains(matchQuery)) return true;
-                    if (schedule.locationName() != null && schedule.locationName().toLowerCase(Locale.ROOT).contains(matchQuery)) return true;
-                }
-            }
-            if (reg.registeredBy() != null) {
-                String opName = resolveOperatorName(context.tenantId(), reg.registeredBy(), operatorCache);
-                if (opName != null && opName.toLowerCase(Locale.ROOT).contains(matchQuery)) return true;
-            }
-            Long dId = reg.departmentId();
-            if (dId != null) {
-                String deptName = resolveDepartmentName(context.tenantId(), context.organizationId(), dId, departmentCache);
-                if (deptName != null && deptName.toLowerCase(Locale.ROOT).contains(matchQuery)) return true;
-            }
-            return false;
-        }
-        return true;
+                deptId, resident.phone(), schedule == null ? null : schedule.clinicLevel());
     }
 
     private ReceptionQueueItem toPageItem(PatientRegistration registration, Map<Long, TicketSnapshot> tickets,
                                           Map<Long, ResidentDirectory.ResidentSnapshot> residentCache,
                                           Map<Long, ServiceSchedule> scheduleCache,
                                           Map<Long, String> operatorCache,
-                                          Map<Long, String> departmentCache,
+                                          DepartmentNames departmentCache,
                                           ExecutionContext context) {
         TicketSnapshot ticket = tickets.get(registration.id());
         ResidentDirectory.ResidentSnapshot resident = residentCache.computeIfAbsent(registration.residentId(),
@@ -718,7 +685,22 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
                 ticket == null ? 0 : ticket.missedCount(), ticket == null ? null : ticket.currentLocationId(),
                 null, registeredByName, departmentName, dayPartText,
                 schedule == null ? null : schedule.practitionerId(), null, null,
-                ticket == null ? null : ticket.completedAt(), deptId, resident.phone());
+                ticket == null ? null : ticket.completedAt(), deptId, resident.phone(),
+                schedule == null ? null : schedule.clinicLevel());
+    }
+
+    private record ValidityKey(Long organizationId, Long departmentId) {}
+
+    private RegistrationValidityPolicy.ValiditySetting validitySetting(
+            Map<ValidityKey, RegistrationValidityPolicy.ValiditySetting> cache, ExecutionContext context,
+            Long organizationId, Long departmentId) {
+        return cache.computeIfAbsent(new ValidityKey(organizationId, departmentId),
+                key -> validityPolicy.resolve(context.tenantId(), context.subjectId(), organizationId, departmentId));
+    }
+
+    /** 单次请求内的科室名称表，首次使用时一次性加载机构下全部科室。 */
+    private static final class DepartmentNames {
+        private Map<Long, String> names;
     }
 
     private String resolveOperatorName(Long tenantId, Long operatorUserId, Map<Long, String> cache) {
@@ -726,33 +708,22 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
         return cache.computeIfAbsent(operatorUserId, id -> {
             try {
                 var account = identityAccessDirectory.requireAccount(tenantId, id);
-                if (account != null) {
-                    if (account.practitionerId() != null) {
-                        try {
-                            var staff = organizationDirectory.requireStaff(tenantId, account.practitionerId());
-                            if (staff != null && staff.practitioner() != null && staff.practitioner().fullName() != null) {
-                                return staff.practitioner().fullName();
-                            }
-                        } catch (Exception ignored) {
-                            // 任职信息不可用时回退到登录账号名。
+                if (account.practitionerId() != null) {
+                    try {
+                        var staff = organizationDirectory.requireStaff(tenantId, account.practitionerId());
+                        if (staff.practitioner() != null && staff.practitioner().fullName() != null) {
+                            return staff.practitioner().fullName();
                         }
+                    } catch (BusinessException ignored) {
+                        // 任职信息不可用时回退到登录账号名。
                     }
-                    return account.username();
                 }
-            } catch (Exception ignored) {
+                return account.username();
+            } catch (BusinessException ignored) {
                 // 账号不可用时返回 null，由调用方按未知操作人展示。
+                return null;
             }
-            return null;
         });
-    }
-
-    private boolean isExpertSchedule(ServiceSchedule schedule) {
-        if (schedule == null) return false;
-        String text = (java.util.Objects.toString(schedule.serviceName(), "") + " "
-                + java.util.Objects.toString(schedule.practitionerName(), "") + " "
-                + java.util.Objects.toString(schedule.serviceCode(), "")).toLowerCase(Locale.ROOT);
-        return text.contains("专家") || text.contains("名医") || text.contains("名老中医")
-                || text.contains("主任医师") || text.contains("副主任医师") || text.contains("exp");
     }
 
     private boolean isVisibleInQueue(PatientRegistration registration,
@@ -775,8 +746,9 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
         boolean isOtherPractitionerSchedule = schedule != null && schedule.practitionerId() != null
                 && (context.practitionerId() == null || !context.practitionerId().equals(schedule.practitionerId()));
 
-        boolean isExpert = isExpertSchedule(schedule);
-        boolean isDepartmentGeneral = (schedule == null || schedule.practitionerId() == null) && !isExpert;
+        // 号别来自排班的结构化字段（SC_CLINIC_LEVEL），不再按名称推断。
+        boolean isExpertClass = schedule != null && ScheduleClinicLevel.of(schedule.clinicLevel()).isExpertClass();
+        boolean isDepartmentGeneral = schedule == null || (schedule.practitionerId() == null && !isExpertClass);
 
         if (scope == ReceptionQueueScope.ORGANIZATION) {
             return true;
@@ -805,12 +777,8 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
                 return true;
             }
             // 规则 1：如果要看到同科室下的，需要切换视角，且只能看到普通号，专家和名医的不行
-            // 排除其他医生的专家号、名医号
-            if (isOtherPractitionerSchedule && isExpert) {
-                return false;
-            }
-            // 排除明确属于其他医生的专属非普通号
-            if (isOtherPractitionerSchedule && !isDepartmentGeneral) {
+            // 排除明确属于其他医生的专属号，以及其他医生的专家类号别（副高专家、专家、名医）
+            if (isOtherPractitionerSchedule) {
                 return false;
             }
             return true;
@@ -826,29 +794,30 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
                 var account = identityAccessDirectory.findActiveAccount(tenantId, username).orElse(null);
                 if (account != null && account.practitionerId() != null) {
                     var staff = organizationDirectory.requireStaff(tenantId, account.practitionerId());
-                    if (staff != null && staff.practitioner() != null
-                            && staff.practitioner().fullName() != null) {
+                    if (staff.practitioner() != null && staff.practitioner().fullName() != null) {
                         return staff.practitioner().fullName();
                     }
                 }
-            } catch (Exception ignored) {
+            } catch (BusinessException ignored) {
                 // 医生姓名解析失败时回退到登录账号名。
             }
             return username;
         });
     }
 
-    private String resolveDepartmentName(Long tenantId, Long organizationId, Long departmentId, Map<Long, String> cache) {
+    private String resolveDepartmentName(Long tenantId, Long organizationId, Long departmentId, DepartmentNames cache) {
         if (departmentId == null) return null;
-        return cache.computeIfAbsent(departmentId, id -> {
+        if (cache.names == null) {
+            Map<Long, String> loaded = new HashMap<>();
             try {
-                var dept = organizationDirectory.requireDepartment(tenantId, organizationId, id);
-                return dept != null ? dept.name() : null;
-            } catch (Exception ignored) {
-                // 科室不存在或不可见时返回 null，由展示层留空。
-                return null;
+                organizationDirectory.listDepartments(tenantId, organizationId)
+                        .forEach(dept -> loaded.put(dept.id(), dept.name()));
+            } catch (BusinessException ignored) {
+                // 机构不可见时科室名称留空，由展示层处理。
             }
-        });
+            cache.names = loaded;
+        }
+        return cache.names.get(departmentId);
     }
 
     private String resolveDayPartText(ServiceSchedule schedule) {

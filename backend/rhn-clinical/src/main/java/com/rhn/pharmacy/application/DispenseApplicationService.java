@@ -55,6 +55,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -69,6 +70,7 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 
 @Service
 public class DispenseApplicationService {
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private final BusinessNumberGenerator numbers;
     private static final Comparator<DispenseAllocation> DISPENSE_LOCK_ORDER = Comparator
             .comparing((DispenseAllocation value) -> value.reservation().stockBinId())
@@ -334,18 +336,26 @@ public class DispenseApplicationService {
     @Transactional
     public List<DispenseCancelResultView> cancelDispenseBatch(List<Long> taskIds, CancelDispenseCommand template) {
         List<DispenseCancelResultView> results = new ArrayList<>(taskIds.size());
+        // 同一批次药师与任职相同，按机构只校验一次，避免逐任务重复查询人员。
+        Set<Long> validatedOrganizationIds = new java.util.HashSet<>();
         for (Long taskId : taskIds) {
             // 复用全局雪花编号作为逐任务取消编码后缀，避免同发药单重试时冲正单据编码冲突。
             results.add(cancelDispense(taskId, new CancelDispenseCommand(
                     "CNC-" + taskId + "-" + com.rhn.shared.id.GlobalIds.next(),
                     template.operatorPractitionerId(), template.operatorAssignmentId(),
-                    template.reasonCode(), template.description(), template.occurredAt())));
+                    template.reasonCode(), template.description(), template.occurredAt()), validatedOrganizationIds));
         }
         return results;
     }
 
     @Transactional
     public DispenseCancelResultView cancelDispense(Long taskId, CancelDispenseCommand input) {
+        return cancelDispense(taskId, input, null);
+    }
+
+    /** validatedOrganizationIds 非空时表示批量入口：同一机构的药师校验只做一次。 */
+    private DispenseCancelResultView cancelDispense(Long taskId, CancelDispenseCommand input,
+                                                    Set<Long> validatedOrganizationIds) {
         ExecutionContext context = requireWorkContext();
         String cancelNo = required(input.cancelNo(), "DISPENSE_CANCEL_NO_REQUIRED", "取消发药请求编码不能为空");
         DispenseTask task = lockTask(context, taskId);
@@ -359,7 +369,10 @@ public class DispenseApplicationService {
         if (consumptionRepository.consumedBaseQuantityForTaskLine(context.tenantId(), taskLine.id()).signum() > 0) {
             throw conflict("DISPENSE_ALREADY_CONSUMED", "当前发药已被病区核销给药，不能取消发药；请办理退药");
         }
-        validatePractitioner(context, site, input.operatorPractitionerId(), input.operatorAssignmentId(), "取消发药");
+        if (validatedOrganizationIds == null || !validatedOrganizationIds.contains(site.organizationId())) {
+            validatePractitioner(context, site, input.operatorPractitionerId(), input.operatorAssignmentId(), "取消发药");
+            if (validatedOrganizationIds != null) validatedOrganizationIds.add(site.organizationId());
+        }
 
         if (taskLine.returnedQuantity().signum() > 0) {
             throw conflict("DISPENSE_ALREADY_RETURNED", "当前发药任务已存在退药记录，不能直接撤销发药");
@@ -792,7 +805,7 @@ public class DispenseApplicationService {
                                       Long assignmentId, String action) {
         if (practitionerId == null || assignmentId == null) throw badRequest(
                 "PHARMACY_PRACTITIONER_REQUIRED", action + "必须登记药师及任职");
-        var staff = organizationDirectory.requireStaff(context.tenantId(), practitionerId); LocalDate today = LocalDate.now();
+        var staff = organizationDirectory.requireStaff(context.tenantId(), practitionerId); LocalDate today = LocalDate.now(BUSINESS_ZONE);
         boolean employed = staff.employments().stream().anyMatch(value -> value.organizationId().equals(site.organizationId())
                 && "ACTIVE".equals(value.sdPersonnelStatus()) && !value.hireDate().isAfter(today)
                 && (value.leaveDate() == null || !value.leaveDate().isBefore(today)));

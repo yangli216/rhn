@@ -1,6 +1,7 @@
 package com.rhn.billing.application;
 
 import com.rhn.billing.api.InsuranceProbeViews.*;
+import com.rhn.billing.domain.InsuranceClaim;
 import com.rhn.billing.api.InsuranceSettlementAdapter.InsuranceDiagnosis;
 import com.rhn.billing.api.InsuranceSettlementAdapter.InsuranceInstruction;
 import com.rhn.billing.api.InsuranceSettlementAdapter.InsuranceLine;
@@ -286,7 +287,7 @@ public class InsuranceProbeService {
     }
 
     private static String hintForError(String code, String message) {
-        if (code != null && code.startsWith("CHS_REJECTED_")) {
+        if (code != null && (code.startsWith("CHS_REJECTED_") || InsuranceClaim.VISIT_REGISTRATION_STALE_CODE.equals(code))) {
             return message != null && message.contains("签到") ? "签到已失效或不属于该经办人，请重新执行『网关连通与签到』"
                     : "平台拒绝该交易：按平台返回的错误信息核对本次入参（凭证、险种、诊断、费用行及医保目录编码）";
         }

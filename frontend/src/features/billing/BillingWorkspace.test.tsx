@@ -505,8 +505,9 @@ describe('BillingWorkspace deep link', () => {
               sourceType: 'MEDICATION_REQUEST', sourceId: '101', requestCode: 'CF-20260830001', status: 'ACTIVE',
               quantity: 1, unitCode: '盒', unitPrice: 28.6, totalAmount: 28.6, currencyCode: 'CNY',
               priceType: 'RETAIL', itemCode: 'MED001', itemName: '阿莫西林胶囊',
-              // 5 days ago (> 72h)
+              // 过期由后端判定并返回
               occurredAt: new Date(Date.now() - 5 * 24 * 3600 * 1000).toISOString(),
+              prescriptionValidUntil: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(), prescriptionExpired: true,
             },
             {
               id: 'charge-service-1', patientAccountId: 'acc-group', residentId: 'resident-group', encounterId: 'encounter-group',
@@ -542,8 +543,8 @@ describe('BillingWorkspace deep link', () => {
     expect(screen.queryByText('CF-20260830001')).not.toBeInTheDocument()
     expect(screen.queryByText('EX-20260830002')).not.toBeInTheDocument()
 
-    // 2. Verify 72-hour prescription expiration warning badge
-    expect(screen.getByText('处方已超72小时')).toBeInTheDocument()
+    // 2. Verify prescription expiration warning badge (backend-provided)
+    expect(screen.getByText('处方已过有效期')).toBeInTheDocument()
 
     // 3. Verify selection summary initially has 2 items selected (¥58.60)
     expect(screen.getByText(/已勾选总金额/)).toHaveTextContent('2 / 2 项')

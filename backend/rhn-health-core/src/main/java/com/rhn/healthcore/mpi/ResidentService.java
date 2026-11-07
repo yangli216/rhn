@@ -280,6 +280,24 @@ public class ResidentService implements ResidentDirectory {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Long> findResidentIdsByKeyword(String keyword, int limit) {
+        String trimmed = StrUtil.trimToNull(keyword);
+        if (trimmed == null || limit <= 0) return List.of();
+        Long tenantId = TenantContext.requireTenantId();
+        String literal = trimmed.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        Set<Long> result = new LinkedHashSet<>(residentRepository.findIdsByKeyword(
+                tenantId, literal, PageRequest.of(0, limit)));
+        List<Long> frontier = List.copyOf(result);
+        for (int depth = 0; depth < 10 && !frontier.isEmpty() && result.size() < limit; depth++) {
+            List<Long> merged = residentRepository.findIdsMergedInto(
+                    tenantId, frontier, PageRequest.of(0, limit - result.size()));
+            frontier = merged.stream().filter(result::add).toList();
+        }
+        return List.copyOf(result);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public ResidentSnapshot requireSnapshot(Long tenantId, Long residentId) {
         Long canonicalId = resolveCanonicalResidentId(tenantId, residentId);
         Resident resident = requireEntity(tenantId, canonicalId);
@@ -341,7 +359,8 @@ public class ResidentService implements ResidentDirectory {
 
     private ResidentSnapshot snapshot(Resident resident) {
         return new ResidentSnapshot(resident.id(), resident.healthRecordNo(), resident.fullName(),
-                resident.gender(), resident.birthDate(), resident.phone(), resident.deceased());
+                resident.gender(), resident.birthDate(), resident.phone(), resident.deceased(),
+                resident.nationalId() == null ? null : ResidentResponse.mask(resident.nationalId()));
     }
 
     @Transactional

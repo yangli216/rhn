@@ -58,7 +58,9 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -80,8 +82,8 @@ public class BillingApplicationService {
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     /** 收费工作台只回看最近一段发药事实用于未形成账户的待收费项，避免全机构历史扫描。 */
     private static final int WORKLIST_PENDING_LOOKBACK_DAYS = 7;
-    /** 已结算就诊分页的候选账户上限：超出时要求缩小日期范围，避免假分页一次性载入过多账户与收费行。 */
-    private static final int SETTLED_ACCOUNT_LIMIT = 30000;
+    /** 已结算就诊关键字反查居民/就诊的命中上限，超出要求补充关键字。 */
+    private static final int SETTLED_KEYWORD_LIMIT = 1000;
     /** Oracle IN 列表上限 1000，批量装载按 500 分片。 */
     private static final int IN_CHUNK = 500;
     private final BusinessNumberGenerator numbers;
@@ -108,6 +110,7 @@ public class BillingApplicationService {
     private final UnitDefinitionDirectory unitDirectory;
     private final BillingOrderOriginResolver orderOrigins;
     private final BillingCodes codes;
+    private final BillingPolicyParameters policyParameters;
 
     @Autowired
     public BillingApplicationService(
@@ -124,8 +127,9 @@ public class BillingApplicationService {
             SettlementApplicationService settlements,
             ChargeCategoryResolver categoryResolver, PaymentRoundingPolicy roundingPolicy,
             MedicationReturnChargeService medicationReturns, UnitDefinitionDirectory unitDirectory,
-            BillingOrderOriginResolver orderOrigins, BusinessNumberGenerator numbers, BillingCodes codes) {
-        this.numbers = numbers; this.codes = codes;
+            BillingOrderOriginResolver orderOrigins, BusinessNumberGenerator numbers, BillingCodes codes,
+            BillingPolicyParameters policyParameters) {
+        this.numbers = numbers; this.codes = codes; this.policyParameters = policyParameters;
         this.accountRepository = accountRepository; this.chargeRepository = chargeRepository;
         this.componentRepository = componentRepository; this.invoiceRepository = invoiceRepository;
         this.invoiceLineRepository = invoiceLineRepository; this.categoryRepository = categoryRepository;
@@ -153,6 +157,21 @@ public class BillingApplicationService {
         if (events.isEmpty()) throw conflict("BILLING_NO_DISPENSE_FACT", "当前就诊尚无可计费的实际发退药事实");
 
         PatientAccount account = null; String currency = null; int created = 0; int existing = 0;
+        // 循环前批量预载已有收费事项与药品请求快照，避免逐条回查；本轮新建的收费事项写回 Map 保持幂等语义。
+        Set<Long> dispenseIds = new HashSet<>();
+        Set<Long> requestIds = new HashSet<>();
+        for (DispenseBillingFact event : events) {
+            if (!"MEDICATION_RETURN".equals(sourceType(event))) dispenseIds.add(event.id());
+            if (event.requestId() != null) requestIds.add(event.requestId());
+        }
+        Map<String, ChargeItem> chargeBySource = new HashMap<>();
+        loadSourceCharges(context.tenantId(), "MEDICATION_DISPENSE", dispenseIds, chargeBySource);
+        Map<Long, ChargeItem> chargeByRequest = new HashMap<>();
+        for (ChargeItem charge : findBySourceIds(context.tenantId(), "MEDICATION_REQUEST", requestIds)) {
+            chargeByRequest.putIfAbsent(charge.sourceId(), charge);
+        }
+        Map<Long, MedicationRequestSnapshot> requestSnapshots = requestIds.isEmpty() ? Map.of()
+                : medicationRequestDirectory.pharmacySnapshots(requestIds);
         for (DispenseBillingFact event : events) {
             String sourceType = sourceType(event);
             if ("MEDICATION_RETURN".equals(sourceType)) {
@@ -164,17 +183,15 @@ public class BillingApplicationService {
                 }
                 continue;
             }
-            ChargeItem current = chargeRepository.findByTenantIdAndSourceTypeAndSourceId(
-                    context.tenantId(), sourceType, event.id()).orElse(null);
+            ChargeItem current = chargeBySource.get(sourceType + ":" + event.id());
             if (current == null && "MEDICATION_DISPENSE".equals(sourceType) && event.requestId() != null) {
-                current = chargeRepository.findByTenantIdAndSourceTypeAndSourceId(
-                        context.tenantId(), "MEDICATION_REQUEST", event.requestId()).orElse(null);
+                current = chargeByRequest.get(event.requestId());
             }
             if (current != null) {
                 existing++; account = requireAccount(context, current.patientAccountId());
                 currency = requireSameCurrency(currency, current.currencyCode()); continue;
             }
-            ChargePricing pricing = pricing(context, event, Map.of());
+            ChargePricing pricing = pricing(context, event, requestSnapshots);
             currency = requireSameCurrency(currency, pricing.currencyCode());
             if (account == null) account = findOrCreateAccount(context, encounter, currency);
             if (!account.currencyCode().equals(currency)) throw conflict(
@@ -183,7 +200,7 @@ public class BillingApplicationService {
             BigDecimal quantity = event.operationQuantity();
             BigDecimal amount = pricing.amount();
             BigDecimal unitPrice = pricing.unitPrice();
-            String accountingCategory = resolveMedicationCategory(pricing.requestId());
+            String accountingCategory = resolveMedicationCategory(pricing.requestId(), requestSnapshots);
             ChargeItem charge = chargeRepository.save(new ChargeItem(context.tenantId(),
                     encounter.organizationId(), encounter.departmentId(), account.id(),
                     encounter.residentId(), encounter.id(), pricing.requestId(), pricing.catalogItemId(),
@@ -192,6 +209,7 @@ public class BillingApplicationService {
                     pricing.itemCode(), pricing.itemName(),
                     event.occurredAt(), context.subjectId(), null,
                     accountingCategory));
+            chargeBySource.put(sourceType + ":" + event.id(), charge);
             componentRepository.save(new ChargeItemComponent(context.tenantId(), charge.id(), charge.catalogItemId(),
                     charge.itemCodeSnapshot(), charge.itemNameSnapshot(), quantity, charge.unitCode(),
                     pricing.unitFactor(), unitPrice, amount));
@@ -224,9 +242,8 @@ public class BillingApplicationService {
         ExecutionContext context = requireWorkContext();
         Map<Long, PatientAccount> accountByEncounter = new LinkedHashMap<>();
         for (PatientAccount account : accountRepository
-                .findTop200ByTenantIdAndOrganizationIdAndEncounterIdIsNotNullOrderByOpenedAtDesc(
-                        context.tenantId(), context.organizationId())) {
-            if (!"OUTPATIENT".equals(account.accountType())) continue;
+                .findTop200ByTenantIdAndOrganizationIdAndAccountTypeAndEncounterIdIsNotNullOrderByOpenedAtDesc(
+                        context.tenantId(), context.organizationId(), "OUTPATIENT")) {
             accountByEncounter.putIfAbsent(account.encounterId(), account);
         }
         Map<Long, List<DispenseBillingFact>> eventsByEncounter = new LinkedHashMap<>();
@@ -248,65 +265,62 @@ public class BillingApplicationService {
                 .limit(100).toList();
     }
 
-    /** 已结算就诊分页：状态口径与 worklist 共用 buildWorkItems，只返回 SETTLED。 */
+    /**
+     * 已结算就诊分页（数据库分页）：SQL 只表达 SETTLED 的必要条件（存在收费、无未开票收费、账本余额为 0）并按
+     * openedAt desc, id desc 分页；当前页再装载发药事实，经 buildWorkItems 按 worklist 同一口径确认 SETTLED
+     * （含依赖发药目录的“未匹配发药事件”）。totalElements/totalPages 为 SQL 候选口径：个别账户因发药事件
+     * 未匹配等内存条件被页内排除时，该页返回行数可能少于 size，总数不再扣除这些账户（精确计数需全量装载发药事实，
+     * 与分页初衷相悖）。encounterId 精确查询保持原逻辑。
+     */
     @Transactional(readOnly = true)
     public BillingWorkItemPageView settledEncounters(LocalDate dateFrom, LocalDate dateTo, String query,
                                                      Long encounterId, int page, int size) {
         ExecutionContext context = requireWorkContext();
         int safePage = Math.max(0, page);
         int safeSize = Math.min(100, Math.max(1, size));
-        Map<Long, PatientAccount> accountByEncounter = new LinkedHashMap<>();
-        List<DispenseBillingFact> events;
-        if (encounterId != null) {
-            accountRepository.findByTenantIdAndEncounterIdIn(context.tenantId(), List.of(encounterId))
-                    .stream().filter(value -> Objects.equals(value.organizationId(), context.organizationId()))
-                    .sorted(Comparator.comparing(PatientAccount::openedAt).reversed())
-                    .forEach(value -> {
-                        if ("OUTPATIENT".equals(value.accountType())) accountByEncounter.putIfAbsent(value.encounterId(), value);
-                    });
-            events = dispenseDirectory.findByEncounter(context.tenantId(), encounterId);
-        } else {
-            LocalDate end = dateTo == null ? LocalDate.now(BUSINESS_ZONE) : dateTo;
-            LocalDate start = dateFrom == null ? end.minusDays(6) : dateFrom;
-            if (start.isAfter(end)) {
-                throw badRequest("BILLING_DATE_RANGE_INVALID", "开始日期不能晚于结束日期");
-            }
-            if (end.isAfter(start.plusDays(92))) {
-                throw badRequest("BILLING_DATE_RANGE_TOO_LONG", "单次最多查询 93 天已结算就诊");
-            }
-            Instant from = start.atStartOfDay(BUSINESS_ZONE).toInstant();
-            Instant to = end.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
-            if (accountRepository.countByTenantIdAndOrganizationIdAndAccountTypeAndEncounterIdIsNotNullAndOpenedAtGreaterThanEqualAndOpenedAtLessThan(
-                    context.tenantId(), context.organizationId(), "OUTPATIENT", from, to) > SETTLED_ACCOUNT_LIMIT) {
-                throw badRequest("BILLING_SETTLED_RANGE_TOO_BROAD", "已结算就诊命中过多，请缩小查询日期范围");
-            }
-            for (PatientAccount account : accountRepository
-                    .findByTenantIdAndOrganizationIdAndEncounterIdIsNotNullAndOpenedAtGreaterThanEqualAndOpenedAtLessThanOrderByOpenedAtDesc(
-                            context.tenantId(), context.organizationId(), from, to)) {
-                if (!"OUTPATIENT".equals(account.accountType())) continue;
-                accountByEncounter.putIfAbsent(account.encounterId(), account);
-            }
-            // 发药事实按同一查询日期窗口装载，不再扫描全部历史。
-            events = dispenseDirectory.findOccurredBetween(context.tenantId(), context.organizationId(), from, to);
+        if (encounterId != null) return settledByEncounter(context, encounterId, safePage, safeSize);
+        LocalDate end = dateTo == null ? LocalDate.now(BUSINESS_ZONE) : dateTo;
+        LocalDate start = dateFrom == null ? end.minusDays(6) : dateFrom;
+        if (start.isAfter(end)) {
+            throw badRequest("BILLING_DATE_RANGE_INVALID", "开始日期不能晚于结束日期");
         }
-        Map<Long, List<DispenseBillingFact>> eventsByEncounter = new LinkedHashMap<>();
-        if (!accountByEncounter.isEmpty()) {
-            groupEvents(eventsByEncounter, events.stream()
-                    .filter(event -> event.encounterId() != null && accountByEncounter.containsKey(event.encounterId()))
-                    .toList());
+        if (end.isAfter(start.plusDays(92))) {
+            throw badRequest("BILLING_DATE_RANGE_TOO_LONG", "单次最多查询 93 天已结算就诊");
         }
+        Instant from = start.atStartOfDay(BUSINESS_ZONE).toInstant();
+        Instant to = end.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
         String keyword = Strings.trimToNull(query);
-        String matchQuery = keyword == null || encounterId != null ? null : keyword.toLowerCase(Locale.ROOT);
-        List<BillingWorkItemView> filtered = List.of();
-        if (!accountByEncounter.isEmpty()) {
-            filtered = buildWorkItems(context, eventsByEncounter, accountByEncounter, false).stream()
-                    .filter(item -> "SETTLED".equals(item.status()))
-                    .filter(item -> matchQuery == null || containsIgnoreCase(item.residentName(), matchQuery)
-                            || containsIgnoreCase(item.encounterNo(), matchQuery)
-                            || containsIgnoreCase(item.healthRecordNo(), matchQuery))
-                    .sorted(Comparator.comparing(BillingWorkItemView::latestOccurredAt).reversed())
-                    .toList();
+        List<Long> residentIds = List.of(-1L);
+        List<Long> keywordEncounterIds = List.of(-1L);
+        if (keyword != null) {
+            List<Long> residents = residentDirectory.findResidentIdsByKeyword(keyword, SETTLED_KEYWORD_LIMIT + 1);
+            List<Long> encounters = encounterDirectory.findEncounterIdsByNoKeyword(keyword, SETTLED_KEYWORD_LIMIT + 1);
+            if (residents.size() > SETTLED_KEYWORD_LIMIT || encounters.size() > SETTLED_KEYWORD_LIMIT) {
+                throw badRequest("BILLING_SETTLED_KEYWORD_TOO_BROAD", "关键字命中过多，请补充关键字");
+            }
+            if (!residents.isEmpty()) residentIds = residents;
+            if (!encounters.isEmpty()) keywordEncounterIds = encounters;
         }
+        Page<PatientAccount> candidates = accountRepository.findSettledCandidatePage(context.tenantId(),
+                context.organizationId(), from, to, keyword != null, residentIds, keywordEncounterIds,
+                PageRequest.of(safePage, safeSize));
+        Map<Long, PatientAccount> accountByEncounter = new LinkedHashMap<>();
+        for (PatientAccount account : candidates.getContent()) accountByEncounter.putIfAbsent(account.encounterId(), account);
+        List<BillingWorkItemView> items = settledItems(context, accountByEncounter);
+        return new BillingWorkItemPageView(items, safePage, safeSize, candidates.getTotalElements(),
+                candidates.getTotalPages(), candidates.isFirst(), candidates.isLast());
+    }
+
+    private BillingWorkItemPageView settledByEncounter(ExecutionContext context, Long encounterId,
+                                                       int safePage, int safeSize) {
+        Map<Long, PatientAccount> accountByEncounter = new LinkedHashMap<>();
+        accountRepository.findByTenantIdAndEncounterIdIn(context.tenantId(), List.of(encounterId))
+                .stream().filter(value -> Objects.equals(value.organizationId(), context.organizationId()))
+                .sorted(Comparator.comparing(PatientAccount::openedAt).reversed())
+                .forEach(value -> {
+                    if ("OUTPATIENT".equals(value.accountType())) accountByEncounter.putIfAbsent(value.encounterId(), value);
+                });
+        List<BillingWorkItemView> filtered = settledItems(context, accountByEncounter);
         long totalElements = filtered.size();
         int totalPages = (int) Math.ceil((double) totalElements / safeSize);
         int fromIndex = (int) Math.min(totalElements, (long) safePage * safeSize);
@@ -315,15 +329,25 @@ public class BillingApplicationService {
                 totalElements, totalPages, safePage == 0, safePage + 1 >= totalPages);
     }
 
+    /** 对给定账户按 worklist 同一口径（buildWorkItems）判定，保留 SETTLED，并保持账户入参顺序。 */
+    private List<BillingWorkItemView> settledItems(ExecutionContext context,
+                                                   Map<Long, PatientAccount> accountByEncounter) {
+        if (accountByEncounter.isEmpty()) return List.of();
+        Map<Long, List<DispenseBillingFact>> eventsByEncounter = new LinkedHashMap<>();
+        groupEvents(eventsByEncounter, dispenseDirectory.findByEncounters(context.tenantId(),
+                context.organizationId(), accountByEncounter.keySet()));
+        Map<Long, BillingWorkItemView> byEncounter = new HashMap<>();
+        for (BillingWorkItemView item : buildWorkItems(context, eventsByEncounter, accountByEncounter, false)) {
+            if ("SETTLED".equals(item.status())) byEncounter.put(item.encounterId(), item);
+        }
+        return accountByEncounter.keySet().stream().map(byEncounter::get).filter(Objects::nonNull).toList();
+    }
+
     private static void groupEvents(Map<Long, List<DispenseBillingFact>> target, List<DispenseBillingFact> events) {
         for (DispenseBillingFact event : events) {
             if (event.encounterId() == null) continue;
             target.computeIfAbsent(event.encounterId(), ignored -> new ArrayList<>()).add(event);
         }
-    }
-
-    private static boolean containsIgnoreCase(String value, String lowerQuery) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(lowerQuery);
     }
 
     /**
@@ -568,8 +592,8 @@ public class BillingApplicationService {
 
     @Transactional(readOnly = true)
     public DailyReconciliationView dailyReconciliation(LocalDate businessDate) {
-        ExecutionContext context = requireWorkContext(); LocalDate date = businessDate == null ? LocalDate.now() : businessDate;
-        Instant from = date.atStartOfDay().toInstant(ZoneOffset.UTC); Instant to = date.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+        ExecutionContext context = requireWorkContext(); LocalDate date = businessDate == null ? LocalDate.now(BUSINESS_ZONE) : businessDate;
+        Instant from = date.atStartOfDay(BUSINESS_ZONE).toInstant(); Instant to = date.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
         List<DispenseBillingFact> events = dispenseDirectory.findOccurredBetween(
                 context.tenantId(), context.organizationId(), from, to);
         // 当日收付与账务按机构范围与日期直接查询，避免先装载机构全部账户再传超长 IN 列表。
@@ -692,7 +716,7 @@ public class BillingApplicationService {
         }
         CatalogOperationalSnapshot catalog = catalogDirectory.resolve(context.tenantId(), event.catalogItemId(),
                 event.siteOrganizationId(), event.packageId(), "SALE",
-                event.occurredAt().atZone(ZoneOffset.UTC).toLocalDate());
+                event.occurredAt().atZone(BUSINESS_ZONE).toLocalDate());
         if (catalog.item() == null || !catalog.item().chargeable() || catalog.adoption() == null
                 || !catalog.adoption().chargeable()) throw conflict(
                 "BILLING_CATALOG_ITEM_NOT_CHARGEABLE", "实际发放的药品产品未开放收费能力");
@@ -752,12 +776,14 @@ public class BillingApplicationService {
             paymentRepository.netPaidForInvoices(context.tenantId(), invoiceIds)
                     .forEach(value -> netPaidByInvoice.put(value.getInvoiceId(), value.getPaidAmount()));
         }
+        int prescriptionValidityHours = policyParameters.prescriptionValidityHours(context,
+                account.organizationId(), account.departmentId());
         return new AccountStatementView(account.id(), account.revision(), account.residentId(), account.encounterId(),
                 account.organizationId(), account.departmentId(), account.accountType(), account.currencyCode(),
                 account.status().name(), account.openedAt(), chargeAmount, invoiced, uninvoiced, paymentAmount, refundAmount,
                 money(ledgerRepository.balance(context.tenantId(), account.id())),
                 charges.stream().map(value -> chargeView(value, unitNames, ordering.get(value.id()),
-                        requestSnapshots)).toList(),
+                        requestSnapshots, prescriptionValidityHours)).toList(),
                 invoices.stream().map(value -> {
                     BigDecimal tendered = tenderedByInvoice.get(value.id());
                     BigDecimal paid = tendered != null ? tendered
@@ -787,7 +813,10 @@ public class BillingApplicationService {
 
     private ChargeItemView chargeView(ChargeItem value, Map<String, String> unitNames,
                                      com.rhn.billing.api.BillingViews.ChargeOrderingView ordering,
-                                     Map<Long, MedicationRequestSnapshot> requestSnapshots) {
+                                     Map<Long, MedicationRequestSnapshot> requestSnapshots,
+                                     int prescriptionValidityHours) {
+        Instant prescriptionValidUntil = value.sourceType() != null && value.sourceType().startsWith("MEDICATION")
+                && value.occurredAt() != null ? value.occurredAt().plus(prescriptionValidityHours, ChronoUnit.HOURS) : null;
         String packageSpec = null;
         String manufacturerName = null;
         String unitName = value.unitCode() == null ? null
@@ -820,7 +849,8 @@ public class BillingApplicationService {
                 value.currencyCode(), value.priceId(), value.priceRevision(), value.priceType(),
                 value.itemCodeSnapshot(), value.itemNameSnapshot(), value.occurredAt(), value.enteredBy(),
                 value.reversesChargeItemId(), packageSpec, manufacturerName, unitName,
-                value.accountingCategory(), ordering);
+                value.accountingCategory(), ordering, prescriptionValidUntil,
+                prescriptionValidUntil != null && Instant.now().isAfter(prescriptionValidUntil));
     }
 
     private PaymentView paymentView(Payment value) {
@@ -938,9 +968,10 @@ public class BillingApplicationService {
     }
     private String upper(String value) { String result = Strings.trimToNull(value); return result == null ? null : result.toUpperCase(); }
 
-    private String resolveMedicationCategory(Long requestId) {
+    private String resolveMedicationCategory(Long requestId, Map<Long, MedicationRequestSnapshot> requestSnapshots) {
         if (requestId == null) throw conflict("BILLING_MEDICATION_REQUEST_REQUIRED", "药品分类缺少原医嘱来源");
-        var request = medicationRequestDirectory.requireForPharmacy(requestId);
+        var request = requestSnapshots.get(requestId);
+        if (request == null) request = medicationRequestDirectory.requireForPharmacy(requestId);
         if (request == null) throw conflict("BILLING_MEDICATION_REQUEST_REQUIRED", "未找到原药品医嘱");
         return com.rhn.platform.masterdata.api.MedicationAccountingCategories.fromMedicationType(request.medicationType());
     }

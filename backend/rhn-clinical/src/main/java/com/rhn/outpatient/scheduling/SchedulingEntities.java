@@ -101,6 +101,7 @@ class ScheduleTemplate {
     @Column(name = "CD_TMPL", nullable = false) private String templateCode;
     @Column(name = "NA_TMPL", nullable = false) private String templateName;
     @Column(name = "SD_MGMT_MODE", nullable = false) private String managementMode;
+    @Column(name = "SD_CLINIC_LEVEL", nullable = false) private String clinicLevel = ScheduleClinicLevel.GENERAL.name();
     @Column(name = "CD_TZ", nullable = false) private String timezoneCode;
     @Column(name = "DA_VALID_FROM", nullable = false) private LocalDate validFrom;
     @Column(name = "DA_VALID_TO") private LocalDate validTo;
@@ -143,6 +144,10 @@ class ScheduleTemplate {
     String templateCode() { return templateCode; }
     String templateName() { return templateName; }
     String managementMode() { return managementMode; }
+    String clinicLevel() { return clinicLevel; }
+    void clinicLevel(ScheduleClinicLevel level) {
+        this.clinicLevel = (level == null ? ScheduleClinicLevel.GENERAL : level).name();
+    }
     LocalDate validFrom() { return validFrom; }
     LocalDate validTo() { return validTo; }
     String status() { return status; }
@@ -321,6 +326,7 @@ class ServiceSchedule {
     @Column(name = "SD_MGMT_MODE", nullable = false) private String managementMode;
     @Column(name = "SD_SCHED_TYPE", nullable = false) private String scheduleType;
     @Column(name = "SD_BOOKING_POLICY", nullable = false) private String bookingPolicy;
+    @Column(name = "SD_CLINIC_LEVEL", nullable = false) private String clinicLevel = ScheduleClinicLevel.GENERAL.name();
     @Column(name = "SD_DAY_PART", nullable = false) private String dayPart;
     @Column(name = "NA_PRACT_SNAP") private String practitionerNameSnapshot;
     @Column(name = "CD_SVC_SNAP", nullable = false) private String serviceCodeSnapshot;
@@ -411,6 +417,10 @@ class ServiceSchedule {
     String status() { return status; }
     String managementMode() { return managementMode; }
     String bookingPolicy() { return bookingPolicy; }
+    String clinicLevel() { return clinicLevel; }
+    void clinicLevel(ScheduleClinicLevel level) {
+        this.clinicLevel = (level == null ? ScheduleClinicLevel.GENERAL : level).name();
+    }
     String timezoneCode() { return timezoneCode; }
     int totalCapacity() { return totalCapacity; }
 

@@ -32,6 +32,7 @@ import com.rhn.outpatient.api.OutpatientPrescriptionInventoryDirectory.Prescript
 
 @Service
 class PrescriptionService {
+    private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Shanghai");
     private final BusinessNumberGenerator numbers;
 
     private final OrderDocumentInfoSupport documentInfoSupport;
@@ -83,7 +84,7 @@ class PrescriptionService {
         Long tenantId = TenantContext.requireTenantId();
         Map<Long, CatalogLifecycleDirectory.CatalogOperationalSnapshot> preparedCatalogs =
                 medicationService.prepareCatalogSnapshots(tenantId, encounter.organizationId(), request.items(),
-                        LocalDate.now());
+                        LocalDate.now(BUSINESS_ZONE));
         List<SplitPrescriptionPlan> plans = splitEngine.plan(encounter, request.items(), preparedCatalogs);
         List<Prescription> createdPrescriptions = new java.util.ArrayList<>();
 
@@ -228,6 +229,13 @@ class PrescriptionService {
 
     @Transactional
     PrescriptionResponse submit(Long encounterId, Long prescriptionId, PrescriptionAction action) {
+        return submit(encounterId, prescriptionId, action, null);
+    }
+
+    /** 复用调用方已得到的合理用药评价（如一次开立预检结果）；为 null 时在此重新评价。 */
+    @Transactional
+    PrescriptionResponse submit(Long encounterId, Long prescriptionId, PrescriptionAction action,
+                                MedicationSafetyDecision knownEvaluation) {
         var encounter = encounterDirectory.lockActiveForOrdering(encounterId);
         ExecutionContext context = contextProvider.requireCurrent();
         Prescription value = requirePrescription(encounter.tenantId(), encounterId, prescriptionId);
@@ -235,7 +243,8 @@ class PrescriptionService {
         List<MedicationRequest> drafts = requests.stream().filter(request -> request.status() == MedicationRequestStatus.DRAFT).toList();
         if (drafts.isEmpty()) throw conflict("PRESCRIPTION_EMPTY", "处方至少需要一条有效药品请求才能提交");
 
-        MedicationSafetyDecision safetyEvaluation = safetyEvaluations.evaluateShadow(encounterId, prescriptionId);
+        MedicationSafetyDecision safetyEvaluation = knownEvaluation != null ? knownEvaluation
+                : safetyEvaluations.evaluateShadow(encounterId, prescriptionId);
         enforceMedicationSafetyGate(safetyEvaluation, action);
 
         // 检查系统参数并执行库存冻结
@@ -259,7 +268,7 @@ class PrescriptionService {
             }
         }
 
-        drafts.forEach(request -> medicationService.activateFromPrescription(request, encounter));
+        drafts.forEach(request -> medicationService.activateFromPrescription(request, encounter, value));
         value.submit(action.expectedRevision(), context.subjectId());
         value.recordSafetyReview(json.write(new com.rhn.outpatient.api.PrescriptionSafetyReviewDirectory.Review(
                 value.id(), value.groupNo(), value.submittedAt(), Strings.trimToNull(action.reason()), safetyEvaluation,
@@ -287,7 +296,7 @@ class PrescriptionService {
         value.withdrawSignature(expectedRevision);
         medicationService.prescriptionRequests(encounter.tenantId(), prescriptionId).stream()
                 .filter(request -> request.status() == MedicationRequestStatus.ACTIVE)
-                .forEach(request -> medicationService.withdrawFromPrescription(request, encounter));
+                .forEach(request -> medicationService.withdrawFromPrescription(request, encounter, value));
         inventoryDirectory.releasePrescription(new PrescriptionReleaseCommand(encounter.tenantId(), encounterId,
                 prescriptionId, "取消签署释放", context.subjectId()));
         medicationRepository.flush(); repository.flush();
@@ -314,7 +323,7 @@ class PrescriptionService {
         ));
 
         requests.forEach(request -> medicationService.cancelFromPrescription(
-                request, reason, context.subjectId()));
+                request, reason, context.subjectId(), value));
         value.cancel(action.expectedRevision(), context.subjectId(), reason);
         medicationRepository.flush(); repository.flush();
         publish(value, "PRESCRIPTION_CANCELLED", "撤销门诊处方", Map.of(

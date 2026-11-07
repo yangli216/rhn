@@ -34,7 +34,7 @@ const schedule: ServiceSchedule = {
   sdManagementMode: 'SIMPLE', sdManagementModeText: '简易模式', sdBookingPolicy: 'SHARED',
   sdBookingPolicyText: '共享号源', sdSlotMode: 'POOL', sdSlotModeText: '号池模式',
   sdRegistrationScope: 'PRACTITIONER', sdRegistrationScopeText: '医生号',
-  feeCurrencyCode: 'CNY', feeConfigured: true,
+  feeCurrencyCode: 'CNY', feeConfigured: true, sdClinicLevel: 'GENERAL',
 }
 
 const definitions: Record<string, SystemEnumDefinition> = {

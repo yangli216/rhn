@@ -72,7 +72,8 @@ public interface OutpatientRegistrationDirectory {
                               Instant validUntil,
                               String registeredByName, String departmentName, String sdDayPartText,
                               Long practitionerId, String clinicianId, String clinicianName, Instant completedAt,
-                              Long departmentId, String phone) {
+                              Long departmentId, String phone,
+                              @DictionaryBinding("SC_CLINIC_LEVEL") String clinicLevel) {
         public ReceptionQueueItem(Long registrationId, Long appointmentId, Long scheduleId, Long encounterId,
                                   Long ticketId, Long serviceQueueId,
                                   Long residentId, String healthRecordNo, String residentName, String gender,
@@ -87,7 +88,7 @@ public interface OutpatientRegistrationDirectory {
                     sequenceNo, priority, registrationSource, visitType, registrationStatus, status,
                     practitionerName, serviceName, locationName, registeredAt, readyAt, calledAt, startedAt,
                     callCount, missedCount, currentLocationId, null, null, null, null,
-                    null, null, null, null, null, null);
+                    null, null, null, null, null, null, null);
         }
 
         public ReceptionQueueItem(Long registrationId, Long appointmentId, Long scheduleId, Long encounterId,
@@ -105,7 +106,7 @@ public interface OutpatientRegistrationDirectory {
                     sequenceNo, priority, registrationSource, visitType, registrationStatus, status,
                     practitionerName, serviceName, locationName, registeredAt, readyAt, calledAt, startedAt,
                     callCount, missedCount, currentLocationId, validUntil, null, null, null,
-                    null, null, null, null, null, null);
+                    null, null, null, null, null, null, null);
         }
     }
 }

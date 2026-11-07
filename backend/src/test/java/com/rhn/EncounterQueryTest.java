@@ -181,6 +181,65 @@ class EncounterQueryTest extends RhnIntegrationTestSupport {
         assertTrue(containsEncounter(orgQuery.get("content"), encounterId));
     }
 
+    @Test
+    void keyword_page_is_database_paged_and_matches_resident_diagnosis_case_insensitively() throws Exception {
+        String suffix = Long.toString(GlobalIds.next()).substring(13);
+        String[] encounterIds = new String[2];
+        for (int i = 0; i < 2; i++) {
+            String residentId = json(mockMvc.perform(post("/api/residents").with(rhnWorkContext())
+                            .contentType(MediaType.APPLICATION_JSON).content("""
+                                    {"fullName":"PGK%s患者%d","identifiers":[{"system":"9","value":"PGK-%s-%d","useType":"SECONDARY"}],
+                                     "gender":"1","birthDate":"1988-08-18"}
+                                    """.formatted(suffix, i, suffix, i)))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asString();
+            encounterIds[i] = json(mockMvc.perform(post("/api/encounters").with(rhnWorkContext())
+                            .contentType(MediaType.APPLICATION_JSON).content("""
+                                    {"residentId":"%s","organizationId":"%s","departmentId":"%s","idempotencyCode":"PGK-REG-%s-%d"}
+                                    """.formatted(residentId, ORGANIZATION, DEPARTMENT, suffix, i)))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asString();
+        }
+        // 居民姓名（小写关键字）命中两条，逐页取回并核对总数。
+        String keyword = "pgk" + suffix;
+        JsonNode first = keywordPage(keyword, 0, 1);
+        JsonNode second = keywordPage(keyword, 1, 1);
+        assertEquals(2, first.get("totalElements").asLong());
+        assertEquals(2, first.get("totalPages").asInt());
+        assertEquals(1, first.get("content").size());
+        assertEquals(1, second.get("content").size());
+        assertTrue(first.get("first").asBoolean());
+        assertTrue(second.get("last").asBoolean());
+        assertFalse(first.get("content").get(0).get("id").asString().equals(second.get("content").get(0).get("id").asString()));
+        assertTrue(containsEncounter(first.get("content"), encounterIds[0]) || containsEncounter(second.get("content"), encounterIds[0]));
+        assertEquals(0, keywordPage(keyword, 2, 1).get("content").size());
+        assertEquals(2, keywordPage(keyword, 2, 1).get("totalElements").asLong());
+        // SQL 通配符按字面匹配，不会命中全部记录。
+        assertEquals(0, keywordPage("%" + suffix, 0, 10).get("totalElements").asLong());
+
+        // 诊断名称命中：只有记录了该诊断的就诊被返回。
+        mockMvc.perform(post("/api/encounters/{id}/start", encounterIds[1]).with(rhnWorkContext())
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"commandCode":"START-PGK-%s","factorResults":{"NAME":true,"BIRTH_DATE":true}}
+                                """.formatted(suffix)))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/encounters/{id}/clinical-record", encounterIds[1]).with(rhnWorkContext())
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"commandCode":"REC-PGK-%s","chiefComplaint":"主诉","systolic":120,"diastolic":80,
+                                 "diagnoses":[{"code":"J00","display":"唯一诊断Dx%s","type":"PRIMARY"}]}
+                                """.formatted(suffix, suffix)))
+                .andExpect(status().isOk());
+        JsonNode byDiagnosis = keywordPage("唯一诊断dx" + suffix, 0, 10);
+        assertEquals(1, byDiagnosis.get("totalElements").asLong());
+        assertEquals(encounterIds[1], byDiagnosis.get("content").get(0).get("id").asString());
+        assertEquals("唯一诊断Dx" + suffix, byDiagnosis.get("content").get(0).get("primaryDiagnosisName").asString());
+    }
+
+    private JsonNode keywordPage(String keyword, int page, int size) throws Exception {
+        return json(mockMvc.perform(get("/api/encounters/page").with(rhnWorkContext())
+                        .queryParam("query", keyword).queryParam("page", String.valueOf(page))
+                        .queryParam("size", String.valueOf(size)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    }
+
     private boolean containsEncounter(JsonNode content, String encounterId) {
         return StreamSupport.stream(content.spliterator(), false)
                 .anyMatch(node -> encounterId.equals(node.path("id").asString()));

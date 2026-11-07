@@ -59,5 +59,21 @@ interface ResidentRepository extends JpaRepository<Resident, Long> {
             @Param("status") ResidentStatus status,
             @Param("deceased") Boolean deceased,
             Pageable pageable);
-}
 
+    @Query("""
+            select r.id from Resident r
+            where r.tenantId = :tenantId
+              and r.status <> com.rhn.healthcore.mpi.ResidentStatus.MERGED
+              and (
+                   lower(r.fullName) like lower(concat('%', :query, '%')) escape '\\' or
+                   lower(r.healthRecordNo) like lower(concat('%', :query, '%')) escape '\\' or
+                   (r.phone is not null and lower(r.phone) like lower(concat('%', :query, '%')) escape '\\')
+              )
+            order by r.id
+            """)
+    List<Long> findIdsByKeyword(@Param("tenantId") Long tenantId, @Param("query") String query, Pageable pageable);
+
+    @Query("select r.id from Resident r where r.tenantId = :tenantId and r.mergedIntoId in :ids order by r.id")
+    List<Long> findIdsMergedInto(@Param("tenantId") Long tenantId, @Param("ids") java.util.Collection<Long> ids,
+                                 Pageable pageable);
+}

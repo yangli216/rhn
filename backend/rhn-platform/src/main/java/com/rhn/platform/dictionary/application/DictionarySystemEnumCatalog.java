@@ -70,6 +70,7 @@ public class DictionarySystemEnumCatalog implements SystemEnumDirectory {
     public static final String SC_APPOINTMENT_STATUS = "SC_APPOINTMENT_STATUS";
     public static final String SC_APPOINTMENT_SOURCE = "SC_APPOINTMENT_SOURCE";
     public static final String SC_REGISTRATION_SOURCE = "SC_REGISTRATION_SOURCE";
+    public static final String SC_CLINIC_LEVEL = "SC_CLINIC_LEVEL";
     public static final String MASTER_DATA_SEARCH_INPUT_MODE = "MASTER_DATA_SEARCH_INPUT_MODE";
     public static final String MASTER_DATA_SEARCH_MATCH_MODE = "MASTER_DATA_SEARCH_MATCH_MODE";
     public static final String MASTER_DATA_ATTR_DATA_TYPE = "MASTER_DATA_ATTR_DATA_TYPE";
@@ -310,6 +311,11 @@ public class DictionarySystemEnumCatalog implements SystemEnumDirectory {
                             item("PATIENT_APP", "患者端", "由患者移动应用发起", 40),
                             item("WECHAT", "微信端", "由微信服务入口发起", 50),
                             item("THIRD_PARTY", "第三方", "由授权第三方渠道发起", 60))),
+            definition(SC_CLINIC_LEVEL, "号别", "排班的号别：普通号、副高专家号、专家号、名医号", List.of(
+                            item("GENERAL", "普通号", "普通门诊号，科室内医生可共同接诊", 10),
+                            item("ASSOCIATE_EXPERT", "副高专家号", "副主任医师级别的专家门诊号", 20),
+                            item("EXPERT", "专家号", "主任医师级别的专家门诊号", 30),
+                            item("FAMOUS", "名医号", "名医、名老中医门诊号", 40))),
             definition(MASTER_DATA_SEARCH_INPUT_MODE, "基础数据检索输入习惯",
                     "非中文检索词采用的简码类型", SearchInputMode.class, List.of(
                             item("PINYIN", "拼音首字母", "匹配拼音首字母简码", 10),

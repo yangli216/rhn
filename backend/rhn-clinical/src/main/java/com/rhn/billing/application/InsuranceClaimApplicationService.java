@@ -152,13 +152,12 @@ public class InsuranceClaimApplicationService implements InsuranceResultDirector
         var view = transactions.view(claimId, true);
         // 正式结算被平台以“就诊未登记”拒绝：登记与预结算流水已在平台失效，自愈为重新登记并预结算。
         boolean visitLost = "FAILED".equals(view.status()) && "SETTLE".equals(view.currentOperation())
-                && view.externalSettlementNo() == null && view.errorCode() != null && view.errorCode().startsWith("CHS_REJECTED_")
-                && InsuranceClaim.visitRegistrationStale(view.errorMessage());
+                && view.externalSettlementNo() == null
+                && InsuranceClaim.isVisitRegistrationStale(view.errorCode(), view.errorMessage());
         if (!visitLost && (!"PRE_SETTLE".equals(view.currentOperation()) || view.externalPreSettlementNo() != null)) return view;
         boolean uncertain = "PRE_SETTLEMENT_PENDING".equals(view.status()) && "INSURANCE_CHANNEL_UNCERTAIN".equals(view.errorCode());
         boolean notSent = "FAILED".equals(view.status()) && ("CHS_REQUEST_CONTEXT_UNCONFIRMED".equals(view.errorCode())
-                || view.errorCode() != null && view.errorCode().startsWith("CHS_REJECTED_")
-                && InsuranceClaim.visitRegistrationStale(view.errorMessage()));
+                || InsuranceClaim.isVisitRegistrationStale(view.errorCode(), view.errorMessage()));
         if (!uncertain && !notSent && !visitLost) return view;
         // 结算阶段登记失效（visitLost）与预结算阶段未发出（notSent）互斥：前者须回到预结算重新开始，不能按后者重试。
         if (visitLost) transactions.prepareRestartPreSettleAfterVisitLost(claimId);

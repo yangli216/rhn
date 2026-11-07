@@ -44,6 +44,7 @@ import java.util.stream.Collectors;
 public class OutpatientTriageService {
     private final BusinessNumberGenerator numbers;
 
+    private static final BigDecimal FEVER_THRESHOLD = new BigDecimal("37.3");
     private static final ZoneId SHANGHAI_ZONE = ZoneId.of("Asia/Shanghai");
     private static final Set<String> TRIAGE_QUEUE_STATUSES = Set.of("WAITING", "CALLED", "MISSED");
 
@@ -86,7 +87,7 @@ public class OutpatientTriageService {
                 if (staff != null && staff.practitioner() != null && staff.practitioner().fullName() != null) {
                     return staff.practitioner().fullName();
                 }
-            } catch (RuntimeException ignored) {
+            } catch (BusinessException ignored) {
                 // 任职信息不可用时回退到登录账号名。
             }
         }
@@ -104,8 +105,7 @@ public class OutpatientTriageService {
         String triageNo = numbers.next("outpatient-triage",
                 new BusinessNumberContext(tenantId, orgId, contextProvider.requireCurrent().departmentId()));
 
-        boolean fever = request.fever() || (request.temperature() != null
-                && request.temperature().compareTo(BigDecimal.valueOf(37.3)) >= 0);
+        boolean fever = isFever(request.fever(), request.temperature());
 
         OutpatientTriageRecord entity = new OutpatientTriageRecord(
                 tenantId, orgId, triageNo, request.patientName().trim(), request.gender().trim());
@@ -169,8 +169,7 @@ public class OutpatientTriageService {
         validateVitals(request.temperature(), request.pulseRate(), request.respiratoryRate(),
                 request.systolic(), request.diastolic(), request.oxygenSaturation());
 
-        boolean fever = request.fever() || (request.temperature() != null
-                && request.temperature().compareTo(BigDecimal.valueOf(37.3)) >= 0);
+        boolean fever = isFever(request.fever(), request.temperature());
 
         entity.updateDemographics(request.residentId(), request.age(), request.birthDate(),
                 request.phone(), request.idCardNo(), request.healthRecordNo());
@@ -300,11 +299,7 @@ public class OutpatientTriageService {
         LocalDate queueDate = date != null ? date : LocalDate.now(SHANGHAI_ZONE);
 
         List<ReceptionQueueItem> organizationQueue = registrationDirectory.organizationQueue(queueDate);
-        if (organizationQueue == null || organizationQueue.isEmpty()) {
-            return Collections.emptyList();
-        }
-
-        List<ReceptionQueueItem> rawQueue = organizationQueue.stream()
+        List<ReceptionQueueItem> rawQueue = organizationQueue == null ? List.of() : organizationQueue.stream()
                 .filter(OutpatientTriageService::isActiveTriageCandidate)
                 .toList();
         if (rawQueue.isEmpty()) {
@@ -412,20 +407,18 @@ public class OutpatientTriageService {
         }
     }
 
+    private static boolean isFever(boolean flagged, BigDecimal temperature) {
+        return flagged || (temperature != null && temperature.compareTo(FEVER_THRESHOLD) >= 0);
+    }
+
     private void validateVitals(BigDecimal temp, BigDecimal pulse, BigDecimal resp,
                                 BigDecimal sbp, BigDecimal dbp, BigDecimal spo2) {
         if (temp == null && pulse == null && resp == null && sbp == null && dbp == null && spo2 == null) {
             return;
         }
-        try {
-            clinicalValidationDirectory.validateVitalSigns(new VitalSignsInput(
-                    temp, pulse, resp, sbp, dbp, spo2, null, null, null, null
-            ));
-        } catch (BusinessException e) {
-            throw e;
-        } catch (Exception e) {
-            // 如有特定校验错误，转为业务异常
-            throw new BusinessException("CLINICAL_VITAL_INVALID", "生命体征数值超出医学正常范围: " + e.getMessage(), HttpStatus.BAD_REQUEST);
-        }
+        // 校验失败时 validateVitalSigns 抛出带稳定 code 的 BusinessException，直接向上传递。
+        clinicalValidationDirectory.validateVitalSigns(new VitalSignsInput(
+                temp, pulse, resp, sbp, dbp, spo2, null, null, null, null
+        ));
     }
 }

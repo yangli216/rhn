@@ -206,6 +206,7 @@ describe('SchedulingWorkspace', () => {
         practitionerId: 'doctor-1', practitionerName: '李医生', catalogItemId: 'service-1',
         serviceCode: 'GENERAL', serviceName: '全科门诊', validFrom: '2099-01-01', validTo: '2099-01-28',
         status: 'ACTIVE', sdRegistrationScope: 'PRACTITIONER', sdRegistrationScopeText: '医生号',
+        sdClinicLevel: 'GENERAL',
         periods: [], exceptions: [],
       },
       schedules: [],

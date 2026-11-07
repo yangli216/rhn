@@ -36,6 +36,7 @@ import static com.rhn.shared.api.BusinessErrors.conflict;
 
 @Service
 public class OutpatientPrescriptionInventoryService implements OutpatientPrescriptionInventoryDirectory {
+    private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Shanghai");
 
     private final DispenseRouteRepository dispenseRouteRepository;
     private final DispenseRouteApplicationService routing;
@@ -137,7 +138,7 @@ public class OutpatientPrescriptionInventoryService implements OutpatientPrescri
     private List<OrderableMedicationView> resolveOrderableQuery(OrderableScan scan, Long tenantId, Long organizationId,
                                                                 Long departmentId, String query, int limit,
                                                                 boolean requireWholeStockPackage) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(BUSINESS_ZONE);
         boolean searching = query != null && !query.isBlank();
         String normalizedQuery = searching ? query.trim().toLowerCase(java.util.Locale.ROOT) : "";
         Set<Long> matchingMedicationIds = searching
@@ -162,7 +163,7 @@ public class OutpatientPrescriptionInventoryService implements OutpatientPrescri
     }
 
     private OrderableScan scanOrderableCandidates(Long tenantId, Long organizationId, Long departmentId) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(BUSINESS_ZONE);
 
         // 1. 获取已配置的门诊路由候选站点，随后按每个药品类型核实唯一有效目标。
         Set<Long> targetSiteIds = resolveOutpatientTargetSiteIds(tenantId, organizationId, departmentId, today);
@@ -401,7 +402,7 @@ public class OutpatientPrescriptionInventoryService implements OutpatientPrescri
 
     private MedicationAvailabilityView inspectAvailability(Long tenantId, Long organizationId, Long departmentId,
                                                            Long catalogItemId, Long packageId, boolean useStockDefault) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(BUSINESS_ZONE);
         var requestedCatalog = catalogLifecycleDirectory.resolve(tenantId, catalogItemId, organizationId, packageId, "SALE", today);
         StockSite site = routedPharmacy(tenantId, organizationId, departmentId, medicationType(requestedCatalog), today);
         if (site == null) {
@@ -460,7 +461,7 @@ public class OutpatientPrescriptionInventoryService implements OutpatientPrescri
     @Override
     @Transactional
     public PrescriptionFreezeResult freezePrescription(PrescriptionFreezeCommand command) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(BUSINESS_ZONE);
         String reservationGroup = "RX-" + command.prescriptionId();
 
         int frozenCount = 0;

@@ -86,18 +86,30 @@ public class RegistrationValidityPolicy {
         return calculateCutoffTime(registeredAt, tenantId, null, organizationId, departmentId);
     }
 
+    /** 已解析的效期配置（有效天数与截止模式）。 */
+    public record ValiditySetting(int days, String mode) {}
+
+    public ValiditySetting resolve(Long tenantId, Long userId, Long organizationId, Long departmentId) {
+        return new ValiditySetting(resolveValidityDays(tenantId, userId, organizationId, departmentId),
+                resolveCutoffMode(tenantId, userId, organizationId, departmentId));
+    }
+
+    public static Instant calculateCutoffTime(Instant registeredAt, ValiditySetting setting) {
+        if (registeredAt == null) {
+            return Instant.EPOCH;
+        }
+        if (MODE_EXACT_DURATION.equals(setting.mode())) {
+            return registeredAt.plus(setting.days(), ChronoUnit.DAYS);
+        }
+        LocalDate regDate = registeredAt.atZone(BUSINESS_ZONE).toLocalDate();
+        return regDate.plusDays(setting.days()).atStartOfDay(BUSINESS_ZONE).toInstant();
+    }
+
     public Instant calculateCutoffTime(Instant registeredAt, Long tenantId, Long userId, Long organizationId, Long departmentId) {
         if (registeredAt == null) {
             return Instant.EPOCH;
         }
-        int days = resolveValidityDays(tenantId, userId, organizationId, departmentId);
-        String mode = resolveCutoffMode(tenantId, userId, organizationId, departmentId);
-
-        if (MODE_EXACT_DURATION.equals(mode)) {
-            return registeredAt.plus(days, ChronoUnit.DAYS);
-        }
-        LocalDate regDate = registeredAt.atZone(BUSINESS_ZONE).toLocalDate();
-        return regDate.plusDays(days).atStartOfDay(BUSINESS_ZONE).toInstant();
+        return calculateCutoffTime(registeredAt, resolve(tenantId, userId, organizationId, departmentId));
     }
 
     public boolean isValid(Instant registeredAt, Instant now, Long tenantId, Long organizationId, Long departmentId) {

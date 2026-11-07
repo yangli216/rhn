@@ -22014,6 +22014,11 @@
         "logical": "organization_id",
         "physical": "ID_ORG",
         "comment": "业务单据所属机构标识；与业务编码共同确定机构内唯一性"
+      },
+      {
+        "logical": "clinic_level",
+        "physical": "SD_CLINIC_LEVEL",
+        "comment": "号别（字典 SC_CLINIC_LEVEL：普通/副高专家/专家/名医）"
       }
     ]
   },
@@ -22855,6 +22860,11 @@
         "physical": "SD_REG_SCOPE",
         "comment": "挂号范围",
         "previousPhysical": "REGISTRATION_SCOPE"
+      },
+      {
+        "logical": "clinic_level",
+        "physical": "SD_CLINIC_LEVEL",
+        "comment": "号别（字典 SC_CLINIC_LEVEL：普通/副高专家/专家/名医）"
       }
     ]
   },

@@ -3,6 +3,7 @@ import { errorMessage, type RhnApi } from '../rhnApi'
 import { confirmInsuranceResult, type InsuranceResultTarget } from './insuranceResult'
 
 export { isInsuranceCredentialError } from './insuranceCredential'
+export { isInsuranceVisitRegistrationStale } from './insuranceResult'
 
 type InsuranceBillingApi = Pick<RhnApi['billing'], 'quickPreSettleInsurance' | 'settleInsurance' | 'insuranceClaim'>
 

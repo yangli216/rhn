@@ -88,17 +88,29 @@ public class InsuranceClaim {
         return message != null && (message.contains("未登记") || message.contains("登记与人员不一致"));
     }
 
+    /** 平台拒绝且判定就诊登记失效时落库的稳定错误码；前端、重试逻辑按此码判断，不再看平台文案。 */
+    public static final String VISIT_REGISTRATION_STALE_CODE = "INSURANCE_VISIT_REGISTRATION_STALE";
+
+    /** 适配层把平台拒绝转成错误码：登记失效用独立稳定码，其余保持 CHS_REJECTED_<infcode>。 */
+    public static String rejectionCode(String infoCode, String message) {
+        return visitRegistrationStale(message) ? VISIT_REGISTRATION_STALE_CODE : "CHS_REJECTED_" + infoCode;
+    }
+
+    /** 失败记录是否为“就诊登记失效”：新记录按稳定码，历史记录（CHS_REJECTED_ 加平台文案）兼容。 */
+    public static boolean isVisitRegistrationStale(String errorCode, String errorMessage) {
+        return VISIT_REGISTRATION_STALE_CODE.equals(errorCode)
+                || errorCode != null && errorCode.startsWith("CHS_REJECTED_") && visitRegistrationStale(errorMessage);
+    }
+
     /** 预结算阶段被平台以“就诊未登记”拒绝（沿用的就诊登记已失效），重新发起时会重新登记。 */
     public boolean preSettleRejectedAsVisitUnregistered() {
-        return errorCode != null && errorCode.startsWith("CHS_REJECTED_")
-                && visitRegistrationStale(errorMessage);
+        return isVisitRegistrationStale(errorCode, errorMessage);
     }
 
     /** 平台明确回复正式结算时就诊未登记：登记与预结算流水在平台侧已失效，需要重新登记就诊并重新预结算。 */
     public boolean visitRegistrationLost() {
         return "FAILED".equals(status) && "SETTLE".equals(currentOperation) && externalSettlementNo == null
-                && errorCode != null && errorCode.startsWith("CHS_REJECTED_")
-                && visitRegistrationStale(errorMessage);
+                && isVisitRegistrationStale(errorCode, errorMessage);
     }
 
     /** 丢弃已失效的平台预结算流水，回到待预结算；金额待重新试算后确认。 */

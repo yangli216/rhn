@@ -2,6 +2,7 @@ import { genderLabel } from '../../../shared/format'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
+import { useTabVisible } from '../../../shared/hooks/focusLayout'
 import type { ClinicalContext } from '../../../shared/clinical/workContext'
 import type {
   CreateTriageInput,
@@ -191,23 +192,24 @@ export function OutpatientTriageWorkspace({
   const [savedTicketRecord, setSavedTicketRecord] = useState<TriageRecord | null>(null)
   const [feedback, setFeedback] = useState<{ message: string; tone: 'success' | 'warning' | 'error' | 'info' } | null>(null)
 
-  // 异步数据查询
+  // 异步数据查询（页签不可见时停止轮询）
+  const tabVisible = useTabVisible()
   const statsQuery = useQuery({
     queryKey: ['outpatient-triage-stats', clinicalContext.organization.id],
     queryFn: () => api.outpatientTriage.statistics(undefined, clinicalContext.organization.id),
-    refetchInterval: 15_000,
+    refetchInterval: tabVisible ? 15_000 : false,
   })
 
   const pendingQuery = useQuery({
     queryKey: ['outpatient-triage-pending', clinicalContext.organization.id],
     queryFn: () => api.outpatientTriage.pendingEncounters(),
-    refetchInterval: 10_000,
+    refetchInterval: tabVisible ? 10_000 : false,
   })
 
   const triagedQuery = useQuery({
     queryKey: ['outpatient-triage-triaged', clinicalContext.organization.id],
     queryFn: () => api.outpatientTriage.search({ organizationId: clinicalContext.organization.id, size: 50 }),
-    refetchInterval: 15_000,
+    refetchInterval: tabVisible ? 15_000 : false,
   })
 
   const assessmentInput = useMemo<TriageAssessmentInput>(() => ({

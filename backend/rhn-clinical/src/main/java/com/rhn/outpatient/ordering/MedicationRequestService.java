@@ -39,6 +39,7 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 
 @Service
 class MedicationRequestService implements MedicationRequestDirectory {
+    private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Shanghai");
     private final BusinessNumberGenerator numbers;
 
     private final MedicationRequestRepository repository;
@@ -115,7 +116,7 @@ class MedicationRequestService implements MedicationRequestDirectory {
                                      CatalogLifecycleDirectory.CatalogOperationalSnapshot preparedCatalog) {
         ExecutionContext context = contextProvider.requireCurrent();
         Long tenantId = TenantContext.requireTenantId();
-        LocalDate businessDate = input.businessDate() == null ? LocalDate.now() : input.businessDate();
+        LocalDate businessDate = input.businessDate() == null ? LocalDate.now(BUSINESS_ZONE) : input.businessDate();
         if (input.medicationId() == null && input.catalogItemId() == null) {
             throw badRequest("MEDICATION_REQUEST_TARGET_REQUIRED", "必须选择通用药品，或选择可推导通用药品的具体产品");
         }
@@ -502,7 +503,7 @@ class MedicationRequestService implements MedicationRequestDirectory {
                     .ifPresent(prescription -> refreshSafetyReview(prescription, value.id()));
         }
         repository.flush();
-        publishCancellation(value, input.reason().trim(), context.subjectId(), draft, encounter);
+        publishCancellation(value, input.reason().trim(), context.subjectId(), draft, encounter, null);
         return response(value);
     }
 
@@ -540,7 +541,7 @@ class MedicationRequestService implements MedicationRequestDirectory {
             if (active) {
                 var fulfillment = OrderFulfillmentGuard.OrderRef.medication(target.tenantId(), target.id());
                 publish(target, "MEDICATION_REQUEST_WITHDRAWN", "删除已生效药品前撤回记账与执行",
-                        financialEventDetails(target, encounter));
+                        financialEventDetails(target, encounter, prescription));
                 cancellationPolicy.releaseUnstarted(fulfillment);
                 if (target.requestGroupId() != null) {
                     inventory.releasePrescriptionRequest(new com.rhn.outpatient.api.OutpatientPrescriptionInventoryDirectory
@@ -665,11 +666,17 @@ class MedicationRequestService implements MedicationRequestDirectory {
 
     /** 随处方取消签署：须未进结算单、药房未接收；撤回事件通知收费作废记账、治疗删除未开始的执行项。 */
     void withdrawFromPrescription(MedicationRequest value, EncounterDirectory.EncounterSnapshot encounter) {
+        withdrawFromPrescription(value, encounter, null);
+    }
+
+    /** prescription 为调用方已加载的处方头，避免逐条回查；为 null 时按需查询。 */
+    void withdrawFromPrescription(MedicationRequest value, EncounterDirectory.EncounterSnapshot encounter,
+                                  Prescription prescription) {
         var fulfillment = OrderFulfillmentGuard.OrderRef.medication(value.tenantId(), value.id());
         cancellationPolicy.requireWithdrawable(fulfillment, "MEDICATION_REQUEST_WITHDRAW_BLOCKED");
         value.withdrawFromPrescription();
         cancellationPolicy.releaseUnstarted(fulfillment);
-        publish(value, "MEDICATION_REQUEST_WITHDRAWN", "取消签署药品", financialEventDetails(value, encounter));
+        publish(value, "MEDICATION_REQUEST_WITHDRAWN", "取消签署药品", financialEventDetails(value, encounter, prescription));
     }
 
     List<MedicationRequest> prescriptionRequests(Long tenantId, Long prescriptionId) {
@@ -685,12 +692,21 @@ class MedicationRequestService implements MedicationRequestDirectory {
     }
 
     void activateFromPrescription(MedicationRequest value, EncounterDirectory.EncounterSnapshot encounter) {
+        activateFromPrescription(value, encounter, null);
+    }
+
+    void activateFromPrescription(MedicationRequest value, EncounterDirectory.EncounterSnapshot encounter,
+                                  Prescription prescription) {
         value.activateFromPrescription();
         publish(value, "MEDICATION_REQUEST_ACTIVATED", "提交处方并激活药品",
-                financialEventDetails(value, encounter));
+                financialEventDetails(value, encounter, prescription));
     }
 
     void cancelFromPrescription(MedicationRequest value, String reason, Long actorId) {
+        cancelFromPrescription(value, reason, actorId, null);
+    }
+
+    void cancelFromPrescription(MedicationRequest value, String reason, Long actorId, Prescription prescription) {
         if (value.status() == MedicationRequestStatus.CANCELLED) return;
         boolean draft = value.status() == MedicationRequestStatus.DRAFT;
         var encounter = encounterDirectory.requireAccessible(value.encounterId());
@@ -699,7 +715,7 @@ class MedicationRequestService implements MedicationRequestDirectory {
         if (fulfillment != null) cancellationPolicy.requireCancellable(fulfillment, CANCEL_BLOCKED_CODE);
         value.cancelFromPrescription(reason, actorId);
         if (fulfillment != null) cancellationPolicy.releaseUnstarted(fulfillment);
-        publishCancellation(value, reason, actorId, draft, encounter);
+        publishCancellation(value, reason, actorId, draft, encounter, prescription);
     }
 
     @Override
@@ -876,7 +892,7 @@ class MedicationRequestService implements MedicationRequestDirectory {
                 if (!planned.containsKey(key)) {
                     var encounter = encounterDirectory.requireAccessible(value.encounterId());
                     planned.put(key, inventory.findDispensingPharmacy(value.tenantId(), encounter.organizationId(),
-                            encounter.departmentId(), value.medicationTypeSnapshot(), LocalDate.now()).orElse(null));
+                            encounter.departmentId(), value.medicationTypeSnapshot(), LocalDate.now(BUSINESS_ZONE)).orElse(null));
                 }
                 pharmacy = planned.get(key);
                 if (pharmacy != null) source = "ROUTING";
@@ -955,13 +971,9 @@ class MedicationRequestService implements MedicationRequestDirectory {
                     "该药品不允许门诊常规开立，请按住院或紧急用药审批流程处理");
         }
         if (medication.antimicrobialMaxDays() == null || durationValue == null) return;
-        BigDecimal days = switch (Strings.trimToNull(durationUnit) == null ? "" : Strings.trimToNull(durationUnit).toUpperCase()) {
-            case "DAY", "D", "天" -> durationValue;
-            case "WEEK", "W", "周" -> durationValue.multiply(BigDecimal.valueOf(7));
-            case "MONTH", "月" -> durationValue.multiply(BigDecimal.valueOf(30));
-            default -> null;
-        };
-        if (days != null && days.compareTo(BigDecimal.valueOf(medication.antimicrobialMaxDays())) > 0) {
+        BigDecimal days = DurationUnits.toDays(durationValue, durationUnit).orElseThrow(() ->
+                badRequest("MEDICATION_DURATION_UNIT_UNSUPPORTED", "疗程单位无法识别，无法校验抗菌药疗程上限，请选择天/周/月"));
+        if (days.compareTo(BigDecimal.valueOf(medication.antimicrobialMaxDays())) > 0) {
             throw badRequest("ANTIMICROBIAL_OUTPATIENT_DURATION_EXCEEDED",
                     "该抗菌药门诊疗程不得超过 " + medication.antimicrobialMaxDays() + " 天");
         }
@@ -1009,8 +1021,8 @@ class MedicationRequestService implements MedicationRequestDirectory {
     }
 
     private void publishCancellation(MedicationRequest value, String reason, Long actorId, boolean draft,
-                                     EncounterDirectory.EncounterSnapshot encounter) {
-        Map<String, Object> details = financialEventDetails(value, encounter);
+                                     EncounterDirectory.EncounterSnapshot encounter, Prescription prescription) {
+        Map<String, Object> details = financialEventDetails(value, encounter, prescription);
         details.put("billingDisposition", com.rhn.outpatient.api.ClinicalOrderBillingDisposition.fromSnapshot(
                 draft, value.selfProvided(), value.unitPrice(), value.totalAmount(), value.currencyCode()).name());
         details.put("medicationId", value.medicationId());
@@ -1021,6 +1033,13 @@ class MedicationRequestService implements MedicationRequestDirectory {
 
     private Map<String, Object> financialEventDetails(MedicationRequest value,
                                                        EncounterDirectory.EncounterSnapshot encounter) {
+        return financialEventDetails(value, encounter, null);
+    }
+
+    /** known 为调用方已加载的所属处方头（须与 requestGroupId 一致）；否则按 requestGroupId 回查。 */
+    private Map<String, Object> financialEventDetails(MedicationRequest value,
+                                                       EncounterDirectory.EncounterSnapshot encounter,
+                                                       Prescription known) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("billingDisposition", com.rhn.outpatient.api.ClinicalOrderBillingDisposition.fromSnapshot(
                 value.status() == MedicationRequestStatus.DRAFT, value.selfProvided(),
@@ -1040,7 +1059,9 @@ class MedicationRequestService implements MedicationRequestDirectory {
         String prescriptionCategory = null;
         if (value.requestGroupId() != null) {
             details.put("prescriptionId", value.requestGroupId());
-            var prescriptionOpt = prescriptionRepository.findByIdAndTenantId(value.requestGroupId(), value.tenantId());
+            var prescriptionOpt = known != null && known.id().equals(value.requestGroupId())
+                    ? java.util.Optional.of(known)
+                    : prescriptionRepository.findByIdAndTenantId(value.requestGroupId(), value.tenantId());
             if (prescriptionOpt.isPresent()) {
                 var prescription = prescriptionOpt.get();
                 prescriptionCategory = prescription.categoryCode();

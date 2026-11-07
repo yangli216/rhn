@@ -217,6 +217,16 @@ class HttpChsNationalInsuranceClientTest {
     }
 
     @Test
+    void visitNotRegisteredRejectionGetsStableVisitRegistrationStaleCode() {
+        client.queryPersonInfo(new ChsModels.PersonInfoRequest("01", "360102198801011234", "张三"));
+        rejected("2206", "就诊未登记(2201)");
+        var result = adapter.preSettle(instruction("PSN001"));
+        assertThat(result.outcome()).isEqualTo(InsuranceResult.Outcome.FAILED);
+        assertThat(result.errorCode()).isEqualTo("INSURANCE_VISIT_REGISTRATION_STALE");
+        assertThat(result.errorMessage()).contains("就诊未登记");
+    }
+
+    @Test
     void platformRejectionIsDefiniteFailureButTransportErrorsStayUncertain() {
         client.queryPersonInfo(new ChsModels.PersonInfoRequest("01", "360102198801011234", "张三"));
         rejected("2206", "该患者存在未结算记录");

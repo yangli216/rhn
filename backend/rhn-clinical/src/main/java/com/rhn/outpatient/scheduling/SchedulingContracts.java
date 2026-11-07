@@ -32,7 +32,8 @@ final class SchedulingContracts {
             LocalTime afternoonEnd,
             @NotNull @Min(1) @Max(500) Integer capacity,
             @Size(max = 200) String locationName,
-            @NotBlank @Size(max = 128) String idempotencyCode
+            @NotBlank @Size(max = 128) String idempotencyCode,
+            ScheduleClinicLevel clinicLevel
     ) {}
 
     record SchedulingBootstrap(
@@ -76,7 +77,8 @@ final class SchedulingContracts {
             java.math.BigDecimal registrationFee,
             String feeCurrencyCode,
             boolean feeConfigured,
-            String feePriceDocumentCode
+            String feePriceDocumentCode,
+            @DictionaryBinding("SC_CLINIC_LEVEL") String sdClinicLevel
     ) {}
 
     record QuickScheduleResult(
@@ -117,7 +119,8 @@ final class SchedulingContracts {
             @Min(5) @Max(120) Integer slotMinutes,
             @Size(max = 200) String locationName,
             @Size(max = 31) List<@Valid ProfessionalExceptionInput> exceptions,
-            @NotBlank @Size(max = 128) String idempotencyCode
+            @NotBlank @Size(max = 128) String idempotencyCode,
+            ScheduleClinicLevel clinicLevel
     ) {}
 
     record ProfessionalExceptionInput(
@@ -163,6 +166,7 @@ final class SchedulingContracts {
             LocalDate validFrom,
             LocalDate validTo,
             String status,
+            @DictionaryBinding("SC_CLINIC_LEVEL") String sdClinicLevel,
             List<ProfessionalTemplatePeriodView> periods,
             List<ProfessionalExceptionView> exceptions
     ) {}

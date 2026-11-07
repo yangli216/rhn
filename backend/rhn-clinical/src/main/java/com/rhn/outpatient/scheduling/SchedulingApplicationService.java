@@ -21,6 +21,7 @@ import com.rhn.platform.configuration.api.ConfigurationValue;
 import com.rhn.platform.masterdata.api.CatalogLifecycleDirectory;
 import com.rhn.platform.masterdata.api.ServiceCatalogDirectory;
 import com.rhn.platform.masterdata.api.ServiceCatalogDirectory.ServiceCatalogSnapshot;
+import com.rhn.platform.organization.api.DepartmentView;
 import com.rhn.platform.organization.api.OrganizationDirectory;
 import com.rhn.platform.organization.api.StaffAssignmentView;
 import com.rhn.platform.organization.api.StaffDetailView;
@@ -54,6 +55,7 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 
 @Service
 class SchedulingApplicationService {
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private final BusinessNumberGenerator numbers;
     static final String MODE_KEY = "outpatient.scheduling.management-mode";
     static final String CAPACITY_KEY = "outpatient.scheduling.simple.default-capacity";
@@ -115,7 +117,7 @@ class SchedulingApplicationService {
         ExecutionContext context = requireWorkContext();
         PeriodDefault morning = periodValue(context, MORNING_KEY);
         PeriodDefault afternoon = periodValue(context, AFTERNOON_KEY);
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(BUSINESS_ZONE);
         List<PractitionerOption> practitioners = organizationDirectory.listStaff(context.tenantId()).stream()
                 .filter(value -> "ACTIVE".equals(value.sdPersonnelStatus()))
                 .map(value -> optionFor(context, value, today))
@@ -129,7 +131,7 @@ class SchedulingApplicationService {
     @Transactional(readOnly = true)
     List<ScheduleView> list(LocalDate dateFrom, LocalDate dateTo) {
         ExecutionContext context = requireWorkContext();
-        LocalDate from = dateFrom == null ? LocalDate.now() : dateFrom;
+        LocalDate from = dateFrom == null ? LocalDate.now(BUSINESS_ZONE) : dateFrom;
         LocalDate to = dateTo == null ? from.plusDays(13) : dateTo;
         requireDateRange(from, to, false);
         return toViews(context.tenantId(), scheduleRepository
@@ -162,7 +164,7 @@ class SchedulingApplicationService {
                         && catalogAdoption.adoption().defaultDepartmentId() != null) {
                     targetDeptId = catalogAdoption.adoption().defaultDepartmentId();
                 }
-            } catch (RuntimeException ignored) {
+            } catch (BusinessException ignored) {
                 // 目录项目未采纳或查询失败时没有默认科室，回退到就诊科室。
             }
         }
@@ -192,9 +194,11 @@ class SchedulingApplicationService {
                 context.subjectId());
         resourceRepository.saveAndFlush(resource);
 
-        ScheduleTemplate template = templateRepository.saveAndFlush(new ScheduleTemplate(context.tenantId(), context.organizationId(),
+        ScheduleTemplate newTemplate = new ScheduleTemplate(context.tenantId(), context.organizationId(),
                 resource.id(), ownerName + "简易门诊排班", timezoneCode,
-                request.dateFrom(), request.dateTo(), context.subjectId(), numbers.next("schedule-template")));
+                request.dateFrom(), request.dateTo(), context.subjectId(), numbers.next("schedule-template"));
+        newTemplate.clinicLevel(request.clinicLevel());
+        ScheduleTemplate template = templateRepository.saveAndFlush(newTemplate);
         List<ScheduleTemplatePeriod> periods = buildPeriods(context.tenantId(), template.id(), request);
         periodRepository.saveAllAndFlush(periods);
 
@@ -258,12 +262,14 @@ class SchedulingApplicationService {
                     skipped++;
                     continue;
                 }
-                generated.add(new ServiceSchedule(context.tenantId(), resource.id(), template.id(), period.id(),
+                ServiceSchedule schedule = new ServiceSchedule(context.tenantId(), resource.id(), template.id(), period.id(),
                         run.id(), context.organizationId(), effectiveDepartmentId, request.practitionerId(),
                         assignment == null ? null : assignment.id(), request.catalogItemId(), dayPart,
                         practitionerScoped ? ownerName : null,
                         service.code(), service.name(), locationName, timezoneCode, date, startAt, endAt,
-                        request.capacity(), context.subjectId(), numbers.next("schedule")));
+                        request.capacity(), context.subjectId(), numbers.next("schedule"));
+                schedule.clinicLevel(ScheduleClinicLevel.of(template.clinicLevel()));
+                generated.add(schedule);
             }
         }
         return new GeneratedSchedules(generated, skipped);
@@ -378,9 +384,11 @@ class SchedulingApplicationService {
                 context.subjectId());
         resourceRepository.saveAndFlush(resource);
 
-        ScheduleTemplate template = templateRepository.saveAndFlush(new ScheduleTemplate(context.tenantId(), context.organizationId(),
+        ScheduleTemplate newTemplate = new ScheduleTemplate(context.tenantId(), context.organizationId(),
                 resource.id(), request.templateName().trim(), ScheduleManagementMode.PROFESSIONAL, timezoneCode,
-                request.dateFrom(), request.dateTo(), context.subjectId(), numbers.next("schedule-template")));
+                request.dateFrom(), request.dateTo(), context.subjectId(), numbers.next("schedule-template"));
+        newTemplate.clinicLevel(request.clinicLevel());
+        ScheduleTemplate template = templateRepository.saveAndFlush(newTemplate);
         ScheduleDayPart templateDayPart = dayPart(request.startTime(), request.endTime());
         List<ScheduleTemplatePeriod> periods = request.weekdays().stream().sorted()
                 .map(weekday -> new ScheduleTemplatePeriod(context.tenantId(), template.id(), weekday,
@@ -478,13 +486,15 @@ class SchedulingApplicationService {
                     skipped++;
                     continue;
                 }
-                generated.add(new ServiceSchedule(context.tenantId(), resource.id(), template.id(), sourcePeriod.id(),
+                ServiceSchedule schedule = new ServiceSchedule(context.tenantId(), resource.id(), template.id(), sourcePeriod.id(),
                         run.id(), context.organizationId(), context.departmentId(), request.practitionerId(),
                         assignment == null ? null : assignment.id(), request.catalogItemId(),
                         dayPart(toTime(window[0]), toTime(window[1])), practitionerScoped ? ownerName : null,
                         service.code(), service.name(), locationName, timezoneCode,
                         date, startAt, endAt, capacity, ScheduleManagementMode.PROFESSIONAL, "SHARED",
-                        context.subjectId(), numbers.next("schedule")));
+                        context.subjectId(), numbers.next("schedule"));
+                schedule.clinicLevel(ScheduleClinicLevel.of(template.clinicLevel()));
+                generated.add(schedule);
             }
         }
         return new GeneratedSchedules(generated, skipped);
@@ -634,7 +644,8 @@ class SchedulingApplicationService {
                 .toList();
         return new ProfessionalTemplateView(template.id(), template.templateCode(), template.templateName(),
                 resource.resourceType(), resource.practitionerId(), ownerName, resource.catalogItemId(), resource.serviceCode(),
-                resource.serviceName(), template.validFrom(), template.validTo(), template.status(), periods, exceptions);
+                resource.serviceName(), template.validFrom(), template.validTo(), template.status(),
+                template.clinicLevel(), periods, exceptions);
     }
 
     private void requireProfessionalRequest(ProfessionalScheduleRequest request) {
@@ -757,7 +768,7 @@ class SchedulingApplicationService {
 
     private void requireDateRange(LocalDate from, LocalDate to, boolean futureOnly) {
         if (to.isBefore(from)) throw badRequest("SCHEDULE_DATE_RANGE_INVALID", "排班结束日期不能早于开始日期");
-        if (futureOnly && from.isBefore(LocalDate.now())) {
+        if (futureOnly && from.isBefore(LocalDate.now(BUSINESS_ZONE))) {
             throw badRequest("SCHEDULE_DATE_IN_PAST", "不能生成过去日期的排班");
         }
         if (Duration.between(from.atStartOfDay(), to.plusDays(1).atStartOfDay()).toDays() > 90) {
@@ -797,28 +808,34 @@ class SchedulingApplicationService {
         Map<Long, ScheduleSlotPool> pools = poolRepository.findByTenantIdAndScheduleIdIn(tenantId, ids).stream()
                 .collect(Collectors.toMap(ScheduleSlotPool::scheduleId, Function.identity()));
         Map<FeeKey, FeeSnapshot> fees = new java.util.HashMap<>();
-        Map<Long, String> deptNames = new java.util.HashMap<>();
+        Map<Long, Map<Long, String>> deptNamesByOrg = new java.util.HashMap<>();
         return schedules.stream().map(schedule -> {
             ScheduleSlotPool pool = pools.get(schedule.id());
             int available = pool.totalCount() - pool.heldCount() - pool.occupiedCount() - pool.frozenCount();
             FeeSnapshot fee = fees.computeIfAbsent(new FeeKey(schedule.organizationId(), schedule.catalogItemId(),
                     schedule.serviceDate()), key -> feeSnapshot(tenantId, key));
-            String deptName = deptNames.computeIfAbsent(schedule.departmentId(), did -> {
-                try {
-                    return organizationDirectory.requireDepartment(tenantId, schedule.organizationId(), did).name();
-                } catch (RuntimeException ignored) {
-                    // 科室不可解析时用排班自带的服务名称兜底展示。
-                    return schedule.serviceName();
-                }
-            });
+            Map<Long, String> orgDeptNames = deptNamesByOrg.computeIfAbsent(schedule.organizationId(),
+                    orgId -> departmentNames(tenantId, orgId));
+            String deptName = orgDeptNames.getOrDefault(schedule.departmentId(), schedule.serviceName());
             return new ScheduleView(schedule.id(), schedule.scheduleCode(), schedule.serviceDate(), schedule.dayPart(),
                     schedule.startAt(), schedule.endAt(), schedule.registrationScope(), schedule.practitionerId(),
                     schedule.practitionerName(), schedule.departmentId(), deptName,
                     schedule.catalogItemId(), schedule.serviceCode(), schedule.serviceName(), schedule.locationName(),
                     pool.totalCount(), pool.heldCount(), pool.occupiedCount(), pool.frozenCount(), available,
                     schedule.status(), schedule.managementMode(), schedule.bookingPolicy(), pool.slotMode(),
-                    fee.amount(), fee.currencyCode(), fee.configured(), fee.priceDocumentCode());
+                    fee.amount(), fee.currencyCode(), fee.configured(), fee.priceDocumentCode(),
+                    schedule.clinicLevel());
         }).toList();
+    }
+
+    private Map<Long, String> departmentNames(Long tenantId, Long organizationId) {
+        try {
+            return organizationDirectory.listDepartments(tenantId, organizationId).stream()
+                    .collect(Collectors.toMap(DepartmentView::id, DepartmentView::name, (a, b) -> a));
+        } catch (BusinessException ignored) {
+            // 机构不可解析时科室名称用排班自带的服务名称兜底展示。
+            return new java.util.HashMap<>();
+        }
     }
 
     private FeeSnapshot feeSnapshot(Long tenantId, FeeKey key) {
@@ -874,7 +891,7 @@ class SchedulingApplicationService {
     }
 
     private void requireOperable(ServiceSchedule schedule) {
-        if (schedule.serviceDate().isBefore(LocalDate.now()) || !schedule.endAt().isAfter(Instant.now())) {
+        if (schedule.serviceDate().isBefore(LocalDate.now(BUSINESS_ZONE)) || !schedule.endAt().isAfter(Instant.now())) {
             throw conflict("SCHEDULE_ALREADY_ENDED", "已结束的班次不能调整");
         }
     }

@@ -1,4 +1,5 @@
 import { resolveServicePricing } from './servicePricing'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import type { MedicationRequest, ServiceRequest } from '../../../shared/api/encountersApi'
 import type { AllergyIntolerance } from '../../../shared/api/residentsApi'
@@ -32,6 +33,7 @@ export function useAiOrderReview({ encounter, busy, readOnly, aiOrderReview, api
   setValidationError: (message: string) => void
   setSuccessToast: (message: string) => void
 }) {
+  const queryClient = useQueryClient()
   const reviewState = useRef({ encounterId: encounter.id, busy, readOnly, onAiOrderReviewConsumed, onAiOrdersPrepared,
     medicationDrafts, serviceDrafts, medications, services, allergies })
   reviewState.current = { encounterId: encounter.id, busy, readOnly, onAiOrderReviewConsumed, onAiOrdersPrepared,
@@ -64,6 +66,15 @@ export function useAiOrderReview({ encounter, busy, readOnly, aiOrderReview, api
       ])
       const selected = [...new Map(aiOrderReview.items.map((item) => [clinicalAiTreatmentKey(item), item])).values()]
         .filter((item) => !existing.has(clinicalAiTreatmentKey(item)))
+      const hasMedication = selected.some((item) => item.type === 'MEDICATION')
+      // 路径与频次目录与 OrdersPanel 共用 queryKey，批量推荐只取一次。
+      const [activeRoutes, activeFrequencies] = hasMedication ? await Promise.all([
+        queryClient.fetchQuery({ queryKey: ['outpatient-medication-routes'],
+          queryFn: () => api.masterData.activeMedicationRoutes('OUTPATIENT'), staleTime: 5 * 60 * 1000 }),
+        queryClient.fetchQuery({ queryKey: ['outpatient-order-frequencies', encounter.organizationId, encounter.departmentId],
+          queryFn: () => api.masterData.activeOrderFrequencies(
+            encounter.organizationId, encounter.departmentId, 'OUTPATIENT', 'MEDICATION'), staleTime: 5 * 60 * 1000 }),
+      ]) : [[], []]
       const resolved = await Promise.all(selected.map(async (item) => {
         if (item.type === 'MEDICATION') {
           const matches = await api.encounters.orderableMedications(encounter.id, item.code)
@@ -85,10 +96,6 @@ export function useAiOrderReview({ encounter, busy, readOnly, aiOrderReview, api
           if (!Number.isFinite(doseValue) || !(doseValue > 0) || !doseUnit?.trim() || !routeCode || !frequencyCode) {
             return { item, error: '目录缺少默认剂量、途径或频次，请手工检索后补全' }
           }
-          const [activeRoutes, activeFrequencies] = await Promise.all([
-            api.masterData.activeMedicationRoutes('OUTPATIENT'),
-            api.masterData.activeOrderFrequencies(encounter.organizationId, encounter.departmentId, 'OUTPATIENT', 'MEDICATION'),
-          ])
           if (!activeRoutes.some((value) => value.code === routeCode)
             || !activeFrequencies.some((value) => value.code === frequencyCode)) {
             return { item, error: '用药途径或频次已失效，请重新选择' }

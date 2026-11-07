@@ -1,9 +1,17 @@
 import { act, renderHook } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { createElement, type ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Encounter } from '../../../shared/model'
 import type { RhnApi } from '../../../shared/rhnApi'
 import type { ClinicalAiTreatmentRecommendation } from '../../../shared/api/clinicalAiApi'
 import { useAiOrderReview } from './useAiOrderReview'
+
+function renderReviewHook(props: Parameters<typeof useAiOrderReview>[0]) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
+  return renderHook(useAiOrderReview, { initialProps: props, wrapper })
+}
 
 function setup(pricePatch: Record<string, unknown> = {}, recommendationPatch: Partial<ClinicalAiTreatmentRecommendation> = {}) {
   let resolve!: (value: unknown) => void
@@ -38,7 +46,7 @@ describe('AI order review lifecycle', () => {
   it('keeps the entire selected batch when any project fails and reports the failed preparation', async () => {
     const { props, complete } = setup()
     props.aiOrderReview!.items.push({ type: 'LABORATORY', catalogItemId: 'missing', code: 'MISSING', name: '未维护项目' })
-    renderHook(useAiOrderReview, { initialProps: props })
+    renderReviewHook(props)
     await complete()
     expect(props.setServiceDrafts).not.toHaveBeenCalled()
     expect(props.aiOrderReview?.onCompleted).not.toHaveBeenCalled()
@@ -46,7 +54,7 @@ describe('AI order review lifecycle', () => {
   })
   it.each(['busy', 'readOnly', 'patient'] as const)('discards a late catalog result after %s changes', async (change) => {
     const { props, searchServices, complete } = setup()
-    const view = renderHook(useAiOrderReview, { initialProps: props })
+    const view = renderReviewHook(props)
     expect(searchServices).toHaveBeenCalledTimes(1)
     view.rerender({ ...props,
       busy: change === 'busy', readOnly: change === 'readOnly',
@@ -61,7 +69,7 @@ describe('AI order review lifecycle', () => {
 
   it('does not restart the command when draft state changes during catalog resolution', async () => {
     const { props, searchServices, complete } = setup()
-    const view = renderHook(useAiOrderReview, { initialProps: props })
+    const view = renderReviewHook(props)
     view.rerender({ ...props, serviceDrafts: [{ id: 'manual', catalogItemId: 'other', itemCode: 'OTHER',
       itemName: '手工项目', quantity: 1 }] })
     await complete()
@@ -73,7 +81,7 @@ describe('AI order review lifecycle', () => {
 
   it('does not turn an AI recommendation rationale into a service clinical description', async () => {
     const { props, complete } = setup()
-    renderHook(useAiOrderReview, { initialProps: props })
+    renderReviewHook(props)
     await complete()
     const update = vi.mocked(props.setServiceDrafts).mock.calls[0][0]
     expect(typeof update).toBe('function')
@@ -84,7 +92,7 @@ describe('AI order review lifecycle', () => {
 
   it('keeps an explicitly edited service clinical description', async () => {
     const { props, complete } = setup({}, { orderDraft: { quantity: 1, instruction: '空腹采血' } })
-    renderHook(useAiOrderReview, { initialProps: props })
+    renderReviewHook(props)
     await complete()
     const update = vi.mocked(props.setServiceDrafts).mock.calls[0][0]
     expect(typeof update).toBe('function')
@@ -95,7 +103,7 @@ describe('AI order review lifecycle', () => {
 
   it('uses the AI purpose carried as the order instruction for the clinical description', async () => {
     const { props, complete } = setup({}, { purpose: '排查感染', orderDraft: { quantity: 1, instruction: '排查感染' } })
-    renderHook(useAiOrderReview, { initialProps: props })
+    renderReviewHook(props)
     await complete()
     const update = vi.mocked(props.setServiceDrafts).mock.calls[0][0]
     if (typeof update === 'function') expect(update([])[0].clinicalDescription).toBe('排查感染')
@@ -105,7 +113,7 @@ describe('AI order review lifecycle', () => {
     const { props, complete } = setup({}, id ? { orderDraft: {
       quantity: 1, performerOrganizationId: 'org-1', performerDepartmentId: id,
     } } : {})
-    renderHook(useAiOrderReview, { initialProps: props })
+    renderReviewHook(props)
     await complete()
     expect(props.api.organization.department).toHaveBeenCalledWith(id || 'dept-1')
     const update = vi.mocked(props.setServiceDrafts).mock.calls[0][0]
@@ -121,7 +129,7 @@ describe('AI order review lifecycle', () => {
       id: 'inactive', organizationId: 'org-1', name: '停用检验科', sdOrgStatus: 'INACTIVE',
       validFrom: '2020-01-01', validTo: null,
     } } as never)
-    renderHook(useAiOrderReview, { initialProps: props })
+    renderReviewHook(props)
     await complete()
     expect(props.setServiceDrafts).not.toHaveBeenCalled()
     expect(props.onAiOrdersPrepared).not.toHaveBeenCalled()
@@ -130,7 +138,7 @@ describe('AI order review lifecycle', () => {
   it.each([{ sdStatus: 'INACTIVE' }, { validTo: '2020-01-01' }, { currencyCode: undefined }])(
     'does not confirm an AI service with unavailable pricing: %j', async patch => {
       const { props, complete } = setup(patch)
-      renderHook(useAiOrderReview, { initialProps: props })
+      renderReviewHook(props)
       await complete()
       expect(props.setServiceDrafts).not.toHaveBeenCalled()
       expect(props.aiOrderReview?.onCompleted).not.toHaveBeenCalled()

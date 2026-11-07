@@ -361,6 +361,35 @@ class BillingReliefSettlementTest extends RhnIntegrationTestSupport {
         JsonNode keyword = send(get("/api/billing/relief/records").param("from", today).param("to", today)
                 .param("keyword", "民政局"), null, 200);
         assertThat(keyword.get("total").asLong()).isEqualTo(1);
+
+        // 关键字下推到数据库：患者姓名（小写不敏感）、政策编码命中，未命中为空；汇总口径与全量一致；SQL 通配符按字面匹配。
+        for (String hit : new String[] {"惠民测试", "cashier-hardship", "村委会证明"}) {
+            JsonNode matched = send(get("/api/billing/relief/records").param("from", today).param("to", today)
+                    .param("keyword", hit), null, 200);
+            assertThat(matched.get("total").asLong()).as(hit).isEqualTo(1);
+            assertThat(matched.get("netAmount").decimalValue()).isEqualByComparingTo("1");
+            assertThat(matched.get("patientCount").asLong()).isEqualTo(1);
+            assertThat(matched.at("/summary/0/netAmount").decimalValue()).isEqualByComparingTo("1");
+        }
+        for (String miss : new String[] {"不存在的关键字", "%", "_"}) {
+            JsonNode none = send(get("/api/billing/relief/records").param("from", today).param("to", today)
+                    .param("keyword", miss), null, 200);
+            assertThat(none.get("total").asLong()).as(miss).isZero();
+            assertThat(none.get("summary")).isEmpty();
+            assertThat(none.get("netAmount").decimalValue()).isZero();
+        }
+        // 分页只返回当前页，总数与汇总仍覆盖全部命中记录；单页上限为 200。
+        JsonNode secondPage = send(get("/api/billing/relief/records").param("from", today).param("to", today)
+                .param("page", "1").param("size", "1"), null, 200);
+        assertThat(secondPage.get("items")).isEmpty();
+        assertThat(secondPage.get("total").asLong()).isEqualTo(1);
+        assertThat(secondPage.get("netAmount").decimalValue()).isEqualByComparingTo("1");
+        assertThat(send(get("/api/billing/relief/records").param("from", today).param("to", today)
+                .param("size", "5000"), null, 200).get("size").asInt()).isEqualTo(200);
+        // 汇总金额与库内明细逐笔合计一致（减免为正、冲销取负后计入冲销）。
+        BigDecimal dbRelief = jdbc.queryForObject("select coalesce(sum(AMT_RELIEF),0) from RHN_BIL_RELIEF_APPLY "
+                + "where ID_RELIEF_APPLY_RVRS is null", BigDecimal.class);
+        assertThat(records.get("reliefAmount").decimalValue()).isEqualByComparingTo(dbRelief);
     }
 
     /** 在途支付期间不能确认减免；取消在途支付后可确认，随后收款不能超过扣除减免后的实际应付。 */

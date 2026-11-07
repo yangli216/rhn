@@ -51,10 +51,26 @@ public interface ResidentDirectory {
      */
     default java.util.Optional<String> findNationalId(Long residentId) { return java.util.Optional.empty(); }
 
+    /**
+     * Resident ids whose canonical profile's full name, health record number or phone contains the keyword
+     * (case-insensitive literal match; residents merged into a matching canonical resident are included, because
+     * their snapshots resolve to it). Used to push cross-module keyword filters down into database queries.
+     * Returns at most {@code limit} ids; callers pass {@code max + 1} to detect an over-broad keyword.
+     */
+    default java.util.List<Long> findResidentIdsByKeyword(String keyword, int limit) {
+        throw new UnsupportedOperationException("findResidentIdsByKeyword");
+    }
+
     default void requireResident(Long residentId) {
         resolveCanonicalResidentId(residentId);
     }
 
+    /** maskedNationalId 仅含脱敏证件号（如 1101****1234），绝不含明文；需要明文请用 {@link #findNationalId}。 */
     record ResidentSnapshot(Long id, String healthRecordNo, String fullName, String gender,
-                            java.time.LocalDate birthDate, String phone, boolean deceased) {}
+                            java.time.LocalDate birthDate, String phone, boolean deceased, String maskedNationalId) {
+        public ResidentSnapshot(Long id, String healthRecordNo, String fullName, String gender,
+                                java.time.LocalDate birthDate, String phone, boolean deceased) {
+            this(id, healthRecordNo, fullName, gender, birthDate, phone, deceased, null);
+        }
+    }
 }

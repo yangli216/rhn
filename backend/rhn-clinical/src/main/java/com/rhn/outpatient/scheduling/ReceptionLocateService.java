@@ -48,10 +48,13 @@ class ReceptionLocateService {
         ExecutionContext context = contexts.requireCurrent();
         boolean callingEnabled = queueSettings.current().callingEnabled();
         boolean takeoverEnabled = takeoverEnabled(context);
-        List<ReceptionQueueItem> all = registrations.queue(null, null, ReceptionQueueScope.ORGANIZATION);
-        List<Match> matches = all.stream()
-                .filter(item -> residentId.equals(item.residentId()))
+        List<ReceptionQueueItem> hits = registrations.queueForResident(residentId).stream()
                 .filter(item -> item.status() != null && !"CANCELLED".equals(item.registrationStatus()))
+                .toList();
+        // queueing 模块没有按队列计数的公开方法：仅当有候诊命中时才构建机构队列计算位置。
+        List<ReceptionQueueItem> all = hits.stream().anyMatch(item -> WAITING.contains(item.status()))
+                ? registrations.queue(null, null, ReceptionQueueScope.ORGANIZATION) : List.of();
+        List<Match> matches = hits.stream()
                 .map(item -> match(item, all, context, callingEnabled, takeoverEnabled))
                 .sorted(Comparator.comparingInt((Match value) -> "MINE".equals(value.ownership()) ? 0 : 1)
                         .thenComparingInt(value -> ENTER.equals(value.action()) ? 0 : 1))

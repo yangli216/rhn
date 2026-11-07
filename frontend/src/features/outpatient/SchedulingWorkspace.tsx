@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ClinicalContext } from '../../shared/clinical/workContext'
+import { SCHEDULING_SYSTEM_ENUM } from '../../shared/api/schedulingApi'
 import type {
-  ProfessionalSlotMode, ScheduleDayPart, ScheduleExceptionType,
+  ProfessionalSlotMode, ScheduleClinicLevel, ScheduleDayPart, ScheduleExceptionType,
   ScheduleRegistrationScope, SchedulingBootstrap, ServiceSchedule, UpdateScheduleInput,
 } from '../../shared/api/schedulingApi'
 import type { CatalogPrice, ServiceCatalogItem } from '../../shared/api/masterDataApi'
@@ -192,6 +193,8 @@ function SchedulingWorkspaceContent({ api, clinicalContext, departmentOptions, o
   const [practitionerId, setPractitionerId] = useState('')
   const [registrationScope, setRegistrationScope] = useState<ScheduleRegistrationScope>('DEPARTMENT')
   const [catalogItemId, setCatalogItemId] = useState('')
+  const [clinicLevel, setClinicLevel] = useState<ScheduleClinicLevel>('GENERAL')
+  const clinicLevelOptions = useClinicLevelOptions(api)
   const [weekdays, setWeekdays] = useState<number[]>([1, 2, 3, 4, 5])
   const [dayParts, setDayParts] = useState<ScheduleDayPart[]>(['MORNING', 'AFTERNOON'])
   const [capacityDraft, setCapacityDraft] = useState<{ departmentKey: string; value: string } | null>(null)
@@ -323,7 +326,7 @@ function SchedulingWorkspaceContent({ api, clinicalContext, departmentOptions, o
         registrationScope, practitionerId: registrationScope === 'PRACTITIONER' ? practitionerId : undefined,
         catalogItemId, dateFrom, dateTo, weekdays, dayParts,
         morningStart, morningEnd, afternoonStart, afternoonEnd, capacity: Number(capacity),
-        locationName: locationName.trim() || undefined, idempotencyCode: crypto.randomUUID(),
+        locationName: locationName.trim() || undefined, clinicLevel, idempotencyCode: crypto.randomUUID(),
       })
     },
     onSuccess: async (result) => {
@@ -822,6 +825,10 @@ function SchedulingWorkspaceContent({ api, clinicalContext, departmentOptions, o
                 <input type="number" min="1" max="500" value={capacity}
                   onChange={(event) => setCapacityDraft({ departmentKey: activeBatchDepartmentKey, value: event.target.value })} />
               </FormField>
+              <FormField label="号别" required>
+                <Select value={clinicLevel} clearable={false} aria-label="号别"
+                  onChange={(value) => setClinicLevel(value as ScheduleClinicLevel)} options={clinicLevelOptions} />
+              </FormField>
             </div>
 
             {registrationScope !== 'PRACTITIONER' && (
@@ -1239,6 +1246,17 @@ interface ProfessionalExceptionDraft {
   reason: string
 }
 
+/** 号别下拉选项取自字典 SC_CLINIC_LEVEL。 */
+function useClinicLevelOptions(api: RhnApi) {
+  const definition = useQuery({
+    queryKey: ['system-enum', SCHEDULING_SYSTEM_ENUM.clinicLevel],
+    queryFn: () => api.dictionaries.systemEnum(SCHEDULING_SYSTEM_ENUM.clinicLevel),
+  })
+  return useMemo(() => (definition.data?.items ?? []).map((item) => ({
+    value: item.code, label: item.name, secondaryText: item.description,
+  })), [definition.data])
+}
+
 function timeMinutes(value: string) {
   const [hour, minute] = value.split(':').map(Number)
   return hour * 60 + minute
@@ -1264,6 +1282,8 @@ function ProfessionalSchedulingPanel({ api, clinicalContext, today, defaultGener
   const [registrationScope, setRegistrationScope] = useState<ScheduleRegistrationScope>('PRACTITIONER')
   const [practitionerId, setPractitionerId] = useState(practitioners[0]?.id ?? '')
   const [catalogItemId, setCatalogItemId] = useState(services[0]?.id ?? '')
+  const [clinicLevel, setClinicLevel] = useState<ScheduleClinicLevel>('GENERAL')
+  const clinicLevelOptions = useClinicLevelOptions(api)
   const [dateFrom, setDateFrom] = useState(today)
   const [dateTo, setDateTo] = useState(plusDays(today, defaultGenerateDays - 1))
   const [weekdays, setWeekdays] = useState<number[]>([1, 2, 3, 4, 5])
@@ -1287,7 +1307,7 @@ function ProfessionalSchedulingPanel({ api, clinicalContext, today, defaultGener
       practitionerId: registrationScope === 'PRACTITIONER' ? practitionerId : undefined,
       catalogItemId, dateFrom, dateTo, weekdays, startTime, endTime, capacity: Number(capacity),
       slotMode, slotMinutes: slotMode === 'TIMED' ? Number(slotMinutes) : undefined,
-      locationName: locationName.trim() || undefined,
+      locationName: locationName.trim() || undefined, clinicLevel,
       exceptions: exceptions.map((item) => ({
         exceptionDate: item.exceptionDate, exceptionType: item.exceptionType,
         startTime: item.exceptionType === 'OVERRIDE' ? item.startTime : undefined,
@@ -1361,6 +1381,8 @@ function ProfessionalSchedulingPanel({ api, clinicalContext, today, defaultGener
           aria-label="专业门诊服务" placeholder="请选择门诊服务" popoverMinWidth={640}
           options={services.map((item) => serviceSelectOption(
             item, clinicalContext.organization.id, today))} /></FormField>
+        <FormField label="号别" required><Select value={clinicLevel} clearable={false} aria-label="号别"
+          onChange={(value) => setClinicLevel(value as ScheduleClinicLevel)} options={clinicLevelOptions} /></FormField>
         <FormField label="诊室/地点"><input value={locationName} maxLength={200}
           onChange={(event) => setLocationName(event.target.value)} /></FormField>
         <FormField label="开始日期" required><input type="date" min={today} value={dateFrom}

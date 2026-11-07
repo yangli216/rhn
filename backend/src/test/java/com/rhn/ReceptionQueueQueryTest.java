@@ -242,6 +242,74 @@ class ReceptionQueueQueryTest extends RhnIntegrationTestSupport {
     }
 
     @Test
+    void page_filters_in_database_with_stable_total_second_page_status_and_literal_wildcards() throws Exception {
+        String token = "DBP" + Long.toString(GlobalIds.next()).substring(10);
+        String[] registrationIds = new String[3];
+        for (int i = 0; i < 3; i++) {
+            JsonNode resident = json(mockMvc.perform(post("/api/residents").with(rhnWorkContext())
+                            .contentType(MediaType.APPLICATION_JSON).content("""
+                                    {
+                                      "fullName":"库分页%s患者%d","identifiers":[{"system":"9","value":"DBP-%s-%d","useType":"SECONDARY"}],
+                                      "gender":"2","birthDate":"1990-01-02","phone":"1380013%04d"
+                                    }
+                                    """.formatted(token, i, token, i, 7000 + i)))
+                    .andExpect(status().isCreated())
+                    .andReturn().getResponse().getContentAsString());
+            JsonNode encounter = json(mockMvc.perform(post("/api/encounters").with(rhnWorkContext())
+                            .contentType(MediaType.APPLICATION_JSON).content("""
+                                    {
+                                      "residentId":"%s","organizationId":"%s","departmentId":"%s",
+                                      "idempotencyCode":"DBP-%s-%d"
+                                    }
+                                    """.formatted(resident.get("id").asString(), ORGANIZATION, DEPARTMENT, token, i)))
+                    .andExpect(status().isCreated())
+                    .andReturn().getResponse().getContentAsString());
+            registrationIds[i] = encounter.get("registrationId").asString();
+            jdbcTemplate.update("update RHN_SC_PAT_REG set DT_REGD = ? where ID_PAT_REG = ?",
+                    Instant.now().minusSeconds(60L * (3 - i)), Long.valueOf(registrationIds[i]));
+        }
+
+        // 居民姓名关键字：总数为 3，第一页 2 条（最新在前），第二页 1 条（最早）。
+        JsonNode first = registrationPage(token, null, 0, 2);
+        assertEquals(3, first.get("totalElements").asLong());
+        assertEquals(2, first.get("totalPages").asInt());
+        assertEquals(2, first.get("content").size());
+        assertEquals(registrationIds[2], first.get("content").get(0).get("registrationId").asString());
+        assertEquals(registrationIds[1], first.get("content").get(1).get("registrationId").asString());
+        JsonNode second = registrationPage(token, null, 1, 2);
+        assertEquals(3, second.get("totalElements").asLong());
+        assertEquals(1, second.get("content").size());
+        assertEquals(registrationIds[0], second.get("content").get(0).get("registrationId").asString());
+        assertTrue(second.get("last").asBoolean());
+
+        // 状态：票据 WAITING 命中，挂号状态 REGISTERED 命中，CANCELLED 与 COMPLETED 不命中；大小写不敏感。
+        assertEquals(3, registrationPage(token, "waiting", 0, 10).get("totalElements").asLong());
+        assertEquals(3, registrationPage(token, "REGISTERED", 0, 10).get("totalElements").asLong());
+        assertEquals(0, registrationPage(token, "CANCELLED", 0, 10).get("totalElements").asLong());
+        assertEquals(0, registrationPage(token, "COMPLETED", 0, 10).get("totalElements").asLong());
+        // 仅状态筛选也走数据库分页，且包含这些挂号。
+        assertTrue(registrationPage(null, "WAITING", 0, 100).get("totalElements").asLong() >= 3);
+
+        // 登记号与票号（大小写不敏感）命中。
+        String registrationNo = jdbcTemplate.queryForObject(
+                "select CD_REG_NO from RHN_SC_PAT_REG where ID_PAT_REG = ?", String.class, Long.valueOf(registrationIds[1]));
+        JsonNode byNo = registrationPage(registrationNo.toLowerCase(), null, 0, 10);
+        assertTrue(containsRegistration(byNo.get("content"), registrationIds[1]));
+
+        // % 与 _ 按字面匹配，不作为通配符。
+        assertEquals(0, registrationPage("%" + token, null, 0, 10).get("totalElements").asLong());
+        assertEquals(0, registrationPage("库分页_" + token, null, 0, 10).get("totalElements").asLong());
+    }
+
+    private JsonNode registrationPage(String query, String status, int page, int size) throws Exception {
+        var request = get("/api/outpatient/reception/page").with(rhnWorkContext())
+                .queryParam("page", Integer.toString(page)).queryParam("size", Integer.toString(size));
+        if (query != null) request = request.queryParam("query", query);
+        if (status != null) request = request.queryParam("status", status);
+        return json(mockMvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    }
+
+    @Test
     void page_orders_by_registered_at_descending() throws Exception {
         String suffix1 = Long.toString(GlobalIds.next()).substring(13);
         JsonNode resident1 = json(mockMvc.perform(post("/api/residents").with(rhnWorkContext())
@@ -349,6 +417,103 @@ class ReceptionQueueQueryTest extends RhnIntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
         assertTrue(containsRegistration(deptQueue, registrationId));
+    }
+
+    @Test
+    void queue_visibility_uses_structured_clinic_level_for_expert_schedules() throws Exception {
+        String suffix = Long.toString(GlobalIds.next()).substring(13);
+        LocalDate monday = LocalDate.now().plusDays(500)
+                .with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.MONDAY));
+
+        // 无指定医生的专家号：号别为专家，排班名称不含任何专家关键字
+        JsonNode expertDeptSchedule = createQuickSchedule(null, "EXPERT", monday, "EXPERT-DEPT-" + suffix);
+        assertEquals("EXPERT", expertDeptSchedule.at("/schedules/0/sdClinicLevel").asString());
+        assertEquals("专家号", expertDeptSchedule.at("/schedules/0/sdClinicLevelText").asString());
+        // 无指定医生的普通号
+        JsonNode generalDeptSchedule = createQuickSchedule(null, "GENERAL", monday.plusWeeks(1), "GENERAL-DEPT-" + suffix);
+        assertEquals("GENERAL", generalDeptSchedule.at("/schedules/0/sdClinicLevel").asString());
+
+        String expertReg = registerWithSchedule("专家科室号患者", "QX-" + suffix,
+                expertDeptSchedule.at("/schedules/0/id").asString());
+        String generalReg = registerWithSchedule("普通科室号患者", "QG-" + suffix,
+                generalDeptSchedule.at("/schedules/0/id").asString());
+
+        // 个人视角：无医生的专家号不出现，无医生的普通号出现
+        JsonNode personal = json(mockMvc.perform(get("/api/outpatient/reception/queue").with(rhnWorkContext())
+                        .queryParam("scope", "PERSONAL")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertFalse(containsRegistration(personal, expertReg), "无医生专家号不应出现在个人视角");
+        assertTrue(containsRegistration(personal, generalReg), "无医生普通号应出现在个人视角");
+
+        // 科室视角：无医生的号（含专家号）对本科室可见，并带出号别
+        JsonNode department = json(mockMvc.perform(get("/api/outpatient/reception/queue").with(rhnWorkContext())
+                        .queryParam("scope", "DEPARTMENT")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertTrue(containsRegistration(department, generalReg));
+        JsonNode expertItem = StreamSupport.stream(department.spliterator(), false)
+                .filter(value -> expertReg.equals(value.get("registrationId").asString())).findFirst().orElseThrow();
+        assertEquals("EXPERT", expertItem.get("clinicLevel").asString());
+
+        // 其他医生的专家号：科室视角不可见
+        // 用本人专家号改挂到另一位医生名下（测试库仅一位可排班医生）
+        JsonNode otherSchedule = createQuickSchedule("362387869790223", "EXPERT", monday.plusWeeks(2), "EXPERT-OTHER-" + suffix);
+        String otherScheduleId = otherSchedule.at("/schedules/0/id").asString();
+        Long otherPractitionerId = jdbcTemplate.queryForObject(
+                "select min(ID_PRACT) from RHN_SYS_PRACT where ID_TNT = ? and ID_PRACT <> ?",
+                Long.class, Long.valueOf(TENANT), 362387869790223L);
+        jdbcTemplate.update("update RHN_SC_SVC_SCHED set ID_PRACT = ? where ID_SVC_SCHED = ?",
+                otherPractitionerId, Long.valueOf(otherScheduleId));
+        String otherReg = registerWithSchedule("他人专家号患者", "QO-" + suffix, otherScheduleId);
+        JsonNode departmentAfter = json(mockMvc.perform(get("/api/outpatient/reception/queue").with(rhnWorkContext())
+                        .queryParam("scope", "DEPARTMENT")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertFalse(containsRegistration(departmentAfter, otherReg), "其他医生的专家号在科室视角不可见");
+    }
+
+    private JsonNode createQuickSchedule(String practitionerId, String clinicLevel, LocalDate monday, String code)
+            throws Exception {
+        return json(mockMvc.perform(post("/api/outpatient/scheduling/quick-schedules").with(rhnWorkContext())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(quickScheduleBody(practitionerId, clinicLevel, monday, code)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString());
+    }
+
+    private String quickScheduleBody(String practitionerId, String clinicLevel, LocalDate monday, String code) {
+        return """
+                {
+                  %s
+                  "catalogItemId":"362387869795104",
+                  "dateFrom":"%s","dateTo":"%s","weekdays":[1],"dayParts":["MORNING"],
+                  "morningStart":"08:00","morningEnd":"12:00","capacity":20,
+                  "clinicLevel":"%s","idempotencyCode":"%s"
+                }
+                """.formatted(practitionerId == null ? "\"registrationScope\":\"DEPARTMENT\","
+                        : "\"practitionerId\":\"" + practitionerId + "\",", monday, monday.plusDays(6), clinicLevel, code);
+    }
+
+    private String registerWithSchedule(String namePrefix, String idValue, String scheduleId) throws Exception {
+        String suffix = Long.toString(GlobalIds.next()).substring(13);
+        JsonNode resident = json(mockMvc.perform(post("/api/residents").with(rhnWorkContext())
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {
+                                  "fullName":"%s%s","identifiers":[{"system":"9","value":"%s","useType":"SECONDARY"}],
+                                  "gender":"1","birthDate":"1992-03-04","phone":"13800138077"
+                                }
+                                """.formatted(namePrefix, suffix, idValue)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        JsonNode encounter = json(mockMvc.perform(post("/api/encounters").with(rhnWorkContext())
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {
+                                  "residentId":"%s","organizationId":"%s","departmentId":"%s",
+                                  "idempotencyCode":"CLV-%s"
+                                }
+                                """.formatted(resident.get("id").asString(), ORGANIZATION, DEPARTMENT, idValue)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        String registrationId = encounter.get("registrationId").asString();
+        jdbcTemplate.update("update RHN_SC_PAT_REG set ID_SVC_SCHED = ? where ID_PAT_REG = ?",
+                Long.valueOf(scheduleId), Long.valueOf(registrationId));
+        return registrationId;
     }
 
     private JsonNode queue(LocalDate date) throws Exception {

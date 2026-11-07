@@ -166,6 +166,6 @@ class OutpatientTriageServiceTest {
                 0, "WINDOW", "GENERAL", registrationStatus, queueStatus, null, "普通门诊服务",
                 "一楼诊区", Instant.parse("2026-09-11T01:00:00Z"), null, null, null,
                 0, 0, null, Instant.parse("2026-09-12T00:00:00Z"), "挂号员", departmentName,
-                "上午", null, null, null, null, departmentId, phone);
+                "上午", null, null, null, null, departmentId, phone, null);
     }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { InsuranceSettlementView } from '../api/billingApi'
-import { confirmInsuranceResult, requireInsuranceResult } from './insuranceResult'
+import { confirmInsuranceResult, isInsuranceVisitRegistrationStale, requireInsuranceResult } from './insuranceResult'
 
 const target = { settlementId: 's-1', patientAccountId: 'a-1', grossAmount: 30, currencyCode: 'CNY', claimId: 'c-1' }
 const claim: InsuranceSettlementView = { ...target, claimId: 'c-1', claimNo: 'CHS-1', settlementNo: 'SET-1',
@@ -36,5 +36,13 @@ describe('persisted insurance result confirmation', () => {
     const check = vi.fn().mockImplementationOnce(() => {}).mockImplementationOnce(() => { throw new Error('changed') })
     await expect(confirmInsuranceResult({ insuranceClaim: vi.fn().mockResolvedValue(claim) }, claim,
       'SETTLED', target, check)).rejects.toThrow('changed')
+  })
+  it('carries the claim error code so visit-registration staleness is decided by code, not by message', () => {
+    const failed: InsuranceSettlementView = { ...claim, status: 'FAILED', errorCode: 'INSURANCE_VISIT_REGISTRATION_STALE', errorMessage: '平台文案可随意变化' }
+    let thrown: unknown
+    try { requireInsuranceResult(failed, 'SETTLED', target) } catch (error) { thrown = error }
+    expect(isInsuranceVisitRegistrationStale(thrown)).toBe(true)
+    expect(isInsuranceVisitRegistrationStale(new Error('就诊未登记(2201)'))).toBe(false)
+    expect(isInsuranceVisitRegistrationStale({ code: 'CHS_REJECTED_-1', message: '就诊未登记' })).toBe(false)
   })
 })
