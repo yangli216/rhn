@@ -275,7 +275,6 @@ export function TemperatureChartEntry({ weekStart, busy, onRecordVital, onRecord
       temperatureCelsius: temperature,
       temperatureSite: temperature === undefined ? undefined : String(data.get('temperatureSite')) as InpatientTemperatureSite,
       coolingTemperatureCelsius: coolingTemperature,
-      coolingObservedAt: coolingTemperature === undefined ? undefined : new Date(new Date(observedAt).getTime() + 30 * 60_000).toISOString(),
       pulseRate: optionalNumber(data, 'pulseRate'),
       respiratoryRate: optionalNumber(data, 'respiratoryRate'),
       systolicBloodPressure: optionalNumber(data, 'systolicBloodPressure'),

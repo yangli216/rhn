@@ -124,7 +124,7 @@ export function InpatientMedicalRecordWorkspace({ api, episode, organizationName
         departmentId: episode.departmentId,
         documentType,
         instanceKey: isDailyProgress ? newDailyInstanceKey() : undefined,
-        title: `${episode.residentName} ${definition.label}${isDailyProgress ? ` ${formatDateTime(new Date().toISOString())}` : ''}`,
+        title: `${episode.residentName} ${definition.label}`,
         contentSchema: CONTENT_SCHEMA,
         content: content as unknown as Record<string, unknown>,
         changeReason: `创建${definition.label}`,

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Alert, Button, DataTable, Dialog, FormField, Select, StatusBadge, tableCellClass } from '../../../shared/ui'
-import { formatTime } from '../../../shared/format'
 
 export interface CriticalItem {
   itemName: string
@@ -50,14 +49,13 @@ export function CriticalValueNoticeModal({
   const [recipientPhone, setRecipientPhone] = useState('')
   const [recheckNote, setRecheckNote] = useState(COMMON_RECHECK_NOTES[0])
   const [customNote, setCustomNote] = useState('')
-  const [noticeTime] = useState(() => new Date().toISOString())
 
   if (!isOpen) return null
 
   const handleConfirm = () => {
     if (!recipientName.trim()) return
     const finalNote = customNote.trim() ? customNote.trim() : recheckNote
-    const record = `【危急值通报闭环】通报时间: ${formatTime(noticeTime) || noticeTime}；接报科室: ${dept.trim() || '临床科室'}；接报人员: ${recipientName.trim()}${
+    const record = `【危急值通报闭环】接报科室: ${dept.trim() || '临床科室'}；接报人员: ${recipientName.trim()}${
       recipientPhone.trim() ? ` (电话: ${recipientPhone.trim()})` : ''
     }；通报人: ${operatorName}；复核及处置说明: ${finalNote}。涉及危急指标: ${criticalItems
       .map((item) => `${item.itemName} ${item.value} ${item.unit || ''} [${item.flag || '危急'}]`)

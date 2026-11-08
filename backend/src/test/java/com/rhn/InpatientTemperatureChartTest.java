@@ -124,6 +124,20 @@ class InpatientTemperatureChartTest extends RhnIntegrationTestSupport {
         prepareSignedDischargeRecord(RESIDENT, encounterId, "TEMPERATURE-CHART");
         recordPrimaryDischargeDiagnosis(episodeId, 1, "R50.900", "发热", "TEMPERATURE-CHART-DIAGNOSIS");
 
+        Instant currentSlot = Instant.now();
+        String defaultedCooling = mockMvc.perform(post(
+                        "/api/inpatient/episodes/{episodeId}/vital-observations", episodeId)
+                        .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON).content("""
+                                {"observedAt":"%s","temperatureSite":"AXILLARY","temperatureCelsius":38.6,
+                                 "coolingTemperatureCelsius":37.8,"commandCode":"TEST-TEMP-CHART-OBS-COOL-DEFAULT"}
+                                """.formatted(currentSlot)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        Instant defaultedCoolingAt = Instant.parse(json(defaultedCooling).get("coolingObservedAt").asString());
+        org.assertj.core.api.Assertions.assertThat(defaultedCoolingAt)
+                .as("未填复测时间时按测量后30分钟推定，但不得晚于服务器当前时间")
+                .isBetween(currentSlot, Instant.now());
+
         String dischargeResponse = mockMvc.perform(post("/api/inpatient/episodes/{episodeId}/discharge", episodeId)
                         .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON).content("""
                                 {
@@ -156,7 +170,7 @@ class InpatientTemperatureChartTest extends RhnIntegrationTestSupport {
                 .andExpect(jsonPath("$.weekStart").value(weekStart.toString()))
                 .andExpect(jsonPath("$.weekEnd").value(weekStart.plusDays(6).toString()))
                 .andExpect(jsonPath("$.readOnly").value(true))
-                .andExpect(jsonPath("$.observations.length()").value(2))
+                .andExpect(jsonPath("$.observations.length()").value(3))
                 .andExpect(jsonPath("$.observations[0].coolingTemperatureCelsius").value(37.5))
                 .andExpect(jsonPath("$.events.length()").value(3))
                 .andExpect(jsonPath("$.events[0].eventType").value("ADMISSION"))
@@ -172,10 +186,10 @@ class InpatientTemperatureChartTest extends RhnIntegrationTestSupport {
                 .andExpect(jsonPath("$.observations.length()").value(0))
                 .andExpect(jsonPath("$.events.length()").value(0));
 
-        assertEquals(2, jdbcTemplate.queryForObject(
+        assertEquals(3, jdbcTemplate.queryForObject(
                 "select count(*) from RHN_VIS_INP_OBS_GRP where ID_TNT = ?",
                 Integer.class, Long.valueOf(TENANT)));
-        assertEquals(11, jdbcTemplate.queryForObject(
+        assertEquals(13, jdbcTemplate.queryForObject(
                 "select count(*) from RHN_VIS_INP_OBS where ID_TNT = ?",
                 Integer.class, Long.valueOf(TENANT)));
         assertEquals(3, jdbcTemplate.queryForObject(
@@ -187,5 +201,6 @@ class InpatientTemperatureChartTest extends RhnIntegrationTestSupport {
         assertEquals("02床", jdbcTemplate.queryForObject(
                 "select NA_TARGET_LOC as target_location_name from RHN_VIS_INP_CHART_EVT where CD_COMMAND = ?",
                 String.class, "TEST-TEMP-CHART-TRANSFER:CHART"));
+
     }
 }
