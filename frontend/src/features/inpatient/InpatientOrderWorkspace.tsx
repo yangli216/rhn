@@ -47,6 +47,7 @@ import { WorkspaceColumns, WorkspacePane } from '../../shared/ui/templates/PageT
 import { WardMedicationReturnPanel } from './WardMedicationReturnPanel'
 import './inpatient-orders.css'
 import { formatNumber } from '../../shared/utils/precision'
+import { businessWallTimeToIso, isoToBusinessWallTime } from '../../shared/businessTime'
 
 export type InpatientOrderWorkbench = 'DOCTOR' | 'NURSE'
 export type InpatientNurseArea = 'EXECUTION' | 'MEDICATION'
@@ -403,7 +404,7 @@ function DoctorOrderRow({ order, columnCount, deliveries, allergies, allergyLoad
             || (matchedAllergies.length > 0 && !allergyOverrideReason.trim())}>确认签署</Button></div>
         </form>}
         {showPlan && <form className="ui-query-filters inpatient-order-inline" onSubmit={async (event) => {
-          event.preventDefault(); try { await onPlan(order, [new Date(plannedAt).toISOString()]); setPlanOpen(false) } catch { /* surfaced above */ }
+          event.preventDefault(); try { await onPlan(order, [businessWallTimeToIso(plannedAt)]); setPlanOpen(false) } catch { /* surfaced above */ }
         }}>
           <FormField size="sm" label="确定执行时点" required><input aria-label={`确定执行时点 ${order.itemName}`} type="datetime-local" value={plannedAt}
             onChange={(event) => setPlannedAt(event.target.value)} required /></FormField>
@@ -862,10 +863,9 @@ function orderDirections(value: Pick<InpatientOrder, 'dosageAmount' | 'dosageUni
 }
 
 function defaultPlannedAt() {
-  const date = new Date(Date.now() + 60 * 60_000)
-  date.setMinutes(Math.ceil(date.getMinutes() / 5) * 5, 0, 0)
-  const offset = date.getTimezoneOffset() * 60_000
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16)
+  const FIVE_MIN = 5 * 60_000
+  const rounded = Math.ceil((Date.now() + 60 * 60_000) / FIVE_MIN) * FIVE_MIN
+  return isoToBusinessWallTime(new Date(rounded))
 }
 
 export default InpatientOrderWorkspace

@@ -5,12 +5,14 @@ import {
   DEFAULT_QUERY_PRESETS,
   formatDate,
   offsetDays,
+  parseDate,
   type DateRange,
 } from '../../shared/utils/dateRange'
 import { Alert, Button, DateRangePicker, FormField, Icon, LoadingState, EmptyState, PageHeader, Select } from '../../shared/ui'
 import { registrationData, registrationSpecs } from './registrationReportData'
 import './analytics-reports.css'
 import { formatNumber } from '../../shared/utils/precision'
+import { businessToday } from '../../shared/businessTime'
 
 interface DepartmentStat {
   deptId: string
@@ -35,7 +37,7 @@ export function OutpatientRegistrationReport({ api }: { api: RhnApi }) {
 
   // 查询条件：近 7 天预设
   const [dateRange, setDateRange] = useState<DateRange>(() => {
-    const now = new Date()
+    const now = parseDate(businessToday())
     return {
       from: formatDate(offsetDays(now, -6)),
       to: formatDate(now),

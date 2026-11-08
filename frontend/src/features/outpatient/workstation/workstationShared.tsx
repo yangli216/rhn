@@ -8,8 +8,9 @@ import { age, formatTime } from "../../../shared/format";
 import { Button, Icon, StatusBadge, Tooltip } from "../../../shared/ui";
 import type { MedicationPlanDraft } from "../orders/medicationDraft";
 import { formatDateKey } from '../../../shared/utils/dateRange'
+import { BUSINESS_TIME_ZONE } from '../../../shared/businessTime'
 
-export const businessDate = () => formatDateKey(new Date(), 'Asia/Shanghai')
+export const businessDate = () => formatDateKey(new Date(), BUSINESS_TIME_ZONE)
 
 export function commandCode(action: string, encounterId: string) {
   return `${action}-${encounterId}-${globalThis.crypto.randomUUID()}`

@@ -1,6 +1,7 @@
 import { formatTime } from '../../shared/format'
 import type { InpatientWardBoard as WardBoardValue, InpatientWardPatient } from '../../shared/api/inpatientApi'
 import { LoadingState, Panel, StatusBadge } from '../../shared/ui'
+import { businessWallTimeToIso, isoToBusinessWallTime } from '../../shared/businessTime'
 
 export function InpatientWardBoard({ value, loading, selectedId, onSelect }: {
   value?: WardBoardValue
@@ -30,10 +31,10 @@ export function InpatientWardBoard({ value, loading, selectedId, onSelect }: {
 }
 
 export function currentWardShiftWindow(reference = new Date()) {
-  const from = new Date(reference)
-  from.setHours(Math.floor(from.getHours() / 8) * 8, 0, 0, 0)
-  const to = new Date(from)
-  to.setHours(to.getHours() + 8)
+  const wall = isoToBusinessWallTime(reference)
+  const shiftStartHour = Math.floor(Number(wall.slice(11, 13)) / 8) * 8
+  const from = new Date(businessWallTimeToIso(`${wall.slice(0, 10)}T${String(shiftStartHour).padStart(2, '0')}:00:00`))
+  const to = new Date(from.getTime() + 8 * 3_600_000)
   return { from: from.toISOString(), to: to.toISOString() }
 }
 

@@ -11,6 +11,7 @@ import { inventoryAverageCost, knownInventoryNumber } from './inventoryLedgerTru
 import { hasAdjustmentSnapshot, hasAdjustmentTotals, requirePriceAdjustment, requirePriceAdjustments, validAdjustmentTargets } from './priceAdjustmentTruth'
 import { formatNumber } from '../../shared/utils/precision'
 import { formatDateKey } from '../../shared/utils/dateRange'
+import { BUSINESS_TIME_ZONE } from '../../shared/businessTime'
 
 export function InventoryPriceAdjustmentManagement({ api, siteId, items, bins, balances }: {
   api: RhnApi; siteId: string; items: StockItem[]; bins: StockBin[]; balances: InventoryBalance[]
@@ -221,5 +222,5 @@ function signedMoney(value: number | undefined, currency: string) {
 function quantity(value?: number) {
   return knownInventoryNumber(value) === undefined ? '数量未取得' : formatNumber(value!, { maximumFractionDigits: 8 })
 }
-function today() { return formatDateKey(new Date(), 'Asia/Shanghai') }
+function today() { return formatDateKey(new Date(), BUSINESS_TIME_ZONE) }
 function binName(bins: StockBin[], id: string) { return bins.find(value => value.id === id)?.name ?? `库位 …${id.slice(-6)}` }

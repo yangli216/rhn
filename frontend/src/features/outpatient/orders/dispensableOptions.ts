@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { CatalogPrice, ItemPackage, MedicationKnowledge, MedicationProduct } from '../../../shared/api/masterDataApi'
+import { businessToday } from '../../../shared/businessTime'
 
 export function canPrintPrescription(value: { status: string; medicationRequests: Array<{ status: string }> }) {
   return value.status === 'ACTIVE' && value.medicationRequests.length > 0
@@ -36,8 +37,7 @@ export function resolveDispensableOptions(
   medication: MedicationKnowledge, organizationId: string,
   requireDispensable = true,
 ): DispensableProductOption[] {
-  const now = new Date()
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const today = businessToday()
   if (!textKnown(organizationId) || !Array.isArray(medication.products) || !uniqueIds(medication.products)) return []
   const result: DispensableProductOption[] = []
   for (const product of medication.products) {

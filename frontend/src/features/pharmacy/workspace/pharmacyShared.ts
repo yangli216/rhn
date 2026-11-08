@@ -3,6 +3,7 @@ import { displayUnitName } from "../medicationDisplay";
 import type { PersonnelAssignment } from "../../../shared/api/organizationApi";
 import type { PharmacyInboxItem } from "../../../shared/api/pharmacyApi";
 import { formatNumber } from '../../../shared/utils/precision'
+import { addDaysToDateKey, businessToday, businessWallTimeToIso } from '../../../shared/businessTime'
 
 export type PharmacyWorkspaceMode = 'dispensing' | 'review' | 'returns' | 'query' | 'ward' | 'cancel-dispense'
 
@@ -144,15 +145,13 @@ export type PharmacyQueryFilters = {
 }
 
 export function localDateValue(date = new Date()) {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-  return local.toISOString().slice(0, 10)
+  return businessToday(date)
 }
 
 export function pharmacyDateRange(days: number) {
   const end = new Date()
-  const start = new Date(end)
-  start.setDate(start.getDate() - Math.max(0, days - 1))
-  return { startDate: localDateValue(start), endDate: localDateValue(end) }
+  const endDate = localDateValue(end)
+  return { startDate: addDaysToDateKey(endDate, -Math.max(0, days - 1)), endDate }
 }
 
 export function defaultPharmacyQueryFilters(): PharmacyQueryFilters {
@@ -198,11 +197,11 @@ export function pharmacyQueryItemInDateRange(item: PharmacyInboxItem, startDate:
   const dispensedAt = new Date(item.dispensedAt)
   if (Number.isNaN(dispensedAt.getTime())) return !startDate && !endDate
   if (startDate) {
-    const start = new Date(`${startDate}T00:00:00`)
+    const start = new Date(businessWallTimeToIso(`${startDate}T00:00:00`))
     if (dispensedAt < start) return false
   }
   if (endDate) {
-    const end = new Date(`${endDate}T23:59:59.999`)
+    const end = new Date(businessWallTimeToIso(`${endDate}T23:59:59.999`))
     if (dispensedAt > end) return false
   }
   return true

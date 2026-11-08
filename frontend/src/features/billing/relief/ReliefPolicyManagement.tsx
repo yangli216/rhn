@@ -16,13 +16,14 @@ import {
 import { emptyPolicyForm, formFromPolicy, toDraftInput, type PolicyForm } from './reliefPolicyForm'
 import './billing-relief.css'
 import { formatDateKey } from '../../../shared/utils/dateRange'
+import { BUSINESS_TIME_ZONE } from '../../../shared/businessTime'
 
 type EditorTab = 'basic' | 'qualification' | 'rules' | 'quota' | 'versions'
 type Feedback = { tone: 'success' | 'error' | 'warning'; text: string } | null
 const NEW = '__new__'
 
 function today() {
-  return formatDateKey(new Date(), 'Asia/Shanghai')
+  return formatDateKey(new Date(), BUSINESS_TIME_ZONE)
 }
 
 function useReliefEnums(api: RhnApi): ReliefEnums {

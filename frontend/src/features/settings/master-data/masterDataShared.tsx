@@ -2,6 +2,7 @@ import { lazy, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { errorMessage, type DictionaryValue, type MasterDataStatus, type ItemAttributeSchema } from "../../../shared/rhnApi";
 import { Button, DataTable, Dialog, FormField, LoadingState, Select, StatusBadge, TableShell } from "../../../shared/ui";
+import { businessToday } from '../../../shared/businessTime'
 
 export const preloadMedicationComposition = () => import('../MedicationCompositionDialog')
 
@@ -68,7 +69,7 @@ export const dictionaryCodes = [
   'BD_DIAGNOSIS_DOMAIN', 'BD_DISEASE_MANAGEMENT_TYPE', 'BD_DISEASE_TRIGGER_ACTION',
 ] as const
 
-export const today = () => new Date().toISOString().slice(0, 10)
+export const today = () => businessToday()
 
 export function accountingCategoryLabel(category?: string, categoryText?: string | null) {
   return categoryText?.trim() || category || ''

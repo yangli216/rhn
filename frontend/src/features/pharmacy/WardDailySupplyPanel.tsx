@@ -8,6 +8,7 @@ import { errorMessage } from '../../shared/rhnApi'
 import { Alert, Button, EmptyState, FormField, LoadingState, Panel, Select, StatusBadge } from '../../shared/ui'
 import './ward-daily-supply-panel.css'
 import { formatNumber } from '../../shared/utils/precision'
+import { businessHour, businessToday } from '../../shared/businessTime'
 
 const shiftOptions = [
   { value: 'DAY', label: '白班（08:00–16:00）' },
@@ -398,12 +399,11 @@ function lineTone(status: WardSupplyLine['status']) {
 }
 
 function todayValue() {
-  const date = new Date()
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  return businessToday()
 }
 
 function currentShift(): WardSupplyShiftCode {
-  const hour = new Date().getHours()
+  const hour = businessHour()
   if (hour < 8) return 'NIGHT'
   if (hour < 16) return 'DAY'
   return 'EVENING'

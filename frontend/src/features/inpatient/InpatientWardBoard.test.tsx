@@ -56,12 +56,11 @@ describe('InpatientWardBoard', () => {
   })
 
   it('builds an explicit eight-hour ward shift window', () => {
-    const reference = new Date(2026, 7, 31, 10, 37, 12)
+    const reference = new Date('2026-08-31T10:37:12+08:00')
     const shift = currentWardShiftWindow(reference)
 
-    expect(new Date(shift.from).getHours()).toBe(8)
-    expect(new Date(shift.from).getMinutes()).toBe(0)
-    expect(new Date(shift.to).getHours()).toBe(16)
+    expect(shift.from).toBe('2026-08-31T00:00:00.000Z') // 业务时区 08:00
+    expect(shift.to).toBe('2026-08-31T08:00:00.000Z') // 业务时区 16:00
     expect(new Date(shift.to).getTime() - new Date(shift.from).getTime()).toBe(8 * 60 * 60 * 1000)
   })
 

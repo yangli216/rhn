@@ -16,6 +16,7 @@ import {
 import '../../styles/features/scheduling-registration.css'
 import { formatAmount, formatNumber } from '../../shared/utils/precision'
 import { formatDateTimeParts } from '../../shared/format'
+import { businessToday } from '../../shared/businessTime'
 
 const weekdayOptions = [
   { value: 1, label: '周一' }, { value: 2, label: '周二' }, { value: 3, label: '周三' },
@@ -179,7 +180,7 @@ function SchedulingWorkspaceContent({ api, clinicalContext, departmentOptions, o
 }) {
   const queryClient = useQueryClient()
   const initialized = useRef(false)
-  const today = useMemo(() => dateInput(new Date()), [])
+  const today = useMemo(() => businessToday(), [])
   const maxDateTo = useMemo(() => plusDays(today, 365), [today])
 
   // 当前矩阵查看的周区间锚点（周一至周日）

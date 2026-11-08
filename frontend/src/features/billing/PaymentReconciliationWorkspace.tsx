@@ -11,6 +11,7 @@ import { PaymentReconciliationDetail } from './reconciliation/PaymentReconciliat
 import { accountDate, reconPermission } from './reconciliation/reconciliationUi'
 import { useSystemEnum } from '../../shared/ui/useSystemEnum'
 import './reconciliation/payment-reconciliation.css'
+import { BUSINESS_TIME_ZONE } from '../../shared/businessTime'
 
 type Props = { api: RhnApi; contextKey: string; organizationId: string; organizationName: string; authorities: string[] }
 export function PaymentReconciliationWorkspace(props: Props) { return <ReconciliationWorkspace key={props.contextKey} {...props} /> }
@@ -22,7 +23,7 @@ function ReconciliationWorkspace(props: Props) {
   const taskStatuses = useSystemEnum(api.dictionaries, 'BIL_RECON_TASK_STATUS')
   const [selectedId, setSelectedId] = useState('')
   const [page, setPage] = useState(0)
-  const [range, setRange] = useState({ from: accountDate('Asia/Shanghai', -7), to: accountDate('Asia/Shanghai', -1) })
+  const [range, setRange] = useState({ from: accountDate(BUSINESS_TIME_ZONE, -7), to: accountDate(BUSINESS_TIME_ZONE, -1) })
   const [appliedRange, setAppliedRange] = useState(range)
   const [createOpen, setCreateOpen] = useState(false)
   const catalog = useQuery({ queryKey: ['payment-reconciliation-channels', contextKey], queryFn: () => api.billing.reconciliationChannels(), enabled: canRead, retry: false })

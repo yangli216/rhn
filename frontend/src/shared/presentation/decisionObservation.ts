@@ -1,4 +1,5 @@
 import { formatLocaleDateTime } from '../format'
+import { addDaysToDateKey, businessDayStartIso, businessToday } from '../businessTime'
 export const decisionScenes = {
   ASSISTANT_RECOMMENDATIONS: '辅诊目录核查', PLAN_COMPILATION: '智能建方目录核查', OUTPATIENT_TRIAGE: '预检分诊辅助',
 }
@@ -16,13 +17,9 @@ export const medicationEvaluationDecisions = { PASS: '未记录需处理项', WA
 export const labelOf = (labels: Record<string, string>, value?: string | null) => value ? labels[value] ?? value : '—'
 export const observationTime = (value?: string | null) => value ? formatLocaleDateTime(value) : '—'
 export function observationRange(days = 7) {
-  const to = new Date(), from = new Date(to)
-  from.setDate(from.getDate() - days + 1)
-  const date = (v: Date) => `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`
-  return { from: date(from), to: date(to) }
+  const to = businessToday()
+  return { from: addDaysToDateKey(to, -days + 1), to }
 }
 export function observationDates(from: string, to: string) {
-  const end = new Date(`${to}T00:00:00`)
-  end.setDate(end.getDate() + 1)
-  return { from: new Date(`${from}T00:00:00`).toISOString(), to: end.toISOString() }
+  return { from: businessDayStartIso(from), to: businessDayStartIso(addDaysToDateKey(to, 1)) }
 }

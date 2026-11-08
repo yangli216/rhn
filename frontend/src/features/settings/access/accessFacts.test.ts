@@ -30,8 +30,7 @@ describe('access facts', () => {
     expect(grantStatus({ effective: false, validFrom: '2020-01-01T00:00:00Z', validTo: '2020-02-01T00:00:00Z' }).label).toBe('已失效')
   })
 
-  it('ends an inclusive end date at the next local midnight', () => {
-    const end = new Date(endOfDateInstant('2026-10-19'))
-    expect([end.getFullYear(), end.getMonth(), end.getDate(), end.getHours()]).toEqual([2026, 9, 20, 0])
+  it('ends an inclusive end date at the next business-zone midnight', () => {
+    expect(endOfDateInstant('2026-10-19')).toBe('2026-10-19T16:00:00.000Z')
   })
 })

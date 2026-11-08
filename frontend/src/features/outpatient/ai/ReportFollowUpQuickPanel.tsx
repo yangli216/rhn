@@ -1,5 +1,6 @@
 import { Button, Icon, IconButton } from '../../../shared/ui'
 import { parseReportHighlightGroups, type ReceptionSceneAssessment } from './receptionSceneAssessment'
+import { isoToBusinessWallTime } from '../../../shared/businessTime'
 
 const VISIBLE_HIGHLIGHTS = 3
 
@@ -19,6 +20,7 @@ export function ReportFollowUpQuickPanel({ scene, generateDisabled, onGenerateRe
   const hidden = Math.max(0, scene.reportHighlights.length - VISIBLE_HIGHLIGHTS)
   const earlier = scene.followUpOf
   const day = earlier ? new Date(earlier.registeredAt) : undefined
+  const dayWall = day ? isoToBusinessWallTime(day) : ''
   const groups = scene.reportHighlightGroups && scene.reportHighlightGroups.length > 0
     ? scene.reportHighlightGroups
     : parseReportHighlightGroups(scene.reportHighlights)
@@ -31,7 +33,7 @@ export function ReportFollowUpQuickPanel({ scene, generateDisabled, onGenerateRe
         <IconButton icon="close" label="关闭报告回诊引导" onClick={onClose} />
       </header>
       <p className="doctor-ai-refill-quick__summary">
-        {day && !Number.isNaN(day.getTime()) ? `承接 ${day.getMonth() + 1}月${day.getDate()}日就诊${earlier?.diagnoses.length ? `（${earlier.diagnoses.join('、')}）` : ''}；` : ''}
+        {day && !Number.isNaN(day.getTime()) ? `承接 ${Number(dayWall.slice(5, 7))}月${Number(dayWall.slice(8, 10))}日就诊${earlier?.diagnoses.length ? `（${earlier.diagnoses.join('、')}）` : ''}；` : ''}
         {scene.summaryText}
       </p>
       {groups.length > 0 && (

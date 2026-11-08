@@ -22,6 +22,7 @@ import {
   IconTrash,
   IconTruckDelivery,
 } from '@tabler/icons-react'
+import { businessNowWallTime, businessToday, businessWallTimeToIso } from '../../shared/businessTime'
 
 type PurchaseMode = 'plan' | 'direct'
 const PURCHASE_MODE_ITEMS: Array<{ value: PurchaseMode; label: ReactNode }> = [
@@ -47,8 +48,7 @@ export function resolveItemDefaultPrices(
 ): { purchasePrice?: string; salePrice?: string } {
   if (!item) return {}
   const samePackage = (packageId?: string) => Boolean(item.packageId) && packageId === item.packageId
-  const today = new Date()
-  const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+  const date = businessToday()
 
   // Only recorded prices for the same package can be reused; a missing price is not zero.
   const latestOrders = orders.filter(order => ['APPROVED', 'PARTIALLY_RECEIVED', 'COMPLETED'].includes(order.status)
@@ -80,7 +80,7 @@ export type OperationTab = 'purchase' | 'requisition' | 'transfer' | 'count'
 const statusTone = (status: string): 'success' | 'danger' | 'info' => status === 'COMPLETED' || status === 'POSTED' || status === 'ISSUED'
   ? 'success' : status === 'REJECTED' || status === 'CANCELLED' ? 'danger' : 'info'
 const supplierEffective = (value: Awaited<ReturnType<RhnApi['pharmacy']['suppliers']>>[number]) => {
-  const date = new Date().toISOString().slice(0, 10)
+  const date = businessToday()
   return value.status === 'ACTIVE' && value.validFrom <= date && (!value.validTo || value.validTo >= date)
     && (!value.licenseValidTo || value.licenseValidTo >= date)
 }
@@ -1382,7 +1382,7 @@ export function DirectPurchaseReceiptDialog({
   const receiveBins = bins.filter(v => v.active && v.receiveAllowed)
   const [deliveryNoteNo, setDeliveryNoteNo] = useState('')
   const [receivedAt, setReceivedAt] = useState(() => {
-    const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset()); return now.toISOString().slice(0, 16)
+    return businessNowWallTime()
   })
   const [commonBin, setCommonBin] = useState(receiveBins[0]?.id ?? '')
   const [reason, setReason] = useState('')
@@ -1492,7 +1492,7 @@ export function DirectPurchaseReceiptDialog({
         supplierId,
         requestCode: `DIR-GR-${crypto.randomUUID()}`,
         deliveryNoteNo: deliveryNoteNo.trim() || undefined,
-        receivedAt: new Date(receivedAt).toISOString(),
+        receivedAt: businessWallTimeToIso(receivedAt),
         description: reason.trim() || undefined,
         lines: validRows.map(r => ({
           stockItemId: r.item.id,
@@ -1715,7 +1715,7 @@ export function PurchaseDialog({
         </FormField>
         <FormField label="预计到货日期">
           <DatePicker value={expectedDate}
-            min={new Date().toISOString().slice(0, 10)} onChange={val => setExpectedDate(val)} placeholder="YYYY-MM-DD" />
+            min={businessToday()} onChange={val => setExpectedDate(val)} placeholder="YYYY-MM-DD" />
         </FormField>
         <FormField label="计划用途说明">
           <input className="ui-field__control" value={reason} onChange={event => setReason(event.target.value)} placeholder="如：常规月度补货（选填）" />
@@ -1756,7 +1756,7 @@ export function GoodsReceiptDialog({ api, order, receipts = [], items, bins, onC
   const availableLines = purchaseReceivable(order, receipts).filter(line => line.availableQuantity > 0)
   const [deliveryNoteNo, setDeliveryNoteNo] = useState('')
   const [receivedAt, setReceivedAt] = useState(() => {
-    const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset()); return now.toISOString().slice(0, 16)
+    return businessNowWallTime()
   })
   const [commonBin, setCommonBin] = useState(receiveBins.length === 1 ? receiveBins[0].id : '')
   const [binIds, setBinIds] = useState<Record<string, string>>({})
@@ -1784,7 +1784,7 @@ export function GoodsReceiptDialog({ api, order, receipts = [], items, bins, onC
   const mutation = useMutation({ mutationFn: () => {
     // Keep an uncertain request immutable so retry cannot create a second receipt or silently change its contents.
     submitted.current ??= { purchaseOrderId: order.id, requestCode, deliveryNoteNo: deliveryNoteNo.trim() || undefined,
-      receivedAt: new Date(receivedAt).toISOString(), lines: selectedLines.map(line => ({
+      receivedAt: businessWallTimeToIso(receivedAt), lines: selectedLines.map(line => ({
         purchaseOrderLineId: line.id, destinationBinId: binIds[line.id] || commonBin || undefined,
         lotNo: lots[line.id]?.trim() || 'NO-LOT', productionDate: productionDates[line.id] || undefined,
         expiryDate: expiryDates[line.id] || undefined, deliveredQuantity: Number(quantities[line.id]), unitCost: line.unitPrice,

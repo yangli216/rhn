@@ -12,6 +12,7 @@ import { errorMessage, type RhnApi } from '../../shared/rhnApi'
 import { exceedsWarning, VITAL_HARD_LIMITS, vitalRule } from '../../shared/validation/businessValidation'
 import { Alert, Button, EmptyState, FormField, LoadingState, Panel, Select, StatusBadge, Tabs } from '../../shared/ui'
 import './inpatient-nursing.css'
+import { businessWallTimeToIso, isoToBusinessWallTime } from '../../shared/businessTime'
 
 type WorkspaceTab = 'ASSESSMENT' | 'RECORD'
 
@@ -101,7 +102,7 @@ function NursingAssessmentPane({ values, readOnly, busy, onSubmit }: {
     if (!admissionMethod || !communicationStatus || !selfCareLevel || !mobilityLevel
       || !skinStatus || !nutritionStatus || !fallRiskLevel || !pressureInjuryRiskLevel) return
     await onSubmit({
-      occurredAt: new Date(occurredAt).toISOString(), recordType: 'ASSESSMENT',
+      occurredAt: businessWallTimeToIso(occurredAt), recordType: 'ASSESSMENT',
       content: { focus: assessmentType === 'ADMISSION' ? '入院护理评估' : '护理再评估' },
       assessment: {
         assessmentType, admissionMethod, communicationStatus, selfCareLevel, mobilityLevel,
@@ -222,7 +223,7 @@ function NursingRecordPane({ records, readOnly, busy, profile, onSubmit }: {
     }
     setValidation('')
     await onSubmit({
-      occurredAt: new Date(occurredAt).toISOString(), recordType,
+      occurredAt: businessWallTimeToIso(occurredAt), recordType,
       content: cleanObject({ focus, observation, intervention, response }),
       observationSummary: cleanObject({
         temperatureCelsius: numberOrUndefined(temperature), pulseRate: numberOrUndefined(pulse),
@@ -292,8 +293,7 @@ function nursingQueryRange() {
 }
 
 function toLocalDateTime(value: Date) {
-  const offset = value.getTimezoneOffset() * 60_000
-  return new Date(value.getTime() - offset).toISOString().slice(0, 16)
+  return isoToBusinessWallTime(value)
 }
 
 function numberOrUndefined(value: string) {

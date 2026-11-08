@@ -3,10 +3,11 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { ClinicalConfiguration, DiagnosticChargeLine, ExaminationAttachmentConfiguration, ItemGroup, SpecimenConfiguration, UnitDefinition } from "../../../shared/rhnApi";
 import { errorMessage } from "../../../shared/rhnApi";
 import { Alert, Button, DataTable as UiDataTable, Dialog, StatusBadge, TableShell } from "../../../shared/ui";
+import { businessToday } from '../../../shared/businessTime'
 
 export type Area = 'group' | 'supply' | 'unit' | 'frequency'
 
-export const today = () => new Date().toISOString().slice(0, 10)
+export const today = () => businessToday()
 
 export const activeStatus = [{ value: 'ACTIVE', label: '启用' }, { value: 'INACTIVE', label: '停用' }]
 

@@ -13,6 +13,7 @@ import { Alert, Button, DescriptionList, Dialog, DictionarySelect, EmptyState, F
 import { FormPage } from '../../shared/ui/templates/PageTemplates'
 import '../../styles/features/inpatient.css'
 import { formatAmount } from '../../shared/utils/precision'
+import { businessNowWallTime, businessWallTimeToIso } from '../../shared/businessTime'
 
 const bedTone: Record<InpatientBed['displayStatus'], 'success' | 'info' | 'warning' | 'danger' | 'neutral'> = {
   AVAILABLE: 'success', OCCUPIED: 'info', CLEANING: 'warning', BLOCKED: 'neutral', MAINTENANCE: 'danger',
@@ -260,8 +261,7 @@ export function EpisodeDetail({ value, onTransfer, onAssignBed, onDischarge }: {
 }
 
 function localDateTimeValue() {
-  const now = new Date()
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+  return businessNowWallTime()
 }
 
 function money(value: number) {
@@ -417,7 +417,7 @@ function AdmissionForm({ api, beds, organizationId, pageProps, onOpenQuery, onSu
       }
       const episode = await api.inpatient.admit({
         residentId: resident!.id, admissionDepartmentId: departmentId, wardId, bedId: bedId || undefined,
-        admittedAt: new Date(admittedAt).toISOString(), admissionTypeCode: admissionType,
+        admittedAt: businessWallTimeToIso(admittedAt), admissionTypeCode: admissionType,
         admissionSourceCode: source, admissionReason: reason.trim() || undefined, nursingLevelCode: level,
         dietCode: diet || undefined, admissionMethodCode: method, conditionCode: condition, paymentMethodCode: payment,
         referralOrganizationName: referralOrganization.trim() || undefined,
