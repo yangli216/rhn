@@ -20,6 +20,7 @@
 | 行内来源与变量标记 | `recordAnnotations.ts`、`AnnotatedRecordField.tsx` | `recordAnnotations.test.ts`、`../DoctorWorkstation.test.tsx` |
 | 诊断身份与管理提示 | `diagnosisIdentity.ts`、`diagnosisManagementEvidence.ts` | `diagnosisManagementEvidence.test.ts`、`DiagnosisPanel.test.tsx` |
 | 病历完整性、文字矛盾与反馈 | 标题栏 `RecordQualityControl.tsx` 的数量角标和按需浮层、`RecordQualityReview.tsx`、`useRecordQualityDecision.ts`；正文不保留核查区域，保存回执由 ClinicalRecordPanel 对接 | `useRecordQualityDecision.test.tsx`、后端 `RecordQualityDecisionTest` |
+| 门诊临床评分（常驻诊断区 AI 插槽，写入“辅助检查结果”复用 AI 采纳通道） | `../ai/clinicalScores/`（见其 README） | `../ai/clinicalScores/*.test.ts(x)`、`../ai/ClinicalAiAssistantPanel.test.tsx` |
 | 主诉扩写病历 | `../ai/recordExpansion.ts`、`../ai/RecordExpansionTrigger.tsx` | `../ai/recordExpansion.test.tsx`、后端 `ClinicalAiModelModeTest` |
 
 ## 关键约束速查

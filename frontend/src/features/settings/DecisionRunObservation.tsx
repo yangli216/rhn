@@ -6,6 +6,7 @@ import { errorMessage } from '../../shared/rhnApi'
 import { Alert, Button, DataTable, DateRangePicker, Dialog, FormField, LoadingState, Pagination, Select, TableShell } from '../../shared/ui'
 import { WorkspacePane } from '../../shared/ui/templates/PageTemplates'
 import { decisionComparisons, decisionModes, decisionOutcomes, decisionScenes, decisionVerdicts, labelOf, observationDates, observationRange, observationTime } from '../../shared/presentation/decisionObservation'
+import { ClinicalScoreFeedbackTable } from './ClinicalScoreFeedbackTable'
 import './decision-run-observation.css'
 
 const options = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ value, label }))
@@ -157,6 +158,9 @@ function DecisionRunDetail({ api, id, sceneNames, onClose, onReviewed }: { api: 
         <p>保存反馈由服务端核对病历版本与字段指纹；修改不代表临床问题已经解决。</p>
         {detail.feedback.map(f => <p key={f.id}>{observationTime(f.time)} · {f.actor} · {f.findingCode} ·
           {f.actionText ?? f.action}{f.documentVersion && ` · 病历 V${f.documentVersion}`}</p>)}</>}
+      {!!detail?.clinicalScoreFeedback?.length && <><h3>临床评分医生确认</h3>
+        <p>按命令追加的医生最终条目；条目来源取自本次运行快照，分值不代表临床结局。</p>
+        <ClinicalScoreFeedbackTable feedback={detail.clinicalScoreFeedback} answers={run.answers} /></>}
       <h3>研判历史</h3>{detail?.reviews?.map(r => <p key={r.id}>{observationTime(r.time)} · {r.actor} · {labelOf(decisionVerdicts, r.verdict)}：{r.reason}</p>)}
     </>}
   </Dialog>

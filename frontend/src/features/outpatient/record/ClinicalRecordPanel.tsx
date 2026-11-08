@@ -25,7 +25,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { createPortal } from "react-dom";
 import { useForm, type FieldErrors } from "react-hook-form";
 import type { ClinicalDocument } from "../../../shared/api/clinicalDocumentsApi";
-import type { ClinicalAiDraftContext, ClinicalAiRecordText } from "../../../shared/api/clinicalAiApi";
+import type { ClinicalAiDraftContext, ClinicalAiRecordText, ClinicalScoreCode } from "../../../shared/api/clinicalAiApi";
 import type { DiagnosisInput } from "../../../shared/api/encountersApi";
 import { useAiPlanApplication, type PrepareAiPlan } from "./useAiPlanApplication";
 import type { OutpatientNoteTemplate, OutpatientNoteTemplateContent } from "../../../shared/api/outpatientNoteTemplatesApi";
@@ -57,7 +57,7 @@ export function ClinicalRecordPanel({ encounter, allergies, allergyState, api, h
   onRequestReading, onRefresh, aiPreConsultation, triageVitals, historyEncounters, aiSurfaceRefs, aiFieldStream,
   aiOrderReview, onAiOrderReviewConsumed, onTreatmentKeysChange, currentDepartmentName, planTemplateDrawerHost, planTemplatePurpose = 'DIAGNOSIS', planTemplatePreselect, recommendedPlanId,
   onClosePlanDrawer, onOpenTemplateLibrary, onCaptureTreatmentBatchDiscard,
-  onOpenPrintCenter }: {
+  onOpenPrintCenter, onCurrentMedicationsChange }: {
   encounter: Encounter; allergies: AllergyIntolerance[]; allergyState: ClinicalAiDraftContext['allergyState']
   completionMode: OutpatientCompletionMode | undefined
   api: RhnApi; historyCopy: HistoryCopyDraft | null
@@ -89,10 +89,24 @@ export function ClinicalRecordPanel({ encounter, allergies, allergyState, api, h
   onOpenTemplateLibrary?: (purpose: TemplatePurpose, orderSetId?: string) => void
   onCaptureTreatmentBatchDiscard?: () => (() => void) | undefined
   onOpenPrintCenter?: () => void
+  /** Saved (non-cancelled) and draft medication orders, for clinical score input only. */
+  onCurrentMedicationsChange?: (items: ClinicalScoreCode[]) => void
 }) {
   const queryClient = useQueryClient()
   const [diagnoses, setDiagnoses] = useState<DiagnosisInput[]>([])
   const [medicationDrafts, setMedicationDrafts] = useState<MedicationPlanDraft[]>([])
+  // Shares the orders panel's cache entry; enabled only when a consumer asked for the medication list.
+  const savedMedications = useQuery({ queryKey: ['doctor-medications', encounter.id],
+    queryFn: () => api.encounters.medicationRequests(encounter.id), enabled: Boolean(onCurrentMedicationsChange) })
+  const currentMedicationsKey = JSON.stringify([
+    ...(savedMedications.data ?? []).filter(item => item.status !== 'CANCELLED')
+      .map(item => [item.medicationCode, item.medicationName]),
+    ...medicationDrafts.map(item => [item.medicationCode, item.medicationName]),
+  ])
+  useEffect(() => {
+    onCurrentMedicationsChange?.((JSON.parse(currentMedicationsKey) as Array<[string, string]>)
+      .map(([code, name]) => ({ code, name })))
+  }, [currentMedicationsKey, onCurrentMedicationsChange])
   const [serviceDrafts, setServiceDrafts] = useState<ServicePlanDraft[]>([])
   const [orderBusy, setOrderBusy] = useState(false)
   const [unissuedOrderCount, setUnissuedOrderCount] = useState(0)

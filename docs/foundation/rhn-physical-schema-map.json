@@ -32614,6 +32614,75 @@
     ]
   },
   {
+    "logical": "aud.ai_clinical_score_feedback",
+    "legacy": "ai_clinical_score_feedback",
+    "physical": "RHN_AUD_AI_SCORE_FB",
+    "domain": "AUD",
+    "comment": "门诊临床评分医生反馈；一行代表医生对一次评分运行中一个量表的一次确认提交",
+    "columns": [
+      {
+        "logical": "id",
+        "physical": "ID_FB",
+        "comment": "反馈记录主键"
+      },
+      {
+        "logical": "tenant_id",
+        "physical": "ID_TNT",
+        "comment": "租户标识"
+      },
+      {
+        "logical": "organization_id",
+        "physical": "ID_ORG",
+        "comment": "机构标识"
+      },
+      {
+        "logical": "department_id",
+        "physical": "ID_DEPT",
+        "comment": "科室标识"
+      },
+      {
+        "logical": "encounter_id",
+        "physical": "ID_ENC",
+        "comment": "就诊标识"
+      },
+      {
+        "logical": "run_id",
+        "physical": "ID_RUN",
+        "comment": "关联临床评分决策运行"
+      },
+      {
+        "logical": "calculator_code",
+        "physical": "CD_CALC",
+        "comment": "量表编码"
+      },
+      {
+        "logical": "command_code",
+        "physical": "CD_COMMAND",
+        "comment": "客户端幂等命令编码"
+      },
+      {
+        "logical": "request_hash",
+        "physical": "CD_REQUEST_HASH",
+        "comment": "反馈请求内容指纹，拒绝相同命令不同内容"
+      },
+      {
+        "logical": "actor_id",
+        "physical": "ID_USER_ACTOR",
+        "comment": "确认医生身份"
+      },
+      {
+        "logical": "created_at",
+        "physical": "DT_CREATED",
+        "comment": "提交时间"
+      },
+      {
+        "logical": "feedback_json",
+        "physical": "JSON_FB",
+        "comment": "最终条目取值、医生修改项、最终分值、是否写入病历及未抗凝原因"
+      }
+    ]
+  },
+  {
     "logical": "ins.insurance_debug_setting",
     "legacy": "insurance_debug_settings",
     "physical": "RHN_INS_DBG_CFG",

@@ -542,7 +542,8 @@
     "decision-observation": {
       "coverage": [
         "决策持久化、旁路观察查询/研判、合理用药日志分页及详情、机构科室隔离与物理目录",
-        "病历完整性、文字矛盾与医生采纳/保存反馈闭环"
+        "病历完整性、文字矛盾与医生采纳/保存反馈闭环",
+        "门诊临床评分预填、知识库评分降级、医生确认反馈与观察详情"
       ],
       "limitations": [
         "运行次数、可比较一致性和人工研判不是临床准确率；部署、真实模型试用和视觉验收另行确认。"
@@ -566,7 +567,11 @@
         "com.rhn.ai.application.ClinicalTreatmentRecommendationServiceTest",
         "ClinicalAiConfigurationTest",
         "RecordQualityDecisionTest",
-        "com.rhn.ai.application.RecordQualityDecisionServiceTest"
+        "com.rhn.ai.application.RecordQualityDecisionServiceTest",
+        "ClinicalScoreDecisionTest",
+        "com.rhn.ai.application.ClinicalScoreServiceTest",
+        "com.rhn.ai.application.ClinicalScoreRulesTest",
+        "com.rhn.ai.infrastructure.PmphaiClinicalKnowledgeGatewayTest"
       ]
     },
     "maintenance": {

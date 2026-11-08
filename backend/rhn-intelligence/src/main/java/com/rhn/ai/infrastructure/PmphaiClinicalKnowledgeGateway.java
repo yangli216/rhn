@@ -15,12 +15,14 @@ import java.net.http.HttpResponse;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import tools.jackson.databind.JsonNode;
 
 @Component
 final class PmphaiClinicalKnowledgeGateway implements ClinicalKnowledgeGateway {
     private final ClinicalAssistantSettings settings;
     private final JsonCodec jsonCodec;
     private final HttpClient httpClient;
+    private static final java.time.Duration CALCULATOR_TIMEOUT = java.time.Duration.ofSeconds(8);
 
     @Autowired
     PmphaiClinicalKnowledgeGateway(ClinicalAssistantSettings settings, JsonCodec jsonCodec) {
@@ -186,17 +188,101 @@ final class PmphaiClinicalKnowledgeGateway implements ClinicalKnowledgeGateway {
         }
     }
 
+    @Override
+    public CalculatorHydration hydrateCalculator(String calculator, Map<String, Object> patient,
+                                                 ClinicalAssistantSettings runtimeSettings) {
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("calculator", calculator);
+        body.put("patient", patient == null ? Map.of() : patient);
+        JsonNode data = postCalculator(cdssEndpoint(active(runtimeSettings).knowledgeEndpoint(), "calculators/hydrate"),
+                body, runtimeSettings);
+        Map<String, CalculatorEvidence> evidence = new java.util.LinkedHashMap<>();
+        JsonNode fields = data.path("emrHydration").path("fieldEvidence");
+        for (var entry : fields.properties()) {
+            JsonNode item = entry.getValue();
+            JsonNode value = item.path("value");
+            Object plain = value.isBoolean() ? (Object) value.asBoolean() : value.isNumber() ? value.numberValue()
+                    : value.isString() ? value.asString() : null;
+            evidence.put(entry.getKey(), new CalculatorEvidence(plain, text(item, "kind"), text(item, "matched"),
+                    text(item, "snippet"), text(item, "section")));
+        }
+        return new CalculatorHydration(evidence);
+    }
+
+    @Override
+    public CalculatorResult calculate(String calculator, Map<String, Object> params, ClinicalAssistantSettings runtimeSettings) {
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("calculator", calculator);
+        body.put("params", params == null ? Map.of() : params);
+        JsonNode data = postCalculator(cdssEndpoint(active(runtimeSettings).knowledgeEndpoint(), "calculate"), body, runtimeSettings);
+        if (!data.path("score").isNumber()) throw new ClinicalAiModelException("临床评分服务响应缺少分值");
+        List<String> pending = new java.util.ArrayList<>();
+        data.path("pendingFields").forEach(value -> pending.add(value.asString()));
+        Map<String, String> labels = new java.util.LinkedHashMap<>();
+        for (var entry : data.path("pendingFieldLabels").properties()) labels.put(entry.getKey(), entry.getValue().asString(""));
+        List<String> special = new java.util.ArrayList<>();
+        data.path("specialPopulation").path("keys").forEach(value -> special.add(value.asString()));
+        boolean complete = data.path("isComplete").isBoolean() ? data.path("isComplete").asBoolean() : pending.isEmpty();
+        return new CalculatorResult((int) Math.round(data.path("score").asDouble()), text(data, "riskLevel"), complete,
+                pending, labels, special, data.path("stratificationWithheld").asBoolean(false));
+    }
+
+    private JsonNode postCalculator(URI target, Map<String, Object> body, ClinicalAssistantSettings runtimeSettings) {
+        ClinicalAssistantSettings active = active(runtimeSettings);
+        if (!active.knowledgeAvailable()) throw new ClinicalAiModelException("医学知识服务配置不完整");
+        java.time.Duration timeout = active.requestTimeout().compareTo(CALCULATOR_TIMEOUT) > 0 ? CALCULATOR_TIMEOUT : active.requestTimeout();
+        HttpRequest.Builder builder = HttpRequest.newBuilder(target)
+                .timeout(timeout)
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(jsonCodec.write(body)));
+        if (active.knowledgeApiKey() != null) {
+            builder.header("Authorization", "Bearer " + active.knowledgeApiKey());
+        }
+        try {
+            HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new ClinicalAiModelException("临床评分服务返回非成功状态：" + response.statusCode());
+            }
+            JsonNode root = jsonCodec.readTree(response.body());
+            if (root == null || !root.path("success").asBoolean(false) || !root.path("data").isObject()) {
+                throw new ClinicalAiModelException("临床评分服务未返回有效结果");
+            }
+            return root.path("data");
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new ClinicalAiModelException("临床评分请求被中断", exception);
+        } catch (IOException | RuntimeException exception) {
+            if (exception instanceof ClinicalAiModelException modelException) throw modelException;
+            throw new ClinicalAiModelException("临床评分服务调用或结果解析失败", exception);
+        }
+    }
+
+    private ClinicalAssistantSettings active(ClinicalAssistantSettings runtimeSettings) {
+        return runtimeSettings == null ? settings : runtimeSettings;
+    }
+
+    private static String text(JsonNode node, String field) {
+        JsonNode value = node.path(field);
+        return value.isNull() || value.isMissingNode() ? null : value.asString(null);
+    }
+
     List<KnowledgeResult> search(String query, int limit) {
         return search(query, limit, settings);
     }
 
     private static URI preflightSafetyEndpoint(URI searchEndpoint) {
+        return cdssEndpoint(searchEndpoint, "preflight-safety");
+    }
+
+    /** {@code http://host/api/knowledge/search} → {@code http://host/api/cdss/<operation>}; other layouts use a sibling path. */
+    static URI cdssEndpoint(URI searchEndpoint, String operation) {
         String path = searchEndpoint.getRawPath();
         if (path != null && path.contains("/knowledge/")) {
-            String cdssPath = path.substring(0, path.lastIndexOf("/knowledge/")) + "/cdss/preflight-safety";
+            String cdssPath = path.substring(0, path.lastIndexOf("/knowledge/")) + "/cdss/" + operation;
             return URI.create(searchEndpoint.getScheme() + "://" + searchEndpoint.getRawAuthority() + cdssPath);
         }
-        return siblingEndpoint(searchEndpoint, "preflight-safety");
+        return siblingEndpoint(searchEndpoint, operation);
     }
 
     private static URI siblingEndpoint(URI searchEndpoint, String operation) {

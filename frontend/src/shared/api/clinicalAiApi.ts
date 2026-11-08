@@ -7,6 +7,17 @@ import type { components } from './generated'
 export type RecordQualityResult = components['schemas']['RecordQualityResult']
 export type RecordQualityFeedback = components['schemas']['RecordQualityFeedback']
 export type RecordQualityFeedbackRequest = components['schemas']['RecordQualityFeedbackRequest']
+export type ClinicalScoreCode = components['schemas']['ClinicalScoreCode']
+export type ClinicalScoreSections = components['schemas']['ClinicalScoreSections']
+export type ClinicalScoreVitals = components['schemas']['ClinicalScoreVitals']
+export type ClinicalScoreAssessRequest = components['schemas']['ClinicalScoreAssessRequest']
+export type ClinicalScoreAssessResult = components['schemas']['ClinicalScoreAssessResult']
+export type ClinicalScoreCard = components['schemas']['ClinicalScoreCard']
+export type ClinicalScoreItem = components['schemas']['ClinicalScoreItem']
+export type ClinicalScoreSource = components['schemas']['ClinicalScoreSource']
+export type ClinicalScoreCalculateRequest = components['schemas']['ClinicalScoreCalculateRequest']
+export type ClinicalScoreFeedbackRequest = components['schemas']['ClinicalScoreFeedbackRequest']
+export type ClinicalScoreFeedback = components['schemas']['ClinicalScoreFeedback']
 
 export type ClinicalAiMode = 'DISABLED' | 'LOCAL_ASSIST' | 'MODEL'
 export type ClinicalAiConfigurationScope = 'PLATFORM' | 'TENANT'
@@ -427,6 +438,18 @@ export function createClinicalAiApi(client: ApiClient) {
     ),
     recordQualityFeedback: (encounterId: string, runId: string, input: RecordQualityFeedbackRequest) => client.request<RecordQualityFeedback[]>(
       `/api/ai/clinical-assistant/encounters/${encounterId}/record-quality/${runId}/feedback`,
+      { method: 'POST', body: JSON.stringify(input) },
+    ),
+    assessClinicalScores: (encounterId: string, input: ClinicalScoreAssessRequest) => client.request<ClinicalScoreAssessResult>(
+      `/api/ai/clinical-assistant/encounters/${encounterId}/clinical-scores`,
+      { method: 'POST', body: JSON.stringify(input) },
+    ),
+    calculateClinicalScore: (encounterId: string, input: ClinicalScoreCalculateRequest) => client.request<ClinicalScoreCard>(
+      `/api/ai/clinical-assistant/encounters/${encounterId}/clinical-scores/calculate`,
+      { method: 'POST', body: JSON.stringify(input) },
+    ),
+    clinicalScoreFeedback: (encounterId: string, runId: string, input: ClinicalScoreFeedbackRequest) => client.request<ClinicalScoreFeedback>(
+      `/api/ai/clinical-assistant/encounters/${encounterId}/clinical-scores/${runId}/feedback`,
       { method: 'POST', body: JSON.stringify(input) },
     ),
     recordEvent: (suggestionId: string, input: RecordClinicalAiSuggestionEventInput) =>

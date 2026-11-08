@@ -17,6 +17,36 @@ public interface ClinicalKnowledgeGateway {
 
     WikiDocResult lookupWikiDoc(String query, String docType, String icd10, ClinicalAssistantSettings runtimeSettings);
 
+    /** Text-only keyword evidence for a calculator; the request must not carry patient identity. */
+    default CalculatorHydration hydrateCalculator(String calculator, Map<String, Object> patient,
+                                                  ClinicalAssistantSettings runtimeSettings) {
+        throw new ClinicalAiModelException("临床评分服务未接入");
+    }
+
+    /** Scores already-confirmed parameters; missing values stay pending in the knowledge base. */
+    default CalculatorResult calculate(String calculator, Map<String, Object> params,
+                                       ClinicalAssistantSettings runtimeSettings) {
+        throw new ClinicalAiModelException("临床评分服务未接入");
+    }
+
+    record CalculatorEvidence(Object value, String kind, String matched, String snippet, String section) {}
+
+    record CalculatorHydration(Map<String, CalculatorEvidence> fieldEvidence) {
+        public CalculatorHydration {
+            fieldEvidence = fieldEvidence == null ? Map.of() : Map.copyOf(fieldEvidence);
+        }
+    }
+
+    record CalculatorResult(Integer score, String riskLevel, boolean complete, List<String> pendingFields,
+                            Map<String, String> pendingFieldLabels, List<String> specialPopulationKeys,
+                            boolean stratificationWithheld) {
+        public CalculatorResult {
+            pendingFields = pendingFields == null ? List.of() : List.copyOf(pendingFields);
+            pendingFieldLabels = pendingFieldLabels == null ? Map.of() : Map.copyOf(pendingFieldLabels);
+            specialPopulationKeys = specialPopulationKeys == null ? List.of() : List.copyOf(specialPopulationKeys);
+        }
+    }
+
     record KnowledgeResult(String id, String title, String excerpt, Double score,
                            String sourceName, String sourceId, String publishYear,
                            String resourcePosition) {}

@@ -17,7 +17,7 @@ import { pickRecordExpansion, recordExpansionTargets } from './recordExpansion'
 import type { AiRecordDraftField } from './aiDraftAdapter'
 import type {
   ClinicalAiDraftContext, ClinicalAiTreatmentRecommendation, ClinicalAiPlanPreflight, ClinicalAiRecommendedPlan, ClinicalAiSuggestion,
-  ClinicalAiSuggestionEventType, ClinicalAiGenerationIntent,
+  ClinicalAiSuggestionEventType, ClinicalAiGenerationIntent, ClinicalScoreCode,
 } from '../../../shared/api/clinicalAiApi'
 import { canonicalizeAiDiagnoses } from './canonicalAiDiagnoses'
 import { diagnosisIdentityKey } from '../record/diagnosisIdentity'
@@ -35,6 +35,8 @@ import type { PrepareAiPlan } from '../record/useAiPlanApplication'
 import { requireUsedPlanReceipt, templateApiScope } from '../templates/templateApplicationReceipt'
 import { requirePlanPreflight } from './planPreflightReceipt'
 import { formatDateTimeParts } from '../../../shared/format'
+import { ClinicalScoresCard } from './clinicalScores/ClinicalScoresCard'
+import { clinicalScoreIdentity, clinicalScoreInputs, clinicalScoreRecordRequest } from './clinicalScores/clinicalScoreContext'
 
 interface AiAdoptionIntent {
   suggestion: ClinicalAiSuggestion
@@ -54,7 +56,7 @@ interface AiAdoptionIntent {
 
 export function ClinicalAiAssistantPanel({ encounter, currentContext, allergies, allergyState, api, disabled,
   onAdoptionBusyChange, onApply, onPreparePlan, surfaces, onOpenDetail, onOpenHistory, onOpenResults, historyEncounters, onFieldStream,
-  onReviewTreatment, onReviewRecommendedPlan, existingTreatmentKeys = [], onRegisterTreatmentBatchDiscard }: {
+  onReviewTreatment, onReviewRecommendedPlan, existingTreatmentKeys = [], onRegisterTreatmentBatchDiscard, currentMedications = [] }: {
   encounter: Encounter
   currentContext: ClinicalAiDraftContext
   allergies: AllergyIntolerance[]
@@ -74,6 +76,8 @@ export function ClinicalAiAssistantPanel({ encounter, currentContext, allergies,
   onReviewRecommendedPlan?: (plan: ClinicalAiRecommendedPlan) => void
   existingTreatmentKeys?: string[]
   onRegisterTreatmentBatchDiscard?: (capture: (() => (() => void) | undefined) | null) => void
+  /** Saved and draft medication orders of this encounter, used only as clinical score input. */
+  currentMedications?: ClinicalScoreCode[]
 }) {
   const queryClient = useQueryClient()
   const reportQueries = useQueries({ queries: outpatientReportQueries(api, encounter, historyEncounters ?? []) })
@@ -603,7 +607,19 @@ export function ClinicalAiAssistantPanel({ encounter, currentContext, allergies,
           } })
       }} />
 
+  // Independent of AI suggestions; writes reuse the AI draft adoption channel (onApply → useClinicalAiDraft).
+  // Mounted exactly once: in the diagnosis AI slot when inline surfaces exist (resident, not tied to the drawer),
+  // otherwise at the top of the assistant panel.
+  const clinicalScores = <ClinicalScoresCard api={api} encounterId={encounter.id} identity={clinicalScoreIdentity(encounter)}
+    inputs={clinicalScoreInputs(currentContext, currentMedications)} recordText={currentContext.auxiliaryExaminations ?? ''}
+    disabled={disabled || currentContext.busy} onWriteRecord={(text, onApplied) => {
+      const request = !disabled && clinicalScoreRecordRequest(latestContext.current, encounter, text, onApplied)
+      if (request) onApply(request)
+      return Boolean(request)
+    }} />
+
   const assistantPanel = <div className="doctor-ai-assistant">
+    {!surfaces && clinicalScores}
     <section className="doctor-ai-assistant__guardrail" aria-label="AI 使用边界">
       <Icon name="sparkles" /><div><strong>AI 只生成建议草稿</strong>
         <small>不会自动保存病历、确认诊断、开立医嘱或完成诊毕。</small></div>
@@ -921,6 +937,9 @@ export function ClinicalAiAssistantPanel({ encounter, currentContext, allergies,
   if (!surfaces) return <>{assistantPanel}{sharedDrawersAndModals}</>
 
   return <>
+    {/* Stable host first in the slot so later AI diagnosis suggestions render below the scores. */}
+    {surfaces.diagnoses && createPortal(<div className="clinical-scores-host">{clinicalScores}</div>,
+      surfaces.diagnoses, 'clinical-scores')}
     <ClinicalAiInlineWorkspace api={api} encounter={encounter} surfaces={surfaces}
       context={currentContext} capability={capability} suggestion={currentSuggestion} current={liveCurrent}
       diagnosisBatchDismissed={dismissedDiagnosisBatchId === currentSuggestion?.id}

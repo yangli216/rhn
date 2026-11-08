@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ClinicalContext } from "../../../shared/clinical/workContext";
 import type { ClinicalDocument } from "../../../shared/api/clinicalDocumentsApi";
-import type { ClinicalAiDraftContext } from "../../../shared/api/clinicalAiApi";
+import type { ClinicalAiDraftContext, ClinicalScoreCode } from "../../../shared/api/clinicalAiApi";
 import type { CompleteEncounterInput } from "../../../shared/api/encountersApi";
 import type { TerminateEncounterInput } from "../../../shared/api/outpatientFlowApi";
 import { type PrepareAiPlan } from "../record/useAiPlanApplication";
@@ -114,6 +114,7 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
     note: setAiNote, diagnoses: setAiDiagnoses, plans: setAiPlans, chiefComplaint: setAiChiefComplaint,
   }), [])
   const [draftState, setDraftState] = useState<EncounterDraftState>(emptyDraftState)
+  const [currentMedications, setCurrentMedications] = useState<{ encounterId: string; items: ClinicalScoreCode[] } | null>(null)
   const [guardedAction, setGuardedAction] = useState<GuardedPatientAction | null>(null)
   // 切换患者的目标；有未保存草稿时先经 guardedAction 确认，确认后才呼叫（如需）并切换。
   const pendingSwitch = useRef<{ item: EnhancedQueueItem; call: boolean } | null>(null)
@@ -130,6 +131,10 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
   const allergyState: ClinicalAiDraftContext['allergyState'] = allergies.isFetching
     ? 'LOADING' : allergies.error ? 'ERROR' : 'READY'
   const encounter = encounters.data?.find((item) => item.id === encounterId)
+  const currentEncounterId = encounter?.id
+  const handleCurrentMedications = useCallback((items: ClinicalScoreCode[]) => {
+    if (currentEncounterId) setCurrentMedications({ encounterId: currentEncounterId, items })
+  }, [currentEncounterId])
   useEffect(() => { setRecommendedPlanId(undefined) }, [encounterId])
     ?? encounters.data?.find((item) => ['IN_PROGRESS', 'SUSPENDED', 'REGISTERED'].includes(item.status))
     ?? encounters.data?.[0]
@@ -546,7 +551,8 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
                 triageVitals={effectiveTriageVitals}
                 historyEncounters={encounters.data ?? []}
                 planTemplateDrawerHost={planTemplateDrawerHost} planTemplatePurpose={templatePurpose} planTemplatePreselect={templatePreselect} recommendedPlanId={recommendedPlanId}
-                onClosePlanDrawer={() => setActiveTool(null)} onOpenTemplateLibrary={openTemplateLibrary} onOpenPrintCenter={() => setActiveTool('prints')} />
+                onClosePlanDrawer={() => setActiveTool(null)} onOpenTemplateLibrary={openTemplateLibrary} onOpenPrintCenter={() => setActiveTool('prints')}
+                onCurrentMedicationsChange={handleCurrentMedications} />
           </main>
           {editing && encounter.status === 'IN_PROGRESS' && aiContext?.encounterId === encounter.id
             && aiContext.residentId === encounter.residentId && (
@@ -568,7 +574,8 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
                   onReviewTreatment={(items, onCompleted, onFailed) => setAiOrderReview({
                     id: crypto.randomUUID(), encounterId: encounter.id, items, onCompleted, onFailed,
                   })}
-                  historyEncounters={encounters.data ?? []} />
+                  historyEncounters={encounters.data ?? []}
+                  currentMedications={currentMedications?.encounterId === encounter.id ? currentMedications.items : undefined} />
               </Suspense>
             )}
           {activeTool && <aside ref={workspaceDrawerRef} className={`doctor-workspace-drawer${activeTool === 'history' ? ' is-history' : ''}${activeTool === 'assistant' ? ' is-assistant' : ''}${activeTool === 'plans' ? ' is-plans' : ''}${activeTool === 'results' ? ' is-results' : ''}${activeTool === 'allergy' ? ' is-allergy' : ''}${activeTool === 'prints' ? ' is-prints' : ''}`}

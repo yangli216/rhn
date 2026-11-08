@@ -88,7 +88,10 @@ class DecisionObservationTest extends RhnIntegrationTestSupport {
         assertThat(only.statistics().total()).isEqualTo(1);
     }
     @Test void explainsEmptyStateAndRejectsInvalidFiltersAndMissingScope() {
-        assertThat(list(0,20).scenes()).allMatch(s->s.state().equals("MODE_DISABLED"));
+        assertThat(list(0,20).scenes()).filteredOn(s->!s.scene().equals("CLINICAL_SCORES")).allMatch(s->s.state().equals("MODE_DISABLED"));
+        // Clinical scores are rule/knowledge-base driven and do not depend on the decision-model switch.
+        assertThat(list(0,20).scenes()).filteredOn(s->s.scene().equals("CLINICAL_SCORES"))
+                .singleElement().matches(s->s.mode().equals("RULE")&&!s.state().equals("MODE_DISABLED"));
         when(policy.text(t,"decision-mode","DISABLED")).thenReturn("SHADOW");
         assertThat(list(0,20).scenes()).allMatch(s->s.state().equals("NOT_TRIGGERED"));
         when(policy.booleanValue(t,DecisionScene.OUTPATIENT_TRIAGE.settingKey(),false)).thenReturn(false);

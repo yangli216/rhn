@@ -1,0 +1,16 @@
+/* ui-allow: 与诊疗伙伴面板其他分区（护栏、页签）一致的分隔线 */
+.clinical-scores { min-width: 0; border-bottom: 1px solid var(--color-border); }
+.clinical-scores__summary { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clinical-scores__body { display: grid; gap: var(--space-3); padding: var(--space-2) var(--space-3); }
+.clinical-scores__scale { display: grid; gap: var(--space-2); min-width: 0; }
+.clinical-scores__scale-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.clinical-scores__actions { display: flex; align-items: center; gap: var(--space-2); margin-inline-start: auto; }
+.clinical-scores__scale p, .clinical-scores__notes { margin: 0; }
+.clinical-scores__notes { padding-inline-start: var(--space-4); }
+.clinical-scores__item-label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); }
+.clinical-scores__reason { display: flex; align-items: flex-end; flex-wrap: wrap; gap: var(--space-2); }
+.clinical-scores__reason .ui-field { margin: 0; min-width: 12rem; }
+/* Resident host in the diagnosis AI slot: the diagnosis list scrolls horizontally (rows ≥48rem), so the block is pinned
+   to the visible width of the list instead of the scrolled row width; 2px is the list's own left/right border. */
+.doctor-diagnosis-content > .doctor-table-wrap { container-type: inline-size; }
+.clinical-scores-host { position: sticky; left: 0; min-width: 0; width: calc(100cqi - 2px); max-width: 100%; }

@@ -54,6 +54,26 @@ describe('DecisionRunObservation', () => {
     await waitFor(() => expect(screen.getByRole('textbox', { name: '研判原因' })).toHaveValue(''))
     expect(api.review).toHaveBeenCalledWith('r1', 'APPROPRIATE', '合成研判原因')
   })
+  it('labels clinical score runs and shows the doctor confirmation read-only', async () => {
+    const scoreRecord = { ...record, scene: 'CLINICAL_SCORES', mode: 'RULE', outcome: 'PARTIAL', comparison: 'NOT_APPLICABLE', model: '' }
+    const api = setup({ ...page, records: { ...page.records, content: [scoreRecord] } }), user = userEvent.setup()
+    api.detail.mockResolvedValue({ run: { ...scoreRecord, version: 'v1', input: {}, answers: [{ calculator: 'cha2ds2_va',
+      items: [{ key: 'htn', label: '高血压', source: { type: 'STRUCTURED_DIAGNOSIS', detail: 'I10 高血压' } }, { key: 'dm', label: '糖尿病' }] }] },
+      reviews: [], clinicalScoreFeedback: [{ id: 'f1', runId: 'r1', calculator: 'cha2ds2_va', finalItems: { htn: true, dm: false },
+        modifiedItems: ['dm'], finalScore: 1, writtenToRecord: true, noAnticoagulationReason: 'OTHER', reasonNote: '合成说明',
+        actor: '测试医生', time: '2026-10-10T02:00:00Z' }] })
+    const row = (await screen.findByRole('button', { name: '详情与研判' })).closest('tr')!
+    expect(row).toHaveTextContent('门诊临床评分')
+    expect(row).toHaveTextContent('规则计算')
+    expect(row).toHaveTextContent('部分待确认')
+    await user.click(screen.getByRole('button', { name: '详情与研判' }))
+    const table = await screen.findByRole('table', { name: '临床评分医生确认' })
+    expect(table).toHaveTextContent('高血压：有 · I10 高血压')
+    expect(table).toHaveTextContent('糖尿病：无')
+    expect(table).toHaveTextContent('CHA2DS2-VA')
+    expect(table).toHaveTextContent('其他')
+    expect(table).toHaveTextContent('合成说明')
+  })
   it('explains no triggers and surfaces refresh failures rather than showing cached success', async () => {
     const api = setup({ ...page, scenes: [{ ...page.scenes[0], state: 'NOT_TRIGGERED' }], records: { ...page.records, content: [], totalElements: 0, totalPages: 0 } })
     await screen.findByText(/尚无持久化触发记录/)

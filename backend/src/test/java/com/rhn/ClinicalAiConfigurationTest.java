@@ -78,8 +78,9 @@ class ClinicalAiConfigurationTest extends RhnIntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.scope").value("TENANT"))
                 .andExpect(jsonPath("$.settings[?(@.key == 'thinking-mode')].effectiveValue").value("OFF"))
-                .andExpect(jsonPath("$.settings.length()").value(32))
+                .andExpect(jsonPath("$.settings.length()").value(33))
                 .andExpect(jsonPath("$.settings[?(@.key == 'decision-scene-record-quality-enabled')].effectiveValue").value(false))
+                .andExpect(jsonPath("$.settings[?(@.key == 'decision-scene-clinical-scores-enabled')].effectiveValue").value(true))
                 .andExpect(jsonPath("$.settings[?(@.key == 'decision-scene-chronic-refill-assessment-enabled')].effectiveValue").value(true))
                 .andExpect(jsonPath("$.encryptionAvailable").value(true));
 

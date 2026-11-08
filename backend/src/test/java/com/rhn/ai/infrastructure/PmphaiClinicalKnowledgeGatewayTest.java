@@ -274,6 +274,66 @@ class PmphaiClinicalKnowledgeGatewayTest {
         assertTrue(requestBody.get().contains("盐酸二甲双胍片"));
     }
 
+    @Test
+    void derivesCdssCalculatorPathsFromKnowledgeSearchEndpoint() {
+        assertEquals("http://kb.local:8090/api/cdss/calculate", PmphaiClinicalKnowledgeGateway.cdssEndpoint(
+                java.net.URI.create("http://kb.local:8090/api/knowledge/search"), "calculate").toString());
+        assertEquals("http://kb.local/gateway/api/cdss/calculators/hydrate", PmphaiClinicalKnowledgeGateway.cdssEndpoint(
+                java.net.URI.create("http://kb.local/gateway/api/knowledge/search"), "calculators/hydrate").toString());
+        assertEquals("http://kb.local/v1/calculate", PmphaiClinicalKnowledgeGateway.cdssEndpoint(
+                java.net.URI.create("http://kb.local/v1/search"), "calculate").toString());
+    }
+
+    @Test
+    void hydratesAndCalculatesThroughCdssEndpoints() throws Exception {
+        Map<String, String> bodies = new java.util.concurrent.ConcurrentHashMap<>();
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/gateway/api/cdss/calculators/hydrate", exchange -> {
+            bodies.put("hydrate", new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            respond(exchange, 200, """
+                    {"success":true,"data":{"score":1,"emrHydration":{"fieldEvidence":{
+                      "htn":{"value":true,"kind":"KEYWORD","matched":"高血压","snippet":"高血压10年","section":"medicalHistory"},
+                      "dm":{"value":false,"kind":"NEGATION","matched":"糖尿病","snippet":"否认糖尿病","section":"medicalHistory"}}}}}
+                    """);
+        });
+        server.createContext("/gateway/api/cdss/calculate", exchange -> {
+            bodies.put("calculate", new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            respond(exchange, 200, """
+                    {"success":true,"data":{"score":2,"riskLevel":null,"isComplete":false,"pendingFields":["chf","vascular"],
+                     "pendingFieldLabels":{"chf":"慢性心力衰竭"},"stratificationWithheld":true}}
+                    """);
+        });
+        server.start();
+        var gateway = new PmphaiClinicalKnowledgeGateway(settings("test-key"), jsonCodec);
+        var hydration = gateway.hydrateCalculator("cha2ds2_va", Map.of("medicalHistory", "高血压10年，否认糖尿病"), settings("test-key"));
+        assertEquals(true, hydration.fieldEvidence().get("htn").value());
+        assertEquals("否认糖尿病", hydration.fieldEvidence().get("dm").snippet());
+        assertTrue(bodies.get("hydrate").contains("\"calculator\":\"cha2ds2_va\""));
+        assertTrue(bodies.get("hydrate").contains("\"patient\""));
+        var result = gateway.calculate("cha2ds2_va", Map.of("age", 72, "htn", true), settings("test-key"));
+        assertEquals(2, result.score());
+        assertFalse(result.complete());
+        assertEquals(List.of("chf", "vascular"), result.pendingFields());
+        assertTrue(bodies.get("calculate").contains("\"params\""));
+    }
+
+    @Test
+    void calculatorFailureStatusBecomesModelException() throws Exception {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/gateway/api/cdss/calculate", exchange -> respond(exchange, 400, "{\"success\":false,\"error\":\"x\"}"));
+        server.start();
+        var gateway = new PmphaiClinicalKnowledgeGateway(settings(null), jsonCodec);
+        assertThrows(ClinicalAiModelException.class, () -> gateway.calculate("centor", Map.of(), settings(null)));
+    }
+
+    private static void respond(com.sun.net.httpserver.HttpExchange exchange, int status, String body) throws IOException {
+        byte[] response = body.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "application/json");
+        exchange.sendResponseHeaders(status, response.length);
+        exchange.getResponseBody().write(response);
+        exchange.close();
+    }
+
     private ClinicalAssistantSettings settings(String knowledgeApiKey) {
         return new ClinicalAssistantSettings("MODEL", "test-provider", "test-model", Duration.ofMinutes(30),
                 "http://127.0.0.1:9/v1/chat/completions", "model-secret", Duration.ofSeconds(5), 1200,
