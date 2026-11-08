@@ -1,5 +1,6 @@
 package com.rhn.ai.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.ai.api.ClinicalAssistantContracts.*;
 import com.rhn.shared.context.ExecutionContextProvider;
 import org.slf4j.Logger;
@@ -89,7 +90,7 @@ public class ClinicalTreatmentRecommendationService {
                             ClinicalAssistantSettings runtime) {
         long started = System.nanoTime();
         var context = contexts.requireCurrent();
-        LocalDate date = request.temporalContext() == null ? LocalDate.now() : request.temporalContext().currentDate();
+        LocalDate date = request.temporalContext() == null ? BusinessTime.today() : request.temporalContext().currentDate();
         // Model search intents cannot impersonate a physician's explicit catalog selection.
         // Usage drafts are only kept for adult patients with a known birth date; the resolver then validates them
         // against each candidate drug and the live route/frequency directories.

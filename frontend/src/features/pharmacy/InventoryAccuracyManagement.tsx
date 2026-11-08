@@ -166,7 +166,7 @@ function OpenPackageDialog({ api, siteId, items, bins, onClose, onDone }: {
   const mutation = useMutation({ mutationFn: () => {
     const [stockBinId, stockLotId] = dimension.split(':')
     return api.pharmacy.openPackage({ requestCode: `OPEN-${Date.now()}`, stockSiteId: siteId,
-      stockBinId, stockItemId: itemId, stockLotId, occurredAt: new Date().toISOString(),
+      stockBinId, stockItemId: itemId, stockLotId,
       description: description.trim() || undefined })
   }, onSuccess: onDone })
   return <Dialog title="登记拆零包装" eyebrow="拆零余量台账" size="wide"

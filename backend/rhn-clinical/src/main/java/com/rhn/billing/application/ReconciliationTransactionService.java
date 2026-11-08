@@ -1,5 +1,6 @@
 package com.rhn.billing.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.dictionary.api.DictionaryBinding;
 
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
@@ -74,7 +75,7 @@ public class ReconciliationTransactionService {
         if(statement==null || statement.transactions()==null) throw badRequest("RECON_STATEMENT_REQUIRED", "不能将缺失的账单解释为空账");
         List<ExternalTransaction> external =
                 statement == null || statement.transactions() == null ? List.of() : statement.transactions();
-        ZoneId zone = ZoneId.of("Asia/Shanghai");
+        ZoneId zone = BusinessTime.ZONE;
         Instant from = batch.businessDate().atStartOfDay(zone).toInstant();
         Instant to = batch.businessDate().plusDays(1).atStartOfDay(zone).toInstant();
         List<Payment> local = payments.findForChannelReconciliation(c.tenantId(), c.organizationId(),

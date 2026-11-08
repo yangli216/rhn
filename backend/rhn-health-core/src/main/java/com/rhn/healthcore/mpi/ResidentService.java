@@ -8,6 +8,7 @@ import com.rhn.platform.eventing.api.DomainEventPublisher;
 import com.rhn.platform.organization.api.OrganizationDirectory;
 import com.rhn.platform.tenant.TenantContext;
 import com.rhn.platform.terminology.api.TerminologyDirectory;
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.shared.context.ExecutionContextProvider;
 import com.rhn.shared.json.JsonCodec;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -214,6 +215,10 @@ public class ResidentService implements ResidentDirectory {
                 request.gender(), LocalDate.now(clock));
         if (!request.deceased() && request.deceasedAt() != null) {
             throw badRequest("RESIDENT_DECEASED_TIME_INVALID", "未标记死亡时不能填写死亡时间");
+        }
+        if (request.deceasedAt() != null
+                && request.deceasedAt().isAfter(clock.instant().plus(BusinessTime.CLOCK_SKEW))) {
+            throw badRequest("RESIDENT_DECEASED_TIME_IN_FUTURE", "死亡时间不能晚于当前时间");
         }
         ProfileValues profile = validateProfile(tenantId, request.demographicProfile(), request.addresses(),
                 request.relatedPersons(), request.coverages(), request.employments());

@@ -1,5 +1,6 @@
 package com.rhn.platform.terminology.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.terminology.api.BodySiteDirectory;
 import com.rhn.platform.terminology.domain.CodeSystem;
 import com.rhn.platform.terminology.domain.Concept;
@@ -85,7 +86,7 @@ public class BodySiteService implements BodySiteDirectory {
      */
     @Transactional
     public BodySite replaceParents(Long tenantId, Long conceptId, List<Long> parentConceptIds) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = BusinessTime.today();
         Long actorId = contextProvider.requireCurrent().subjectId();
         Map<Long, BodySite> sites = listBodySites(tenantId, today).stream()
                 .collect(Collectors.toMap(BodySite::conceptId, site -> site));

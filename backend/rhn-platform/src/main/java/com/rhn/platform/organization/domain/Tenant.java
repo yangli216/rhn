@@ -1,5 +1,6 @@
 package com.rhn.platform.organization.domain;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.organization.api.TenantView;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -40,7 +41,7 @@ public class Tenant {
         this.id = id;
         this.code = code;
         this.name = name;
-        this.timezoneCode = "Asia/Shanghai";
+        this.timezoneCode = BusinessTime.ZONE_ID;
         this.status = FoundationStatus.ACTIVE;
         this.createdAt = Instant.now();
         this.updatedAt = this.createdAt;

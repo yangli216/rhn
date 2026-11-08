@@ -1,5 +1,6 @@
 package com.rhn.ai.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.ai.api.ClinicalAssistantContracts.Draft;
 import com.rhn.ai.api.ClinicalAssistantContracts.TreatmentRecommendation;
 import com.rhn.ai.api.ClinicalAssistantContracts.ReceptionScene;
@@ -14,7 +15,6 @@ import com.rhn.outpatient.api.OutpatientClinicalHistoryDirectory;
 import java.util.List;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 
 /** Provider-neutral model boundary. Implementations may call a remote model but never clinical write services. */
 public interface ClinicalAiModelGateway {
@@ -95,10 +95,9 @@ public interface ClinicalAiModelGateway {
 
     /** One server clock reading shared by both generation stages; never included in adoption freshness hashes. */
     record TemporalContext(Instant currentTime, Instant encounterRegisteredAt) {
-        public static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
-        public LocalDate currentDate() { return currentTime.atZone(ZONE).toLocalDate(); }
+        public LocalDate currentDate() { return currentTime.atZone(BusinessTime.ZONE).toLocalDate(); }
         public LocalDate encounterDate() {
-            return encounterRegisteredAt == null ? null : encounterRegisteredAt.atZone(ZONE).toLocalDate();
+            return encounterRegisteredAt == null ? null : encounterRegisteredAt.atZone(BusinessTime.ZONE).toLocalDate();
         }
     }
 

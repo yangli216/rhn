@@ -1,5 +1,6 @@
 package com.rhn.platform.masterdata.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.dictionary.api.DictionaryDirectory;
 import com.rhn.platform.masterdata.api.ItemAttributeViews.AttributeChangeView;
 import com.rhn.platform.masterdata.api.ItemAttributeViews.AttributeMaintenanceResponse;
@@ -78,7 +79,7 @@ public class ItemAttributeMaintenanceService {
     @Transactional(readOnly = true)
     public AttributeMaintenanceResponse maintenance(String subjectType, Long targetId, LocalDate businessDate) {
         AttributeSchemaResponse schema = resolutionService.schema(subjectType, targetId);
-        LocalDate date = businessDate == null ? LocalDate.now() : businessDate;
+        LocalDate date = businessDate == null ? BusinessTime.today() : businessDate;
         Map<Long, String> codes = definitionCodes(schema);
         List<AttributeValueView> values = valueRepository.findCurrent(List.of(schema.subjectId()), date).stream()
                 .filter(value -> "TENANT".equals(value.scopeType()))
@@ -221,7 +222,7 @@ public class ItemAttributeMaintenanceService {
         requireAttribute(schema, definitionId);
         ExecutionContext context = currentWithActor();
         ItemAttributeChange repeated = repeated(requestCode, schema.subjectId(), definitionId, "BASE_VALUE");
-        if (repeated != null) return maintenance(subjectType, targetId, LocalDate.now());
+        if (repeated != null) return maintenance(subjectType, targetId, BusinessTime.today());
         ItemAttributeValue value = valueRepository
                 .findByIdAndTenantIdAndAttributeSubjectId(valueId, context.tenantId(), schema.subjectId())
                 .filter(item -> item.attributeDefinitionId().equals(definitionId))
@@ -232,7 +233,7 @@ public class ItemAttributeMaintenanceService {
         valueRepository.saveAndFlush(value);
         append(context, definitionId, schema.subjectId(), value.id(), null, "BASE_VALUE", "DISABLE",
                 value.scopeCode(), before, snapshot(value), reason, requestCode);
-        return maintenance(subjectType, targetId, LocalDate.now());
+        return maintenance(subjectType, targetId, BusinessTime.today());
     }
 
     @Transactional
@@ -243,7 +244,7 @@ public class ItemAttributeMaintenanceService {
         requireAttribute(schema, definitionId);
         ExecutionContext context = currentWithActor();
         ItemAttributeChange repeated = repeated(requestCode, schema.subjectId(), definitionId, "SCOPE_OVERRIDE");
-        if (repeated != null) return maintenance(subjectType, targetId, LocalDate.now());
+        if (repeated != null) return maintenance(subjectType, targetId, BusinessTime.today());
         ItemAttributeOverride value = overrideRepository
                 .findByIdAndTenantIdAndAttributeSubjectId(overrideId, context.tenantId(), schema.subjectId())
                 .filter(item -> item.attributeDefinitionId().equals(definitionId))
@@ -254,7 +255,7 @@ public class ItemAttributeMaintenanceService {
         overrideRepository.saveAndFlush(value);
         append(context, definitionId, schema.subjectId(), null, value.id(), "SCOPE_OVERRIDE", "DISABLE",
                 value.scopeKey(), before, snapshot(value), reason, requestCode);
-        return maintenance(subjectType, targetId, LocalDate.now());
+        return maintenance(subjectType, targetId, BusinessTime.today());
     }
 
     private void validateValue(ItemAttributeDefinition definition, JsonNode value) {

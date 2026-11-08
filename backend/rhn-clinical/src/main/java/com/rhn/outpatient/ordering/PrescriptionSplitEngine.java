@@ -1,5 +1,6 @@
 package com.rhn.outpatient.ordering;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.outpatient.api.EncounterDirectory;
 import com.rhn.outpatient.api.OutpatientPrescriptionInventoryDirectory;
 import com.rhn.platform.masterdata.api.CatalogLifecycleDirectory;
@@ -53,7 +54,7 @@ public class PrescriptionSplitEngine {
                                             Map<Long, CatalogLifecycleDirectory.CatalogOperationalSnapshot> preparedCatalogs) {
         if (items == null || items.isEmpty()) return List.of();
         // 与正式开立默认业务日期保持一致，不使用就诊登记日替代当前目录有效日。
-        LocalDate businessDate = LocalDate.now();
+        LocalDate businessDate = BusinessTime.today();
         List<ItemMeta> metas = buildItemMetas(encounter, items, businessDate, preparedCatalogs);
         PrescriptionSplitPolicy.Settings settings = policy.resolve(encounter);
 

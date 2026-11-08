@@ -1,5 +1,6 @@
 package com.rhn.billing.infrastructure.payment;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.billing.api.ReconciliationAdapter;
 import com.rhn.billing.api.PaymentReconciliation.*;
 import com.alipay.api.domain.AlipayDataDataserviceBillDownloadurlQueryModel;
@@ -15,7 +16,7 @@ final class AlipayReconciliationAdapter implements ReconciliationAdapter {
     private final StatementHttpDownload http;
     AlipayReconciliationAdapter(AlipayPaymentClients clients){this(clients,new StatementHttpDownload());}
     AlipayReconciliationAdapter(AlipayPaymentClients clients,StatementHttpDownload http){this.clients=clients;this.http=http;}
-    public StatementCapability statementCapability(){return new StatementCapability("ALIPAY","ALIPAY_DIRECT","支付宝","TRADE","Asia/Shanghai","09:00",2190,"ALIPAY-TRADE-1");}
+    public StatementCapability statementCapability(){return new StatementCapability("ALIPAY","ALIPAY_DIRECT","支付宝","TRADE",BusinessTime.ZONE_ID,"09:00",2190,"ALIPAY-TRADE-1");}
     public MerchantScope merchantScope(Long tenant,Long org){
         var m=clients.merchant(tenant,org);String environment=m.serverUrl()==null?"https://openapi.alipay.com/gateway.do":m.serverUrl();
         if(m.appId()==null||m.merchantId()==null||m.appId().isBlank()||m.merchantId().isBlank())throw invalid("当前机构尚未配置支付宝商户身份");

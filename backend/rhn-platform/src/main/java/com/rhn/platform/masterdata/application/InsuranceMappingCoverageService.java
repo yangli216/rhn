@@ -1,5 +1,6 @@
 package com.rhn.platform.masterdata.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.masterdata.api.InsuranceCoverageViews.CategorySummary;
 import com.rhn.platform.masterdata.api.InsuranceCoverageViews.CoverageItem;
 import com.rhn.platform.masterdata.api.InsuranceCoverageViews.CoverageReport;
@@ -154,7 +155,7 @@ public class InsuranceMappingCoverageService {
         return (int) items.stream().filter(item -> status.equals(item.status())).count();
     }
 
-    private static LocalDate date(LocalDate value) { return value == null ? LocalDate.now() : value; }
+    private static LocalDate date(LocalDate value) { return value == null ? BusinessTime.today() : value; }
     private static String normalize(String value) { return value == null || value.isBlank() ? null : value.trim(); }
 
     private static String categoryLabel(String category) {

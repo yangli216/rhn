@@ -1,5 +1,6 @@
 package com.rhn.platform.organization.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.organization.domain.*;
 import com.rhn.platform.organization.infrastructure.*;
 import com.rhn.shared.context.ExecutionContextProvider;
@@ -20,7 +21,7 @@ public class OrganizationImpactService {
     }
     public record OrganizationDeactivationImpact(int activeChildren,int continuingAssignments,int continuingEmployments) { public boolean canDeactivate() { return activeChildren==0 && continuingAssignments==0 && continuingEmployments==0; } }
     public OrganizationDeactivationImpact impact(Long id,boolean department) {
-        Long tenant=contexts.requireCurrent().tenantId();LocalDate today=LocalDate.now();
+        Long tenant=contexts.requireCurrent().tenantId();LocalDate today=BusinessTime.today();
         long children=department ? departments.findByTenantIdOrderByOrganizationIdAscSortOrderAscCodeAsc(tenant).stream()
             .filter(d -> id.equals(d.parentId()) && d.status()==OrganizationStatus.ACTIVE).count()
             : organizations.findByTenantIdOrderBySortOrderAscCodeAsc(tenant).stream().filter(o -> id.equals(o.parentId()) && o.status()==OrganizationStatus.ACTIVE).count()

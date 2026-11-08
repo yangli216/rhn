@@ -1,5 +1,6 @@
 package com.rhn.inpatient.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.billing.api.InpatientBillingDirectory;
 import com.rhn.billing.api.InpatientBillingDirectory.AccountSnapshot;
 import com.rhn.billing.api.InpatientBillingDirectory.PostedCharge;
@@ -44,7 +45,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -60,7 +60,6 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 @Service
 public class InpatientBillingService {
     private static final String DEFAULT_CURRENCY = "CNY";
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private final CareEpisodeRepository episodes;
     private final InpatientEncounterRepository encounters;
     private final InpatientCareRequestRepository requests;
@@ -129,7 +128,7 @@ public class InpatientBillingService {
     public BedDayPostingView postBedDays(Long episodeId, BedDayPostingCommand input) {
         ExecutionContext context = requireContext();
         EpisodeContext inpatient = requireLockedEpisode(context, episodeId);
-        LocalDate throughDate = input.throughDate() == null ? LocalDate.now(BUSINESS_ZONE) : input.throughDate();
+        LocalDate throughDate = input.throughDate() == null ? BusinessTime.today() : input.throughDate();
         PostingStats result = postBedDays(context, inpatient, throughDate,
                 required(input.commandCode(), "INPATIENT_BED_DAY_COMMAND_REQUIRED", "床日记账命令编码不能为空"),
                 currency(input.currencyCode()));
@@ -142,7 +141,7 @@ public class InpatientBillingService {
     public DailyStatementView dailyStatement(Long episodeId, LocalDate businessDate, String currencyCode) {
         ExecutionContext context = requireContext();
         EpisodeContext inpatient = requireEpisode(context, episodeId);
-        LocalDate date = businessDate == null ? LocalDate.now(BUSINESS_ZONE) : businessDate;
+        LocalDate date = businessDate == null ? BusinessTime.today() : businessDate;
         AccountView account = account(context, inpatient, currency(currencyCode));
         List<CostLineView> lines = account.costLines().stream()
                 .filter(value -> businessDate(value.occurredAt()).equals(date)).toList();
@@ -341,7 +340,7 @@ public class InpatientBillingService {
             result.add(new CostLineView("BED", "INPATIENT_BED_ESTIMATE", history.id(),
                     location.code(), location.name() + "床位费",
                     history.status().name(), BigDecimal.ONE, "床日", rate, rate, currency,
-                    date.atStartOfDay(BUSINESS_ZONE).toInstant(), false));
+                    date.atStartOfDay(BusinessTime.ZONE).toInstant(), false));
         }
         return List.copyOf(result);
     }
@@ -383,7 +382,7 @@ public class InpatientBillingService {
         if (requestedThroughDate.isBefore(first)) {
             throw badRequest("INPATIENT_BED_DAY_RANGE_INVALID", "床日记账截止日期不能早于入院日期");
         }
-        if (requestedThroughDate.isAfter(LocalDate.now(BUSINESS_ZONE))) {
+        if (requestedThroughDate.isAfter(BusinessTime.today())) {
             throw badRequest("INPATIENT_BED_DAY_FUTURE_INVALID", "不能提前记账未来床日");
         }
         LocalDate through = requestedThroughDate.isAfter(maximum) ? maximum : requestedThroughDate;
@@ -429,7 +428,7 @@ public class InpatientBillingService {
                     inpatient.episode().organizationId(), inpatient.encounter().departmentId(), fact.id(),
                     pricing.item().id(), pricing.item().code(), pricing.item().name(), price,
                     pricing.price().currencyCode(), pricing.price().id(), pricing.price().revision(),
-                    pricing.price().sdPriceType(), date.atStartOfDay(BUSINESS_ZONE).toInstant(), context.subjectId()));
+                    pricing.price().sdPriceType(), date.atStartOfDay(BusinessTime.ZONE).toInstant(), context.subjectId()));
             created++;
             amount = amount.add(price);
         }
@@ -440,12 +439,12 @@ public class InpatientBillingService {
     private boolean noBedYet(List<EncounterLocationHistory> histories, LocalDate date) {
         if (histories.isEmpty()) return true;
         Instant firstStart = histories.getFirst().startAt();
-        return !date.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant().isAfter(firstStart);
+        return !date.plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant().isAfter(firstStart);
     }
 
     private EncounterLocationHistory historyForDate(List<EncounterLocationHistory> histories, LocalDate date) {
-        Instant from = date.atStartOfDay(BUSINESS_ZONE).toInstant();
-        Instant to = date.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
+        Instant from = date.atStartOfDay(BusinessTime.ZONE).toInstant();
+        Instant to = date.plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant();
         return histories.stream()
                 .filter(value -> value.startAt().isBefore(to)
                         && (value.endAt() == null || value.endAt().isAfter(from)))
@@ -494,14 +493,14 @@ public class InpatientBillingService {
     private LocalDate lastBillableDate(CareEpisode episode) {
         LocalDate first = businessDate(episode.startAt());
         if (episode.status() != CareEpisodeStatus.DISCHARGED || episode.endAt() == null) {
-            return LocalDate.now(BUSINESS_ZONE);
+            return BusinessTime.today();
         }
         LocalDate dischargeDate = businessDate(episode.endAt());
         return dischargeDate.isAfter(first) ? dischargeDate.minusDays(1) : first;
     }
 
     private LocalDate businessDate(Instant instant) {
-        return instant.atZone(BUSINESS_ZONE).toLocalDate();
+        return instant.atZone(BusinessTime.ZONE).toLocalDate();
     }
 
     private String categoryName(String category) {

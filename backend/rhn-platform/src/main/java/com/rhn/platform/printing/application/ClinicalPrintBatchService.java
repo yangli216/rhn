@@ -1,5 +1,6 @@
 package com.rhn.platform.printing.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.printing.api.PrintTaskCodes;
 import com.rhn.platform.printing.domain.ClinicalPrintBatch;
 import com.rhn.platform.printing.domain.ClinicalPrintBatchItem;
@@ -38,7 +39,6 @@ import java.math.BigDecimal;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -60,8 +60,7 @@ public class ClinicalPrintBatchService {
             "ORAL_MEDICATION_CARD", "INFUSION_LABEL", "INFUSION_PATROL_CARD");
     private static final Set<String> PRINTABLE_STATUSES = Set.of("READY", "IN_PROGRESS", "COMPLETED");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm")
-            .withZone(ZoneId.of("Asia/Shanghai"));
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
+            .withZone(BusinessTime.ZONE);
     private static final Logger log = LoggerFactory.getLogger(ClinicalPrintBatchService.class);
 
     private final MedicationPrintSource treatmentService;
@@ -155,7 +154,7 @@ public class ClinicalPrintBatchService {
         selection.put("reprintReason", Strings.trimToNull(command.reprintReason()));
         ClinicalPrintBatch batch = batches.saveAndFlush(new ClinicalPrintBatch(context.tenantId(),
                 context.organizationId(), context.departmentId(), documentType, resolved.template.id(),
-                resolved.version.id(), outputMedia.id(), deviceId, LocalDate.now(BUSINESS_ZONE),
+                resolved.version.id(), outputMedia.id(), deviceId, BusinessTime.today(),
                 jsonCodec.write(selection), layoutStrategy, startSlot, command.idempotencyKey().trim(),
                 selected.size(), context.subjectId()));
 
@@ -220,7 +219,7 @@ public class ClinicalPrintBatchService {
                                      Long originalJobId, BatchPdfComposer.Result pdf) {
         LinkedHashMap<String, Object> outputSnapshot = new LinkedHashMap<>();
         outputSnapshot.put("selection", selection); outputSnapshot.put("cards", frozenSnapshots);
-        String fileName = documentName(documentType) + "-" + LocalDate.now(BUSINESS_ZONE) + "-" + batch.id() + ".pdf";
+        String fileName = documentName(documentType) + "-" + BusinessTime.today() + "-" + batch.id() + ".pdf";
         PrintOutput output = outputs.saveAndFlush(new PrintOutput(context.tenantId(), resolved.template,
                 resolved.version, resolved.task.task(), resolved.task.implementation(), resolved.task.binding(),
                 "CLINICAL_PRINT_BATCH", batch.id(), 1, documentType, null, null,
@@ -393,7 +392,7 @@ public class ClinicalPrintBatchService {
         String exclusionReason = typeMatch ? exclusionReason(task.status()) : "给药途径与当前卡片类型不匹配";
         boolean eligible = typeMatch && PRINTABLE_STATUSES.contains(task.status());
         String key = itemKey(tenantId, resolved.template.documentType(), task.id(), Math.max(1, task.revision()),
-                resolved.version.id(), outputMedia.id(), LocalDate.now(BUSINESS_ZONE));
+                resolved.version.id(), outputMedia.id(), BusinessTime.today());
         boolean printed = batchItems.existsByTenantIdAndItemKeyAndStatus(tenantId, key, "INCLUDED");
         String medicationSummary = task.items().stream().filter(value -> !value.cancelled())
                 .map(ItemSnapshot::itemName).reduce((a, b) -> a + "、" + b).orElse("-");

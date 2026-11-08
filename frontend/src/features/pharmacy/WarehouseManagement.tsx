@@ -124,7 +124,7 @@ export function WarehouseManagement({ api, clinicalContext, onNavigate }: {
         requestCode: `WH-RCP-${crypto.randomUUID()}`, sourceCode: input.sourceCode,
         stockItemId: input.stockItemId, stockBinId: input.stockBinId, stockLotId: lot.id,
         operationQuantity: input.operationQuantity, unitCost: input.unitCost,
-        occurredAt: new Date().toISOString(), description: input.description,
+        description: input.description,
       })
     },
     onSuccess: async () => {

@@ -1,5 +1,6 @@
 package com.rhn.healthplanning.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.healthcore.api.ConditionDirectory;
 import com.rhn.healthcore.api.ResidentDirectory;
 import com.rhn.healthplanning.api.HypertensionCandidateView;
@@ -25,7 +26,6 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.Period;
-import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -48,7 +48,6 @@ public class HypertensionScreeningService implements HypertensionCareDirectory {
     private static final int SEVERE_SYSTOLIC = 180;
     private static final int SEVERE_DIASTOLIC = 110;
     private static final Duration RECHECK_WINDOW = Duration.ofDays(28);
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
 
     private final ResidentDirectory residentDirectory;
     private final ConditionDirectory conditionDirectory;
@@ -86,13 +85,13 @@ public class HypertensionScreeningService implements HypertensionCareDirectory {
         }
         requireClinicalContext(command, context);
         ResidentDirectory.ResidentSnapshot resident = residentDirectory.requireSnapshotForUpdate(command.residentId());
-        int age = Period.between(resident.birthDate(), command.measuredAt().atZone(BUSINESS_ZONE).toLocalDate()).getYears();
+        int age = Period.between(resident.birthDate(), command.measuredAt().atZone(BusinessTime.ZONE).toLocalDate()).getYears();
         if (age < 18) return ScreeningOutcome.notApplicable("NOT_APPLICABLE_AGE", RULE_CODE, RULE_VERSION);
         if (command.systolic() < SYSTOLIC_THRESHOLD && command.diastolic() < DIASTOLIC_THRESHOLD) {
             return ScreeningOutcome.notApplicable("NO_CANDIDATE", RULE_CODE, RULE_VERSION);
         }
 
-        LocalDate businessDate = command.measuredAt().atZone(BUSINESS_ZONE).toLocalDate();
+        LocalDate businessDate = command.measuredAt().atZone(BusinessTime.ZONE).toLocalDate();
         TerminologyConceptSnapshot term = terminologyDirectory.requireConcept(
                 command.tenantId(), ICD10_SYSTEM, ICD10_HYPERTENSION, businessDate);
         String conditionKey = "RESIDENT:" + command.residentId() + ":" + term.systemCode() + ":" + term.code();

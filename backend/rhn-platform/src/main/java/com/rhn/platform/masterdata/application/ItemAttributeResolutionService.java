@@ -1,5 +1,6 @@
 package com.rhn.platform.masterdata.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.masterdata.api.ItemAttributeViews.AttributeResolutionResponse;
 import com.rhn.platform.masterdata.api.ItemAttributeViews.AttributeSchemaResponse;
 import com.rhn.platform.masterdata.api.ItemAttributeViews.AttributeSchemaView;
@@ -112,7 +113,7 @@ public class ItemAttributeResolutionService {
     public AttributeResolutionResponse resolve(String subjectType, Long targetId, LocalDate businessDate,
                                                ResolutionContexts contexts) {
         SubjectBinding binding = binding(subjectType, targetId);
-        LocalDate date = businessDate == null ? LocalDate.now() : businessDate;
+        LocalDate date = businessDate == null ? BusinessTime.today() : businessDate;
         List<AssignmentBinding> assignments = assignments(binding.itemTypeId());
         List<Long> subjectIds = new ArrayList<>();
         subjectIds.add(binding.subject().id());

@@ -1,5 +1,6 @@
 package com.rhn.platform.terminology.web;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.tenant.TenantContext;
 import com.rhn.platform.terminology.api.BodySiteDirectory.BodySite;
 import com.rhn.platform.terminology.application.BodySiteService;
@@ -28,7 +29,7 @@ public class BodySiteController {
 
     @GetMapping
     List<BodySite> listBodySites(@RequestParam(required = false) LocalDate at) {
-        return service.listBodySites(TenantContext.requireTenantId(), at == null ? LocalDate.now() : at);
+        return service.listBodySites(TenantContext.requireTenantId(), at == null ? BusinessTime.today() : at);
     }
 
     @PutMapping("/{conceptId}/parents")

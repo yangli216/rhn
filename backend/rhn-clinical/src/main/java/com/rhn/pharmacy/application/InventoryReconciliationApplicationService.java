@@ -1,5 +1,6 @@
 package com.rhn.pharmacy.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import com.rhn.platform.numbering.api.BusinessNumberContext;
 import com.rhn.platform.maintenance.api.MaintenanceWriteGuard;
@@ -28,7 +29,6 @@ import java.sql.Types;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -57,7 +57,7 @@ public class InventoryReconciliationApplicationService {
     public ReconciliationRunView run(Long siteId, LocalDate businessDate) {
         ExecutionContext context = requireContext(); StockSite site = requireSite(context, siteId);
         return runInternal(context.tenantId(), site.organizationId(), site.id(), context.subjectId(),
-                businessDate == null ? LocalDate.now(ZoneOffset.UTC) : businessDate, "MANUAL");
+                businessDate == null ? BusinessTime.today() : businessDate, "MANUAL");
     }
 
     @Transactional(readOnly = true)
@@ -86,7 +86,7 @@ public class InventoryReconciliationApplicationService {
 
     private void runScheduled(StockSite site) {
         runInternal(site.tenantId(), site.organizationId(), site.id(), null,
-                LocalDate.now(ZoneOffset.UTC), "SCHEDULED");
+                BusinessTime.today(), "SCHEDULED");
     }
 
     private ReconciliationRunView runInternal(Long tenantId, Long organizationId, Long siteId, Long actorId,

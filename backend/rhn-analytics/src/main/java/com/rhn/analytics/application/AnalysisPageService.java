@@ -1,5 +1,6 @@
 package com.rhn.analytics.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.analytics.api.AnalysisPage.*;
 import com.rhn.analytics.api.AnalysisPage.Period;
 import com.rhn.analytics.api.PilotAnalysis;
@@ -49,7 +50,7 @@ public class AnalysisPageService {
     }
     private ZoneId zone(ExecutionContext c) {
         String name=organizations.requireOrganization(c.tenantId(),c.organizationId()).timezoneCode();
-        return ZoneId.of(name==null || name.isBlank()?"Asia/Shanghai":name);
+        return ZoneId.of(name==null || name.isBlank()?BusinessTime.ZONE_ID:name);
     }
     public List<Metric> catalog() { context();return metrics(); }
     public List<ReportModel.Catalog> sources() { context();return reports.catalog(); }

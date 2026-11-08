@@ -1,5 +1,6 @@
 package com.rhn.queueing.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.eventing.api.DomainEventPublisher;
 import com.rhn.queueing.api.QueueingDirectory;
 import com.rhn.queueing.domain.QueueCounter;
@@ -23,7 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -40,7 +40,6 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 
 @Service
 public class QueueingApplicationService implements QueueingDirectory {
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private static final Set<String> SCENES = Set.of("OUTPATIENT", "PHARMACY", "LAB_COLLECTION", "EXAMINATION");
     private static final Set<String> SOURCE_TYPES = Set.of("PAT_REG", "DISP_TASK", "DIAG_TASK");
 
@@ -96,7 +95,7 @@ public class QueueingApplicationService implements QueueingDirectory {
         }
 
         ServiceQueue queue = ensureQueue(context, input);
-        LocalDate businessDate = LocalDate.now(BUSINESS_ZONE);
+        LocalDate businessDate = BusinessTime.today();
         QueueCounter counter = counters.findByTenantIdAndServiceQueueIdAndBusinessDate(
                         context.tenantId(), queue.id(), businessDate)
                 .orElseGet(() -> counters.saveAndFlush(new QueueCounter(context.tenantId(), queue.id(), businessDate)));
@@ -159,7 +158,7 @@ public class QueueingApplicationService implements QueueingDirectory {
             }
         }
         Page<QueueTicket> result = tickets.search(context.tenantId(), queue.id(),
-                businessDate == null ? LocalDate.now(BUSINESS_ZONE) : businessDate, statusFilter,
+                businessDate == null ? BusinessTime.today() : businessDate, statusFilter,
                 PageRequest.of(safePage, safeSize, Sort.by(Sort.Order.desc("priority"),
                         Sort.Order.asc("checkedInAt"), Sort.Order.asc("sequenceNo"))));
         return new PageResult<>(result.getContent().stream().map(this::snapshot).toList(),
@@ -241,7 +240,7 @@ public class QueueingApplicationService implements QueueingDirectory {
         }
         Instant now = Instant.now();
         QueueTicket ticket = tickets.lockNextReady(context.tenantId(), queue.id(),
-                        businessDate == null ? LocalDate.now(BUSINESS_ZONE) : businessDate,
+                        businessDate == null ? BusinessTime.today() : businessDate,
                         now, PageRequest.of(0, 1)).stream().findFirst()
                 .orElseThrow(() -> conflict("QUEUE_NO_READY_TICKET", "当前没有可呼叫的候诊号票"));
         return applyChange(context, queue, ticket, code,

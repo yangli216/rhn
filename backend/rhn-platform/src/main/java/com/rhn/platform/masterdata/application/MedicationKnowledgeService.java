@@ -1,5 +1,6 @@
 package com.rhn.platform.masterdata.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.masterdata.api.*;
 import com.rhn.platform.masterdata.infrastructure.MedicationRepository;
 import com.rhn.shared.context.ExecutionContextProvider;
@@ -39,6 +40,6 @@ public class MedicationKnowledgeService implements MedicationKnowledgeDirectory 
         var reference = standards.reference(tenant, id);
         return new Knowledge(catalog.requireMedication(tenant, id), entity.revision(), reference.linked() ? "STANDARD_LINKED" : "UNMAPPED", Instant.now(),
                 terminology.classifications(tenant, List.of(id)).getOrDefault(id, List.of()), allergens,
-                mappings.resolve(tenant, "MEDICATION", id, null, LocalDate.now()), reference);
+                mappings.resolve(tenant, "MEDICATION", id, null, BusinessTime.today()), reference);
     }
 }

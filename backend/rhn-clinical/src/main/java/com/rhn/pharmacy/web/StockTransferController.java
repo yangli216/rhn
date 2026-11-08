@@ -75,10 +75,10 @@ public class StockTransferController {
     record CreateRequest(
             @NotNull Long sourceSiteId, @NotNull Long destinationSiteId,
             @Size(max = 64) String transferNo, @NotBlank @Size(max = 128) String requestCode,
-            Instant requestedAt, @Size(max = 1000) String reason, @Size(max = 1000) String description,
+            @Size(max = 1000) String reason, @Size(max = 1000) String description,
             @NotNull @Size(min = 1, max = 500) List<@Valid LineRequest> lines) {
         CreateTransferCommand command() {
-            return new CreateTransferCommand(sourceSiteId, destinationSiteId, transferNo, requestCode, requestedAt,
+            return new CreateTransferCommand(sourceSiteId, destinationSiteId, transferNo, requestCode, null,
                     reason, description, lines.stream().map(LineRequest::command).toList());
         }
     }

@@ -1,5 +1,6 @@
 package com.rhn.inpatient.infrastructure;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.masterdata.api.CatalogLifecycleDirectory;
 import com.rhn.platform.masterdata.api.CatalogLifecycleDirectory.CatalogOperationalSnapshot;
 import com.rhn.platform.masterdata.api.CatalogLifecycleDirectory.MedicationSnapshot;
@@ -69,7 +70,7 @@ public class InpatientCareRequestStore {
     public Long create(CreateFact input) {
         Long requestId = GlobalIds.next();
         Instant now = Instant.now();
-        LocalDate businessDate = LocalDate.now();
+        LocalDate businessDate = BusinessTime.today();
         ResolvedItem resolved = resolve(input, businessDate);
         String requestKind = "NURSING".equals(input.orderCategory()) ? "CARE_ACTIVITY" : input.orderCategory();
         Long performerDepartmentId = "SERVICE".equals(input.orderCategory())
@@ -307,7 +308,7 @@ public class InpatientCareRequestStore {
 
     private static String nextRequestNo() {
         String id = Long.toString(GlobalIds.next());
-        return "IP" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE)
+        return "IP" + BusinessTime.today().format(DateTimeFormatter.BASIC_ISO_DATE)
                 + id.substring(Math.max(0, id.length() - 8));
     }
 

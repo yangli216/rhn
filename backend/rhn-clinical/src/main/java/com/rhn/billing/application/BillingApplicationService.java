@@ -1,5 +1,6 @@
 package com.rhn.billing.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import com.rhn.platform.numbering.api.BusinessNumberContext;
 import com.rhn.billing.api.BillingViews.AccountStatementView;
@@ -57,7 +58,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import java.time.temporal.ChronoUnit;
@@ -79,7 +79,6 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 
 @Service
 public class BillingApplicationService {
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     /** 收费工作台只回看最近一段发药事实用于未形成账户的待收费项，避免全机构历史扫描。 */
     private static final int WORKLIST_PENDING_LOOKBACK_DAYS = 7;
     /** 已结算就诊关键字反查居民/就诊的命中上限，超出要求补充关键字。 */
@@ -252,11 +251,11 @@ public class BillingApplicationService {
                     context.organizationId(), accountByEncounter.keySet()));
         }
         // 尚未形成费用账户的发药事实只回看有限窗口，避免工作台全机构历史扫描。
-        LocalDate today = LocalDate.now(BUSINESS_ZONE);
+        LocalDate today = BusinessTime.today();
         for (DispenseBillingFact event : dispenseDirectory.findOccurredBetween(context.tenantId(),
                 context.organizationId(),
-                today.minusDays(WORKLIST_PENDING_LOOKBACK_DAYS).atStartOfDay(BUSINESS_ZONE).toInstant(),
-                today.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant())) {
+                today.minusDays(WORKLIST_PENDING_LOOKBACK_DAYS).atStartOfDay(BusinessTime.ZONE).toInstant(),
+                today.plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant())) {
             if (event.encounterId() == null || accountByEncounter.containsKey(event.encounterId())) continue;
             eventsByEncounter.computeIfAbsent(event.encounterId(), ignored -> new ArrayList<>()).add(event);
         }
@@ -279,7 +278,7 @@ public class BillingApplicationService {
         int safePage = Math.max(0, page);
         int safeSize = Math.min(100, Math.max(1, size));
         if (encounterId != null) return settledByEncounter(context, encounterId, safePage, safeSize);
-        LocalDate end = dateTo == null ? LocalDate.now(BUSINESS_ZONE) : dateTo;
+        LocalDate end = dateTo == null ? BusinessTime.today() : dateTo;
         LocalDate start = dateFrom == null ? end.minusDays(6) : dateFrom;
         if (start.isAfter(end)) {
             throw badRequest("BILLING_DATE_RANGE_INVALID", "开始日期不能晚于结束日期");
@@ -287,8 +286,8 @@ public class BillingApplicationService {
         if (end.isAfter(start.plusDays(92))) {
             throw badRequest("BILLING_DATE_RANGE_TOO_LONG", "单次最多查询 93 天已结算就诊");
         }
-        Instant from = start.atStartOfDay(BUSINESS_ZONE).toInstant();
-        Instant to = end.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
+        Instant from = start.atStartOfDay(BusinessTime.ZONE).toInstant();
+        Instant to = end.plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant();
         String keyword = Strings.trimToNull(query);
         List<Long> residentIds = List.of(-1L);
         List<Long> keywordEncounterIds = List.of(-1L);
@@ -592,8 +591,8 @@ public class BillingApplicationService {
 
     @Transactional(readOnly = true)
     public DailyReconciliationView dailyReconciliation(LocalDate businessDate) {
-        ExecutionContext context = requireWorkContext(); LocalDate date = businessDate == null ? LocalDate.now(BUSINESS_ZONE) : businessDate;
-        Instant from = date.atStartOfDay(BUSINESS_ZONE).toInstant(); Instant to = date.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
+        ExecutionContext context = requireWorkContext(); LocalDate date = businessDate == null ? BusinessTime.today() : businessDate;
+        Instant from = date.atStartOfDay(BusinessTime.ZONE).toInstant(); Instant to = date.plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant();
         List<DispenseBillingFact> events = dispenseDirectory.findOccurredBetween(
                 context.tenantId(), context.organizationId(), from, to);
         // 当日收付与账务按机构范围与日期直接查询，避免先装载机构全部账户再传超长 IN 列表。
@@ -716,7 +715,7 @@ public class BillingApplicationService {
         }
         CatalogOperationalSnapshot catalog = catalogDirectory.resolve(context.tenantId(), event.catalogItemId(),
                 event.siteOrganizationId(), event.packageId(), "SALE",
-                event.occurredAt().atZone(BUSINESS_ZONE).toLocalDate());
+                event.occurredAt().atZone(BusinessTime.ZONE).toLocalDate());
         if (catalog.item() == null || !catalog.item().chargeable() || catalog.adoption() == null
                 || !catalog.adoption().chargeable()) throw conflict(
                 "BILLING_CATALOG_ITEM_NOT_CHARGEABLE", "实际发放的药品产品未开放收费能力");

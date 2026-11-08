@@ -946,7 +946,6 @@ export function createPharmacyApi(client: ApiClient) {
       stockLotId: string
       operationQuantity: number
       unitCost?: number
-      occurredAt: string
       description?: string
     }) => client.request<InventoryTransaction>('/api/pharmacy/inventory/receipts', {
       method: 'POST', body: JSON.stringify(input),
@@ -1049,7 +1048,7 @@ export function createPharmacyApi(client: ApiClient) {
     ),
     openPackage: (input: {
       requestCode: string; stockSiteId: string; stockBinId: string; stockItemId: string
-      stockLotId: string; occurredAt?: string; description?: string
+      stockLotId: string; description?: string
     }) => client.request<InventoryOpenPackage>('/api/pharmacy/inventory/open-packages', {
       method: 'POST', body: JSON.stringify(input),
     }),
@@ -1106,7 +1105,7 @@ export function createPharmacyApi(client: ApiClient) {
       `/api/pharmacy/inventory-price-adjustments/${id}/cancel`, { method: 'POST' },
     ),
     requisitions: (siteId: string) => client.request<Requisition[]>(`/api/pharmacy/stock-requisitions?sourceSiteId=${encodeURIComponent(siteId)}`),
-    createRequisition: (input: { sourceSiteId: string; requestingDepartmentId?: string; requestCode: string; requestedAt?: string; reason?: string; description?: string; lines: Array<{ stockItemId: string; requestedQuantity: number; description?: string }> }) => client.request<Requisition>('/api/pharmacy/stock-requisitions', { method: 'POST', body: JSON.stringify(input) }),
+    createRequisition: (input: { sourceSiteId: string; requestingDepartmentId?: string; requestCode: string; reason?: string; description?: string; lines: Array<{ stockItemId: string; requestedQuantity: number; description?: string }> }) => client.request<Requisition>('/api/pharmacy/stock-requisitions', { method: 'POST', body: JSON.stringify(input) }),
     submitRequisition: (id: string) => client.request<Requisition>(`/api/pharmacy/stock-requisitions/${id}/submit`, { method: 'POST' }),
     approveRequisition: (id: string, lines: Array<{ requisitionLineId: string; approvedQuantity: number }>, reason?: string) => client.request<Requisition>(`/api/pharmacy/stock-requisitions/${id}/approve`, { method: 'POST', body: JSON.stringify({ lines, reason }) }),
     pickRequisition: (id: string) => client.request<Requisition>(`/api/pharmacy/stock-requisitions/${id}/pick`, { method: 'POST' }),
@@ -1188,7 +1187,6 @@ export function createPharmacyApi(client: ApiClient) {
       operatorAssignmentId: string
       reasonCode?: string
       description?: string
-      occurredAt?: string
     }) => client.request<DispenseCancelResult>(`/api/pharmacy/dispense-tasks/${taskId}/cancel-dispense`, {
       method: 'POST', body: JSON.stringify(input),
     }),

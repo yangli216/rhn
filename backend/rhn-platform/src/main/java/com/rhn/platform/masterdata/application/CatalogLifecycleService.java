@@ -1,5 +1,6 @@
 package com.rhn.platform.masterdata.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.dictionary.api.DictionaryDirectory;
 import com.rhn.platform.masterdata.api.CatalogLifecycleViews.CatalogChangeBatchRowView;
 import com.rhn.platform.masterdata.api.CatalogLifecycleViews.CatalogChangeBatchView;
@@ -127,7 +128,7 @@ public class CatalogLifecycleService implements CatalogLifecycleDirectory {
             requireOrganizationScope(context, organizationId);
             organizationDirectory.requireOrganization(context.tenantId(), organizationId);
         }
-        LocalDate at = businessDate == null ? LocalDate.now() : businessDate;
+        LocalDate at = businessDate == null ? BusinessTime.today() : businessDate;
         List<OrganizationCatalogItem> adoptions = organizationId == null ? List.of() : adoptionRepository
                 .findByTenantIdAndOrganizationIdAndCatalogItemIdOrderByValidFromDesc(
                         context.tenantId(), organizationId, catalogItemId);
@@ -158,7 +159,7 @@ public class CatalogLifecycleService implements CatalogLifecycleDirectory {
         int normalizedSize = Math.min(Math.max(size, 10), 100);
         var pageable = PageRequest.of(normalizedPage, normalizedSize,
                 Sort.by("name").ascending().and(Sort.by("id").ascending()));
-        LocalDate today = businessDate == null ? LocalDate.now() : businessDate;
+        LocalDate today = businessDate == null ? BusinessTime.today() : businessDate;
         Long sourceOrganizationId = organizationDirectory.catalogSourceOrganizationId(context.tenantId(), organizationId);
         if ("SERVICE".equals(itemType)) {
             Page<com.rhn.platform.masterdata.domain.ServiceCatalogItem> result = onlyUnadopted
@@ -208,7 +209,7 @@ public class CatalogLifecycleService implements CatalogLifecycleDirectory {
     @Transactional(readOnly = true)
     public CatalogOperationalSnapshot resolve(Long tenantId, Long catalogItemId, Long organizationId,
                                               Long packageId, String priceType, LocalDate businessDate) {
-        LocalDate at = businessDate == null ? LocalDate.now() : businessDate;
+        LocalDate at = businessDate == null ? BusinessTime.today() : businessDate;
         CatalogItemSnapshot item = catalogItemSnapshot(tenantId, catalogItemId);
         PackageSnapshot itemPackage = packageId == null ? null : packageSnapshot(tenantId, catalogItemId, packageId);
         MedicationSnapshot medication = item.medicationId() == null ? null : medicationSnapshot(tenantId, item.medicationId());
@@ -227,7 +228,7 @@ public class CatalogLifecycleService implements CatalogLifecycleDirectory {
                                                             Map<Long, Long> packageIdByCatalogItemId,
                                                             LocalDate businessDate) {
         if (packageIdByCatalogItemId.isEmpty()) return Map.of();
-        LocalDate at = businessDate == null ? LocalDate.now() : businessDate;
+        LocalDate at = businessDate == null ? BusinessTime.today() : businessDate;
         Set<Long> ids = packageIdByCatalogItemId.keySet();
         Map<Long, ServiceCatalogItem> services = byId(
                 serviceRepository.findByTenantIdAndItemTypeAndIdIn(tenantId, "SERVICE", ids),
@@ -433,7 +434,7 @@ public class CatalogLifecycleService implements CatalogLifecycleDirectory {
         requireLifecycleStatus(status);
         value.changeStatus(expectedRevision, status, validTo, actor(context));
         searchProjections.synchronizeAdoption(value, actor(context));
-        return maintenance(value.catalogItemId(), value.organizationId(), LocalDate.now());
+        return maintenance(value.catalogItemId(), value.organizationId(), BusinessTime.today());
     }
 
     @Transactional
@@ -485,7 +486,7 @@ public class CatalogLifecycleService implements CatalogLifecycleDirectory {
         requireOrganizationScope(context, value.organizationId());
         requireLifecycleStatus(status);
         value.changeStatus(expectedRevision, status, validTo, actor(context));
-        return maintenance(value.catalogItemId(), value.organizationId(), LocalDate.now());
+        return maintenance(value.catalogItemId(), value.organizationId(), BusinessTime.today());
     }
 
     @Transactional

@@ -1,5 +1,6 @@
 package com.rhn.pharmacy.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.pharmacy.api.InventoryTraceViews.ReceiptTraceLineView;
 import com.rhn.pharmacy.api.InventoryTraceViews.ReceiptTraceSummaryView;
 import com.rhn.pharmacy.api.InventoryTraceViews.TraceCodeBatchScanView;
@@ -103,7 +104,7 @@ public class InventoryTraceApplicationService {
             if (codes.size() != expected) throw badRequest("TRACE_CODE_COUNT_MISMATCH",
                     "追溯码数量必须与验收合格包装数一致，明细需要 " + expected + " 个，实际 " + codes.size() + " 个");
             var catalog = catalogDirectory.resolve(context.tenantId(), item.catalogItemId(), receipt.organizationId(),
-                    item.basePackageId(), "SALE", LocalDate.now());
+                    item.basePackageId(), "SALE", BusinessTime.today());
             for (String value : codes) {
                 String normalized = normalize(value);
                 if (!requestCodes.add(normalized)) throw conflict("TRACE_CODE_DUPLICATE", "本次登记存在重复追溯码：" + value);

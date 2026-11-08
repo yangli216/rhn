@@ -1,5 +1,6 @@
 package com.rhn.platform.printing.application;
 
+import com.rhn.shared.time.BusinessTime;
 import org.openpdf.text.Document;
 import org.openpdf.text.Element;
 import org.openpdf.text.Font;
@@ -19,7 +20,6 @@ import java.io.ByteArrayOutputStream;
 import java.awt.Color;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.List;
@@ -37,7 +37,7 @@ class ClinicalPdfRenderer {
     private static final Color TEXT_BLACK = new Color(15, 23, 42);
     private static final Rectangle PAGE_A5_LANDSCAPE = new org.openpdf.text.RectangleReadOnly(595.28f, 419.53f);
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-            .withZone(ZoneId.of("Asia/Shanghai"));
+            .withZone(BusinessTime.ZONE);
     private final BaseFont cjk;
     private final ConfigurablePdfRenderer configurableRenderer;
     private final OutpatientDocumentPdfRenderer outpatientRenderer;

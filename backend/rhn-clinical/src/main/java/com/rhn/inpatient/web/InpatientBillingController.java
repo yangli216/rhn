@@ -58,7 +58,7 @@ public class InpatientBillingController {
     DepositView deposit(@PathVariable Long episodeId, @Valid @RequestBody DepositRequest input) {
         return service.registerDeposit(episodeId, new DepositCommand(
                 input.paymentNo(), input.amount(), input.currencyCode(), input.paymentMethodCode(),
-                input.paidAt(), input.externalTransactionNo(), input.description()));
+                null, input.externalTransactionNo(), input.description()));
     }
 
     @PostMapping("/bed-days/post")
@@ -84,7 +84,7 @@ public class InpatientBillingController {
     FinalSettlementView finalSettlement(@PathVariable Long episodeId,
                                         @Valid @RequestBody FinalSettlementRequest input) {
         return service.finalSettlement(episodeId, new FinalSettlementCommand(
-                input.invoiceNo(), input.currencyCode(), input.issuedAt(), input.terminalCode(),
+                input.invoiceNo(), input.currencyCode(), null, input.terminalCode(),
                 input.commandCode()));
     }
 
@@ -96,7 +96,7 @@ public class InpatientBillingController {
                                             @Valid @RequestBody SettlementPaymentRequest input) {
         return service.collectFinalPayment(episodeId, new SettlementPaymentCommand(
                 input.expectedRevision(), input.commandCode(), input.paymentMethodCode(), input.amount(),
-                input.currencyCode(), input.paidAt(), input.externalTransactionNo(), input.description()));
+                input.currencyCode(), null, input.externalTransactionNo(), input.description()));
     }
 
     @PostMapping("/final-settlement/refunds")
@@ -107,7 +107,7 @@ public class InpatientBillingController {
                                       @Valid @RequestBody SurplusRefundRequest input) {
         return service.refundSurplus(episodeId, new SurplusRefundCommand(
                 input.expectedRevision(), input.commandCode(), input.amount(), input.currencyCode(),
-                input.refundedAt(), input.externalTransactionNo(), input.reason()));
+                null, input.externalTransactionNo(), input.reason()));
     }
 
     record DepositRequest(
@@ -116,7 +116,6 @@ public class InpatientBillingController {
             BigDecimal amount,
             @Pattern(regexp = "[A-Za-z]{3}") String currencyCode,
             @NotBlank @Size(max = 64) String paymentMethodCode,
-            Instant paidAt,
             @Size(max = 128) String externalTransactionNo,
             @Size(max = 1000) String description) {
     }
@@ -130,7 +129,6 @@ public class InpatientBillingController {
     record FinalSettlementRequest(
             @NotBlank @Size(max = 64) String invoiceNo,
             @Pattern(regexp = "[A-Za-z]{3}") String currencyCode,
-            Instant issuedAt,
             @Size(max = 128) String terminalCode,
             @NotBlank @Size(max = 100) String commandCode) {
     }
@@ -142,7 +140,6 @@ public class InpatientBillingController {
             @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 18, fraction = 6)
             BigDecimal amount,
             @Pattern(regexp = "[A-Za-z]{3}") String currencyCode,
-            Instant paidAt,
             @Size(max = 128) String externalTransactionNo,
             @Size(max = 1000) String description) {
     }
@@ -153,7 +150,6 @@ public class InpatientBillingController {
             @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 18, fraction = 6)
             BigDecimal amount,
             @Pattern(regexp = "[A-Za-z]{3}") String currencyCode,
-            Instant refundedAt,
             @Size(max = 128) String externalTransactionNo,
             @NotBlank @Size(max = 1000) String reason) {
     }

@@ -27,6 +27,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @ResetDatabaseBeforeEachTestMethod
 class InventoryPriceAdjustmentWorkflowTest extends RhnIntegrationTestSupport {
+    // 入账与调价业务日期以服务器时钟为准，不再使用请求携带的固定日期。
+    private static final LocalDate BUSINESS_DAY = LocalDate.now(java.time.ZoneOffset.UTC);
+
     private static final String PRODUCT_ID = "362387869795113";
     private static final String PACKAGE_ID = "362387869795403";
 
@@ -310,12 +313,12 @@ class InventoryPriceAdjustmentWorkflowTest extends RhnIntegrationTestSupport {
 
     private CatalogOperationalSnapshot saleSnapshot() {
         return catalog.resolve(Long.valueOf(TENANT), Long.valueOf(PRODUCT_ID), Long.valueOf(ORGANIZATION),
-                Long.valueOf(PACKAGE_ID), "SALE", LocalDate.parse("2026-08-30"));
+                Long.valueOf(PACKAGE_ID), "SALE", BUSINESS_DAY);
     }
 
     private void stubSaleSnapshot(CatalogOperationalSnapshot snapshot) {
         doReturn(snapshot).when(catalog).resolve(Long.valueOf(TENANT), Long.valueOf(PRODUCT_ID), Long.valueOf(ORGANIZATION),
-                Long.valueOf(PACKAGE_ID), "SALE", LocalDate.parse("2026-08-30"));
+                Long.valueOf(PACKAGE_ID), "SALE", BUSINESS_DAY);
     }
 
     private void assertUnposted(String id, String expectedStatus) {
@@ -334,9 +337,9 @@ class InventoryPriceAdjustmentWorkflowTest extends RhnIntegrationTestSupport {
         return json(mockMvc.perform(post("/api/pharmacy/inventory-price-adjustments").with(rhnWorkContext())
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"stockSiteId":"%s","requestCode":"%s","adjustmentType":"SALE_PRICE","priceType":"SALE",
-                                 "businessDate":"2026-08-30","currencyCode":"CNY","reason":"测试销售调价",
+                                 "businessDate":"%s","currencyCode":"CNY","reason":"测试销售调价",
                                  "lines":[{"stockItemId":"%s","newSalePrice":%s}]}
-                                """.formatted(fixture.siteId(), requestCode, fixture.itemId(), newPrice)))
+                                """.formatted(fixture.siteId(), requestCode, BUSINESS_DAY, fixture.itemId(), newPrice)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
     }
 
@@ -347,9 +350,9 @@ class InventoryPriceAdjustmentWorkflowTest extends RhnIntegrationTestSupport {
         mockMvc.perform(post("/api/pharmacy/inventory-price-adjustments").with(rhnWorkContext())
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"stockSiteId":"%s","requestCode":"FX-%s","adjustmentType":"COST_REVALUE",
-                                 "businessDate":"2026-08-30","currencyCode":"USD","reason":"测试外币成本",
+                                 "businessDate":"%s","currencyCode":"USD","reason":"测试外币成本",
                                  "lines":[{"stockItemId":"%s","newUnitCost":10}]}
-                                """.formatted(fixture.siteId(), suffix, fixture.itemId())))
+                                """.formatted(fixture.siteId(), suffix, BUSINESS_DAY, fixture.itemId())))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INVENTORY_COST_CURRENCY_UNSUPPORTED"));
         assertEquals(0, jdbc.queryForObject("select count(*) from RHN_SUP_INV_PRICE_ADJ where ID_STOCK_SITE = ?",
                 Integer.class, Long.valueOf(fixture.siteId())));
@@ -397,10 +400,10 @@ class InventoryPriceAdjustmentWorkflowTest extends RhnIntegrationTestSupport {
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {
                                   "stockSiteId":"%s","requestCode":"%s","adjustmentType":"COST_REVALUE",
-                                  "businessDate":"2026-08-30","currencyCode":"CNY","priceDocumentCode":"COST-TEST",
+                                  "businessDate":"%s","currencyCode":"CNY","priceDocumentCode":"COST-TEST",
                                   "reason":"测试成本重估","lines":[{"stockItemId":"%s","newUnitCost":%s}]
                                 }
-                                """.formatted(fixture.siteId(), requestCode, fixture.itemId(), newCost)))
+                                """.formatted(fixture.siteId(), requestCode, BUSINESS_DAY, fixture.itemId(), newCost)))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("DRAFT"))
                 .andReturn().getResponse().getContentAsString());
     }
@@ -425,7 +428,7 @@ class InventoryPriceAdjustmentWorkflowTest extends RhnIntegrationTestSupport {
                                 {
                                   "requestCode":"%s","sourceCode":"%s","stockItemId":"%s",
                                   "stockBinId":"%s","stockLotId":"%s","operationQuantity":%s,
-                                  "unitCost":8.50,"occurredAt":"2026-08-30T08:00:00Z","description":"调价测试入库"
+                                  "unitCost":8.50,"description":"调价测试入库"
                                 }
                                 """.formatted(requestCode, requestCode, fixture.itemId(), fixture.binId(), lotId, quantity)))
                 .andExpect(status().isCreated());

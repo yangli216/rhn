@@ -26,6 +26,12 @@ class DurationUnitsTest {
     }
 
     @Test
+    void acceptsPlanTemplateUnits() {
+        assertThat(DurationUnits.toDays(TWO, "w")).hasValueSatisfying(v -> assertThat(v).isEqualByComparingTo("14"));
+        assertThat(DurationUnits.toDays(TWO, "m")).hasValueSatisfying(v -> assertThat(v).isEqualByComparingTo("60"));
+    }
+
+    @Test
     void unknownOrBlankUnitIsNotConverted() {
         assertThat(DurationUnits.toDays(TWO, "h")).isEmpty();
         assertThat(DurationUnits.toDays(TWO, "fortnight")).isEmpty();

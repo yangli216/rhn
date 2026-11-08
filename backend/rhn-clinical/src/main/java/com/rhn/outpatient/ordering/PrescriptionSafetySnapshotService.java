@@ -1,5 +1,6 @@
 package com.rhn.outpatient.ordering;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.healthcore.api.AllergyDirectory;
 import com.rhn.shared.json.JsonCodec;
 import com.rhn.outpatient.api.EncounterDirectory;
@@ -13,7 +14,6 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 
 @Service
 class PrescriptionSafetySnapshotService implements PrescriptionSafetySnapshotDirectory {
-    private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Shanghai");
     private final EncounterDirectory encounters;
     private final PrescriptionRepository prescriptions;
     private final MedicationRequestRepository medications;
@@ -42,7 +42,7 @@ class PrescriptionSafetySnapshotService implements PrescriptionSafetySnapshotDir
     @Override
     @Transactional(readOnly = true)
     public PrescriptionSafetySnapshot requireSnapshot(Long encounterId, Long prescriptionId) {
-        var evaluationZone=BUSINESS_ZONE;
+        var evaluationZone=BusinessTime.ZONE;
         var evaluationDate=java.time.LocalDate.now(evaluationZone);
         var encounter = fact("encounter:" + encounterId, () -> encounters.requireAccessible(encounterId));
         var prescription = prescriptions.findByIdAndTenantId(prescriptionId, encounter.tenantId())

@@ -1,5 +1,6 @@
 package com.rhn.platform.masterdata.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.masterdata.api.MasterDataCommands.AdoptionCommand;
 import com.rhn.platform.masterdata.api.MasterDataCommands.ManufacturerCommand;
 import com.rhn.platform.masterdata.api.MasterDataCommands.MedicationCommand;
@@ -289,7 +290,7 @@ public class MasterDataApplicationService implements ServiceCatalogDirectory {
     @Transactional(readOnly = true)
     public ServiceCatalogSnapshot requireActiveService(Long tenantId, Long catalogItemId, LocalDate businessDate) {
         ServiceCatalogItem item = requireService(tenantId, catalogItemId);
-        LocalDate date = businessDate == null ? LocalDate.now() : businessDate;
+        LocalDate date = businessDate == null ? BusinessTime.today() : businessDate;
         if (!"ACTIVE".equals(item.status()) || item.validFrom().isAfter(date)
                 || item.validTo() != null && item.validTo().isBefore(date)) {
             throw badRequest("SCHEDULE_SERVICE_INACTIVE", "所选诊疗项目在排班日期范围内不可用");
@@ -312,7 +313,7 @@ public class MasterDataApplicationService implements ServiceCatalogDirectory {
             throw badRequest("SCHEDULE_SERVICE_CATEGORY_INVALID",
                     "门诊排班只能选择门诊诊查类服务，不能选择检查、检验、治疗或其他收费项目");
         }
-        LocalDate date = businessDate == null ? LocalDate.now() : businessDate;
+        LocalDate date = businessDate == null ? BusinessTime.today() : businessDate;
         OrganizationCatalogItem adoption = resolvedAdoption(tenantId, organizationId, catalogItemId, date);
         if (adoption == null) throw badRequest("SCHEDULE_SERVICE_NOT_ADOPTED",
                 "所选门诊诊查服务尚未在当前机构生效");
@@ -481,7 +482,7 @@ public class MasterDataApplicationService implements ServiceCatalogDirectory {
         Collection<Long> medicationSearchIds = queryIds("MEDICATION", query, organizationId, context);
         var found = productRepository.searchProducts(tenantId, query == null ? null : query.trim(), medicationType,
                 stockable ? "ACTIVE" : status, productSearchIds, medicationSearchIds, stockable, dispensable,
-                organizationId, sourceOrganizationId, LocalDate.now(),
+                organizationId, sourceOrganizationId, BusinessTime.today(),
                 PageRequest.of(Math.max(0, page), limit, sort));
         var medications = medicationViews(tenantId, medicationRepository.findByTenantIdAndIdIn(tenantId,
                 found.getContent().stream().map(MedicationProduct::medicationId).distinct().toList()), organizationId)
@@ -842,7 +843,7 @@ public class MasterDataApplicationService implements ServiceCatalogDirectory {
     }
 
     private List<ServiceView> serviceViews(Long tenantId, List<ServiceCatalogItem> items, Long organizationId) {
-        return serviceViews(tenantId, items, organizationId, LocalDate.now());
+        return serviceViews(tenantId, items, organizationId, BusinessTime.today());
     }
 
     private List<ServiceView> serviceViews(Long tenantId, List<ServiceCatalogItem> items, Long organizationId, LocalDate at) {
@@ -986,7 +987,7 @@ public class MasterDataApplicationService implements ServiceCatalogDirectory {
     }
 
     private Map<Long, OrganizationCatalogItem> adoptionMap(Long tenantId, Long organizationId, Collection<Long> itemIds) {
-        return adoptionMap(tenantId, organizationId, itemIds, LocalDate.now());
+        return adoptionMap(tenantId, organizationId, itemIds, BusinessTime.today());
     }
 
     private Map<Long, OrganizationCatalogItem> adoptionMap(Long tenantId, Long organizationId, Collection<Long> itemIds, LocalDate today) {

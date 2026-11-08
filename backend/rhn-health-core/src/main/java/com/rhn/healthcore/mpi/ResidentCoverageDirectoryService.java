@@ -1,5 +1,6 @@
 package com.rhn.healthcore.mpi;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.healthcore.api.CoverageDirectory;
 import com.rhn.platform.tenant.TenantContext;
 import org.springframework.stereotype.Service;
@@ -21,7 +22,7 @@ class ResidentCoverageDirectoryService implements CoverageDirectory {
     public CoverageView requireActive(Long coverageId, Long residentId, LocalDate serviceDate) {
         ResidentCoverage value = repository.findByIdAndTenantId(coverageId, TenantContext.requireTenantId())
                 .orElseThrow(() -> notFound("COVERAGE_NOT_FOUND", "未找到患者保障信息"));
-        LocalDate date = serviceDate == null ? LocalDate.now() : serviceDate;
+        LocalDate date = serviceDate == null ? BusinessTime.today() : serviceDate;
         if (!value.residentId().equals(residentId)) {
             throw conflict("COVERAGE_RESIDENT_MISMATCH", "保障信息不属于当前患者");
         }
@@ -45,7 +46,7 @@ class ResidentCoverageDirectoryService implements CoverageDirectory {
     @Override
     @Transactional(readOnly = true)
     public java.util.List<String> findActiveMemberNos(Long residentId, LocalDate serviceDate) {
-        LocalDate date = serviceDate == null ? LocalDate.now() : serviceDate;
+        LocalDate date = serviceDate == null ? BusinessTime.today() : serviceDate;
         return repository.findByTenantIdAndResidentIdAndStatusOrderByPrimaryDescIdAsc(
                         TenantContext.requireTenantId(), residentId, "ACTIVE").stream()
                 .filter(v -> !v.validFrom().isAfter(date) && (v.validTo() == null || !v.validTo().isBefore(date)))

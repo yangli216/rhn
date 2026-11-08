@@ -1,5 +1,6 @@
 package com.rhn.outpatient.triage;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.outpatient.api.OutpatientScheduleAvailabilityDirectory;
 import com.rhn.outpatient.api.OutpatientScheduleAvailabilityDirectory.DepartmentAvailability;
 import com.rhn.outpatient.api.OutpatientTriageAssessmentDirectory;
@@ -18,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -30,7 +30,6 @@ import static com.rhn.outpatient.triage.TriageClinicalThresholds.*;
 
 @Service
 public class TriageAssessmentEngine implements OutpatientTriageAssessmentDirectory {
-    private static final ZoneId SHANGHAI_ZONE = ZoneId.of("Asia/Shanghai");
 
     private final OutpatientScheduleAvailabilityDirectory scheduleDirectory;
     private final ExecutionContextProvider contextProvider;
@@ -54,7 +53,7 @@ public class TriageAssessmentEngine implements OutpatientTriageAssessmentDirecto
         RuleAssessment rule = assessRules(input);
         List<DepartmentAvailability> departments = organizationId == null ? List.of()
                 : scheduleDirectory.listDepartmentAvailability(context.tenantId(), organizationId,
-                LocalDate.now(SHANGHAI_ZONE));
+                BusinessTime.today());
         return new BaselineAssessment(rule, localRecommendations(input, departments, resolveRouting(context)), departments.stream()
                 .map(value -> new CandidateDepartment(value.departmentId(), value.departmentName(),
                         value.availableSlotCount(), value.scheduledToday())).toList());

@@ -27,6 +27,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @ResetDatabaseBeforeEachTestMethod
 class InventoryLedgerReservationTest extends RhnIntegrationTestSupport {
+    // 入账时间以服务器时钟为准，会计期间随之取当前（UTC）月份。
+    private static final String PERIOD = java.time.YearMonth.now(java.time.ZoneOffset.UTC).toString().replace("-", "");
+
     private static final String PRODUCT_ID = "362387869795113";
     private static final String PACKAGE_ID = "362387869795403";
 
@@ -140,7 +143,7 @@ class InventoryLedgerReservationTest extends RhnIntegrationTestSupport {
                                 {
                                   "requestCode":"OPEN-%s","stockSiteId":"%s","stockBinId":"%s",
                                   "stockItemId":"%s","stockLotId":"%s",
-                                  "occurredAt":"2026-08-27T12:00:00Z","description":"人工登记拆零"
+                                  "description":"人工登记拆零"
                                 }
                                 """.formatted(suffix, fixture.siteId(), fixture.binId(),
                                 fixture.stockItemId(), earlyLot.get("id").asString())))
@@ -160,7 +163,7 @@ class InventoryLedgerReservationTest extends RhnIntegrationTestSupport {
                 .andExpect(jsonPath("$.issueCount").value(0));
 
         mockMvc.perform(get("/api/pharmacy/inventory/transactions").with(rhnWorkContext())
-                        .queryParam("stockSiteId", fixture.siteId()).queryParam("periodCode", "202608"))
+                        .queryParam("stockSiteId", fixture.siteId()).queryParam("periodCode", PERIOD))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[*].transactionType").value(org.hamcrest.Matchers.everyItem(
@@ -312,7 +315,7 @@ class InventoryLedgerReservationTest extends RhnIntegrationTestSupport {
         assertEquals(28, availableStatus); assertEquals(14, quarantineStatus);
 
         JsonNode transactions = json(mockMvc.perform(get("/api/pharmacy/inventory/transactions").with(rhnWorkContext())
-                        .queryParam("stockSiteId", fixture.siteId()).queryParam("periodCode", "202608"))
+                        .queryParam("stockSiteId", fixture.siteId()).queryParam("periodCode", PERIOD))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(5))
                 .andReturn().getResponse().getContentAsString());
@@ -393,7 +396,7 @@ class InventoryLedgerReservationTest extends RhnIntegrationTestSupport {
                 .map(id -> "\"" + id + "\"").collect(java.util.stream.Collectors.joining(","));
         return """
                 {"taskIds":[%s],"operatorPractitionerId":"%s","operatorAssignmentId":"%s",
-                 "reasonCode":"MISTAKEN_CLICK","description":"整批撤销发药","occurredAt":"2026-08-27T10:30:00Z"}
+                 "reasonCode":"MISTAKEN_CLICK","description":"整批撤销发药"}
                 """.formatted(ids, pharmacist.practitionerId(), pharmacist.assignmentId());
     }
 
@@ -414,7 +417,7 @@ class InventoryLedgerReservationTest extends RhnIntegrationTestSupport {
         mockMvc.perform(post("/api/pharmacy/dispense-tasks/{taskId}/cancel-dispense", taskId)
                         .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON).content("""
                                 {"cancelNo":"CNC-%s","operatorPractitionerId":"%s","operatorAssignmentId":"%s",
-                                 "reasonCode":"WRONG_DRUG","description":"误发撤销","occurredAt":"2026-08-27T10:30:00Z"}
+                                 "reasonCode":"WRONG_DRUG","description":"误发撤销"}
                                 """.formatted(suffix, pharmacist.practitionerId(), pharmacist.assignmentId())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.taskStatus").value("READY_TO_DISPENSE"));
@@ -432,8 +435,7 @@ class InventoryLedgerReservationTest extends RhnIntegrationTestSupport {
 
         mockMvc.perform(post("/api/pharmacy/dispenses/{dispenseId}/returns", first.get("id").asString())
                         .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON).content("""
-                                {"returnNo":"CNC-RET-OLD-%s","reasonCode":"PATIENT_NOT_USE","occurredAt":"2026-08-27T11:00:00Z",
-                                 "processorPractitionerId":"%s","processorAssignmentId":"%s",
+                                {"returnNo":"CNC-RET-OLD-%s","reasonCode":"PATIENT_NOT_USE","processorPractitionerId":"%s","processorAssignmentId":"%s",
                                  "lines":[{"originalDispenseLineId":"%s","quantity":1,"disposition":"RESTOCK"}]}
                                 """.formatted(suffix, pharmacist.practitionerId(), pharmacist.assignmentId(),
                                 first.at("/lines/0/id").asString())))
@@ -472,7 +474,7 @@ class InventoryLedgerReservationTest extends RhnIntegrationTestSupport {
         assertEquals(0, sum(balance, "quantityOnHand"));
         assertEquals(0, sum(balance, "quantityReserved"));
         mockMvc.perform(get("/api/pharmacy/inventory/transactions").with(rhnWorkContext())
-                        .queryParam("stockSiteId", fixture.siteId()).queryParam("periodCode", "202608"))
+                        .queryParam("stockSiteId", fixture.siteId()).queryParam("periodCode", PERIOD))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
     }
@@ -546,10 +548,15 @@ class InventoryLedgerReservationTest extends RhnIntegrationTestSupport {
     }
 
     private JsonNode dispense(String taskId, String requestCode, String quantity, Reviewer pharmacist) throws Exception {
-        return json(mockMvc.perform(post("/api/pharmacy/dispense-tasks/{taskId}/dispenses", taskId)
+        java.time.Instant before = java.time.Instant.now().minusSeconds(5);
+        JsonNode result = json(mockMvc.perform(post("/api/pharmacy/dispense-tasks/{taskId}/dispenses", taskId)
                         .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON)
                         .content(dispenseBody(requestCode, quantity, pharmacist)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        // 发药请求携带的过期客户端 occurredAt 必须被忽略。
+        java.time.Instant occurredAt = java.time.Instant.parse(result.get("occurredAt").asString());
+        org.junit.jupiter.api.Assertions.assertFalse(occurredAt.isBefore(before), "occurredAt=" + occurredAt);
+        return result;
     }
 
     private CompletableFuture<MvcResult> dispenseAsync(String taskId, String requestCode, Reviewer pharmacist) {
@@ -580,8 +587,7 @@ class InventoryLedgerReservationTest extends RhnIntegrationTestSupport {
     private String dispenseBody(String requestCode, String quantity, Reviewer pharmacist) {
         return """
                 {
-                  "requestCode":"%s","operationQuantity":%s,"occurredAt":"2026-08-27T10:00:00Z",
-                  "dispenserPractitionerId":"%s","dispenserAssignmentId":"%s",
+                  "requestCode":"%s","operationQuantity":%s,"occurredAt":"2026-08-27T10:00:00Z","dispenserPractitionerId":"%s","dispenserAssignmentId":"%s",
                   "description":"窗口发药"
                 }
                 """.formatted(requestCode, quantity, pharmacist.practitionerId(), pharmacist.assignmentId());
@@ -593,7 +599,6 @@ class InventoryLedgerReservationTest extends RhnIntegrationTestSupport {
                         .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON).content("""
                                 {
                                   "returnNo":"%s","reasonCode":"PATIENT_NOT_USE",
-                                  "occurredAt":"2026-08-27T11:00:00Z",
                                   "processorPractitionerId":"%s","processorAssignmentId":"%s",
                                   "description":"患者退药确认",
                                   "lines":[{
@@ -640,12 +645,19 @@ class InventoryLedgerReservationTest extends RhnIntegrationTestSupport {
     }
 
     private JsonNode receive(String requestCode, PharmacyFixture fixture, String lotId, String quantity) throws Exception {
-        return json(mockMvc.perform(post("/api/pharmacy/inventory/receipts").with(rhnWorkContext())
+        java.time.Instant before = java.time.Instant.now().minusSeconds(5);
+        JsonNode result = json(mockMvc.perform(post("/api/pharmacy/inventory/receipts").with(rhnWorkContext())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(receiptBody(requestCode, fixture, lotId, quantity)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        // 请求体里携带的 2026-08-27 客户端时间必须被忽略，入账时间以服务器时钟为准。
+        java.time.Instant occurredAt = java.time.Instant.parse(result.get("occurredAt").asString());
+        org.junit.jupiter.api.Assertions.assertFalse(occurredAt.isBefore(before), "occurredAt=" + occurredAt);
+        org.junit.jupiter.api.Assertions.assertFalse(occurredAt.isAfter(java.time.Instant.now().plusSeconds(5)));
+        return result;
     }
 
+    /** 故意携带过期的客户端 occurredAt：服务端必须忽略它。 */
     private String receiptBody(String requestCode, PharmacyFixture fixture, String lotId, String quantity) {
         return """
                 {

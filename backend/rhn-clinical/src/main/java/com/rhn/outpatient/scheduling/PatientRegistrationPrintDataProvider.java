@@ -1,5 +1,6 @@
 package com.rhn.outpatient.scheduling;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.healthcore.api.ResidentDirectory;
 import com.rhn.outpatient.api.RegistrationValidityPolicy;
 import com.rhn.platform.organization.api.DepartmentView;
@@ -16,7 +17,6 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -27,9 +27,9 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 @Service
 class PatientRegistrationPrintDataProvider implements PrintDataProvider {
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-            .withZone(ZoneId.of("Asia/Shanghai"));
+            .withZone(BusinessTime.ZONE);
     private static final DateTimeFormatter CUTOFF_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-            .withZone(RegistrationValidityPolicy.BUSINESS_ZONE);
+            .withZone(BusinessTime.ZONE);
 
     private final PatientRegistrationRepository registrationRepository;
     private final ServiceScheduleRepository scheduleRepository;

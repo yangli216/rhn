@@ -1,5 +1,6 @@
 package com.rhn.pharmacy.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.outpatient.api.OutpatientPrescriptionInventoryDirectory.PrescriptionReleaseCommand;
 import com.rhn.pharmacy.domain.InventoryTraceCodeStatus;
 import com.rhn.pharmacy.infrastructure.InventoryPeriodRepository;
@@ -17,7 +18,6 @@ import java.math.BigDecimal;
 import java.math.MathContext;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.*;
 import static com.rhn.platform.maintenance.api.MaintenanceModels.*;
 import static com.rhn.platform.maintenance.api.MaintenanceRelationalData.*;
@@ -149,8 +149,8 @@ public class PharmacyMaintenanceContribution extends ClinicalMaintenanceSupport 
                 issues.add(new Issue("MAINTENANCE_STOCK_COMPENSATION_INSUFFICIENT", "回补测试库存后可用数量将为负，需先核对库存账", "PHARMACY"));
             if (delta.quantity().signum() != 0 && !periods.findByTenantIdAndStockSiteIdOrderByPeriodFromDesc(
                     scope.tenantId(), site.id()).stream().anyMatch(period -> "OPEN".equals(period.status().name())
-                    && !period.periodFrom().isAfter(LocalDate.now(ZoneOffset.UTC))
-                    && !period.periodTo().isBefore(LocalDate.now(ZoneOffset.UTC))))
+                    && !period.periodFrom().isAfter(BusinessTime.today())
+                    && !period.periodTo().isBefore(BusinessTime.today())))
                 issues.add(new Issue("MAINTENANCE_STOCK_PERIOD_REQUIRED", "库存回补需要当前开放的库存期间", "PHARMACY"));
         }
         for (Row packaging : rows(snapshot,"RHN_SUP_INV_OPEN_PKG")) {

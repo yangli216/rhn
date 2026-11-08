@@ -1,5 +1,6 @@
 package com.rhn.outpatient.scheduling;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import cn.hutool.core.util.StrUtil;
 import com.rhn.outpatient.scheduling.SchedulingContracts.PeriodDefault;
@@ -55,7 +56,6 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 
 @Service
 class SchedulingApplicationService {
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private final BusinessNumberGenerator numbers;
     static final String MODE_KEY = "outpatient.scheduling.management-mode";
     static final String CAPACITY_KEY = "outpatient.scheduling.simple.default-capacity";
@@ -117,7 +117,7 @@ class SchedulingApplicationService {
         ExecutionContext context = requireWorkContext();
         PeriodDefault morning = periodValue(context, MORNING_KEY);
         PeriodDefault afternoon = periodValue(context, AFTERNOON_KEY);
-        LocalDate today = LocalDate.now(BUSINESS_ZONE);
+        LocalDate today = BusinessTime.today();
         List<PractitionerOption> practitioners = organizationDirectory.listStaff(context.tenantId()).stream()
                 .filter(value -> "ACTIVE".equals(value.sdPersonnelStatus()))
                 .map(value -> optionFor(context, value, today))
@@ -131,7 +131,7 @@ class SchedulingApplicationService {
     @Transactional(readOnly = true)
     List<ScheduleView> list(LocalDate dateFrom, LocalDate dateTo) {
         ExecutionContext context = requireWorkContext();
-        LocalDate from = dateFrom == null ? LocalDate.now(BUSINESS_ZONE) : dateFrom;
+        LocalDate from = dateFrom == null ? BusinessTime.today() : dateFrom;
         LocalDate to = dateTo == null ? from.plusDays(13) : dateTo;
         requireDateRange(from, to, false);
         return toViews(context.tenantId(), scheduleRepository
@@ -177,7 +177,7 @@ class SchedulingApplicationService {
         serviceCatalogDirectory.requireSchedulableOutpatientService(
                 context.tenantId(), context.organizationId(), request.catalogItemId(), request.dateTo());
         String timezoneCode = StrUtil.blankToDefault(organizationDirectory
-                .requireOrganization(context.tenantId(), context.organizationId()).timezoneCode(), "Asia/Shanghai");
+                .requireOrganization(context.tenantId(), context.organizationId()).timezoneCode(), BusinessTime.ZONE_ID);
         ZoneId zoneId = ZoneId.of(timezoneCode);
         String locationName = StrUtil.isBlank(request.locationName()) ? null : request.locationName().trim();
 
@@ -367,7 +367,7 @@ class SchedulingApplicationService {
         serviceCatalogDirectory.requireSchedulableOutpatientService(
                 context.tenantId(), context.organizationId(), request.catalogItemId(), request.dateTo());
         String timezoneCode = StrUtil.blankToDefault(organizationDirectory
-                .requireOrganization(context.tenantId(), context.organizationId()).timezoneCode(), "Asia/Shanghai");
+                .requireOrganization(context.tenantId(), context.organizationId()).timezoneCode(), BusinessTime.ZONE_ID);
         ZoneId zoneId = ZoneId.of(timezoneCode);
         String locationName = StrUtil.isBlank(request.locationName()) ? null : request.locationName().trim();
 
@@ -768,7 +768,7 @@ class SchedulingApplicationService {
 
     private void requireDateRange(LocalDate from, LocalDate to, boolean futureOnly) {
         if (to.isBefore(from)) throw badRequest("SCHEDULE_DATE_RANGE_INVALID", "排班结束日期不能早于开始日期");
-        if (futureOnly && from.isBefore(LocalDate.now(BUSINESS_ZONE))) {
+        if (futureOnly && from.isBefore(BusinessTime.today())) {
             throw badRequest("SCHEDULE_DATE_IN_PAST", "不能生成过去日期的排班");
         }
         if (Duration.between(from.atStartOfDay(), to.plusDays(1).atStartOfDay()).toDays() > 90) {
@@ -891,7 +891,7 @@ class SchedulingApplicationService {
     }
 
     private void requireOperable(ServiceSchedule schedule) {
-        if (schedule.serviceDate().isBefore(LocalDate.now(BUSINESS_ZONE)) || !schedule.endAt().isAfter(Instant.now())) {
+        if (schedule.serviceDate().isBefore(BusinessTime.today()) || !schedule.endAt().isAfter(Instant.now())) {
             throw conflict("SCHEDULE_ALREADY_ENDED", "已结束的班次不能调整");
         }
     }

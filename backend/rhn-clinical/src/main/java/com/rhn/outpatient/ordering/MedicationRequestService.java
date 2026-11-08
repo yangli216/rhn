@@ -1,5 +1,6 @@
 package com.rhn.outpatient.ordering;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import com.rhn.platform.numbering.api.BusinessNumberContext;
 import com.rhn.outpatient.api.OrderFulfillmentGuard;
@@ -39,7 +40,6 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 
 @Service
 class MedicationRequestService implements MedicationRequestDirectory {
-    private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Shanghai");
     private final BusinessNumberGenerator numbers;
 
     private final MedicationRequestRepository repository;
@@ -116,7 +116,7 @@ class MedicationRequestService implements MedicationRequestDirectory {
                                      CatalogLifecycleDirectory.CatalogOperationalSnapshot preparedCatalog) {
         ExecutionContext context = contextProvider.requireCurrent();
         Long tenantId = TenantContext.requireTenantId();
-        LocalDate businessDate = input.businessDate() == null ? LocalDate.now(BUSINESS_ZONE) : input.businessDate();
+        LocalDate businessDate = input.businessDate() == null ? BusinessTime.today() : input.businessDate();
         if (input.medicationId() == null && input.catalogItemId() == null) {
             throw badRequest("MEDICATION_REQUEST_TARGET_REQUIRED", "必须选择通用药品，或选择可推导通用药品的具体产品");
         }
@@ -892,7 +892,7 @@ class MedicationRequestService implements MedicationRequestDirectory {
                 if (!planned.containsKey(key)) {
                     var encounter = encounterDirectory.requireAccessible(value.encounterId());
                     planned.put(key, inventory.findDispensingPharmacy(value.tenantId(), encounter.organizationId(),
-                            encounter.departmentId(), value.medicationTypeSnapshot(), LocalDate.now(BUSINESS_ZONE)).orElse(null));
+                            encounter.departmentId(), value.medicationTypeSnapshot(), BusinessTime.today()).orElse(null));
                 }
                 pharmacy = planned.get(key);
                 if (pharmacy != null) source = "ROUTING";

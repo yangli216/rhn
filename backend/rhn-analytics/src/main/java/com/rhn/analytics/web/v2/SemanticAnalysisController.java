@@ -1,5 +1,6 @@
 package com.rhn.analytics.web.v2;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.analytics.semantic.execution.ExecutionResult;
 import com.rhn.analytics.semantic.execution.SemanticAnalysisService;
 import com.rhn.analytics.semantic.interpreter.AnalysisIntentInterpreter;
@@ -50,7 +51,7 @@ public class SemanticAnalysisController {
             throw new IllegalArgumentException("Cannot plan unresolved query: " + resolution.status());
         }
         PlannedScope scope = analysisService.resolveCurrentScope(query.scope());
-        return analysisService.plan(resolution.query(), scope, LocalDate.now());
+        return analysisService.plan(resolution.query(), scope, BusinessTime.today());
     }
 
     @Operation(operationId = "analyticsV2Compile")
@@ -61,7 +62,7 @@ public class SemanticAnalysisController {
             throw new IllegalArgumentException("Cannot compile unresolved query: " + resolution.status());
         }
         PlannedScope scope = analysisService.resolveCurrentScope(query.scope());
-        LogicalQueryPlan plan = analysisService.plan(resolution.query(), scope, LocalDate.now());
+        LogicalQueryPlan plan = analysisService.plan(resolution.query(), scope, BusinessTime.today());
         var validation = analysisService.validate(plan);
         if (!validation.isValid()) {
             throw new IllegalStateException("Query plan validation failed: " + String.join(", ", validation.errors()));

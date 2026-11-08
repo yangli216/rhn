@@ -1,5 +1,6 @@
 package com.rhn.billing.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.billing.api.InsuranceProbeViews.*;
 import com.rhn.billing.domain.InsuranceClaim;
 import com.rhn.billing.api.InsuranceSettlementAdapter.InsuranceDiagnosis;
@@ -32,7 +33,6 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -53,7 +53,7 @@ import static com.rhn.shared.api.BusinessErrors.conflict;
 @Service
 public class InsuranceProbeService {
     private static final Logger audit = LoggerFactory.getLogger("rhn.insurance.probe.audit");
-    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMddHHmmss").withZone(ZoneId.of("Asia/Shanghai"));
+    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMddHHmmss").withZone(BusinessTime.ZONE);
     private static final Duration SESSION_TTL = Duration.ofMinutes(30);
     private static final String REVERSAL_REASON = "联通探测自动撤销";
     public static final String AUTHORITY = "INSURANCE_PROBE.EXECUTE";

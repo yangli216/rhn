@@ -16,6 +16,7 @@ import com.rhn.outpatient.api.ServiceRequestDirectory.ServiceRequestSnapshot;
 import com.rhn.platform.eventing.api.DomainEventPublisher;
 import com.rhn.platform.integration.api.ExternalMessageService;
 import com.rhn.platform.integration.api.ExternalMessageService.ExternalMessageReceipt;
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.shared.context.ExecutionContext;
 import com.rhn.shared.context.ExecutionContextProvider;
 import com.rhn.shared.json.JsonCodec;
@@ -313,6 +314,16 @@ public class DiagnosticExchangeService implements DiagnosticReportDirectory {
             throw conflict("DIAGNOSTIC_REPORT_TYPE_MISMATCH", "报告类型与原检查检验申请不一致");
         }
         if (input.reportVersion() < 1) throw badRequest("DIAGNOSTIC_REPORT_VERSION_INVALID", "报告版本必须从 1 开始");
+        // 外部系统上报的签发/生效时间是外部业务事实，保留其值，但不得晚于服务器当前时间 + 5 分钟。
+        Instant limit = Instant.now().plus(BusinessTime.CLOCK_SKEW);
+        if (input.issuedAt() != null && input.issuedAt().isAfter(limit)) {
+            throw badRequest("DIAGNOSTIC_REPORT_TIME_IN_FUTURE", "报告签发时间不能晚于当前时间");
+        }
+        for (ObservationCommand item : safe(input.observations())) {
+            if (item.effectiveAt() != null && item.effectiveAt().isAfter(limit)) {
+                throw badRequest("DIAGNOSTIC_OBSERVATION_TIME_IN_FUTURE", "观察结果生效时间不能晚于当前时间");
+            }
+        }
         if (!"CANCELLED".equals(input.status()) && "LABORATORY".equals(expected) && safe(input.observations()).isEmpty()) {
             throw badRequest("LABORATORY_RESULTS_REQUIRED", "检验报告至少需要一项结构化观察结果");
         }

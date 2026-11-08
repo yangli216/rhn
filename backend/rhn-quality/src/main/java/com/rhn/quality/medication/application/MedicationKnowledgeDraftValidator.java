@@ -1,5 +1,6 @@
 package com.rhn.quality.medication.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.masterdata.api.MedicationRouteDirectory;
 import com.rhn.platform.masterdata.api.MedicationRouteDirectory.RouteSnapshot;
 import com.rhn.platform.masterdata.api.StandardMedicationReferenceDirectory;
@@ -113,7 +114,7 @@ public class MedicationKnowledgeDraftValidator {
         var result = new ArrayList<RouteSnapshot>();
         for (var code : list(condition.codes())) {
             if (blank(code)) {issue(issues, field, "UNKNOWN_ROUTE", "途径编码不能为空"); continue;}
-            var resolved = routes.resolveActive(tenant, code, "MASTER_DATA", LocalDate.now());
+            var resolved = routes.resolveActive(tenant, code, "MASTER_DATA", BusinessTime.today());
             if (resolved.isEmpty() || !resolved.get().code().equals(code)) issue(issues, field, "UNKNOWN_ROUTE", "途径须采用当前有效的标准编码：" + code);
             else if (result.stream().noneMatch(r -> r.code().equals(code))) result.add(resolved.get());
         }

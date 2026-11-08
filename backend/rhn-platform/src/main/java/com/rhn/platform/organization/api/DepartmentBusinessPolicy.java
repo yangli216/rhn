@@ -1,5 +1,6 @@
 package com.rhn.platform.organization.api;
 
+import com.rhn.shared.time.BusinessTime;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,7 +35,7 @@ public final class DepartmentBusinessPolicy {
         if(pharmacy && !property.equals("PHARMACY")) warnings.add("药库/药房类型建议使用药学业务属性；兼容旧的医技属性，库存场所仍由具体类型识别");
         if((laboratory || imaging) && !property.equals("MEDICAL_TECHNOLOGY")) warnings.add("检验/检查类型与业务属性不一致，建议维护为医技科室，避免被当作临床排班科室");
         if(property.isBlank()) warnings.add("尚未维护业务属性，部分业务入口无法识别此科室");
-        if(!active(department,LocalDate.now())) warnings.add("当前科室未生效、已结束或已停用；分类符合不代表当前可开展业务");
+        if(!active(department,BusinessTime.today())) warnings.add("当前科室未生效、已结束或已停用；分类符合不代表当前可开展业务");
         if(department.virtual()) warnings.add("虚拟科室不参与检验检查默认执行科室选择");
         return new DepartmentBusinessConfiguration(uses,capabilities,warnings);
     }

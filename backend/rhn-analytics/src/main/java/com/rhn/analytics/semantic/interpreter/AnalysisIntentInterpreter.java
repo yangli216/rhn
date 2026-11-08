@@ -1,5 +1,6 @@
 package com.rhn.analytics.semantic.interpreter;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.ai.api.StructuredAiDirectory;
 import com.rhn.analytics.api.AnalysisPage;
 import com.rhn.analytics.semantic.model.*;
@@ -86,7 +87,7 @@ public class AnalysisIntentInterpreter {
         input.put("requirement", request.requirement());
         input.put("currentQuery", request.currentQuery());
         input.put("history", request.history() == null ? List.of() : request.history());
-        input.put("today", request.today() == null ? LocalDate.now() : request.today());
+        input.put("today", request.today() == null ? BusinessTime.today() : request.today());
 
         try {
             String output = ai.complete(SYSTEM_PROMPT, json.write(input));

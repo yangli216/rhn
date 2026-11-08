@@ -1,5 +1,6 @@
 package com.rhn.outpatient.ordering;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.outpatient.api.EncounterDirectory;
 import com.rhn.outpatient.api.OutpatientPermissions;
 import com.rhn.platform.masterdata.api.ExaminationOrderSearchDirectory;
@@ -8,7 +9,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 
 @RestController
 @RequestMapping("/api/encounters/{encounterId}/service-requests")
@@ -25,6 +25,6 @@ class ExaminationOrderSearchController {
     @io.swagger.v3.oas.annotations.Operation(operationId = "searchOutpatientExaminationOrders")
     ExaminationOrderSearchResult search(@PathVariable Long encounterId, @RequestParam String query) {
         var encounter = encounters.requireActiveForOrdering(encounterId);
-        return search.search(encounter.organizationId(), LocalDate.now(ZoneId.of("Asia/Shanghai")), query);
+        return search.search(encounter.organizationId(), BusinessTime.today(), query);
     }
 }

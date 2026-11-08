@@ -1,5 +1,6 @@
 package com.rhn.outpatient.api;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.configuration.api.ConfigurationDirectory;
 import com.rhn.platform.configuration.api.ConfigurationValue;
 import org.springframework.beans.factory.annotation.Value;
@@ -7,7 +8,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 
@@ -22,7 +22,6 @@ public class RegistrationValidityPolicy {
     public static final String MODE_END_OF_DAY = "END_OF_DAY";
     public static final String MODE_EXACT_DURATION = "EXACT_DURATION";
 
-    public static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
 
     private final ConfigurationDirectory configuration;
     private final String overrideDays;
@@ -101,8 +100,8 @@ public class RegistrationValidityPolicy {
         if (MODE_EXACT_DURATION.equals(setting.mode())) {
             return registeredAt.plus(setting.days(), ChronoUnit.DAYS);
         }
-        LocalDate regDate = registeredAt.atZone(BUSINESS_ZONE).toLocalDate();
-        return regDate.plusDays(setting.days()).atStartOfDay(BUSINESS_ZONE).toInstant();
+        LocalDate regDate = registeredAt.atZone(BusinessTime.ZONE).toLocalDate();
+        return regDate.plusDays(setting.days()).atStartOfDay(BusinessTime.ZONE).toInstant();
     }
 
     public Instant calculateCutoffTime(Instant registeredAt, Long tenantId, Long userId, Long organizationId, Long departmentId) {

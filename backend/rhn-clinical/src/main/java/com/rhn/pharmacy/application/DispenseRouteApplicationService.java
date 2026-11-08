@@ -1,5 +1,6 @@
 package com.rhn.pharmacy.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.pharmacy.api.PharmacyViews.DispenseRouteView;
 import com.rhn.pharmacy.domain.DispenseRoute;
 import com.rhn.pharmacy.domain.StockSite;
@@ -100,7 +101,7 @@ public class DispenseRouteApplicationService {
     @Transactional(readOnly = true)
     public RouteResolution resolveDetailed(Long tenantId, Long organizationId, Long sourceDepartmentId,
                                            String medicationType, String careSetting, LocalDate businessDate) {
-        LocalDate date = businessDate == null ? LocalDate.now() : businessDate;
+        LocalDate date = businessDate == null ? BusinessTime.today() : businessDate;
         String normalizedCareSetting = normalizeCareSetting(careSetting);
         List<DispenseRoute> matches = routes.findByTenantIdAndOrganizationIdOrderByCode(tenantId, organizationId).stream()
                 .filter(value -> value.effective(date)

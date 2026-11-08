@@ -106,6 +106,14 @@ class InpatientAdmissionDiagnosisAndMedicationSafetyTest extends RhnIntegrationT
                  "commandCode":"IP-ADMISSION-SAFETY-SIGN-UNKNOWN-CONFIRM"}
                 """, "INPATIENT_MEDICATION_ALLERGY_STATUS_UNKNOWN");
 
+        // 起病时间是用户录入的临床事实：晚于服务器当前时间 + 5 分钟的值以稳定错误码拒绝。
+        org.junit.jupiter.api.Assertions.assertEquals("ALLERGY_ONSET_TIME_IN_FUTURE", postJson(
+                "/api/residents/" + RESIDENT + "/allergies", """
+                {"encounterId":"%s","assertionType":"ALLERGY","categoryCode":"DRUG",
+                 "criticalityCode":"HIGH","reactionSeverity":"SEVERE","informationSource":"CLINICIAN",
+                 "substanceCodeSystemUri":"urn:rhn:medication","substanceCode":"DRUG-AMOX",
+                 "substanceDisplay":"阿莫西林","reactionText":"既往皮疹伴呼吸困难","onsetAt":"%s"}
+                """.formatted(encounterId, java.time.Instant.now().plusSeconds(3600)), 400).get("code").asString());
         postJson("/api/residents/" + RESIDENT + "/allergies", """
                 {"encounterId":"%s","assertionType":"ALLERGY","categoryCode":"DRUG",
                  "criticalityCode":"HIGH","reactionSeverity":"SEVERE","informationSource":"CLINICIAN",

@@ -1,5 +1,6 @@
 package com.rhn.platform.organization.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.organization.api.PersonnelPageView;
 import com.rhn.platform.organization.api.PersonnelRowView;
 import com.rhn.platform.organization.domain.Department;
@@ -65,7 +66,7 @@ public class PersonnelQueryService {
     public PersonnelPageView page(PersonnelQuery query) {
         if (query.page() < 0 || query.size() < 1 || query.size() > 200) throw badRequest("PAGE_INVALID", "分页参数无效");
         Long tenantId = contexts.requireCurrent().tenantId();
-        LocalDate today = LocalDate.now();
+        LocalDate today = BusinessTime.today();
         List<Department> allDepartments = departments.findByTenantIdOrderByOrganizationIdAscSortOrderAscCodeAsc(tenantId);
         Map<Long, String> departmentNames = allDepartments.stream().collect(Collectors.toMap(Department::id, Department::name));
         Set<Long> departmentScope = query.departmentId() == null ? null : descendants(query.departmentId(), allDepartments);
