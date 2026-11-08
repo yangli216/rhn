@@ -1,5 +1,6 @@
 package com.rhn.analytics.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.analytics.api.PilotAnalysis.*;
 import com.rhn.analytics.domain.*;
 import com.rhn.analytics.infrastructure.*;
@@ -53,7 +54,7 @@ public class PilotAnalysisService {
     public Result query(Query q) {
         var c=context(); validate(q);
         String configured=organizations.requireOrganization(c.tenantId(),c.organizationId()).timezoneCode();
-        ZoneId zone=ZoneId.of(configured==null || configured.isBlank()?"Asia/Shanghai":configured);
+        ZoneId zone=ZoneId.of(configured==null || configured.isBlank()?BusinessTime.ZONE_ID:configured);
         Map<Long,String> names=new LinkedHashMap<>();
         if(q.scope()==Scope.CURRENT) {
             var option=work.requireAuthorized(c.tenantId(),c.subjectId(),c.organizationId(),c.departmentId());

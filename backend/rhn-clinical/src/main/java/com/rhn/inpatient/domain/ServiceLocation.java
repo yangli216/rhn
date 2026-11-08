@@ -1,5 +1,6 @@
 package com.rhn.inpatient.domain;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.shared.id.GlobalIds;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -46,7 +47,7 @@ public class ServiceLocation {
         this.locationType = locationType;
         this.sortOrder = sortOrder;
         this.status = "ACTIVE";
-        this.validFrom = LocalDate.now();
+        this.validFrom = BusinessTime.today();
         this.createdAt = Instant.now();
         this.createdBy = actorId;
         this.updatedAt = createdAt;

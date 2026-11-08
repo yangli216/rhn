@@ -1,5 +1,6 @@
 package com.rhn.inpatient.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import com.rhn.healthcore.api.ResidentDirectory;
 import com.rhn.healthcore.api.ResidentDirectory.ResidentSnapshot;
@@ -715,7 +716,7 @@ public class InpatientApplicationService {
         DepartmentView department = organizations.requireDepartment(
                 context.tenantId(), context.organizationId(), departmentId);
         if (!"CLINICAL".equals(department.sdDepartmentProperty())
-                || !DepartmentBusinessPolicy.active(department, LocalDate.now())) {
+                || !DepartmentBusinessPolicy.active(department, BusinessTime.today())) {
             throw badRequest("INPATIENT_ADMISSION_DEPARTMENT_INVALID", "入院科室必须是本机构已启用的临床科室");
         }
         return department;

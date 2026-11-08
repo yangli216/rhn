@@ -141,6 +141,8 @@ describe('WarehouseManagement', () => {
     await waitFor(() => expect(api.pharmacy.receive).toHaveBeenCalledWith(expect.objectContaining({
       stockItemId: 'item-1', stockLotId: 'lot', stockBinId: undefined,
     })))
+    // 入账时间以服务器时钟为准，前端不得带上浏览器时间。
+    expect(vi.mocked(api.pharmacy.receive).mock.calls[0][0]).not.toHaveProperty('occurredAt')
   })
 
   it('uses the top-level warehouse context without rendering an in-module switcher', async () => {

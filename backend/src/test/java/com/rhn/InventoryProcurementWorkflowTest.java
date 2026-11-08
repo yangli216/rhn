@@ -374,6 +374,33 @@ class InventoryProcurementWorkflowTest extends RhnIntegrationTestSupport {
     }
 
     @Test
+    void direct_receipt_rejects_future_received_time_and_defaults_to_server_time() throws Exception {
+        Fixture fixture = createFixture("FUTURE", false);
+        JsonNode supplier = createSupplier(fixture.suffix());
+        String template = """
+                {"stockSiteId":"%s","supplierId":"%s","requestCode":"%s",%s
+                 "lines":[{"stockItemId":"%s","packageId":"%s","destinationBinId":"%s","lotNo":"%s",
+                    "productionDate":"2026-06-01","expiryDate":"2028-06-01","quantity":1,"unitPrice":12.8,"taxRate":0}]}
+                """;
+        mockMvc.perform(post("/api/pharmacy/direct-goods-receipts").with(rhnWorkContext())
+                        .contentType(MediaType.APPLICATION_JSON).content(template.formatted(
+                                fixture.siteId(), supplier.get("id").asString(), "FUTURE-" + fixture.suffix(),
+                                "\"receivedAt\":\"" + Instant.now().plusSeconds(3600) + "\",",
+                                fixture.item1Id(), PACKAGE_1, fixture.bin1Id(), "FUTURE-LOT")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("GOODS_RECEIPT_TIME_IN_FUTURE"));
+        Instant before = Instant.now().minusSeconds(5);
+        JsonNode accepted = json(mockMvc.perform(post("/api/pharmacy/direct-goods-receipts").with(rhnWorkContext())
+                        .contentType(MediaType.APPLICATION_JSON).content(template.formatted(
+                                fixture.siteId(), supplier.get("id").asString(), "NOW-" + fixture.suffix(), "",
+                                fixture.item1Id(), PACKAGE_1, fixture.bin1Id(), "NOW-LOT")))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        Instant receivedAt = Instant.parse(accepted.get("receivedAt").asString());
+        org.junit.jupiter.api.Assertions.assertFalse(receivedAt.isBefore(before));
+        org.junit.jupiter.api.Assertions.assertFalse(receivedAt.isAfter(Instant.now().plusSeconds(5)));
+    }
+
+    @Test
     void receipt_rejects_price_precision_loss_without_committing_partial_documents() throws Exception {
         Fixture fixture = createFixture("PRECISION", false);
         JsonNode supplier = createSupplier(fixture.suffix());

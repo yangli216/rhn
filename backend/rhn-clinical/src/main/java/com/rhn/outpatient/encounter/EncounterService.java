@@ -1,5 +1,6 @@
 package com.rhn.outpatient.encounter;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import com.rhn.platform.numbering.api.BusinessNumberContext;
 import com.rhn.healthcore.api.ResidentDirectory;
@@ -385,7 +386,7 @@ public class EncounterService implements EncounterDirectory {
 
     private OutpatientBloodPressurePolicy.Requirement bloodPressureRequirement(Encounter encounter) {
         var birthDate = residentDirectory.requireSnapshot(encounter.residentId()).birthDate();
-        var visitDate = encounter.registeredAt().atZone(BUSINESS_ZONE).toLocalDate();
+        var visitDate = encounter.registeredAt().atZone(BusinessTime.ZONE).toLocalDate();
         return bloodPressurePolicy.evaluate(encounter, birthDate, visitDate);
     }
 
@@ -997,7 +998,6 @@ public class EncounterService implements EncounterDirectory {
     private static final int IN_CHUNK = 500;
     /** 关键字反查居民 id 的上限（IN 列表需兼容 Oracle 1000 项限制），超出要求补充关键字。 */
     private static final int MAX_KEYWORD_RESIDENTS = 1000;
-    private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Shanghai");
 
     @Transactional(readOnly = true)
     public EncounterPageView page(LocalDate dateFrom, LocalDate dateTo, String status, String query, int page, int size,
@@ -1013,7 +1013,7 @@ public class EncounterService implements EncounterDirectory {
         int safePage = Math.max(0, page);
         int safeSize = Math.min(100, Math.max(1, size));
 
-        LocalDate start = dateFrom == null ? (dateTo == null ? LocalDate.now(BUSINESS_ZONE) : dateTo) : dateFrom;
+        LocalDate start = dateFrom == null ? (dateTo == null ? BusinessTime.today() : dateTo) : dateFrom;
         LocalDate end = dateTo == null ? start : dateTo;
         if (end.isBefore(start)) {
             LocalDate tmp = start;
@@ -1024,8 +1024,8 @@ public class EncounterService implements EncounterDirectory {
         if (java.time.temporal.ChronoUnit.DAYS.between(start, end) > MAX_QUERY_RANGE_DAYS) {
             throw badRequest("ENCOUNTER_QUERY_RANGE_TOO_LONG", "就诊查询日期范围不能超过 93 天");
         }
-        Instant from = start.atStartOfDay(BUSINESS_ZONE).toInstant();
-        Instant to = end.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
+        Instant from = start.atStartOfDay(BusinessTime.ZONE).toInstant();
+        Instant to = end.plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant();
 
         String normalizedStatus = Strings.trimToNull(status);
         String normalizedQuery = Strings.trimToNull(query);

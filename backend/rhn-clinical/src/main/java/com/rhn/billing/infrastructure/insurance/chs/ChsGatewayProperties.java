@@ -1,5 +1,6 @@
 package com.rhn.billing.infrastructure.insurance.chs;
 
+import com.rhn.shared.time.BusinessTime;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -38,7 +39,7 @@ public record ChsGatewayProperties(
         @DefaultValue("11") String medType,
         /** 结算时是否使用个人账户 acct_used_flag */
         @DefaultValue("false") boolean accountUsed,
-        @DefaultValue("Asia/Shanghai") String zone,
+        @DefaultValue(BusinessTime.ZONE_ID) String zone,
         @DefaultValue("3s") Duration connectTimeout,
         @DefaultValue("20s") Duration readTimeout,
         /** 1101 鉴权凭证在内存中保留的时长，期间可用于同一参保人的预结算 */

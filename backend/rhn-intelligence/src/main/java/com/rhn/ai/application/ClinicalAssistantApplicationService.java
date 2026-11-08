@@ -1,5 +1,6 @@
 package com.rhn.ai.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.ai.application.ClinicalAiContextAssembler.ServerContext;
 import com.rhn.ai.api.ClinicalAssistantContracts.Capabilities;
 import com.rhn.ai.api.ClinicalAssistantContracts.TreatmentMatch;
@@ -258,7 +259,7 @@ public class ClinicalAssistantApplicationService {
         var intents = input.intents().stream().map(item -> new TreatmentRecommendation(item.type(), item.catalogItemId(), item.medicationId(),
                 null, item.name(), item.specification(), item.rationale(), null, null,
                 "EXAMINATION".equalsIgnoreCase(item.type()) ? item.examination() : null, null)).toList();
-        return treatmentService.resolve(intents, LocalDate.now(ClinicalAiModelGateway.TemporalContext.ZONE));
+        return treatmentService.resolve(intents, LocalDate.now(BusinessTime.ZONE));
     }
 
     public ClinicalKnowledgeGateway.EvidenceChainResult getEvidenceChain(Long encounterId, EvidenceChainQuery input) {
@@ -273,7 +274,7 @@ public class ClinicalAssistantApplicationService {
         ResidentDirectory.ResidentSnapshot resident = residentDirectory.requireSnapshot(access.encounter().residentId());
         Integer age = null;
         if (resident.birthDate() != null) {
-            age = java.time.Period.between(resident.birthDate(), java.time.LocalDate.now()).getYears();
+            age = java.time.Period.between(resident.birthDate(), BusinessTime.today()).getYears();
         }
         String gender = safe(resident.gender());
 
@@ -979,7 +980,7 @@ public class ClinicalAssistantApplicationService {
             }
             String code = identity.code();
             if (!seen.add(code) || result.size() >= 3) continue;
-            terminologyDirectory.findConcept(tenantId, ICD10_SYSTEM, code, LocalDate.now()).ifPresentOrElse(concept ->
+            terminologyDirectory.findConcept(tenantId, ICD10_SYSTEM, code, BusinessTime.today()).ifPresentOrElse(concept ->
                 result.add(new DiagnosisCandidate(concept.code(), concept.display(), input.type(), 1.0,
                         "当前草稿诊断编码已通过院内 ICD-10 术语目录校验；仍须由医生确认。")), () ->
                 alerts.add(new SafetyAlert("WARNING", "诊断编码未通过术语目录校验",
@@ -1008,11 +1009,11 @@ public class ClinicalAssistantApplicationService {
             if (value == null || result.size() >= limit) continue;
             String source = blank(value.code()) ? value.display() : value.code();
             var resolution = diagnosisNormalizer.normalize(tenantId, ICD10_SYSTEM, "WESTERN_MEDICINE",
-                    source, LocalDate.now());
+                    source, BusinessTime.today());
             if (!resolution.matched() && !blank(value.code()) && !blank(value.display())) {
                 // 模型给出的编码不可核对时，按标准名或别名精确匹配，避免可核对名称被一并丢弃。
                 resolution = diagnosisNormalizer.normalize(tenantId, ICD10_SYSTEM, "WESTERN_MEDICINE",
-                        value.display(), LocalDate.now());
+                        value.display(), BusinessTime.today());
             }
             if (resolution.matched()) {
                 var mapped = resolution.concept();
@@ -1225,7 +1226,7 @@ public class ClinicalAssistantApplicationService {
         if (input.conceptId() == null) {
             return new ClinicalPlanRetrievalService.DiagnosisIdentity(input.codeSystem(), input.diagnosisDomain(), input.code());
         }
-        var concept = terminologyDirectory.requireDisease(tenantId, input.conceptId(), LocalDate.now());
+        var concept = terminologyDirectory.requireDisease(tenantId, input.conceptId(), BusinessTime.today());
         if (!concept.code().equalsIgnoreCase(input.code().trim())
                 || !blank(input.codeSystem()) && !concept.systemCode().equals(input.codeSystem().trim())
                 || input.diagnosisDomain() != null && !input.diagnosisDomain().equals(concept.diagnosisDomain())) {

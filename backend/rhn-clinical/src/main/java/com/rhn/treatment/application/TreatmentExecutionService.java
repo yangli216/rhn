@@ -1,5 +1,6 @@
 package com.rhn.treatment.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import com.rhn.platform.numbering.api.BusinessNumberContext;
 import com.rhn.billing.api.SettlementAuthorizationDirectory;
@@ -34,7 +35,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -48,7 +48,6 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 @Service
 public class TreatmentExecutionService {
     private final BusinessNumberGenerator numbers;
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private static final int OPEN_TASK_LIMIT = 500;
     private static final int FINISHED_TODAY_LIMIT = 100;
     private static final List<TreatmentExecutionTaskStatus> OPEN_STATUSES = java.util.Arrays.stream(
@@ -106,10 +105,10 @@ public class TreatmentExecutionService {
         List<TreatmentExecutionTask> open = tasks.findByScopeAndStatuses(
                 context.tenantId(), context.organizationId(), context.departmentId(), OPEN_STATUSES,
                 PageRequest.of(0, OPEN_TASK_LIMIT));
-        LocalDate today = LocalDate.now(BUSINESS_ZONE);
+        LocalDate today = BusinessTime.today();
         List<TreatmentExecutionTask> finishedToday = tasks.findFinishedBetween(
                 context.tenantId(), context.organizationId(), context.departmentId(), FINISHED_STATUSES,
-                today.atStartOfDay(BUSINESS_ZONE).toInstant(), today.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant(),
+                today.atStartOfDay(BusinessTime.ZONE).toInstant(), today.plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant(),
                 PageRequest.of(0, FINISHED_TODAY_LIMIT));
         // 终态任务的 synchronize 本就直接返回，30s 轮询只对非终态任务对账；执行项与皮试事实一次装载供两个窗口的视图复用
         WorklistFacts facts = reconcileAll(context.tenantId(), open, finishedToday);

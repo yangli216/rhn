@@ -1,5 +1,6 @@
 package com.rhn.ai.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.ai.api.ClinicalAssistantContracts.CompileGuidelinePlanRequest;
 import com.rhn.ai.api.ClinicalAssistantContracts.CompilePlanDraftRequest;
 import com.rhn.ai.api.ClinicalAssistantContracts.MinedPlanSuggestionView;
@@ -31,7 +32,6 @@ import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -51,7 +51,6 @@ import static com.rhn.shared.api.BusinessErrors.forbidden;
 public class ClinicalPlanTemplateAiApplicationService {
     private static final Logger log = LoggerFactory.getLogger(ClinicalPlanTemplateAiApplicationService.class);
     private static final String PROMPT_VERSION = "RHN-PLAN-COMPILER-V4";
-    private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
     private static final Set<String> KINDS = Set.of("DIAGNOSIS", "MEDICATION", "LABORATORY",
             "EXAMINATION", "EDUCATION", "FOLLOW_UP", "CONDITION");
     private static final Pattern DAILY_MAXIMUM = Pattern.compile(
@@ -204,7 +203,7 @@ public class ClinicalPlanTemplateAiApplicationService {
             metadata.put("extractedAt", Instant.now().toString());
             guidelineReference = jsonCodec.write(metadata);
         }
-        LocalDate today = LocalDate.now(ZONE);
+        LocalDate today = BusinessTime.today();
         List<PlanReviewItem> reviewItems = intent.items().stream()
                 .map(item -> reviewItem(item, context, today))
                 .toList();
@@ -382,7 +381,7 @@ public class ClinicalPlanTemplateAiApplicationService {
         Set<Long> medicationProductIds = new LinkedHashSet<>();
         Set<Long> medicationIds = new LinkedHashSet<>();
         Set<Long> serviceIds = new LinkedHashSet<>();
-        LocalDate today = LocalDate.now(ZONE);
+        LocalDate today = BusinessTime.today();
         boolean doctorConfirmedItems = reviewedItems != null;
         var validatedItems = intent.items().stream().map(item -> validateItem(item, text, doctorConfirmedItems)).toList();
         var investigationMatches = investigationDecisions.resolve(validatedItems.stream()
@@ -908,7 +907,7 @@ public class ClinicalPlanTemplateAiApplicationService {
         // Without a stated frequency the number of doses cannot be derived; leave the quantity for review.
         if (parsed.frequencyCode() == null || parsed.frequencyCode().isBlank()) return null;
         var active = frequencies.active(context.tenantId(), context.organizationId(), context.departmentId(),
-                "OUTPATIENT", "MEDICATION", LocalDate.now(ZONE)).stream()
+                "OUTPATIENT", "MEDICATION", BusinessTime.today()).stream()
                 .filter(value -> sameToken(parsed.frequencyCode(), value.code())).toList();
         if (active.size() != 1) return null;
         var semantics = ClinicalFrequencySemantics.interpret(active.getFirst());
@@ -956,7 +955,7 @@ public class ClinicalPlanTemplateAiApplicationService {
     private ResolvedDirections resolveMedicationDirections(MedicationIntentParser.ParsedMedication parsed,
                                                            ExecutionContext context) {
         if (parsed.requiresReview()) return new ResolvedDirections(parsed, null);
-        LocalDate today = LocalDate.now(ZONE);
+        LocalDate today = BusinessTime.today();
         String route = parsed.routeCode() == null ? null : routes.resolveActive(context.tenantId(), parsed.routeCode(), "OUTPATIENT", today)
                 .map(MedicationRouteDirectory.RouteSnapshot::code).orElse(null);
         String frequency = null;

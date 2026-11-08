@@ -1,5 +1,6 @@
 package com.rhn.billing.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.billing.application.ReliefEligibilityResolver.Eligibility;
 import com.rhn.billing.application.ReliefEligibilityResolver.Facts;
 import com.rhn.billing.application.ReliefPolicyApplicationService.ReliefApplicableScope;
@@ -54,7 +55,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -86,7 +86,6 @@ class SettlementReliefService {
     static final String DECIDE_AUTHORITY = "BILLING_RELIEF.DECIDE";
     static final String APPROVE_AUTHORITY = "BILLING_RELIEF.APPROVE";
     private static final BigDecimal PRECISION = new BigDecimal("0.01");
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private static final Logger log = LoggerFactory.getLogger(SettlementReliefService.class);
 
     private final ReliefPolicyRepository policies;
@@ -500,7 +499,7 @@ class SettlementReliefService {
 
     private Stage prepare(ExecutionContext context, PatientAccount account, Settlement settlement, ReliefTiming timing,
                           String coverageType, boolean lock, InsuranceClaim estimateClaim) {
-        LocalDate businessDate = LocalDate.ofInstant(settlement.createdAt(), BUSINESS_ZONE);
+        LocalDate businessDate = LocalDate.ofInstant(settlement.createdAt(), BusinessTime.ZONE);
         List<ReliefPolicy> active = policies.findByTenantIdAndStatus(context.tenantId(), ReliefPolicyStatus.ACTIVE);
         List<ReliefPolicyVersion> candidates = versions.findByTenantIdAndIdIn(context.tenantId(),
                         active.stream().map(ReliefPolicy::currentVersionId).filter(Objects::nonNull).toList()).stream()

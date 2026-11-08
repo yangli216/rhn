@@ -1,5 +1,6 @@
 package com.rhn.ai.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.ai.api.ClinicalAssistantContracts.HistoricalStablePlanView;
 import com.rhn.outpatient.api.EncounterDirectory;
 import com.rhn.outpatient.api.OutpatientClinicalHistoryDirectory;
@@ -268,7 +269,7 @@ public class HistoricalPlanResolutionService {
                 || original.frequencyId() == null || original.frequencyId() <= 0) return false;
         var rule = HistoricalMedicationUsage.rule(original.frequencyRuleSnapshot());
         if (rule == null) return false;
-        LocalDate today = LocalDate.now();
+        LocalDate today = BusinessTime.today();
         var route = routes.requireActive(context.tenantId(), fact.routeCode(), "OUTPATIENT", today);
         if (route == null || !Objects.equals(original.routeId(), route.id())
                 || !Objects.equals(fact.routeCode(), route.code())
@@ -295,7 +296,7 @@ public class HistoricalPlanResolutionService {
     private static boolean usableProduct(com.rhn.platform.masterdata.api.MasterDataViews.MedicationProductView product,
                                           ExecutionContext context) {
         var adoption = product.organizationAdoption();
-        LocalDate today = LocalDate.now();
+        LocalDate today = BusinessTime.today();
         return product.orderable() && product.stocked() && product.chargeable() && "ACTIVE".equals(product.sdStatus())
                 && product.validFrom() != null && !product.validFrom().isAfter(today)
                 && (product.validTo() == null || !product.validTo().isBefore(today))

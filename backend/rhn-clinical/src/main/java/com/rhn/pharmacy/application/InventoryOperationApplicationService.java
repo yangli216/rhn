@@ -1,5 +1,6 @@
 package com.rhn.pharmacy.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import com.rhn.platform.numbering.api.BusinessNumberContext;
 import com.rhn.pharmacy.api.InventoryOperationViews.DocumentEventView;
@@ -43,7 +44,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -101,7 +101,7 @@ public class InventoryOperationApplicationService {
         requireOrganizationAccess(context, organizationId);
         String code = required(input.code(), "SUPPLIER_CODE_REQUIRED", "供应商编码不能为空");
         String name = required(input.name(), "SUPPLIER_NAME_REQUIRED", "供应商名称不能为空");
-        LocalDate validFrom = input.validFrom() == null ? LocalDate.now() : input.validFrom();
+        LocalDate validFrom = input.validFrom() == null ? BusinessTime.today() : input.validFrom();
         if (input.validTo() != null && input.validTo().isBefore(validFrom)) {
             throw badRequest("SUPPLIER_VALIDITY_INVALID", "供应商有效期结束日期不能早于开始日期");
         }
@@ -158,7 +158,7 @@ public class InventoryOperationApplicationService {
     @Transactional
     public SupplierSupplyItemView createSupplyItem(Long supplierId, CreateSupplyItemCommand input) {
         ExecutionContext context = requireWorkContext(); Supplier supplier = requireSupplier(context, supplierId);
-        LocalDate validFrom = input.validFrom() == null ? LocalDate.now() : input.validFrom();
+        LocalDate validFrom = input.validFrom() == null ? BusinessTime.today() : input.validFrom();
         validateMoney(input.agreementPrice(), "SUPPLIER_ITEM_PRICE_INVALID", "供应协议价不能小于零");
         validateTax(input.taxRate());
         if (input.validTo() != null && input.validTo().isBefore(validFrom)) {
@@ -197,7 +197,7 @@ public class InventoryOperationApplicationService {
         if (!site.organizationId().equals(supplier.organizationId())) {
             throw badRequest("PURCHASE_SUPPLIER_ORG_MISMATCH", "供应商与采购库房不属于同一机构");
         }
-        LocalDate orderDate = input.orderDate() == null ? LocalDate.now() : input.orderDate();
+        LocalDate orderDate = input.orderDate() == null ? BusinessTime.today() : input.orderDate();
         if (!supplier.effective(orderDate)) throw conflict("SUPPLIER_NOT_EFFECTIVE", "供应商资质无效、已过期或已停用");
         if (input.expectedDate() != null && input.expectedDate().isBefore(orderDate)) {
             throw badRequest("PURCHASE_EXPECTED_DATE_INVALID", "预计到货日期不能早于采购日期");
@@ -263,7 +263,7 @@ public class InventoryOperationApplicationService {
     public PurchaseOrderView approvePurchaseOrder(Long orderId, DecisionCommand input) {
         ExecutionContext context = requireWorkContext(); PurchaseOrder value = lockOrder(context, orderId);
         Supplier supplier = requireSupplier(context, value.supplierId());
-        if (!supplier.effective(LocalDate.now())) throw conflict("SUPPLIER_NOT_EFFECTIVE", "审批时供应商资质已无效");
+        if (!supplier.effective(BusinessTime.today())) throw conflict("SUPPLIER_NOT_EFFECTIVE", "审批时供应商资质已无效");
         String from = value.status().name(); transition(() -> value.approve(context.subjectId(), Strings.trimToNull(input.reason())));
         appendEvent(context, "PURCHASE_ORDER", value.id(), value.orderNo(), "APPROVED", from,
                 value.status().name(), Strings.trimToNull(input.reason()), value.requestCode());
@@ -296,7 +296,7 @@ public class InventoryOperationApplicationService {
         if (!Set.of(PurchaseOrderStatus.APPROVED, PurchaseOrderStatus.PARTIALLY_RECEIVED).contains(order.status())) {
             throw conflict("PURCHASE_ORDER_NOT_RECEIVABLE", "只有审批通过且未完成的采购单可以登记到货");
         }
-        Supplier supplier = requireSupplier(context, order.supplierId()); LocalDate today = LocalDate.now();
+        Supplier supplier = requireSupplier(context, order.supplierId()); LocalDate today = BusinessTime.today();
         if (!supplier.effective(today)) throw conflict("SUPPLIER_NOT_EFFECTIVE", "到货时供应商资质已无效");
         if (input.lines() == null || input.lines().isEmpty()) throw badRequest("GOODS_RECEIPT_LINES_REQUIRED", "到货单至少需要一条明细");
         if (input.lines().size() > 500) throw badRequest("GOODS_RECEIPT_LINES_TOO_MANY", "单张到货单不能超过500条明细");
@@ -304,7 +304,8 @@ public class InventoryOperationApplicationService {
         orderLineRepository.lockByPurchaseOrder(context.tenantId(), order.id()).forEach(line -> orderLines.put(line.id(), line));
         Map<Long, BigDecimal> outstanding = outstandingReceiptQuantities(context, order.id());
         String receiptNo = Strings.trimToNull(input.receiptNo()); if (receiptNo == null) receiptNo = numbers.next("stock-goods-receipt", new BusinessNumberContext(context.tenantId(), order.organizationId(), null));
-        Instant receivedAt = input.receivedAt() == null ? Instant.now() : input.receivedAt();
+        Instant receivedAt = BusinessTime.resolveFactTime(
+                input.receivedAt(), "GOODS_RECEIPT_TIME_IN_FUTURE", "收货时间");
         GoodsReceipt receipt = new GoodsReceipt(context.tenantId(), order.organizationId(), order.stockSiteId(),
                 order.id(), order.supplierId(), receiptNo, requestCode, Strings.trimToNull(input.deliveryNoteNo()), receivedAt,
                 Strings.trimToNull(input.description()), context.subjectId());
@@ -470,7 +471,7 @@ public class InventoryOperationApplicationService {
         if (!site.organizationId().equals(supplier.organizationId())) {
             throw badRequest("PURCHASE_SUPPLIER_ORG_MISMATCH", "供应商与采购库房不属于同一机构");
         }
-        LocalDate today = LocalDate.now();
+        LocalDate today = BusinessTime.today();
         if (!supplier.effective(today)) {
             throw conflict("SUPPLIER_NOT_EFFECTIVE", "供应商资质无效、已过期或已停用");
         }
@@ -575,7 +576,8 @@ public class InventoryOperationApplicationService {
                                                           Map<Long, PurchaseOrderLine> poLinesByStockItem) {
         String receiptNo = Strings.trimToNull(input.receiptNo());
         if (receiptNo == null) receiptNo = numbers.next("stock-goods-receipt", new BusinessNumberContext(context.tenantId(), site.organizationId(), null));
-        Instant receivedAt = input.receivedAt() == null ? Instant.now() : input.receivedAt();
+        Instant receivedAt = BusinessTime.resolveFactTime(
+                input.receivedAt(), "GOODS_RECEIPT_TIME_IN_FUTURE", "收货时间");
         GoodsReceipt receipt = receiptRepository.save(new GoodsReceipt(context.tenantId(), site.organizationId(), site.id(),
                 po.id(), supplier.id(), receiptNo, requestCode, Strings.trimToNull(input.deliveryNoteNo()), receivedAt,
                 Strings.trimToNull(input.description()), context.subjectId()));
@@ -674,7 +676,7 @@ public class InventoryOperationApplicationService {
         if (value.departmentId() != null && !value.departmentId().equals(context.departmentId())) {
             throw badRequest("PHARMACY_SITE_CONTEXT_MISMATCH", "当前工作科室与库存站点所属科室不一致");
         }
-        if (!value.effective(LocalDate.now())) throw conflict("STOCK_SITE_NOT_EFFECTIVE", "库存站点当前未启用");
+        if (!value.effective(BusinessTime.today())) throw conflict("STOCK_SITE_NOT_EFFECTIVE", "库存站点当前未启用");
         return value;
     }
 

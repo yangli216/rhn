@@ -1,5 +1,6 @@
 package com.rhn.billing.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.billing.api.BillingViews.SettlementEventView;
 import com.rhn.billing.api.BillingViews.SettlementLineView;
 import com.rhn.billing.api.BillingViews.SettlementCashierView;
@@ -512,7 +513,7 @@ public class SettlementApplicationService {
         ExecutionContext context = contextProvider.requireCurrent();
         if (!context.hasWorkContext()) throw forbidden("SETTLEMENT_QUERY_CONTEXT_REQUIRED", "收费查询需要机构工作上下文");
         if (from == null || to == null || from.isAfter(to)) throw com.rhn.shared.api.BusinessErrors.badRequest("SETTLEMENT_QUERY_DATE_REQUIRED", "结算开始日期和结束日期不能为空，且开始日期不能晚于结束日期");
-        var zone = java.time.ZoneId.of("Asia/Shanghai");
+        var zone = BusinessTime.ZONE;
         var start = from.atStartOfDay(zone).toInstant();
         var end = to.plusDays(1).atStartOfDay(zone).toInstant();
         String text = Strings.trimToNull(cashier);
@@ -542,7 +543,7 @@ public class SettlementApplicationService {
         ExecutionContext context = contextProvider.requireCurrent();
         if (!context.hasWorkContext()) throw forbidden("SETTLEMENT_QUERY_CONTEXT_REQUIRED", "收费查询需要机构工作上下文");
         if (from == null || to == null || from.isAfter(to)) throw com.rhn.shared.api.BusinessErrors.badRequest("SETTLEMENT_QUERY_DATE_REQUIRED", "结算开始日期和结束日期不能为空，且开始日期不能晚于结束日期");
-        var zone = java.time.ZoneId.of("Asia/Shanghai");
+        var zone = BusinessTime.ZONE;
         String scene = Strings.trimToNull(terminalScene);
         Map<Long, java.util.TreeSet<String>> scenes = new java.util.LinkedHashMap<>();
         for (Object[] row : settlements.findFinalizerScenesInRange(context.tenantId(), context.organizationId(), SettlementStatus.SETTLED,

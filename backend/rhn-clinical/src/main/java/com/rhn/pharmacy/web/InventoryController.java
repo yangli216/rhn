@@ -217,13 +217,12 @@ public class InventoryController {
             @NotNull Long operatorPractitionerId,
             @NotNull Long operatorAssignmentId,
             String reasonCode,
-            String description,
-            Instant occurredAt
+            String description
     ) {
-        /** 取消编码由服务端按任务生成，这里只带共享的操作人、原因与发生时间。 */
+        /** 取消编码由服务端按任务生成，这里只带共享的操作人与原因；发生时间一律由服务端时钟决定。 */
         CancelDispenseCommand template() {
             return new CancelDispenseCommand(null, operatorPractitionerId, operatorAssignmentId, reasonCode,
-                    description, occurredAt);
+                    description, null);
         }
     }
 
@@ -232,12 +231,11 @@ public class InventoryController {
             @NotNull Long operatorPractitionerId,
             @NotNull Long operatorAssignmentId,
             String reasonCode,
-            String description,
-            Instant occurredAt
+            String description
     ) {
         public CancelDispenseCommand command() {
             return new CancelDispenseCommand(
-                    cancelNo, operatorPractitionerId, operatorAssignmentId, reasonCode, description, occurredAt
+                    cancelNo, operatorPractitionerId, operatorAssignmentId, reasonCode, description, null
             );
         }
     }
@@ -270,9 +268,9 @@ public class InventoryController {
             @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 20, fraction = 8)
             BigDecimal operationQuantity,
             @DecimalMin("0") @Digits(integer = 18, fraction = 6) BigDecimal unitCost,
-            @NotNull Instant occurredAt, @Size(max = 1000) String description) {
+            @Size(max = 1000) String description) {
         ReceiveCommand command() { return new ReceiveCommand(requestCode, sourceCode, stockItemId,
-                stockBinId, stockLotId, operationQuantity, unitCost, occurredAt, description); }
+                stockBinId, stockLotId, operationQuantity, unitCost, null, description); }
     }
 
     record ReserveRequest(@Min(1) @Max(1440) Integer expiryMinutes) {}
@@ -289,10 +287,10 @@ public class InventoryController {
             @NotBlank @Size(max = 128) String requestCode,
             @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 20, fraction = 8)
             BigDecimal operationQuantity,
-            Instant occurredAt, @NotNull Long dispenserPractitionerId, @NotNull Long dispenserAssignmentId,
+            @NotNull Long dispenserPractitionerId, @NotNull Long dispenserAssignmentId,
             Long checkerPractitionerId, Long checkerAssignmentId, @Size(max = 1000) String description,
             @Size(max = 1000) List<@NotNull Long> traceCodeIds) {
-        DispenseCommand command() { return new DispenseCommand(requestCode, operationQuantity, occurredAt,
+        DispenseCommand command() { return new DispenseCommand(requestCode, operationQuantity, null,
                 dispenserPractitionerId, dispenserAssignmentId, checkerPractitionerId, checkerAssignmentId,
                 description, traceCodeIds == null ? List.of() : traceCodeIds); }
     }
@@ -315,10 +313,10 @@ public class InventoryController {
     record ReturnRequest(
             @NotBlank @Size(max = 64) String returnNo,
             @NotBlank @Size(max = 64) String reasonCode,
-            Instant occurredAt, @NotNull Long processorPractitionerId, @NotNull Long processorAssignmentId,
+            @NotNull Long processorPractitionerId, @NotNull Long processorAssignmentId,
             @Size(max = 1000) String description,
             @NotNull @Size(min = 1, max = 100) List<@Valid ReturnLineRequest> lines) {
-        ReturnCommand command() { return new ReturnCommand(returnNo, reasonCode, occurredAt,
+        ReturnCommand command() { return new ReturnCommand(returnNo, reasonCode, null,
                 processorPractitionerId, processorAssignmentId, description,
                 lines.stream().map(ReturnLineRequest::command).toList()); }
     }

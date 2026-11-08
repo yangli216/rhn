@@ -1,5 +1,6 @@
 package com.rhn.platform.masterdata.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.dictionary.api.DictionaryDirectory;
 import com.rhn.platform.dictionary.api.DictionaryValue;
 import com.rhn.platform.masterdata.api.MasterDataCommands.MedicationCommand;
@@ -196,12 +197,12 @@ class CatalogCommandValidation {
         if (blank(code)) return null;
         Long org = organizationId == null ? context.organizationId() : organizationId;
         return orderFrequencyDirectory.requireActive(context.tenantId(), code, org, context.departmentId(),
-                "OUTPATIENT", "MEDICATION", LocalDate.now());
+                "OUTPATIENT", "MEDICATION", BusinessTime.today());
     }
 
     MedicationRouteDirectory.RouteSnapshot resolveMedicationRoute(ExecutionContext context, String code) {
         if (blank(code)) return null;
-        return medicationRouteDirectory.requireActive(context.tenantId(), code, "MASTER_DATA", LocalDate.now());
+        return medicationRouteDirectory.requireActive(context.tenantId(), code, "MASTER_DATA", BusinessTime.today());
     }
 
     void requireCode(String dictionary, String code) {

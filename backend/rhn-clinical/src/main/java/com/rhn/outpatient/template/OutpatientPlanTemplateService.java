@@ -1,5 +1,6 @@
 package com.rhn.outpatient.template;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.masterdata.api.CatalogLifecycleDirectory;
 import com.rhn.platform.masterdata.api.MedicationRouteDirectory;
 import com.rhn.outpatient.api.OutpatientPlanTemplateDirectory;
@@ -32,7 +33,6 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 
 @Service
 class OutpatientPlanTemplateService implements OutpatientPlanTemplateDirectory {
-    private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Shanghai");
     private static final String ICD10_SYSTEM = "WHO.BD.CS.ICD10";
     private static final Map<String, String> DIAGNOSIS_SYSTEMS = Map.of(
             "WESTERN_MEDICINE", ICD10_SYSTEM,
@@ -338,7 +338,7 @@ class OutpatientPlanTemplateService implements OutpatientPlanTemplateDirectory {
 
     private void saveMedications(OutpatientPlanTemplate template, List<MedicationInput> inputs,
                                  ExecutionContext context) {
-        List<OutpatientPlanMedication> values = new ArrayList<>(); LocalDate date = LocalDate.now(BUSINESS_ZONE);
+        List<OutpatientPlanMedication> values = new ArrayList<>(); LocalDate date = BusinessTime.today();
         for (int index = 0; index < inputs.size(); index++) {
             MedicationInput input = inputs.get(index);
             CatalogLifecycleDirectory.MedicationSnapshot medication;
@@ -375,7 +375,7 @@ class OutpatientPlanTemplateService implements OutpatientPlanTemplateDirectory {
     }
 
     private void saveServices(OutpatientPlanTemplate template, List<ServiceInput> inputs, ExecutionContext context) {
-        List<OutpatientPlanServiceLine> values = new ArrayList<>(); LocalDate date = LocalDate.now(BUSINESS_ZONE);
+        List<OutpatientPlanServiceLine> values = new ArrayList<>(); LocalDate date = BusinessTime.today();
         for (int index = 0; index < inputs.size(); index++) {
             ServiceInput input = inputs.get(index);
             String priceType = normalizedPriceType(input.priceType());
@@ -425,8 +425,8 @@ class OutpatientPlanTemplateService implements OutpatientPlanTemplateDirectory {
             }
             try {
                 var concept = terminologyDirectory.requireConcept(tenantId, requestedSystem,
-                        input.code().trim().toUpperCase(Locale.ROOT), LocalDate.now(BUSINESS_ZONE));
-                var disease = terminologyDirectory.requireDisease(tenantId, concept.id(), LocalDate.now(BUSINESS_ZONE));
+                        input.code().trim().toUpperCase(Locale.ROOT), BusinessTime.today());
+                var disease = terminologyDirectory.requireDisease(tenantId, concept.id(), BusinessTime.today());
                 if (!requestedSystem.equals(disease.systemCode())
                         || requestedDomain != null && !requestedDomain.equals(disease.diagnosisDomain())) {
                     throw badRequest("PLAN_TEMPLATE_DIAGNOSIS_DOMAIN_MISMATCH",
@@ -497,8 +497,8 @@ class OutpatientPlanTemplateService implements OutpatientPlanTemplateDirectory {
                                         String code, boolean reuse) {
         try {
             var concept = terminologyDirectory.requireConcept(tenantId, codeSystem,
-                    code.trim().toUpperCase(Locale.ROOT), LocalDate.now(BUSINESS_ZONE));
-            var disease = terminologyDirectory.requireDisease(tenantId, concept.id(), LocalDate.now(BUSINESS_ZONE));
+                    code.trim().toUpperCase(Locale.ROOT), BusinessTime.today());
+            var disease = terminologyDirectory.requireDisease(tenantId, concept.id(), BusinessTime.today());
             if (!codeSystem.equals(disease.systemCode()) || !diagnosisDomain.equals(disease.diagnosisDomain())) {
                 if (reuse) {
                     throw conflict("PLAN_TEMPLATE_DIAGNOSIS_IDENTITY_INVALID",
@@ -599,7 +599,7 @@ class OutpatientPlanTemplateService implements OutpatientPlanTemplateDirectory {
 
     private MedicationView medicationView(Long tenantId, OutpatientPlanMedication line) {
         MedicationRouteDirectory.RouteSnapshot route = medicationRouteDirectory.resolveActive(
-                tenantId, line.routeCode(), "OUTPATIENT", LocalDate.now(BUSINESS_ZONE)).orElse(null);
+                tenantId, line.routeCode(), "OUTPATIENT", BusinessTime.today()).orElse(null);
         return new MedicationView(line.id(), line.medicationId(), line.catalogItemId(), line.packageId(),
                 "HERBAL".equals(line.categoryCode()) ? "herbal" : "regular", line.categoryCode(),
                 line.medicationCode(), line.medicationName(), line.preparationSpec(), line.productName(),

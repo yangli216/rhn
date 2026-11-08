@@ -1,5 +1,6 @@
 package com.rhn.pharmacy.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import com.rhn.platform.numbering.api.BusinessNumberContext;
 import com.rhn.pharmacy.api.InventoryOperationViews.RequisitionAllocationView;
@@ -34,7 +35,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -177,7 +177,7 @@ public class StockRequisitionApplicationService {
         List<StockRequisitionLine> lines = lineRepository.lockByRequisition(context.tenantId(), id).stream()
                 .sorted(Comparator.comparing(StockRequisitionLine::stockItemId)
                         .thenComparing(StockRequisitionLine::id)).toList();
-        LocalDate businessDate = LocalDate.now();
+        LocalDate businessDate = BusinessTime.today();
         for (StockRequisitionLine line : lines) {
             if (!"APPROVED".equals(line.lineStatus())) continue;
             StockItem item = requireItem(context, line.stockItemId(), value.sourceSiteId());

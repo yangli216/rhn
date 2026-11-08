@@ -1,5 +1,6 @@
 package com.rhn.platform.masterdata.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.masterdata.api.ItemAttributeSnapshotDirectory;
 import com.rhn.platform.masterdata.api.ItemAttributeSnapshotDirectory.AttributeContexts;
 import com.rhn.platform.masterdata.api.ItemAttributeSnapshotDirectory.AttributeScope;
@@ -34,7 +35,7 @@ public class ItemAttributeSnapshotService implements ItemAttributeSnapshotDirect
     @Transactional(readOnly = true)
     public ItemAttributeSnapshot resolveSnapshot(String subjectType, Long targetId, LocalDate businessDate,
                                                  AttributeContexts contexts) {
-        LocalDate effectiveDate = businessDate == null ? LocalDate.now() : businessDate;
+        LocalDate effectiveDate = businessDate == null ? BusinessTime.today() : businessDate;
         AttributeResolutionResponse resolution = resolutionService.resolve(subjectType, targetId, effectiveDate,
                 new ResolutionContexts(scope(contexts == null ? null : contexts.ordering()),
                         scope(contexts == null ? null : contexts.executing()),

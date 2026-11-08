@@ -1,5 +1,6 @@
 package com.rhn.ai.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.ai.api.ClinicalAssistantContracts.EvaluationBoundary;
 import com.rhn.ai.api.ClinicalAssistantContracts.MedicationPreflight;
 import com.rhn.ai.api.ClinicalAssistantContracts.PlanPreflight;
@@ -175,7 +176,7 @@ public class ClinicalPlanPreflightService {
                                         List<AllergyDirectory.AllergySnapshot> allergies,
                                         PlanPreflightRequest input) {
         List<PreflightCheck> checks = new ArrayList<>();
-        LocalDate date = LocalDate.now();
+        LocalDate date = BusinessTime.today();
         CatalogLifecycleDirectory.MedicationSnapshot medication = null;
         CatalogLifecycleDirectory.CatalogOperationalSnapshot catalog = null;
         try {
@@ -446,7 +447,7 @@ public class ClinicalPlanPreflightService {
                 if (resident != null) {
                     if (resident.gender() != null) patientContext.put("gender", resident.gender());
                     if (resident.birthDate() != null) {
-                        int age = java.time.Period.between(resident.birthDate(), LocalDate.now()).getYears();
+                        int age = java.time.Period.between(resident.birthDate(), BusinessTime.today()).getYears();
                         patientContext.put("age", age);
                     }
                     if (resident.fullName() != null) patientContext.put("name", resident.fullName());

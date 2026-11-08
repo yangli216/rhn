@@ -1,5 +1,6 @@
 package com.rhn.outpatient.encounter;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import com.rhn.platform.numbering.api.BusinessNumberContext;
 import com.rhn.healthcore.api.ClinicalDocumentDirectory;
@@ -355,7 +356,7 @@ public class OutpatientReferralService implements OutpatientReferralFlowDirector
                         encounter.tenantId(), encounter.id(), "ENCOUNTER", "ACTIVE").stream()
                 .anyMatch(value -> value.diagnosisType() == EncounterDiagnosis.DiagnosisType.PRIMARY);
         var birthDate = residents.requireSnapshot(encounter.residentId()).birthDate();
-        var visitDate = encounter.registeredAt().atZone(java.time.ZoneId.of("Asia/Shanghai")).toLocalDate();
+        var visitDate = encounter.registeredAt().atZone(BusinessTime.ZONE).toLocalDate();
         boolean bloodPressureMissing = bloodPressurePolicy.evaluate(encounter, birthDate, visitDate).blocksCompletion()
                 && (encounter.systolic() == null || encounter.diastolic() == null);
         var decision = completionService.evaluate(encounter, identityChecked, signed, primaryDiagnosis, bloodPressureMissing);

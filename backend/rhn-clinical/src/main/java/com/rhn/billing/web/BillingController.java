@@ -106,7 +106,7 @@ public class BillingController {
     @PostMapping("/accounts/{accountId}/invoices")
     @ResponseStatus(HttpStatus.CREATED)
     InvoiceView issueInvoice(@PathVariable Long accountId, @Valid @RequestBody IssueInvoiceRequest input) {
-        return service.issueInvoice(accountId, new IssueInvoiceCommand(input.invoiceNo(), input.issuedAt(),
+        return service.issueInvoice(accountId, new IssueInvoiceCommand(input.invoiceNo(), null,
                 input.settlementScene(), input.terminalScene(), input.terminalCode(), input.chargeItemIds(),
                 input.settlementMode()));
     }
@@ -115,7 +115,7 @@ public class BillingController {
     @ResponseStatus(HttpStatus.CREATED)
     PaymentView collect(@PathVariable Long invoiceId, @Valid @RequestBody PaymentRequest input) {
         return service.collectPayment(invoiceId, new PaymentCommand(input.paymentNo(), input.paymentMethodCode(),
-                input.paymentSceneCode(), input.amount(), input.paidAt(), input.externalTransactionNo(), input.description(), null, input.roundingAdjustment()));
+                input.paymentSceneCode(), input.amount(), null, input.externalTransactionNo(), input.description(), null, input.roundingAdjustment()));
     }
 
     @PostMapping("/settlements/{settlementId}/payment-orders")
@@ -230,7 +230,7 @@ public class BillingController {
     @ResponseStatus(HttpStatus.CREATED)
     PaymentView refund(@PathVariable Long paymentId, @Valid @RequestBody RefundRequest input) {
         return service.refundPayment(paymentId, new RefundCommand(input.refundNo(), input.amount(),
-                input.refundedAt(), input.externalTransactionNo(), input.reason(), null, null));
+                null, input.externalTransactionNo(), input.reason(), null, null));
     }
 
     @PostMapping("/payments/{paymentId}/refund-orders")
@@ -273,7 +273,7 @@ public class BillingController {
     record CancelSettlementsRequest(@NotEmpty List<Long> settlementIds, @NotBlank @Size(max = 200) String reason) {}
     record SynchronizeRequest(@NotBlank @Size(max = 128) String requestCode) {}
     record IssueInvoiceRequest(
-            @NotBlank @Size(max = 64) String invoiceNo, Instant issuedAt,
+            @NotBlank @Size(max = 64) String invoiceNo,
             @Size(max = 32) String settlementScene,
             @Size(max = 32) String terminalScene,
             @Size(max = 128) String terminalCode,
@@ -286,7 +286,7 @@ public class BillingController {
             @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 18, fraction = 6)
             BigDecimal amount,
             @Digits(integer = 18, fraction = 6) BigDecimal roundingAdjustment,
-            Instant paidAt, @Size(max = 128) String externalTransactionNo,
+            @Size(max = 128) String externalTransactionNo,
             @Size(max = 1000) String description) {}
     record PaymentOrderRequest(
             @NotBlank @Size(max = 128) String idempotencyKey,
@@ -308,7 +308,7 @@ public class BillingController {
             @NotBlank @Size(max = 64) String refundNo,
             @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 18, fraction = 6)
             BigDecimal amount,
-            Instant refundedAt, @Size(max = 128) String externalTransactionNo,
+            @Size(max = 128) String externalTransactionNo,
             @NotBlank @Size(max = 1000) String reason) {}
     record RefundOrderRequest(
             @NotBlank @Size(max = 128) String idempotencyKey,

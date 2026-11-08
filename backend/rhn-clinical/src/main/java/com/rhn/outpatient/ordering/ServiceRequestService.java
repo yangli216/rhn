@@ -1,5 +1,6 @@
 package com.rhn.outpatient.ordering;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import com.rhn.platform.numbering.api.BusinessNumberContext;
 import com.rhn.outpatient.api.EncounterDirectory;
@@ -39,7 +40,6 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 
 @Service
 class ServiceRequestService implements ServiceRequestDirectory {
-    private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Shanghai");
     /** 检验、检查类服务：这两类申请需要单据诊断等信息。 */
     static final List<String> DIAGNOSTIC_SERVICE_TYPES = List.of("LABORATORY", "EXAMINATION");
 
@@ -184,7 +184,7 @@ class ServiceRequestService implements ServiceRequestDirectory {
     private Resolved resolve(EncounterDirectory.EncounterSnapshot encounter, CreateServiceRequest input, ResolveBatch batch) {
         ExecutionContext context = batch.context;
         Long tenantId = TenantContext.requireTenantId();
-        LocalDate businessDate = input.businessDate() == null ? LocalDate.now(BUSINESS_ZONE) : input.businessDate();
+        LocalDate businessDate = input.businessDate() == null ? BusinessTime.today() : input.businessDate();
         Long performerOrganizationId = input.performerOrganizationId() == null
                 ? encounter.organizationId() : input.performerOrganizationId();
         String priceType = Strings.trimToNull(input.priceType()) == null ? "SALE" : Strings.trimToNull(input.priceType()).toUpperCase();

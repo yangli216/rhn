@@ -1,5 +1,6 @@
 package com.rhn.healthcore.mpi;
 
+import com.rhn.shared.time.BusinessTime;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -50,7 +51,7 @@ class ResidentIdentifier {
         this.useType = useType;
         this.status = "ACTIVE";
         this.sourceOrganizationId = sourceOrganizationId;
-        this.validFrom = LocalDate.now();
+        this.validFrom = BusinessTime.today();
         this.createdAt = Instant.now();
     }
 

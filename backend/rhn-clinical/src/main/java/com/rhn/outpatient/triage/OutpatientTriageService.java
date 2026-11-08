@@ -1,5 +1,6 @@
 package com.rhn.outpatient.triage;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import com.rhn.platform.numbering.api.BusinessNumberContext;
 import com.rhn.healthcore.api.ClinicalValidationDirectory;
@@ -29,7 +30,6 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Period;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -45,7 +45,6 @@ public class OutpatientTriageService {
     private final BusinessNumberGenerator numbers;
 
     private static final BigDecimal FEVER_THRESHOLD = new BigDecimal("37.3");
-    private static final ZoneId SHANGHAI_ZONE = ZoneId.of("Asia/Shanghai");
     private static final Set<String> TRIAGE_QUEUE_STATUSES = Set.of("WAITING", "CALLED", "MISSED");
 
     private final OutpatientTriageRepository triageRepository;
@@ -243,9 +242,9 @@ public class OutpatientTriageService {
     public Page<TriageRecordResponse> searchTriageRecords(
             Long organizationId, LocalDate date, String triageLevel, String status, String query, Pageable pageable) {
         Long tenantId = TenantContext.requireTenantId();
-        LocalDate searchDate = date != null ? date : LocalDate.now(SHANGHAI_ZONE);
-        Instant fromTime = searchDate.atStartOfDay(SHANGHAI_ZONE).toInstant();
-        Instant toTime = searchDate.plusDays(1).atStartOfDay(SHANGHAI_ZONE).minusNanos(1).toInstant();
+        LocalDate searchDate = date != null ? date : BusinessTime.today();
+        Instant fromTime = searchDate.atStartOfDay(BusinessTime.ZONE).toInstant();
+        Instant toTime = searchDate.plusDays(1).atStartOfDay(BusinessTime.ZONE).minusNanos(1).toInstant();
 
         Long orgId = requireOrganization(organizationId);
         String cleanQuery = (query != null && !query.trim().isEmpty()) ? query.trim() : null;
@@ -266,9 +265,9 @@ public class OutpatientTriageService {
     @Transactional(readOnly = true)
     public TriageStatisticsResponse todayStatistics(Long organizationId, LocalDate date) {
         Long tenantId = TenantContext.requireTenantId();
-        LocalDate targetDate = date != null ? date : LocalDate.now(SHANGHAI_ZONE);
-        Instant fromTime = targetDate.atStartOfDay(SHANGHAI_ZONE).toInstant();
-        Instant toTime = targetDate.plusDays(1).atStartOfDay(SHANGHAI_ZONE).minusNanos(1).toInstant();
+        LocalDate targetDate = date != null ? date : BusinessTime.today();
+        Instant fromTime = targetDate.atStartOfDay(BusinessTime.ZONE).toInstant();
+        Instant toTime = targetDate.plusDays(1).atStartOfDay(BusinessTime.ZONE).minusNanos(1).toInstant();
         Long orgId = requireOrganization(organizationId);
 
         List<OutpatientTriageRecord> records = triageRepository.findTodayRecords(tenantId, orgId, fromTime, toTime);
@@ -296,7 +295,7 @@ public class OutpatientTriageService {
     @Transactional(readOnly = true)
     public List<PendingEncounterResponse> listPendingEncounters(LocalDate date) {
         Long tenantId = TenantContext.requireTenantId();
-        LocalDate queueDate = date != null ? date : LocalDate.now(SHANGHAI_ZONE);
+        LocalDate queueDate = date != null ? date : BusinessTime.today();
 
         List<ReceptionQueueItem> organizationQueue = registrationDirectory.organizationQueue(queueDate);
         List<ReceptionQueueItem> rawQueue = organizationQueue == null ? List.of() : organizationQueue.stream()
@@ -306,8 +305,8 @@ public class OutpatientTriageService {
             return Collections.emptyList();
         }
 
-        Instant fromTime = queueDate.atStartOfDay(SHANGHAI_ZONE).toInstant();
-        Instant toTime = queueDate.plusDays(1).atStartOfDay(SHANGHAI_ZONE).minusNanos(1).toInstant();
+        Instant fromTime = queueDate.atStartOfDay(BusinessTime.ZONE).toInstant();
+        Instant toTime = queueDate.plusDays(1).atStartOfDay(BusinessTime.ZONE).minusNanos(1).toInstant();
 
         // 只查询当前机构队列中患者的今日分诊记录，避免机构硬编码造成跨机构误判。
         List<Long> encounterIds = rawQueue.stream().map(ReceptionQueueItem::encounterId).distinct().toList();

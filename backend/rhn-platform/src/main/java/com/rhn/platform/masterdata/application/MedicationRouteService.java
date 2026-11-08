@@ -1,5 +1,6 @@
 package com.rhn.platform.masterdata.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.masterdata.api.MedicationRouteDirectory;
 import com.rhn.platform.masterdata.domain.MedicationRouteProfile;
 import com.rhn.platform.masterdata.infrastructure.MedicationRouteProfileRepository;
@@ -49,14 +50,14 @@ public class MedicationRouteService implements MedicationRouteDirectory {
                                                   LocalDate businessDate) {
         String value = Strings.trimToNull(codeOrAlias);
         if (value == null) return Optional.empty();
-        LocalDate date = businessDate == null ? LocalDate.now() : businessDate;
+        LocalDate date = businessDate == null ? BusinessTime.today() : businessDate;
         return terminology.findValueSetMember(tenantId, valueSet(scene), value, date).map(this::snapshot);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<RouteSnapshot> active(Long tenantId, String scene, LocalDate businessDate) {
-        LocalDate date = businessDate == null ? LocalDate.now() : businessDate;
+        LocalDate date = businessDate == null ? BusinessTime.today() : businessDate;
         List<ConceptView> concepts = terminology.expandValueSet(tenantId, valueSet(scene), date);
         Map<Long, MedicationRouteProfile> byConcept = profiles.findByConceptIdIn(
                         concepts.stream().map(ConceptView::id).toList()).stream()

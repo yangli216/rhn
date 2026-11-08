@@ -1,5 +1,6 @@
 package com.rhn.platform.printing.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.shared.json.JsonCodec;
 import org.openpdf.text.*;
 import org.openpdf.text.pdf.*;
@@ -18,8 +19,7 @@ final class OutpatientDocumentPdfRenderer {
     static final Set<String> TYPES = Set.of("OUTPATIENT_NOTE", "OUTPATIENT_PRESCRIPTION",
             "LABORATORY_APPLICATION", "EXAMINATION_APPLICATION", "TREATMENT_APPLICATION");
     private static final float MM = 72f / 25.4f;
-    private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
-    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZONE);
+    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(BusinessTime.ZONE);
     private final BaseFont base;
     private final JsonCodec json;
 

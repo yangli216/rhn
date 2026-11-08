@@ -1,5 +1,6 @@
 package com.rhn.pharmacy.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.pharmacy.api.ProcurementCatalogDirectory;
 import com.rhn.pharmacy.domain.PurchaseOrder;
 import com.rhn.pharmacy.domain.PurchaseOrderLine;
@@ -61,7 +62,7 @@ public class ProcurementCatalogService implements ProcurementCatalogDirectory {
     @Transactional(readOnly = true)
     public List<ProcurementCatalogOption> searchPurchasable(Long tenantId, Long stockSiteId, Long supplierId,
                                                             String query, LocalDate businessDate) {
-        LocalDate date = businessDate == null ? LocalDate.now() : businessDate;
+        LocalDate date = businessDate == null ? BusinessTime.today() : businessDate;
         StockSite site = requireSite(tenantId, stockSiteId, date);
         Supplier supplier = requireSupplier(tenantId, supplierId, date);
         if (!site.organizationId().equals(supplier.organizationId())) {
@@ -144,7 +145,7 @@ public class ProcurementCatalogService implements ProcurementCatalogDirectory {
     @Transactional(readOnly = true)
     public List<ReceivableOrderLineOption> searchReceivableOrderLines(Long tenantId, Long purchaseOrderId,
                                                                       String query, LocalDate businessDate) {
-        LocalDate date = businessDate == null ? LocalDate.now() : businessDate;
+        LocalDate date = businessDate == null ? BusinessTime.today() : businessDate;
         PurchaseOrder order = orders.findByIdAndTenantId(purchaseOrderId, tenantId)
                 .orElseThrow(() -> notFound("PURCHASE_ORDER_NOT_FOUND", "未找到采购单"));
         if (!Set.of(PurchaseOrderStatus.APPROVED, PurchaseOrderStatus.PARTIALLY_RECEIVED).contains(order.status())) return List.of();

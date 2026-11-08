@@ -50,6 +50,14 @@ class InpatientTemperatureChartTest extends RhnIntegrationTestSupport {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INPATIENT_CHART_EVENT_SYSTEM_MANAGED"));
 
+        mockMvc.perform(post("/api/inpatient/episodes/{episodeId}/vital-observations", episodeId)
+                        .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON).content("""
+                                {"observedAt":"%s","temperatureSite":"AXILLARY","temperatureCelsius":38.2,
+                                 "commandCode":"TEST-TEMP-CHART-OBS-FUTURE"}
+                                """.formatted(Instant.now().plusSeconds(3600))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INPATIENT_OCCURRED_AT_IN_FUTURE"));
+
         Instant observedAt = Instant.now();
         Instant coolingObservedAt = observedAt;
         String observationBody = """

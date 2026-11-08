@@ -1,5 +1,6 @@
 package com.rhn.outpatient.scheduling;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import com.rhn.platform.numbering.api.BusinessNumberContext;
 import com.rhn.healthcore.api.ResidentDirectory;
@@ -17,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -33,7 +33,6 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 @Service
 class AppointmentApplicationService implements OutpatientAppointmentDirectory {
     private final BusinessNumberGenerator numbers;
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private static final List<AppointmentStatus> ACTIVE_STATUSES = List.of(AppointmentStatus.BOOKED, AppointmentStatus.REGISTERED);
     private static final List<String> BOOKING_SOURCES = List.of(
             "WINDOW", "PHONE", "INTERNAL", "PATIENT_APP", "WECHAT", "THIRD_PARTY");
@@ -72,7 +71,7 @@ class AppointmentApplicationService implements OutpatientAppointmentDirectory {
     @Transactional(readOnly = true)
     List<AppointmentView> list(LocalDate dateFrom, LocalDate dateTo, String status, String query) {
         ExecutionContext context = requireContext();
-        LocalDate from = dateFrom == null ? LocalDate.now(BUSINESS_ZONE) : dateFrom;
+        LocalDate from = dateFrom == null ? BusinessTime.today() : dateFrom;
         LocalDate to = dateTo == null ? from.plusDays(30) : dateTo;
         requireDateRange(from, to);
         String normalizedStatus = normalizeOptionalStatus(status);
@@ -83,8 +82,8 @@ class AppointmentApplicationService implements OutpatientAppointmentDirectory {
         if (schedules.isEmpty()) return List.of();
         Map<Long, ServiceSchedule> scheduleById = schedules.stream()
                 .collect(Collectors.toMap(ServiceSchedule::id, Function.identity()));
-        Instant start = from.atStartOfDay(BUSINESS_ZONE).toInstant();
-        Instant end = to.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
+        Instant start = from.atStartOfDay(BusinessTime.ZONE).toInstant();
+        Instant end = to.plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant();
         String normalizedQuery = Strings.trimToNull(query);
         if (normalizedQuery != null) normalizedQuery = normalizedQuery.toLowerCase(Locale.ROOT);
 
@@ -134,7 +133,7 @@ class AppointmentApplicationService implements OutpatientAppointmentDirectory {
         if (appointment.status() != AppointmentStatus.BOOKED) {
             throw conflict("APPOINTMENT_NOT_CHECK_IN_READY", "预约当前状态不能办理挂号");
         }
-        if (!schedule.serviceDate().equals(LocalDate.now(BUSINESS_ZONE))) {
+        if (!schedule.serviceDate().equals(BusinessTime.today())) {
             throw conflict("APPOINTMENT_NOT_TODAY", "只能在预约就诊当日办理挂号");
         }
         return new BookingSnapshot(appointment.id(), appointment.residentId(), schedule.organizationId(),

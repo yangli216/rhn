@@ -1,5 +1,6 @@
 package com.rhn.platform.identityaccess.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.identityaccess.api.IdentityAccessAdminViews.DepartmentDefaultRoleView;
 import com.rhn.platform.identityaccess.api.IdentityAccessAdminViews.DepartmentDefaultRolesView;
 import com.rhn.platform.identityaccess.application.ManagementScopes.Scope;
@@ -187,7 +188,7 @@ public class DepartmentDefaultRoleService implements StaffAssignmentSynchronizer
                     boolean handled = existing.stream().anyMatch(value -> value.userId().equals(userId)
                             && value.roleId().equals(role.roleId()) && value.staffAssignmentId().equals(assignment.id()));
                     if (handled) continue;
-                    Instant from = max(assignment.validFrom().atStartOfDay(ManagementScopes.BUSINESS_ZONE).toInstant(), now);
+                    Instant from = max(assignment.validFrom().atStartOfDay(BusinessTime.ZONE).toInstant(), now);
                     Instant to = endOf(assignment.validTo());
                     if (to != null && !to.isAfter(from)) continue;
                     if (grants.overlaps(tenantId, userId, role.roleId(), assignment.organizationId(),
@@ -254,7 +255,7 @@ public class DepartmentDefaultRoleService implements StaffAssignmentSynchronizer
 
     /** Assignment end dates are inclusive, so the grant ends at the start of the following day. */
     private static Instant endOf(LocalDate lastDay) {
-        return lastDay == null ? null : lastDay.plusDays(1).atStartOfDay(ManagementScopes.BUSINESS_ZONE).toInstant();
+        return lastDay == null ? null : lastDay.plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant();
     }
 
     private static Instant max(Instant left, Instant right) {

@@ -745,7 +745,6 @@ export function createInpatientApi(client: ApiClient) {
       amount: number
       currencyCode: string
       paymentMethodCode: string
-      paidAt?: string
       externalTransactionNo?: string
       description?: string
     }) => client.request<InpatientDeposit>(`/api/inpatient/episodes/${episodeId}/billing/deposits`, {
@@ -782,7 +781,6 @@ export function createInpatientApi(client: ApiClient) {
     finalSettlement: (episodeId: string, input: {
       invoiceNo: string
       currencyCode: string
-      issuedAt?: string
       terminalCode?: string
       commandCode: string
     }) => client.request<InpatientFinalSettlement>(
@@ -796,7 +794,6 @@ export function createInpatientApi(client: ApiClient) {
       paymentMethodCode: string
       amount: number
       currencyCode: string
-      paidAt?: string
       externalTransactionNo?: string
       description?: string
     }) => client.request<InpatientFinancialAction>(
@@ -809,7 +806,6 @@ export function createInpatientApi(client: ApiClient) {
       commandCode: string
       amount: number
       currencyCode: string
-      refundedAt?: string
       externalTransactionNo?: string
       reason: string
     }) => client.request<InpatientFinancialAction>(

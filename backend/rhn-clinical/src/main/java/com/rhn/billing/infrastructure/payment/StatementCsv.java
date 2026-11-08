@@ -1,5 +1,6 @@
 package com.rhn.billing.infrastructure.payment;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.billing.api.PaymentReconciliation.*;
 import java.io.*;
 import java.math.*;
@@ -67,7 +68,7 @@ final class StatementCsv {
     static String required(Map<String,Integer> h,List<String> row,String...names){String v=get(h,row,names);if(v==null||v.isBlank())throw invalid("账单缺少必要列或值："+names[0]);return v;}
     static BigDecimal money(String value){try{if(value==null||!value.matches("-?[0-9]{1,18}(\\.[0-9]{1,6})?"))throw new IllegalArgumentException();var amount=new BigDecimal(value);if(amount.stripTrailingZeros().scale()>2)throw new IllegalArgumentException();return amount.setScale(6,RoundingMode.UNNECESSARY);}catch(RuntimeException e){throw invalid("账单金额格式或精度无效");}}
     static BigDecimal optionalMoney(String value){return value==null||value.isBlank()?BigDecimal.ZERO.setScale(6):money(value);}
-    static Instant time(String value,StatementRequest request){try{Instant t=LocalDateTime.parse(value,DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")).atZone(ZoneId.of("Asia/Shanghai")).toInstant();if(!t.atZone(ZoneId.of("Asia/Shanghai")).toLocalDate().equals(request.businessDate()))throw invalid("账单明细不属于请求账单日");return t;}catch(java.time.format.DateTimeParseException e){throw invalid("账单交易时间无效");}}
+    static Instant time(String value,StatementRequest request){try{Instant t=LocalDateTime.parse(value,DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")).atZone(BusinessTime.ZONE).toInstant();if(!t.atZone(BusinessTime.ZONE).toLocalDate().equals(request.businessDate()))throw invalid("账单明细不属于请求账单日");return t;}catch(java.time.format.DateTimeParseException e){throw invalid("账单交易时间无效");}}
     static void same(String expected,String actual,String safe){if(!Objects.equals(expected,actual))throw invalid(safe);}
     static StatementProtocolException invalid(String message){return new StatementProtocolException(message);}
     static BigDecimal sum(List<StatementRow> rows,java.util.function.Function<StatementRow,BigDecimal> value){return rows.stream().map(value).reduce(BigDecimal.ZERO.setScale(6),BigDecimal::add);}

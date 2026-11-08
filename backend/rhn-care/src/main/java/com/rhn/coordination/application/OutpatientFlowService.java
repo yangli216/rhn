@@ -1,5 +1,6 @@
 package com.rhn.coordination.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.billing.api.BillingFlowDirectory;
 import com.rhn.billing.api.BillingFlowDirectory.BillingFlowSnapshot;
 import com.rhn.coordination.api.OutpatientFlowViews.BoardView;
@@ -31,7 +32,6 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -153,7 +153,7 @@ public class OutpatientFlowService {
     @Transactional(readOnly = true)
     public BoardView board(LocalDate businessDate, LocalDate dateFrom, LocalDate dateTo, String flowStatus, String keyword) {
         ExecutionContext context = requireWorkContext();
-        LocalDate start = dateFrom != null ? dateFrom : (businessDate != null ? businessDate : LocalDate.now(ZoneId.systemDefault()));
+        LocalDate start = dateFrom != null ? dateFrom : (businessDate != null ? businessDate : BusinessTime.today());
         LocalDate end = dateTo != null ? dateTo : (dateFrom != null ? dateFrom : start);
         if (end.isBefore(start)) {
             LocalDate tmp = start;
@@ -163,8 +163,8 @@ public class OutpatientFlowService {
         if (java.time.temporal.ChronoUnit.DAYS.between(start, end) + 1 > MAX_RANGE_DAYS) {
             throw badRequest("OUTPATIENT_FLOW_RANGE_TOO_LONG", "诊间流转查询日期范围不能超过31天");
         }
-        Instant from = start.atStartOfDay(ZoneId.systemDefault()).toInstant();
-        Instant to = end.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant();
+        Instant from = start.atStartOfDay(BusinessTime.ZONE).toInstant();
+        Instant to = end.plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant();
         List<EncounterFlowSnapshot> encounterValues = encounters.findInRange(context.tenantId(),
                 context.organizationId(), context.departmentId(), from, to);
         Map<Long, ResidentDirectory.ResidentSnapshot> residentFacts = new LinkedHashMap<>(residents.requireSnapshots(

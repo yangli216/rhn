@@ -1,5 +1,6 @@
 package com.rhn.inpatient.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.billing.api.InpatientInsuranceRegistrationGateway;
 import com.rhn.billing.api.InpatientInsuranceRegistrationGateway.RegistrationCommand;
 import com.rhn.billing.api.InpatientInsuranceRegistrationGateway.RegistrationResult;
@@ -22,7 +23,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
-import java.time.ZoneId;
 import java.util.Optional;
 
 import static com.rhn.shared.api.BusinessErrors.notFound;
@@ -177,7 +177,7 @@ public class InpatientInsuranceRegistrationService {
     }
 
     private static java.time.LocalDate localDate(Instant instant) {
-        return instant == null ? java.time.LocalDate.now() : instant.atZone(ZoneId.of("Asia/Shanghai")).toLocalDate();
+        return instant == null ? BusinessTime.today() : instant.atZone(BusinessTime.ZONE).toLocalDate();
     }
 
     private static InsuranceRegistrationView notRequired() {

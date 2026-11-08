@@ -1,5 +1,6 @@
 package com.rhn.inpatient.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.healthcore.api.ClinicalValidationDirectory;
 
 import com.rhn.inpatient.api.InpatientTemperatureChartViews.ChartEventView;
@@ -347,6 +348,9 @@ public class InpatientTemperatureChartService {
                 || episode.endAt() != null && occurredAt.isAfter(episode.endAt())) {
             throw badRequest("INPATIENT_OCCURRED_AT_OUTSIDE_EPISODE", label + "不在本次住院期间内");
         }
+        if (occurredAt.isAfter(Instant.now().plus(BusinessTime.CLOCK_SKEW))) {
+            throw badRequest("INPATIENT_OCCURRED_AT_IN_FUTURE", label + "不能晚于当前时间");
+        }
     }
 
     private ExecutionContext requireContext() {
@@ -368,7 +372,7 @@ public class InpatientTemperatureChartService {
 
     private ZoneId organizationZone(ExecutionContext context) {
         String code = organizations.requireOrganization(context.tenantId(), context.organizationId()).timezoneCode();
-        return ZoneId.of(code == null || code.isBlank() ? "Asia/Shanghai" : code);
+        return ZoneId.of(code == null || code.isBlank() ? BusinessTime.ZONE_ID : code);
     }
 
     private VitalObservationView vitalObservationView(

@@ -1322,17 +1322,13 @@ export function MultiItemDialog({
 function RequisitionCreateDialog({ api, site, departmentName, items, onClose, onDone }: {
   api: RhnApi; site: StockSite; departmentName: string; items: StockItem[]; onClose: () => void; onDone: () => Promise<void>
 }) {
-  const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset())
-  const [requestedAt, setRequestedAt] = useState(now.toISOString().slice(0, 16))
   return <MultiItemDialog title="新建科室请领" submitText="创建请领单" items={items} quantityLabel="请领数量（基本单位）"
     lead={<div className="warehouse-form-grid warehouse-form-grid--compact">
       <FormField label="申请科室" required><input className="ui-field__control" value={departmentName} readOnly /></FormField>
-      <FormField label="申请时间" required><input className="ui-field__control" type="datetime-local" value={requestedAt}
-        onChange={event => setRequestedAt(event.target.value)} /></FormField>
     </div>}
     onClose={onClose} onSubmit={async (reason, rows) => {
       await api.pharmacy.createRequisition({ sourceSiteId: site.id, requestingDepartmentId: site.departmentId,
-        requestCode: `REQ-${crypto.randomUUID()}`, requestedAt: new Date(requestedAt).toISOString(), reason,
+        requestCode: `REQ-${crypto.randomUUID()}`, reason,
         lines: rows.map(row => ({ stockItemId: row.item.id, requestedQuantity: row.quantity })) })
       await onDone()
     }} />

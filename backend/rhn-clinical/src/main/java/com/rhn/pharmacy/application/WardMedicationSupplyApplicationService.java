@@ -1,5 +1,6 @@
 package com.rhn.pharmacy.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import com.rhn.platform.numbering.api.BusinessNumberContext;
 import com.rhn.platform.maintenance.api.MaintenanceWriteGuard;
@@ -887,7 +888,7 @@ public class WardMedicationSupplyApplicationService {
 
     private ZoneId organizationZone(Long tenantId, Long organizationId) {
         String code = organizations.requireOrganization(tenantId, organizationId).timezoneCode();
-        return ZoneId.of(code == null || code.isBlank() ? "Asia/Shanghai" : code);
+        return ZoneId.of(code == null || code.isBlank() ? BusinessTime.ZONE_ID : code);
     }
 
     private SupplyWindow window(LocalDate date, String shiftCode, ZoneId zone) {

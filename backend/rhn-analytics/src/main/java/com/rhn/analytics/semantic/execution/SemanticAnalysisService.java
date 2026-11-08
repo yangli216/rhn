@@ -1,5 +1,6 @@
 package com.rhn.analytics.semantic.execution;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.analytics.semantic.interpreter.AnalysisIntentInterpreter;
 import com.rhn.analytics.semantic.model.ScopeIntent;
 import com.rhn.analytics.semantic.model.SemanticQuery;
@@ -100,7 +101,7 @@ public class SemanticAnalysisService {
         PlannedScope effectiveScope = scopeOverride != null ? scopeOverride : resolveCurrentScope(query.scope());
 
         // 3. 规划逻辑查询计划 (Logical Query Plan)
-        LogicalQueryPlan plan = planner.plan(resolution.query(), effectiveScope, LocalDate.now());
+        LogicalQueryPlan plan = planner.plan(resolution.query(), effectiveScope, BusinessTime.today());
 
         // 4. 计划安全底线校验 (Validation)
         ValidationResult validation = validator.validate(plan);
@@ -120,7 +121,7 @@ public class SemanticAnalysisService {
      */
     public ExecutionResult executeNaturalLanguage(String text, PlannedScope scopeOverride) {
         Objects.requireNonNull(text, "Text cannot be null");
-        SemanticQuery query = interpreter.interpret(new AnalysisIntentInterpreter.InterpretRequest(text, null, java.util.List.of(), LocalDate.now()));
+        SemanticQuery query = interpreter.interpret(new AnalysisIntentInterpreter.InterpretRequest(text, null, java.util.List.of(), BusinessTime.today()));
         return executeEndToEnd(query, scopeOverride);
     }
 

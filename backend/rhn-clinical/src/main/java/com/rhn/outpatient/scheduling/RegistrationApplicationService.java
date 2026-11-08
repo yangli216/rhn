@@ -1,5 +1,6 @@
 package com.rhn.outpatient.scheduling;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import com.rhn.platform.numbering.api.BusinessNumberContext;
 import com.rhn.healthcore.api.ResidentDirectory;
@@ -19,7 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.rhn.shared.api.BusinessException;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -44,7 +44,6 @@ import com.rhn.platform.organization.api.OrganizationDirectory;
 public class RegistrationApplicationService implements OutpatientRegistrationDirectory {
     private final BusinessNumberGenerator numbers;
     private final SystemEnumDirectory systemEnums;
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     /** 关键字反查居民 id 的上限，超出时要求补充关键字。 */
     private static final int MAX_KEYWORD_RESIDENTS = 1000;
     private static final int IN_CHUNK = 500;
@@ -372,7 +371,7 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
         if (!registeredByMe) {
             int validityDays = validityPolicy.resolveValidityDays(context.tenantId(), context.subjectId(),
                     context.organizationId(), context.departmentId());
-            queryFrom = start.minusDays(validityDays).atStartOfDay(BUSINESS_ZONE).toInstant();
+            queryFrom = start.minusDays(validityDays).atStartOfDay(BusinessTime.ZONE).toInstant();
             if (queryFrom.isAfter(from)) queryFrom = from;
         }
 
@@ -539,7 +538,7 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
     }
 
     private QueueWindow resolveWindow(LocalDate dateFrom, LocalDate dateTo) {
-        LocalDate start = dateFrom == null ? (dateTo == null ? LocalDate.now(BUSINESS_ZONE) : dateTo) : dateFrom;
+        LocalDate start = dateFrom == null ? (dateTo == null ? BusinessTime.today() : dateTo) : dateFrom;
         LocalDate end = dateTo == null ? start : dateTo;
         if (end.isBefore(start)) {
             LocalDate tmp = start;
@@ -549,8 +548,8 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
         if (end.isAfter(start.plusDays(92))) {
             throw badRequest("REGISTRATION_QUERY_RANGE_TOO_LONG", "单次最多查询 93 天挂号记录");
         }
-        Instant from = start.atStartOfDay(BUSINESS_ZONE).toInstant();
-        Instant to = end.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
+        Instant from = start.atStartOfDay(BusinessTime.ZONE).toInstant();
+        Instant to = end.plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant();
         return new QueueWindow(start, end, from, to);
     }
 
@@ -592,7 +591,7 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
     private boolean matchesQueue(PatientRegistration reg, Map<Long, TicketSnapshot> tickets, ExecutionContext context,
                                  LocalDate start, LocalDate end, Instant now,
                                  Map<ValidityKey, RegistrationValidityPolicy.ValiditySetting> validityCache) {
-        LocalDate regDate = reg.registeredAt().atZone(BUSINESS_ZONE).toLocalDate();
+        LocalDate regDate = reg.registeredAt().atZone(BusinessTime.ZONE).toLocalDate();
         if (!regDate.isBefore(start) && !regDate.isAfter(end)) {
             return true;
         }
@@ -862,7 +861,7 @@ public class RegistrationApplicationService implements OutpatientRegistrationDir
         if (!"PUBLISHED".equals(schedule.status())) {
             throw conflict("SERVICE_SCHEDULE_NOT_AVAILABLE", "所选排班当前不可挂号");
         }
-        if (!schedule.serviceDate().equals(LocalDate.now(BUSINESS_ZONE))) {
+        if (!schedule.serviceDate().equals(BusinessTime.today())) {
             throw badRequest("SERVICE_SCHEDULE_NOT_TODAY", "现场挂号只能选择今天的排班");
         }
     }

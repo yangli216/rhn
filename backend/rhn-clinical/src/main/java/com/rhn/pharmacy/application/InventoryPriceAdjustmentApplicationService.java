@@ -1,5 +1,6 @@
 package com.rhn.pharmacy.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import com.rhn.platform.numbering.api.BusinessNumberContext;
 import com.rhn.pharmacy.api.InventoryPriceAdjustmentViews.PriceAdjustmentDetailView;
@@ -38,7 +39,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
-import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
@@ -82,7 +82,7 @@ public class InventoryPriceAdjustmentApplicationService {
         if ("COST_REVALUE".equals(type)) InventoryCostCurrency.requireSupported(currency);
         String priceType = "SALE_PRICE".equals(type)
                 ? required(command.priceType(), "PRICE_TYPE_REQUIRED", "售价调价必须指定价格类型") : null;
-        LocalDate date = command.businessDate() == null ? LocalDate.now(ZoneOffset.UTC) : command.businessDate();
+        LocalDate date = command.businessDate() == null ? BusinessTime.today() : command.businessDate();
         String reason = required(command.reason(), "PRICE_ADJUSTMENT_REASON_REQUIRED", "调价原因不能为空");
         if (command.lines() == null || command.lines().isEmpty()) {
             throw badRequest("PRICE_ADJUSTMENT_LINES_REQUIRED", "调价单至少包含一个经营项目");
@@ -273,7 +273,7 @@ public class InventoryPriceAdjustmentApplicationService {
                         "COST_REVALUE".equals(header.type()) ? "COST_REVALUE" : "PRICE_ADJUSTMENT",
                         id, header.adjustmentNo(), header.requestCode() + ":" + detail.id(), detail.quantity(),
                         detail.unitBefore(), detail.unitAfter(), detail.valueBefore(), detail.valueAfter(),
-                        detail.adjustmentAmount(), header.currency(), sqlTimestamp(header.businessDate().atStartOfDay(ZoneOffset.UTC).toInstant()),
+                        detail.adjustmentAmount(), header.currency(), sqlTimestamp(header.businessDate().atStartOfDay(BusinessTime.ZONE).toInstant()),
                         sqlTimestamp(now), context.subjectId(), header.reason());
                 jdbc.update("""
                         update RHN_SUP_INV_PRICE_ADJ_DETAIL set ID_INV_VALUAT_ENTRY = ?

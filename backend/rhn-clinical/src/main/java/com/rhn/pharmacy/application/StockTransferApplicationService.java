@@ -1,5 +1,6 @@
 package com.rhn.pharmacy.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import com.rhn.platform.numbering.api.BusinessNumberContext;
 import com.rhn.pharmacy.api.InventoryOperationViews.TransferAllocationView;
@@ -36,7 +37,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -199,7 +199,7 @@ public class StockTransferApplicationService {
         List<StockTransferLine> lines = lineRepository.lockByTransfer(c.tenantId(), id).stream()
                 .sorted(Comparator.comparing(StockTransferLine::sourceStockItemId).thenComparing(StockTransferLine::id))
                 .toList();
-        LocalDate date = LocalDate.now();
+        LocalDate date = BusinessTime.today();
         for (StockTransferLine line : lines) {
             if (!"APPROVED".equals(line.lineStatus())) continue;
             StockItem item = requireItem(c, line.sourceStockItemId(), v.sourceSiteId());
@@ -453,7 +453,7 @@ public class StockTransferApplicationService {
         if (requestedUnit == null || requestedFactor == null)
             throw badRequest("TRANSFER_OPERATION_UNIT_INCOMPLETE", "调拨包装单位与换算系数必须同时提供");
         var catalog = catalogDirectory.resolve(c.tenantId(), item.catalogItemId(), site.organizationId(),
-                item.basePackageId(), "SALE", LocalDate.now());
+                item.basePackageId(), "SALE", BusinessTime.today());
         String operationUnit;
         BigDecimal factor;
         if (item.baseUnitCode().equalsIgnoreCase(requestedUnit)) {

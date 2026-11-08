@@ -1,5 +1,6 @@
 package com.rhn.billing.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.dictionary.api.SystemEnumDirectory;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import com.rhn.platform.numbering.api.BusinessNumberContext;
@@ -44,7 +45,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
@@ -54,7 +54,6 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 
 @Service
 class RegistrationBillingIntentTransactionService {
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private final SystemEnumDirectory systemEnums;
     private final RegistrationBillingIntentRepository intents;
     private final PatientAccountRepository accounts;
@@ -121,7 +120,7 @@ class RegistrationBillingIntentTransactionService {
         if (replay != null) return replay(input, source, visitType, settlementMode, coverageId, replay);
         organizations.requireDepartment(context.tenantId(), input.organizationId(), input.departmentId());
         CoverageDirectory.CoverageView coverage = coverageId == null ? null
-                : coverages.requireActive(coverageId, input.residentId(), LocalDate.now(BUSINESS_ZONE));
+                : coverages.requireActive(coverageId, input.residentId(), BusinessTime.today());
 
         Long scheduleId = input.scheduleId();
         Long appointmentId = input.appointmentId();
@@ -151,7 +150,7 @@ class RegistrationBillingIntentTransactionService {
             itemName = booking.serviceName();
             expiresAt = Instant.now().plus(15, ChronoUnit.MINUTES);
             var resolved = catalog.resolve(context.tenantId(), catalogItemId, input.organizationId(), null,
-                    "SALE", LocalDate.now(BUSINESS_ZONE));
+                    "SALE", BusinessTime.today());
             if (resolved.item().chargeable()) {
                 if (resolved.price() == null) {
                     throw conflict("REGISTRATION_PRICE_MISSING", "所选门诊服务尚未配置当前有效挂号价格");
@@ -166,7 +165,7 @@ class RegistrationBillingIntentTransactionService {
             holdId = hold.id(); catalogItemId = hold.catalogItemId(); itemCode = hold.serviceCode(); itemName = hold.serviceName();
             expiresAt = hold.expiresAt();
             var resolved = catalog.resolve(context.tenantId(), catalogItemId, input.organizationId(), null,
-                    "SALE", LocalDate.now(BUSINESS_ZONE));
+                    "SALE", BusinessTime.today());
             if (resolved.item().chargeable()) {
                 if (resolved.price() == null) {
                     throw conflict("REGISTRATION_PRICE_MISSING", "所选门诊服务尚未配置当前有效挂号价格");
@@ -196,7 +195,7 @@ class RegistrationBillingIntentTransactionService {
                 intent.organizationId(), intent.departmentId(), currency));
         Instant now = Instant.now();
         var resolved = catalog.resolve(context.tenantId(), intent.catalogItemId(), intent.organizationId(), null,
-                "SALE", LocalDate.now(BUSINESS_ZONE));
+                "SALE", BusinessTime.today());
         String accountingCategory = resolved.item().accountingCategory() != null
                 && !resolved.item().accountingCategory().isBlank()
                 ? resolved.item().accountingCategory().trim()

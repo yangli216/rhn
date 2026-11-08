@@ -37,7 +37,7 @@ public class ReconciliationController {
                         x.status(), x.amount(), x.currencyCode(), x.occurredAt(), x.payerReferenceDigest(), x.memo()))
                 .toList();
         return service.apply(id,
-                new ReconciliationStatement(request.externalBatchNo(), request.generatedAt(), lines, null));
+                new ReconciliationStatement(request.externalBatchNo(), null, lines, null));
     }
 
     @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('PAYMENT_RECONCILIATION.HANDLE')")
@@ -64,7 +64,6 @@ public class ReconciliationController {
 
     record StatementRequest(
             @Size(max = 128) String externalBatchNo,
-            Instant generatedAt,
             @NotNull @Size(max = 5000) List<@Valid TransactionRequest> transactions) {}
 
     record TransactionRequest(

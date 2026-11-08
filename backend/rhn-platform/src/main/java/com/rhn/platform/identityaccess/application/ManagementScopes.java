@@ -1,5 +1,6 @@
 package com.rhn.platform.identityaccess.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.identityaccess.api.IdentityAccessAdminViews.ManagementScopeView;
 import com.rhn.platform.identityaccess.api.IdentityAccessPermissions;
 import com.rhn.shared.context.ExecutionContext;
@@ -8,7 +9,6 @@ import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
 
@@ -22,7 +22,6 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
  */
 @Component
 class ManagementScopes {
-    static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
 
     record Scope(String type, Long organizationId, Long departmentId) {
         static final Scope TENANT = new Scope("TENANT", null, null);
@@ -89,7 +88,7 @@ class ManagementScopes {
     }
 
     static LocalDate today() {
-        return LocalDate.now(BUSINESS_ZONE);
+        return BusinessTime.today();
     }
 
     Scope resolve(ExecutionContext context) {

@@ -62,11 +62,11 @@ public class StockRequisitionController {
     }
     record CreateRequest(@NotNull Long sourceSiteId, Long requestingDepartmentId, Long destinationSiteId,
                          @Size(max = 64) String requisitionNo,
-                         @NotBlank @Size(max = 128) String requestCode, Instant requestedAt,
+                         @NotBlank @Size(max = 128) String requestCode,
                          @Size(max = 1000) String reason, @Size(max = 1000) String description,
                          @NotNull @Size(min = 1, max = 500) List<@Valid LineRequest> lines) {
         CreateRequisitionCommand command() { return new CreateRequisitionCommand(sourceSiteId,
-                requestingDepartmentId, destinationSiteId, requisitionNo, requestCode, requestedAt, reason,
+                requestingDepartmentId, destinationSiteId, requisitionNo, requestCode, null, reason,
                 description, lines.stream().map(LineRequest::command).toList()); }
     }
     record ApproveLineRequest(@NotNull Long requisitionLineId,

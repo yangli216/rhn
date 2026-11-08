@@ -1,5 +1,6 @@
 package com.rhn.platform.masterdata.web;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.masterdata.api.*;
 import com.rhn.platform.masterdata.application.MedicationStandardReadinessService;
 import com.rhn.shared.context.ExecutionContextProvider;
@@ -27,7 +28,7 @@ public class MedicationStandardsController {
     }
     @GetMapping("/standards")
     public MedicationStandardsView standards() {
-        var context = contexts.requireCurrent(); var date = LocalDate.now();
+        var context = contexts.requireCurrent(); var date = BusinessTime.today();
         return new MedicationStandardsView(ClinicalMedicationStandards.VERSION, ClinicalDoseUnits.vocabulary(),
                 routes.active(context.tenantId(), "MASTER_DATA", date),
                 frequencies.active(context.tenantId(), context.organizationId(), context.departmentId(), "OUTPATIENT", "MEDICATION", date)

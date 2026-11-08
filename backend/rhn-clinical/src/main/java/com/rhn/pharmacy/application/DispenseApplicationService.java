@@ -1,5 +1,6 @@
 package com.rhn.pharmacy.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import com.rhn.platform.numbering.api.BusinessNumberContext;
 import com.rhn.pharmacy.api.MedicationFulfillmentDirectory;
@@ -55,7 +56,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -70,7 +70,6 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 
 @Service
 public class DispenseApplicationService {
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private final BusinessNumberGenerator numbers;
     private static final Comparator<DispenseAllocation> DISPENSE_LOCK_ORDER = Comparator
             .comparing((DispenseAllocation value) -> value.reservation().stockBinId())
@@ -805,7 +804,7 @@ public class DispenseApplicationService {
                                       Long assignmentId, String action) {
         if (practitionerId == null || assignmentId == null) throw badRequest(
                 "PHARMACY_PRACTITIONER_REQUIRED", action + "必须登记药师及任职");
-        var staff = organizationDirectory.requireStaff(context.tenantId(), practitionerId); LocalDate today = LocalDate.now(BUSINESS_ZONE);
+        var staff = organizationDirectory.requireStaff(context.tenantId(), practitionerId); LocalDate today = BusinessTime.today();
         boolean employed = staff.employments().stream().anyMatch(value -> value.organizationId().equals(site.organizationId())
                 && "ACTIVE".equals(value.sdPersonnelStatus()) && !value.hireDate().isAfter(today)
                 && (value.leaveDate() == null || !value.leaveDate().isBefore(today)));

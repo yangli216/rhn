@@ -1,5 +1,6 @@
 package com.rhn.platform.masterdata.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.masterdata.api.ItemStandardMappingDirectory;
 import com.rhn.platform.masterdata.api.StandardMappingViews.ItemTermMappingMaintenanceView;
 import com.rhn.platform.masterdata.api.StandardMappingViews.ItemTermMappingView;
@@ -93,7 +94,7 @@ public class ItemStandardMappingService implements ItemStandardMappingDirectory 
     @Transactional(readOnly = true)
     public ItemTermMappingMaintenanceView maintenance(String subjectType, Long targetId, LocalDate businessDate) {
         ExecutionContext context = current();
-        LocalDate at = businessDate == null ? LocalDate.now() : businessDate;
+        LocalDate at = businessDate == null ? BusinessTime.today() : businessDate;
         ItemAttributeSubject subject = requireSubject(context.tenantId(), subjectType, targetId);
         List<ItemTermMappingView> history = views(context.tenantId(), subject,
                 mappingRepository.findByTenantIdAndAttributeSubjectIdOrderByValidFromDescCreatedAtDesc(
@@ -106,7 +107,7 @@ public class ItemStandardMappingService implements ItemStandardMappingDirectory 
     @Transactional(readOnly = true)
     public List<ItemTermMappingView> resolve(Long tenantId, String subjectType, Long targetId,
                                              String mappingType, LocalDate businessDate) {
-        LocalDate at = businessDate == null ? LocalDate.now() : businessDate;
+        LocalDate at = businessDate == null ? BusinessTime.today() : businessDate;
         ItemAttributeSubject subject = requireSubject(tenantId, subjectType, targetId);
         return views(tenantId, subject, mappingRepository
                 .findByTenantIdAndAttributeSubjectIdOrderByValidFromDescCreatedAtDesc(tenantId, subject.id())).stream()
@@ -166,7 +167,7 @@ public class ItemStandardMappingService implements ItemStandardMappingDirectory 
                 .filter(value -> context.tenantId().equals(value.tenantId()))
                 .orElseThrow(() -> notFound("ITEM_MAPPING_SUBJECT_NOT_FOUND", "映射项目主体不存在"));
         mapping.changeStatus(expectedRevision, status, validTo, actor(context));
-        return maintenance(subject.subjectType(), targetId(subject), LocalDate.now());
+        return maintenance(subject.subjectType(), targetId(subject), BusinessTime.today());
     }
 
     private void requireNoConflict(List<ItemTermMapping> mappings, ItemTermMapping replaced, CodeSystemSnapshot requestedSystem,

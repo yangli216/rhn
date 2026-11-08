@@ -1,5 +1,6 @@
 package com.rhn.platform.masterdata.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.masterdata.api.OrderFrequencyCommands.*;
 import com.rhn.platform.masterdata.api.OrderFrequencyDirectory;
 import com.rhn.platform.masterdata.api.ClinicalFrequencySchedule;
@@ -126,7 +127,7 @@ public class OrderFrequencyService implements OrderFrequencyDirectory {
     @Transactional(readOnly = true)
     public SchedulePreview preview(String code, Long organizationId, Long departmentId,
             LocalDateTime start, int occurrences) {
-        ExecutionContext context = current(); LocalDateTime anchor = start == null ? LocalDateTime.now() : start;
+        ExecutionContext context = current(); LocalDateTime anchor = start == null ? BusinessTime.nowLocal() : start;
         FrequencySnapshot frequency = requireActive(context.tenantId(), code, organizationId, departmentId,
                 "OUTPATIENT", "MEDICATION", anchor.toLocalDate());
         return schedule(frequency,anchor,occurrences,"SAVED_CONFIGURATION");
@@ -134,7 +135,7 @@ public class OrderFrequencyService implements OrderFrequencyDirectory {
 
     public SchedulePreview previewDefinition(FrequencyCommand command, LocalDateTime start, int occurrences) {
         requireManager(); validateCommand(command);
-        return schedule(commandSnapshot(command),start==null?LocalDateTime.now():start,occurrences,"UNSAVED_DEFINITION");
+        return schedule(commandSnapshot(command),start==null?BusinessTime.nowLocal():start,occurrences,"UNSAVED_DEFINITION");
     }
 
     @Transactional(readOnly=true)
@@ -144,7 +145,7 @@ public class OrderFrequencyService implements OrderFrequencyDirectory {
         organizations.requireOrganization(context.tenantId(),command.organizationId());
         if(command.departmentId()!=null) organizations.requireDepartment(context.tenantId(),command.organizationId(),command.departmentId());
         validateConfigurationFields(frequency,command);
-        var at=start==null?LocalDateTime.now():start;
+        var at=start==null?BusinessTime.nowLocal():start;
         if(!frequency.effective(at.toLocalDate()) || !command.enabled() || !"ACTIVE".equals(upper(command.status()))
                 || at.toLocalDate().isBefore(command.validFrom()) || command.validTo()!=null && at.toLocalDate().isAfter(command.validTo()))
             throw badRequest("ORDER_FREQUENCY_PREVIEW_INACTIVE","主档或当前未保存配置在预演日期未启用，请核对状态与有效期");
@@ -170,7 +171,7 @@ public class OrderFrequencyService implements OrderFrequencyDirectory {
         if (Strings.trimToNull(code) == null) throw badRequest("ORDER_FREQUENCY_REQUIRED", "医嘱频次不能为空");
         OrderFrequency value = frequencies.findByTenantIdAndCodeIgnoreCase(tenantId, code.trim())
                 .orElseThrow(() -> badRequest("ORDER_FREQUENCY_INVALID", "医嘱频次不存在：" + code));
-        LocalDate date = businessDate == null ? LocalDate.now() : businessDate;
+        LocalDate date = businessDate == null ? BusinessTime.today() : businessDate;
         if (!value.effective(date)) throw badRequest("ORDER_FREQUENCY_INACTIVE", "医嘱频次未启用或不在有效期内");
         if (!value.applicable(scene, orderType)) throw badRequest("ORDER_FREQUENCY_NOT_APPLICABLE", "医嘱频次不适用于当前业务场景");
         OrderFrequencyConfiguration config = resolveConfig(tenantId, value.id(), organizationId, departmentId, date);
@@ -182,7 +183,7 @@ public class OrderFrequencyService implements OrderFrequencyDirectory {
     @Transactional(readOnly = true)
     public List<FrequencySnapshot> active(Long tenantId, Long organizationId, Long departmentId,
             String scene, String orderType, LocalDate businessDate) {
-        LocalDate date = businessDate == null ? LocalDate.now() : businessDate;
+        LocalDate date = businessDate == null ? BusinessTime.today() : businessDate;
         return frequencies.findByTenantIdOrderBySortOrderAscNameAsc(tenantId).stream()
                 .filter(v -> v.effective(date) && v.applicable(scene, orderType))
                 .map(v -> enabledSnapshot(v, resolveConfig(tenantId, v.id(), organizationId, departmentId, date)))

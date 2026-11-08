@@ -1,5 +1,6 @@
 package com.rhn.pharmacy.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.maintenance.api.MaintenanceWriteGuard;
 import com.rhn.shared.api.BusinessException;
 
@@ -56,7 +57,6 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -179,7 +179,7 @@ public class InventoryApplicationService implements InventoryLedgerPostingServic
             throw badRequest("STOCK_LOT_DATE_INVALID", "批次效期不能早于生产日期");
         }
         var catalog = catalogDirectory.resolve(context.tenantId(), item.catalogItemId(), site.organizationId(),
-                item.basePackageId(), "SALE", LocalDate.now());
+                item.basePackageId(), "SALE", BusinessTime.today());
         if (!catalog.item().id().equals(item.catalogItemId()) || !catalog.itemPackage().id().equals(item.basePackageId())) {
             throw conflict("STOCK_LOT_CATALOG_MISMATCH", "批次产品或包装与库房经营项目不一致");
         }
@@ -233,7 +233,8 @@ public class InventoryApplicationService implements InventoryLedgerPostingServic
         if (!lot.catalogItemId().equals(item.catalogItemId()) || !lot.packageId().equals(item.basePackageId())) {
             throw badRequest("STOCK_LOT_ITEM_MISMATCH", "所选批次不属于当前库房经营项目");
         }
-        LocalDate businessDate = input.occurredAt().atZone(ZoneOffset.UTC).toLocalDate();
+        Instant occurredAt = input.occurredAt() == null ? Instant.now() : input.occurredAt();
+        LocalDate businessDate = occurredAt.atZone(BusinessTime.ZONE).toLocalDate();
         String stockStatus = bin.stockDefault();
         if ("AVAILABLE".equals(stockStatus) && !lot.issuable(businessDate)) {
             throw conflict("STOCK_LOT_NOT_ISSUABLE", "未合格、已过期或已关闭批次不能进入可用库存");
@@ -250,7 +251,7 @@ public class InventoryApplicationService implements InventoryLedgerPostingServic
         InventoryTransaction transaction = transactionRepository.save(new InventoryTransaction(context.tenantId(),
                 period.id(), null, requestCode, "RECEIPT", receiptSourceType,
                 required(input.sourceCode(), "INVENTORY_SOURCE_CODE_REQUIRED", "入库来源编码不能为空"),
-                input.occurredAt(), context.subjectId(), Strings.trimToNull(input.description())));
+                occurredAt, context.subjectId(), Strings.trimToNull(input.description())));
         InventoryTransactionLine line = transactionLineRepository.save(new InventoryTransactionLine(
                 context.tenantId(), transaction.id(), 1, site.id(), bin.id(), item.id(), lot.id(),
                 item.basePackageId(), stockStatus, operationQuantity, catalog.itemPackage().unitCode(),
@@ -294,7 +295,7 @@ public class InventoryApplicationService implements InventoryLedgerPostingServic
                     .findByTenantIdAndInventoryTransactionIdOrderBySortOrder(context.tenantId(), existing.id()));
         }
         Instant occurredAt = input.occurredAt() == null ? Instant.now() : input.occurredAt();
-        LocalDate businessDate = occurredAt.atZone(ZoneOffset.UTC).toLocalDate();
+        LocalDate businessDate = occurredAt.atZone(BusinessTime.ZONE).toLocalDate();
         InventoryPeriod period = requireOpenPeriod(context, site.id(), businessDate);
         InventoryTransaction transaction = transactionRepository.save(new InventoryTransaction(context.tenantId(),
                 period.id(), null, requestCode, "RECEIPT", receiptSourceType, sourceCode,
@@ -394,7 +395,7 @@ public class InventoryApplicationService implements InventoryLedgerPostingServic
             return verifyIdempotentDocument(existing, transactionType, sourceType, sourceCode, input.lines());
         }
         Instant occurredAt = input.occurredAt() == null ? Instant.now() : input.occurredAt();
-        LocalDate businessDate = occurredAt.atZone(ZoneOffset.UTC).toLocalDate();
+        LocalDate businessDate = occurredAt.atZone(BusinessTime.ZONE).toLocalDate();
         InventoryPeriod period = requireOpenPeriod(context, site.id(), businessDate);
         InventoryTransaction transaction = transactionRepository.save(new InventoryTransaction(context.tenantId(),
                 period.id(), null, requestCode, transactionType, sourceType, sourceCode,
@@ -504,7 +505,7 @@ public class InventoryApplicationService implements InventoryLedgerPostingServic
     public InventoryBalanceSummaryView balanceSummary(Long siteId) {
         ExecutionContext context = requireWorkContext(); StockSite site = requireSite(context, siteId);
         requireOrganizationAccess(context, site.organizationId());
-        LocalDate today = LocalDate.now();
+        LocalDate today = BusinessTime.today();
         Map<Long, List<String>> lotNos = availabilityService.lotNosByStockItem(context.tenantId(), siteId);
         List<InventoryItemSummaryView> items = availabilityService
                 .summarizeByStockItem(context.tenantId(), siteId, today, today.plusDays(90)).stream()
@@ -552,7 +553,7 @@ public class InventoryApplicationService implements InventoryLedgerPostingServic
                     transactionRepository.findItemHistory(context.tenantId(), siteId, stockItemId));
         }
         String code = Strings.trimToNull(periodCode);
-        if (code == null) code = YearMonth.now(ZoneOffset.UTC).toString().replace("-", "");
+        if (code == null) code = YearMonth.now(BusinessTime.ZONE).toString().replace("-", "");
         InventoryPeriod period = periodRepository.findByTenantIdAndStockSiteIdAndPeriodCode(
                 context.tenantId(), siteId, code).orElse(null);
         if (period == null) return List.of();
@@ -587,7 +588,7 @@ public class InventoryApplicationService implements InventoryLedgerPostingServic
                             context.tenantId(), siteId, stockItemId, keyword, request);
         } else {
             String code = Strings.trimToNull(periodCode);
-            if (code == null) code = YearMonth.now(ZoneOffset.UTC).toString().replace("-", "");
+            if (code == null) code = YearMonth.now(BusinessTime.ZONE).toString().replace("-", "");
             InventoryPeriod period = periodRepository.findByTenantIdAndStockSiteIdAndPeriodCode(
                     context.tenantId(), siteId, code).orElse(null);
             if (period == null) return new InventoryTransactionPageView(
@@ -637,7 +638,7 @@ public class InventoryApplicationService implements InventoryLedgerPostingServic
         if ("MANUAL".equals(item.issuePolicy())) {
             throw conflict("INVENTORY_MANUAL_ALLOCATION_REQUIRED", "手工出库策略必须由拣货人员指定批次，本接口不自动分配");
         }
-        LocalDate businessDate = LocalDate.now(ZoneOffset.UTC);
+        LocalDate businessDate = BusinessTime.today();
         List<InventoryBalance> candidates = "FEFO".equals(item.issuePolicy())
                 ? availabilityService.lockIssuable(context.tenantId(), site.id(), item.id(), businessDate, "FEFO")
                 : availabilityService.lockIssuable(context.tenantId(), site.id(), item.id(), businessDate, "FIFO");

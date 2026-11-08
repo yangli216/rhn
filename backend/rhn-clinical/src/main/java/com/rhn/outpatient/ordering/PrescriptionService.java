@@ -1,5 +1,6 @@
 package com.rhn.outpatient.ordering;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
 import com.rhn.platform.numbering.api.BusinessNumberContext;
 import com.rhn.outpatient.api.EncounterDirectory;
@@ -32,7 +33,6 @@ import com.rhn.outpatient.api.OutpatientPrescriptionInventoryDirectory.Prescript
 
 @Service
 class PrescriptionService {
-    private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Shanghai");
     private final BusinessNumberGenerator numbers;
 
     private final OrderDocumentInfoSupport documentInfoSupport;
@@ -84,7 +84,7 @@ class PrescriptionService {
         Long tenantId = TenantContext.requireTenantId();
         Map<Long, CatalogLifecycleDirectory.CatalogOperationalSnapshot> preparedCatalogs =
                 medicationService.prepareCatalogSnapshots(tenantId, encounter.organizationId(), request.items(),
-                        LocalDate.now(BUSINESS_ZONE));
+                        BusinessTime.today());
         List<SplitPrescriptionPlan> plans = splitEngine.plan(encounter, request.items(), preparedCatalogs);
         List<Prescription> createdPrescriptions = new java.util.ArrayList<>();
 

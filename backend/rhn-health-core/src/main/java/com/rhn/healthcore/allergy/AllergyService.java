@@ -4,6 +4,7 @@ import com.rhn.healthcore.api.AllergyDirectory;
 import com.rhn.healthcore.api.ResidentDirectory;
 import com.rhn.platform.eventing.api.DomainEventPublisher;
 import com.rhn.platform.masterdata.api.MedicationTerminologyDirectory;
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.shared.context.ExecutionContext;
 import com.rhn.shared.context.ExecutionContextProvider;
 import com.rhn.shared.text.Strings;
@@ -156,6 +157,10 @@ class AllergyService implements AllergyDirectory {
     }
 
     private void validate(RecordAllergyRequest input) {
+        // 起病时间是用户录入的临床事实（可为空表示未知），保留其值，但不得晚于服务器当前时间 + 5 分钟。
+        if (input.onsetAt() != null && input.onsetAt().isAfter(Instant.now().plus(BusinessTime.CLOCK_SKEW))) {
+            throw badRequest("ALLERGY_ONSET_TIME_IN_FUTURE", "过敏起病时间不能晚于当前时间");
+        }
         if (!ASSERTIONS.contains(input.assertionType())) throw badRequest("ALLERGY_ASSERTION_INVALID", "过敏声明类型不正确");
         if (!SOURCES.contains(input.informationSource())) throw badRequest("ALLERGY_SOURCE_INVALID", "过敏信息来源不正确");
         if (input.categoryCode() != null && !CATEGORIES.contains(input.categoryCode()))

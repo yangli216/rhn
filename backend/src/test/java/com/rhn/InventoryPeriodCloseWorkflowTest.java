@@ -18,6 +18,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @ResetDatabaseBeforeEachTestMethod
 class InventoryPeriodCloseWorkflowTest extends RhnIntegrationTestSupport {
+    // 入账时间以服务器时钟为准，会计期间随之取当前（UTC）月份。
+    private static final java.time.YearMonth CURRENT_MONTH = java.time.YearMonth.now(java.time.ZoneOffset.UTC);
+    private static final String PERIOD = CURRENT_MONTH.toString().replace("-", "");
+    private static final String NEXT_PERIOD = CURRENT_MONTH.plusMonths(1).toString().replace("-", "");
+
     @Autowired JdbcTemplate jdbc;
 
     private static final String PRODUCT_ID = "362387869795113";
@@ -28,8 +33,8 @@ class InventoryPeriodCloseWorkflowTest extends RhnIntegrationTestSupport {
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
         Fixture fixture = createFixture(suffix);
         String lotId = createLot(fixture.itemId(), "MC-" + suffix);
-        receive("MC-R1-" + suffix, fixture, lotId, "2", "2026-08-27T08:00:00Z");
-        JsonNode period = period(fixture.siteId(), "202608");
+        receive("MC-R1-" + suffix, fixture, lotId, "2");
+        JsonNode period = period(fixture.siteId(), PERIOD);
 
         JsonNode first = prepare(period.get("id").asString(), "MC-CLOSE-1-" + suffix);
         assertEquals("VALIDATED", first.get("status").asString());
@@ -38,7 +43,7 @@ class InventoryPeriodCloseWorkflowTest extends RhnIntegrationTestSupport {
         assertEquals(0, first.at("/totals/0/valueDifference").decimalValue().signum());
         assertEquals(0, differences(first.get("id").asString()).size());
 
-        receive("MC-R2-" + suffix, fixture, lotId, "1", "2026-08-28T08:00:00Z");
+        receive("MC-R2-" + suffix, fixture, lotId, "1");
         mockMvc.perform(post("/api/pharmacy/inventory-periods/close-runs/{id}/post",
                         first.get("id").asString()).with(rhnWorkContext()))
                 .andExpect(status().isConflict())
@@ -54,20 +59,18 @@ class InventoryPeriodCloseWorkflowTest extends RhnIntegrationTestSupport {
         mockMvc.perform(get("/api/pharmacy/inventory-periods").with(rhnWorkContext())
                         .queryParam("stockSiteId", fixture.siteId()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].periodCode").value("202609"))
+                .andExpect(jsonPath("$[0].periodCode").value(NEXT_PERIOD))
                 .andExpect(jsonPath("$[0].status").value("OPEN"))
                 .andExpect(jsonPath("$[0].previousPeriodId").value(period.get("id").asString()))
-                .andExpect(jsonPath("$[1].periodCode").value("202608"))
+                .andExpect(jsonPath("$[1].periodCode").value(PERIOD))
                 .andExpect(jsonPath("$[1].status").value("CLOSED"))
                 .andExpect(jsonPath("$[1].closingRunId").value(second.get("id").asString()));
 
         mockMvc.perform(post("/api/pharmacy/inventory/receipts").with(rhnWorkContext())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(receiptBody("MC-LATE-" + suffix, fixture, lotId, "1",
-                                "2026-08-29T08:00:00Z")))
+                        .content(receiptBody("MC-LATE-" + suffix, fixture, lotId, "1")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("INVENTORY_PERIOD_NOT_OPEN"));
-        receive("MC-NEXT-" + suffix, fixture, lotId, "1", "2026-09-01T08:00:00Z");
     }
 
     @ParameterizedTest
@@ -75,8 +78,8 @@ class InventoryPeriodCloseWorkflowTest extends RhnIntegrationTestSupport {
     void preview_rejects_relabeling_cny_cost_as_foreign_currency(String currency) throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         Fixture fixture = createFixture(suffix);
-        receive("CURRENCY-" + suffix, fixture, createLot(fixture.itemId(), suffix), "1", "2026-08-27T08:00:00Z");
-        String periodId = period(fixture.siteId(), "202608").get("id").asString();
+        receive("CURRENCY-" + suffix, fixture, createLot(fixture.itemId(), suffix), "1");
+        String periodId = period(fixture.siteId(), PERIOD).get("id").asString();
         mockMvc.perform(post("/api/pharmacy/inventory-periods/{id}/close-runs", periodId)
                         .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"requestCode\":\"FX-%s\",\"currencyCode\":\"%s\"}".formatted(suffix, currency)))
@@ -91,8 +94,8 @@ class InventoryPeriodCloseWorkflowTest extends RhnIntegrationTestSupport {
     void posting_requires_actual_matching_cost_total(String problem) throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         Fixture fixture = createFixture(suffix);
-        receive("TOTAL-" + suffix, fixture, createLot(fixture.itemId(), suffix), "1", "2026-08-27T08:00:00Z");
-        String periodId = period(fixture.siteId(), "202608").get("id").asString();
+        receive("TOTAL-" + suffix, fixture, createLot(fixture.itemId(), suffix), "1");
+        String periodId = period(fixture.siteId(), PERIOD).get("id").asString();
         String runId = prepare(periodId, "TOTAL-CLOSE-" + suffix).get("id").asString();
         if (problem.equals("missing")) {
             jdbc.update("delete from RHN_SUP_INV_PERIOD_CLOSE_TOTAL where ID_INV_PERIOD_CLOSE_RUN = ?", Long.valueOf(runId));
@@ -105,7 +108,7 @@ class InventoryPeriodCloseWorkflowTest extends RhnIntegrationTestSupport {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(problem.equals("currency")
                         ? "INVENTORY_COST_CURRENCY_UNSUPPORTED" : "INVENTORY_CLOSE_TOTAL_INVALID"));
-        assertEquals("OPEN", period(fixture.siteId(), "202608").get("status").asString());
+        assertEquals("OPEN", period(fixture.siteId(), PERIOD).get("status").asString());
         assertEquals("VALIDATED", jdbc.queryForObject("select SD_STATUS from RHN_SUP_INV_PERIOD_CLOSE_RUN where ID_INV_PERIOD_CLOSE_RUN = ?",
                 String.class, Long.valueOf(runId)));
     }
@@ -116,10 +119,10 @@ class InventoryPeriodCloseWorkflowTest extends RhnIntegrationTestSupport {
         Fixture fixture = createFixture(suffix);
         mockMvc.perform(post("/api/pharmacy/inventory/receipts").with(rhnWorkContext())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(receiptBody("FREE-" + suffix, fixture, createLot(fixture.itemId(), suffix), "1", "2026-08-27T08:00:00Z")
+                        .content(receiptBody("FREE-" + suffix, fixture, createLot(fixture.itemId(), suffix), "1")
                                 .replace("8.50", "0")))
                 .andExpect(status().isCreated());
-        JsonNode preview = prepare(period(fixture.siteId(), "202608").get("id").asString(), "FREE-CLOSE-" + suffix);
+        JsonNode preview = prepare(period(fixture.siteId(), PERIOD).get("id").asString(), "FREE-CLOSE-" + suffix);
         assertEquals(0, preview.get("differenceCount").asInt());
         for (int attempt = 0; attempt < 2; attempt++) {
             mockMvc.perform(post("/api/pharmacy/inventory-periods/close-runs/{id}/post", preview.get("id").asString())
@@ -136,10 +139,10 @@ class InventoryPeriodCloseWorkflowTest extends RhnIntegrationTestSupport {
         String lotId = createLot(fixture.itemId(), suffix);
         mockMvc.perform(post("/api/pharmacy/inventory/receipts").with(rhnWorkContext())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(receiptBody("ZERO-" + suffix, fixture, lotId, "1", "2026-08-27T08:00:00Z")
+                        .content(receiptBody("ZERO-" + suffix, fixture, lotId, "1")
                                 .replace("8.50", "0")))
                 .andExpect(status().isCreated());
-        String periodId = period(fixture.siteId(), "202608").get("id").asString();
+        String periodId = period(fixture.siteId(), PERIOD).get("id").asString();
         String runId = prepare(periodId, "ZERO-CLOSE-" + suffix).get("id").asString();
         jdbc.update("update RHN_SUP_INV_TXN_LINE set AMT_DELTA = null, PRICE_UNIT_COST = null where ID_STOCK_SITE = ?",
                 Long.valueOf(fixture.siteId()));
@@ -156,15 +159,15 @@ class InventoryPeriodCloseWorkflowTest extends RhnIntegrationTestSupport {
     void next_period_rejects_foreign_currency_opening_snapshot() throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         Fixture fixture = createFixture(suffix);
-        receive("OPENING-" + suffix, fixture, createLot(fixture.itemId(), suffix), "1", "2026-08-27T08:00:00Z");
-        String runId = prepare(period(fixture.siteId(), "202608").get("id").asString(), "OPENING-CLOSE-" + suffix).get("id").asString();
+        receive("OPENING-" + suffix, fixture, createLot(fixture.itemId(), suffix), "1");
+        String runId = prepare(period(fixture.siteId(), PERIOD).get("id").asString(), "OPENING-CLOSE-" + suffix).get("id").asString();
         mockMvc.perform(post("/api/pharmacy/inventory-periods/close-runs/{id}/post", runId).with(rhnWorkContext()))
                 .andExpect(status().isOk());
         jdbc.update("""
                 update RHN_SUP_INV_PERIOD_BAL_VAL set CD_CCY = 'USD' where ID_INV_PERIOD_BAL_SNAP in
                 (select ID_INV_PERIOD_BAL_SNAP from RHN_SUP_INV_PERIOD_BAL_SNAP where ID_INV_PERIOD_CLOSE_RUN = ?)
                 """, Long.valueOf(runId));
-        mockMvc.perform(post("/api/pharmacy/inventory-periods/{id}/close-runs", period(fixture.siteId(), "202609").get("id").asString())
+        mockMvc.perform(post("/api/pharmacy/inventory-periods/{id}/close-runs", period(fixture.siteId(), NEXT_PERIOD).get("id").asString())
                         .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"requestCode\":\"NEXT-%s\",\"currencyCode\":\"CNY\"}".formatted(suffix)))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INVENTORY_COST_CURRENCY_UNSUPPORTED"));
@@ -192,24 +195,22 @@ class InventoryPeriodCloseWorkflowTest extends RhnIntegrationTestSupport {
         throw new AssertionError("Missing inventory period " + code);
     }
 
-    private void receive(String requestCode, Fixture fixture, String lotId, String quantity,
-                         String occurredAt) throws Exception {
+    private void receive(String requestCode, Fixture fixture, String lotId, String quantity) throws Exception {
         mockMvc.perform(post("/api/pharmacy/inventory/receipts").with(rhnWorkContext())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(receiptBody(requestCode, fixture, lotId, quantity, occurredAt)))
+                        .content(receiptBody(requestCode, fixture, lotId, quantity)))
                 .andExpect(status().isCreated());
     }
 
-    private String receiptBody(String requestCode, Fixture fixture, String lotId, String quantity,
-                               String occurredAt) {
+    private String receiptBody(String requestCode, Fixture fixture, String lotId, String quantity) {
         return """
                 {
                   "requestCode":"%s","sourceCode":"%s","stockItemId":"%s",
                   "stockBinId":"%s","stockLotId":"%s","operationQuantity":%s,
-                  "unitCost":8.50,"occurredAt":"%s","description":"月结测试入库"
+                  "unitCost":8.50,"description":"月结测试入库"
                 }
                 """.formatted(requestCode, requestCode, fixture.itemId(), fixture.binId(), lotId,
-                quantity, occurredAt);
+                quantity);
     }
 
     private String createLot(String itemId, String lotNo) throws Exception {

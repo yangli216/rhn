@@ -1,5 +1,6 @@
 package com.rhn.pharmacy.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.pharmacy.api.WardMedicationSupplyCandidateDirectory;
 import com.rhn.platform.configuration.api.ConfigurationDirectory;
 import com.rhn.platform.organization.api.OrganizationDirectory;
@@ -114,7 +115,7 @@ public class WardMedicationSupplyGenerationScheduler {
 
     private ZoneId organizationZone(Long tenantId, Long organizationId) {
         String code = organizations.requireOrganization(tenantId, organizationId).timezoneCode();
-        return ZoneId.of(code == null || code.isBlank() ? "Asia/Shanghai" : code);
+        return ZoneId.of(code == null || code.isBlank() ? BusinessTime.ZONE_ID : code);
     }
 
     private SupplyWindow upcomingWindow(Instant now, ZoneId zone, int leadMinutes) {

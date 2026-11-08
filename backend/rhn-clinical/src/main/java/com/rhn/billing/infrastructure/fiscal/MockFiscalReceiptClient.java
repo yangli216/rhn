@@ -1,5 +1,6 @@
 package com.rhn.billing.infrastructure.fiscal;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.billing.infrastructure.fiscal.FiscalModels.FiscalIssueRequest;
 import com.rhn.billing.infrastructure.fiscal.FiscalModels.FiscalIssueResponse;
 import com.rhn.billing.infrastructure.fiscal.FiscalModels.FiscalRedFlushRequest;
@@ -160,7 +161,7 @@ public class MockFiscalReceiptClient implements NationalFiscalReceiptClient {
             areaPrefix = fiscalAuthorityCode.substring(0, 2) + "01";
         }
         // 票据分类代码：06为医疗收费，01为门诊电子票据，后2位为年份后两位，合计10位代码
-        int year = Year.now().getValue() % 100;
+        int year = Year.now(BusinessTime.ZONE).getValue() % 100;
         return String.format("%s0601%02d", areaPrefix, year);
     }
 

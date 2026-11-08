@@ -1,5 +1,6 @@
 package com.rhn.billing.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.billing.domain.ReliefApplication;
 import com.rhn.billing.domain.ReliefPolicy;
 import com.rhn.billing.domain.ReliefPolicyVersion;
@@ -25,7 +26,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -49,7 +49,6 @@ public class ReliefRecordQueryService {
     static final int MAX_PAGE_SIZE = 200;
     /** 关键字反查患者 id 的上限（IN 列表需兼容 Oracle 1000 项限制）。 */
     static final int MAX_KEYWORD_RESIDENTS = 1_000;
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
 
     private final ExecutionContextProvider contextProvider;
     private final ReliefApplicationRepository applications;
@@ -94,8 +93,8 @@ public class ReliefRecordQueryService {
         }
         String pattern = keywordEmpty ? "%" : "%" + keyword.toLowerCase(Locale.ROOT)
                 .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
-        Instant start = query.from().atStartOfDay(BUSINESS_ZONE).toInstant();
-        Instant end = query.to().plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
+        Instant start = query.from().atStartOfDay(BusinessTime.ZONE).toInstant();
+        Instant end = query.to().plusDays(1).atStartOfDay(BusinessTime.ZONE).toInstant();
         boolean manualOnly = Boolean.TRUE.equals(query.manualOnly());
         boolean settledOnly = Boolean.TRUE.equals(query.settledOnly());
 

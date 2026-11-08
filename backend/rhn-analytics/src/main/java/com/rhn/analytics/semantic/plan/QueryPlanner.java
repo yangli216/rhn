@@ -1,5 +1,6 @@
 package com.rhn.analytics.semantic.plan;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.analytics.semantic.model.*;
 import com.rhn.analytics.semantic.registry.OutpatientSemanticCatalogProvider;
 import com.rhn.analytics.semantic.resolver.*;
@@ -44,7 +45,7 @@ public class QueryPlanner {
         PlanContext ctx = new PlanContext(
             query,
             scope,
-            today != null ? today : LocalDate.now(),
+            today != null ? today : BusinessTime.today(),
             "plan-" + Long.toHexString(java.util.concurrent.ThreadLocalRandom.current().nextLong() & 0xFFFFFFFFL)
         );
 

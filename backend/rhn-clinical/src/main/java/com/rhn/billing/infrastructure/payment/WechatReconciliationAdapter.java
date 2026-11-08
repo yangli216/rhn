@@ -1,5 +1,6 @@
 package com.rhn.billing.infrastructure.payment;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.billing.api.ReconciliationAdapter;
 import com.rhn.billing.api.PaymentReconciliation.*;
 import com.github.binarywang.wxpay.bean.request.WxPayDownloadBillRequest;
@@ -12,7 +13,7 @@ import static com.rhn.billing.infrastructure.payment.StatementCsv.*;
 final class WechatReconciliationAdapter implements ReconciliationAdapter {
     private final WechatPaymentClients clients;
     WechatReconciliationAdapter(WechatPaymentClients clients){this.clients=clients;}
-    public StatementCapability statementCapability(){return new StatementCapability("WECHAT","WECHAT_DIRECT","微信支付","TRADE","Asia/Shanghai","10:00",90,"WECHAT-V2-ALL-1");}
+    public StatementCapability statementCapability(){return new StatementCapability("WECHAT","WECHAT_DIRECT","微信支付","TRADE",BusinessTime.ZONE_ID,"10:00",90,"WECHAT-V2-ALL-1");}
     public MerchantScope merchantScope(Long tenant,Long org){var m=clients.merchant(tenant,org);if(m.appId()==null||m.merchantId()==null||m.appId().isBlank()||m.merchantId().isBlank())throw invalid("当前机构尚未配置微信商户身份");return new MerchantScope(StatementScopeKeys.of("WECHAT_DIRECT","PRODUCTION",m.merchantId()),m.merchantId(),"PRODUCTION",m.appId());}
     public StatementDownload download(StatementRequest in){
         same(in.scope().fingerprint(),merchantScope(in.tenantId(),in.credentialOrganizationId()).fingerprint(),"商户配置身份与账单任务不一致");

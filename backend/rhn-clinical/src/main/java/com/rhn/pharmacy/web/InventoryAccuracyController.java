@@ -64,8 +64,8 @@ public class InventoryAccuracyController {
     record OpenPackageRequest(@NotBlank @Size(max = 128) String requestCode,
                               @NotNull Long stockSiteId, @NotNull Long stockBinId,
                               @NotNull Long stockItemId, @NotNull Long stockLotId,
-                              Instant occurredAt, @Size(max = 1000) String description) {
+                              @Size(max = 1000) String description) {
         OpenPackageCommand command() { return new OpenPackageCommand(requestCode, stockSiteId, stockBinId,
-                stockItemId, stockLotId, occurredAt, description); }
+                stockItemId, stockLotId, null, description); }
     }
 }

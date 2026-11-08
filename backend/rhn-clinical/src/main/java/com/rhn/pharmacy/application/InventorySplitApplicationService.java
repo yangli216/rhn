@@ -1,5 +1,6 @@
 package com.rhn.pharmacy.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.pharmacy.api.InventoryAccuracyViews.OpenPackageView;
 import com.rhn.pharmacy.api.InventoryAccuracyViews.SplitEventView;
 import com.rhn.pharmacy.domain.InventoryBalance;
@@ -26,7 +27,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -219,7 +219,7 @@ public class InventorySplitApplicationService {
     }
 
     private BigDecimal packageFactor(ExecutionContext context, StockSite site, StockItem item, Instant time) {
-        LocalDate date = time.atZone(ZoneOffset.UTC).toLocalDate();
+        LocalDate date = time.atZone(BusinessTime.ZONE).toLocalDate();
         var catalog = catalogDirectory.resolve(context.tenantId(), item.catalogItemId(), site.organizationId(),
                 item.basePackageId(), "SALE", date);
         BigDecimal factor = quantityPolicy.require(context.tenantId(), item.baseUnitCode(),
@@ -230,7 +230,7 @@ public class InventorySplitApplicationService {
 
     private String packageUnit(ExecutionContext context, StockSite site, StockItem item, Instant time) {
         return catalogDirectory.resolve(context.tenantId(), item.catalogItemId(), site.organizationId(),
-                item.basePackageId(), "SALE", time.atZone(ZoneOffset.UTC).toLocalDate()).itemPackage().unitCode();
+                item.basePackageId(), "SALE", time.atZone(BusinessTime.ZONE).toLocalDate()).itemPackage().unitCode();
     }
 
     private void validateDimension(StockSite site, StockItem item, StockBin bin, StockLot lot) {

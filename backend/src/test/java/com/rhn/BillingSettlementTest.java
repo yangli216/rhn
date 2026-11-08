@@ -449,9 +449,15 @@ class BillingSettlementTest extends RhnIntegrationTestSupport {
                 """.formatted(invoiceNo, BUSINESS_DAY) : """
                 {"invoiceNo":"%s","issuedAt":"%sT10:30:00Z","chargeItemIds":%s}
                 """.formatted(invoiceNo, BUSINESS_DAY, chargeItemIds.toString());
-        return json(mockMvc.perform(post("/api/billing/accounts/{accountId}/invoices", accountId)
+        java.time.Instant before = java.time.Instant.now().minusSeconds(5);
+        JsonNode invoice = json(mockMvc.perform(post("/api/billing/accounts/{accountId}/invoices", accountId)
                         .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        // 请求体中的客户端 issuedAt 必须被忽略，开票时间以服务器时钟为准。
+        java.time.Instant issuedAt = java.time.Instant.parse(invoice.get("issuedAt").asString());
+        org.junit.jupiter.api.Assertions.assertFalse(issuedAt.isBefore(before), "issuedAt=" + issuedAt);
+        org.junit.jupiter.api.Assertions.assertFalse(issuedAt.isAfter(java.time.Instant.now().plusSeconds(5)));
+        return invoice;
     }
 
     private CompletableFuture<MvcResult> paymentOrderAsync(String invoiceId, String idempotencyKey, BigDecimal amount) {

@@ -1,5 +1,6 @@
 package com.rhn.ai.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.ai.api.ClinicalAssistantContracts.TreatmentUsageSuggestion;
 import com.rhn.outpatient.api.OutpatientPrescriptionInventoryDirectory.OrderableMedicationView;
 import com.rhn.platform.masterdata.api.ClinicalDoseUnits;
@@ -46,7 +47,7 @@ public class TreatmentUsageMapper {
     }
 
     public Session session(ExecutionContext context, LocalDate date) {
-        return new Session(context, date == null ? LocalDate.now() : date);
+        return new Session(context, date == null ? BusinessTime.today() : date);
     }
 
     /** Directory reads are lazy and shared by every candidate of one intent. */

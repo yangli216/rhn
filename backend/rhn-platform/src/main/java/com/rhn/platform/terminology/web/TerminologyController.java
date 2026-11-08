@@ -1,5 +1,6 @@
 package com.rhn.platform.terminology.web;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.tenant.TenantContext;
 import com.rhn.platform.terminology.api.ConceptView;
 import com.rhn.platform.terminology.api.CodeSystemSummary;
@@ -46,7 +47,7 @@ public class TerminologyController {
     List<ConceptView> expand(@PathVariable String code,
                              @RequestParam(required = false) LocalDate at) {
         return service.expandValueSet(TenantContext.requireTenantId(), code,
-                at == null ? LocalDate.now() : at);
+                at == null ? BusinessTime.today() : at);
     }
 
     @GetMapping("/disease-code-systems")

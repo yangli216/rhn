@@ -1,5 +1,6 @@
 package com.rhn.platform.masterdata.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.dictionary.api.DictionaryDirectory;
 import com.rhn.platform.dictionary.api.DictionaryItemReference;
 import com.rhn.platform.masterdata.api.ExaminationSiteDirectory.ExaminationOrderingProfile;
@@ -698,7 +699,7 @@ public class MedicalOperationsMasterDataService implements com.rhn.platform.mast
             Long catalogItemId, LocalDate date) {
         if (quantity == null) throw badRequest("QUANTITY_REQUIRED", "换算数量不能为空");
         ExecutionContext context = current();
-        LocalDate effectiveDate = date == null ? LocalDate.now() : date;
+        LocalDate effectiveDate = date == null ? BusinessTime.today() : date;
         UnitDefinition from = requireUnit(context.tenantId(), fromCode, true);
         UnitDefinition to = requireUnit(context.tenantId(), toCode, true);
         if (!from.dimension().equals(to.dimension())) throw badRequest("UNIT_DIMENSION_MISMATCH", "不同计量维度不能换算");
@@ -746,7 +747,7 @@ public class MedicalOperationsMasterDataService implements com.rhn.platform.mast
         CatalogReference baseItem = value.baseChargeItemId() == null ? null
                 : requireCatalogItem(value.tenantId(), value.baseChargeItemId());
         Map<Long, com.rhn.platform.terminology.api.BodySiteDirectory.BodySite> bodySites = bodySiteDirectory
-                .listBodySites(value.tenantId(), LocalDate.now()).stream()
+                .listBodySites(value.tenantId(), BusinessTime.today()).stream()
                 .collect(Collectors.toMap(com.rhn.platform.terminology.api.BodySiteDirectory.BodySite::conceptId,
                         Function.identity()));
         return new ExaminationProfile(value.catalogItemId(), value.revision(), value.examinationType(),
@@ -920,7 +921,7 @@ public class MedicalOperationsMasterDataService implements com.rhn.platform.mast
     private void validateVariant(Long tenantId, Long serviceId, Long currentId, ExaminationVariantCommand c) {
         if (text(c.methodType()) != null) requireDictionaryCode(tenantId, MasterDataDictionaryCodes.SERVICE_VARIANT_METHOD, c.methodType());
         if (c.bodySiteConceptId() != null
-                && bodySiteDirectory.findBodySite(tenantId, c.bodySiteConceptId(), LocalDate.now()).isEmpty()) {
+                && bodySiteDirectory.findBodySite(tenantId, c.bodySiteConceptId(), BusinessTime.today()).isEmpty()) {
             throw badRequest("EXAM_VARIANT_BODY_SITE_INVALID", "标准部位必须是检查部位词典中当前有效的部位");
         }
         if (c.chargeableSiteUnits() < 0 || c.chargeableSiteUnits() > 99) {

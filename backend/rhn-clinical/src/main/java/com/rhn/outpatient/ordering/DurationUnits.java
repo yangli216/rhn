@@ -6,7 +6,8 @@ import java.util.Optional;
 
 /**
  * 疗程单位到天数的换算。标准编码为 UCUM：d / wk / mo（月按 30 天）。
- * 其余写法仅为存量数据兼容（历史上存过 DAY/WEEK/MONTH、D/W 及中文），新数据不应再产生。
+ * 其余写法仅为存量数据兼容（历史上存过 DAY/WEEK/MONTH、D/W 及中文），新数据不应再产生；
+ * 方案模板的疗程单位为 d/w/m，其中 m 表示月（疗程语境下不是 UCUM 的“米”）。
  */
 final class DurationUnits {
     private static final BigDecimal DAYS_PER_WEEK = BigDecimal.valueOf(7);
@@ -27,7 +28,7 @@ final class DurationUnits {
         return switch (key.toLowerCase(Locale.ROOT)) {
             case "d", "day" -> Optional.of(value);
             case "wk", "w", "week" -> Optional.of(value.multiply(DAYS_PER_WEEK));
-            case "mo", "month" -> Optional.of(value.multiply(DAYS_PER_MONTH));
+            case "mo", "m", "month" -> Optional.of(value.multiply(DAYS_PER_MONTH));
             default -> Optional.empty();
         };
     }

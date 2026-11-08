@@ -1,5 +1,6 @@
 package com.rhn.billing.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.outpatient.api.DirectVisitBillingDirectory;
 import com.rhn.billing.domain.*;
 import com.rhn.billing.infrastructure.*;
@@ -12,7 +13,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import static com.rhn.shared.api.BusinessErrors.conflict;
 
@@ -62,7 +62,7 @@ public class DirectVisitBillingService implements DirectVisitBillingDirectory {
         if (catalogItemId == null) return;
         var context = contexts.requireCurrent();
         if (charges.findByTenantIdAndSourceTypeAndSourceId(context.tenantId(), "DIRECT_VISIT_SERVICE", encounterId).isPresent()) return;
-        LocalDate date = LocalDate.now(ZoneId.of("Asia/Shanghai"));
+        LocalDate date = BusinessTime.today();
         services.requireSchedulableOutpatientService(context.tenantId(), organizationId, catalogItemId, date);
         var resolved = catalog.resolve(context.tenantId(), catalogItemId, organizationId, null, "SALE", date);
         if (!resolved.item().chargeable()) return;

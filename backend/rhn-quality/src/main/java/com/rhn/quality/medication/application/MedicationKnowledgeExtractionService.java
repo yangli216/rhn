@@ -1,5 +1,6 @@
 package com.rhn.quality.medication.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.masterdata.api.MedicationRouteDirectory;
 import com.rhn.platform.masterdata.api.StandardMedicationReferenceDirectory;
 import com.rhn.quality.medication.api.MedicationKnowledgeDraftContracts.Body;
@@ -219,7 +220,7 @@ public class MedicationKnowledgeExtractionService {
         if(!"LIST".equals(mode)) return new RouteCondition(mode,List.of());
         var codes=new ArrayList<String>(); boolean missing=false;
         for(String name:values.getOrDefault(group+"RouteNames","").split("；")) {
-            var route=blank(name)?Optional.<MedicationRouteDirectory.RouteSnapshot>empty():routes.resolveActive(tenant,name.strip(),"MASTER_DATA",LocalDate.now());
+            var route=blank(name)?Optional.<MedicationRouteDirectory.RouteSnapshot>empty():routes.resolveActive(tenant,name.strip(),"MASTER_DATA",BusinessTime.today());
             if(route.isPresent()) {if(!codes.contains(route.get().code())) codes.add(route.get().code());}
             else {missing=true; questions.add(group+" 给药途径尚未标准化："+name);}
         }

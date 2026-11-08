@@ -1,5 +1,6 @@
 package com.rhn.outpatient.encounter;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.terminology.api.TerminologyDirectory;
 import com.rhn.shared.api.BusinessException;
 import com.rhn.shared.json.JsonCodec;
@@ -25,7 +26,7 @@ record DiagnosisTerminology(Long conceptId, String systemCode, String systemVers
             return new DiagnosisTerminology(null, system, null, domain, code.trim(), display.trim(),
                     json.write(DiagnosisManagementSnapshot.unconfirmed()));
         }
-        var value = terminology.requireDisease(tenantId, conceptId, LocalDate.now());
+        var value = terminology.requireDisease(tenantId, conceptId, BusinessTime.today());
         if (system != null && !system.equals(value.systemCode())) {
             throw new BusinessException("DIAGNOSIS_SYSTEM_MISMATCH", "编码体系与所选疾病术语不一致", HttpStatus.BAD_REQUEST);
         }

@@ -1,5 +1,6 @@
 package com.rhn.platform.terminology.application;
 
+import com.rhn.shared.time.BusinessTime;
 import com.rhn.platform.terminology.api.CodeSystemSummary;
 import com.rhn.platform.terminology.api.CodeSystemSnapshot;
 import com.rhn.platform.terminology.api.ConceptSnapshot;
@@ -385,7 +386,7 @@ public class TerminologyApplicationService implements TerminologyDirectory {
         List<Concept> concepts = result.getContent();
         Map<Long, List<ConceptAlias>> aliases = aliasesByConcept(concepts.stream().map(Concept::id).toList());
         Map<Long, List<DiseaseManagementProgram>> programs = programsByConcept(
-                tenantId, concepts.stream().map(Concept::id).toList(), LocalDate.now(), false);
+                tenantId, concepts.stream().map(Concept::id).toList(), BusinessTime.today(), false);
         List<DiseaseConceptView> content = concepts.stream()
                 .map(value -> diseaseView(value, systemById.get(value.codeSystemId()),
                         aliases.getOrDefault(value.id(), List.of()), programs.getOrDefault(value.id(), List.of())))
@@ -429,7 +430,7 @@ public class TerminologyApplicationService implements TerminologyDirectory {
         List<ConceptAlias> savedAliases = aliasRepository.findByConceptIdOrderByAliasName(concept.id());
         searchProjections.synchronizeConcept(concept, system, savedAliases, null);
         return diseaseView(concept, system, savedAliases,
-                programsForConcept(tenantId, concept.id(), LocalDate.now(), false));
+                programsForConcept(tenantId, concept.id(), BusinessTime.today(), false));
     }
 
     @Transactional
@@ -443,7 +444,7 @@ public class TerminologyApplicationService implements TerminologyDirectory {
         List<ConceptAlias> aliases = aliasRepository.findByConceptIdOrderByAliasName(concept.id());
         searchProjections.synchronizeConcept(concept, system, aliases, null);
         return diseaseView(concept, system, aliases,
-                programsForConcept(tenantId, concept.id(), LocalDate.now(), false));
+                programsForConcept(tenantId, concept.id(), BusinessTime.today(), false));
     }
 
     @Override
