@@ -5,18 +5,20 @@ import {
   DEFAULT_QUERY_PRESETS,
   formatDate,
   offsetDays,
+  parseDate,
   type DateRange,
 } from '../../shared/utils/dateRange'
 import { Alert, Button, DataTable, DateRangePicker, FormField, EmptyState, Icon, LoadingState, PageHeader, Select, tableCellClass } from '../../shared/ui'
 import { workloadData, workloadSpec } from './workloadReportData'
 import './analytics-reports.css'
 import { formatNumber } from '../../shared/utils/precision'
+import { businessToday } from '../../shared/businessTime'
 
 export function OutpatientWorkloadReport({ api }: { api: RhnApi }) {
   const navigate = useNavigate()
 
   const [dateRange, setDateRange] = useState<DateRange>(() => {
-    const now = new Date()
+    const now = parseDate(businessToday())
     return {
       from: formatDate(offsetDays(now, -6)),
       to: formatDate(now),

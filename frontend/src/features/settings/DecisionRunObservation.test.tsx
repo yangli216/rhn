@@ -74,8 +74,8 @@ describe('DecisionRunObservation', () => {
     fireEvent.change(endInput, { target: { value: '2026-10-05' } })
     await user.click(screen.getByRole('button', { name: '查询' }))
     await waitFor(() => expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({
-      from: new Date('2026-10-01T00:00:00').toISOString(),
-      to: new Date('2026-10-06T00:00:00').toISOString(),
+      from: new Date('2026-10-01T00:00:00+08:00').toISOString(),
+      to: new Date('2026-10-06T00:00:00+08:00').toISOString(),
       page: 0,
     })))
   })

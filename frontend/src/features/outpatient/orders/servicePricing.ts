@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { CatalogPrice, ServiceCatalogItem } from '../../../shared/api/masterDataApi'
+import { businessToday } from '../../../shared/businessTime'
 
 const text = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0
 const date = (value: unknown): value is string => z.iso.date().safeParse(value).success
@@ -14,8 +15,7 @@ export type ServicePricing = { price: CatalogPrice; error?: never } | { price?: 
 /** The normal outpatient service workflow requests SALE pricing when it submits. */
 export function resolveServicePricing(service: ServiceCatalogItem, organizationId: string): ServicePricing {
   const unknown = (): ServicePricing => ({ error: '诊疗项目或销售价格信息待确认，请核实目录后重新选择' })
-  const now = new Date()
-  const at = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const at = businessToday()
   const adoption = service.organizationAdoption
   if (!text(service.id) || !text(service.unitCode) || !text(organizationId)
     || service.sdStatus !== 'ACTIVE' || service.orderable !== true || service.chargeable !== true

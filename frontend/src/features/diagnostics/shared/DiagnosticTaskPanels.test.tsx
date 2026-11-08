@@ -12,7 +12,7 @@ const resident = { id: 'r1', healthRecordNo: 'H1', gender: 'FEMALE', genderText:
 
 function setup(get = vi.fn().mockResolvedValue(resident), initial = task, queue?: DiagnosticExecutionTask[]) {
   vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date(2026, 9, 14, 12))
+  vi.setSystemTime(new Date('2026-10-14T12:00:00+08:00'))
   const api = { residents: { get } } as unknown as RhnApi
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = (value: DiagnosticExecutionTask) => <QueryClientProvider client={client}>

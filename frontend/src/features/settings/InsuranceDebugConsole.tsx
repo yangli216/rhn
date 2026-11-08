@@ -12,6 +12,7 @@ import {
   Alert, Button, DataTable, DateRangePicker, Dialog, EmptyState, FormField, LoadingState, PageHeader, Pagination, SearchField, Select, StatusBadge, Switch, Tabs,
   tableCellClass,
 } from '../../shared/ui'
+import { addDaysToDateKey, businessDayStartIso, businessToday } from '../../shared/businessTime'
 
 const PAGE_SIZE = 20
 const scopeOptions = [{ value: 'ALL', label: '所有交易' }, { value: 'IMPORTANT', label: '重要交易' }, { value: 'SELECTED', label: '指定交易' }]
@@ -32,11 +33,9 @@ const scopeHint = (scope: InsuranceDebugScope) => {
   return '只记录勾选的交易；范围外的失败或结果不明交易仍会留一条摘要。'
 }
 
-const pad = (value: number) => String(value).padStart(2, '0')
-const localDate = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+const localDate = (date: Date) => businessToday(date)
 const dayBoundary = (value: string, nextDay = false) => {
-  const [year, month, day] = value.split('-').map(Number)
-  return new Date(year, month - 1, day + (nextDay ? 1 : 0)).toISOString()
+  return businessDayStartIso(nextDay ? addDaysToDateKey(value, 1) : value)
 }
 const dateTime = (value: string) => formatDateTimeParts(value, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
 const amount = (value?: number) => value === undefined || value === null ? '—' : formatCurrency(value)

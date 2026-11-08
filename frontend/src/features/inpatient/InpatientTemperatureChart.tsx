@@ -16,6 +16,7 @@ import { VITAL_HARD_LIMITS } from '../../shared/validation/businessValidation'
 import { Alert, Button, EmptyState, LoadingState, Panel, Select, StatusBadge } from '../../shared/ui'
 import './inpatient-temperature-chart.css'
 import { formatDateTimeParts } from '../../shared/format'
+import { addDaysToDateKey, dateKeyWeekday, businessWallTimeToIso, isoToBusinessWallTime } from '../../shared/businessTime'
 
 const DAY_MS = 86_400_000
 const CHART_DAYS = 7
@@ -275,7 +276,6 @@ export function TemperatureChartEntry({ weekStart, busy, onRecordVital, onRecord
       temperatureCelsius: temperature,
       temperatureSite: temperature === undefined ? undefined : String(data.get('temperatureSite')) as InpatientTemperatureSite,
       coolingTemperatureCelsius: coolingTemperature,
-      coolingObservedAt: coolingTemperature === undefined ? undefined : new Date(new Date(observedAt).getTime() + 30 * 60_000).toISOString(),
       pulseRate: optionalNumber(data, 'pulseRate'),
       respiratoryRate: optionalNumber(data, 'respiratoryRate'),
       systolicBloodPressure: optionalNumber(data, 'systolicBloodPressure'),
@@ -436,9 +436,9 @@ function isWithinRange(value: number, min: number, max: number) {
 }
 
 function factX(value: string, weekStart: string) {
-  const date = new Date(value)
+  const wall = isoToBusinessWallTime(value)
   const day = dayDistance(weekStart, localDateKey(value))
-  const hour = date.getHours() + date.getMinutes() / 60
+  const hour = Number(wall.slice(11, 13)) + Number(wall.slice(14, 16)) / 60
   return PLOT_LEFT + day * DAY_WIDTH + hour / 24 * DAY_WIDTH
 }
 
@@ -455,17 +455,11 @@ function isWithinChart(value: string, weekStart: string) {
 }
 
 function localDateKey(value: string) {
-  const date = new Date(value)
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+  return isoToBusinessWallTime(value).slice(0, 10)
 }
 
 function addDays(value: string, count: number) {
-  const date = new Date(`${value}T12:00:00`)
-  date.setDate(date.getDate() + count)
-  return localDateKey(date.toISOString())
+  return addDaysToDateKey(value, count)
 }
 
 function dayDistance(from: string, to: string) {
@@ -475,7 +469,7 @@ function dayDistance(from: string, to: string) {
 }
 
 function observedAtIso(date: string, hour: string) {
-  return new Date(`${date}T${hour.padStart(2, '0')}:00:00`).toISOString()
+  return businessWallTimeToIso(`${date}T${hour.padStart(2, '0')}:00:00`)
 }
 
 function optionalNumber(data: FormData, name: string) {
@@ -496,7 +490,7 @@ function shortDate(value: string) {
 }
 
 function weekday(value: string) {
-  return ['日', '一', '二', '三', '四', '五', '六'][new Date(`${value}T12:00:00`).getDay()]
+  return ['日', '一', '二', '三', '四', '五', '六'][dateKeyWeekday(value)]
 }
 
 function formatDateTime(value: string) {

@@ -19,6 +19,7 @@ import { MedicationKnowledgeTestDialog } from './MedicationKnowledgeTestDialog'
 import { MedicationKnowledgeRuleView } from './MedicationKnowledgeRuleView'
 import { getBuiltinRuleSpec } from './medicationRuleCatalogSpecs'
 import { formatLocaleDateTime } from '../../shared/format'
+import { businessWallTimeToIso } from '../../shared/businessTime'
 
 const reviews: Record<string, string> = {
   DRAFT: '草稿',
@@ -791,8 +792,8 @@ function CatalogActionDialog({
             if (release) {
               Object.assign(body, {
                 mode,
-                effectiveFrom: field(form, 'effectiveFrom') ? new Date(field(form, 'effectiveFrom')).toISOString() : null,
-                effectiveTo: field(form, 'effectiveTo') ? new Date(field(form, 'effectiveTo')).toISOString() : null
+                effectiveFrom: field(form, 'effectiveFrom') ? businessWallTimeToIso(field(form, 'effectiveFrom')) : null,
+                effectiveTo: field(form, 'effectiveTo') ? businessWallTimeToIso(field(form, 'effectiveTo')) : null
               })
             }
             await onSave(body)

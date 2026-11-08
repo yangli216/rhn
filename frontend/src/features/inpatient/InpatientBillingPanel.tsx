@@ -7,6 +7,7 @@ import { Alert, Button, FormField, LoadingState, Panel, Select, StatusBadge } fr
 import { formatAmount } from '../../shared/utils/precision'
 import { formatDateKey } from '../../shared/utils/dateRange'
 import { formatDateTimeParts } from '../../shared/format'
+import { BUSINESS_TIME_ZONE } from '../../shared/businessTime'
 
 export function InpatientBillingPanel({ api, episode, view = 'full' }: {
   api: RhnApi
@@ -231,10 +232,10 @@ function money(value: number, currency: string) {
 
 function dateTime(value: string) {
   return formatDateTimeParts(new Date(value), {
-    timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+    timeZone: BUSINESS_TIME_ZONE, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
   })
 }
 
 function today() {
-  return formatDateKey(new Date(), 'Asia/Shanghai')
+  return formatDateKey(new Date(), BUSINESS_TIME_ZONE)
 }

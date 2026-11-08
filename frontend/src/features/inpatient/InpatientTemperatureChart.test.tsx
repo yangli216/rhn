@@ -102,7 +102,8 @@ describe('TemperatureChartEntry', () => {
       commandCode: 'VITAL-request-1',
     })))
     const input = onRecordVital.mock.calls[0][0]
-    expect(new Date(input.coolingObservedAt).getTime() - new Date(input.observedAt).getTime()).toBe(30 * 60_000)
+    // 复测时间由服务端推定（测量后 30 分钟且不晚于服务器当前时间），前端不再用浏览器时间计算
+    expect(input.coolingObservedAt).toBeUndefined()
   })
 
   it('requires both blood-pressure values before recording', async () => {

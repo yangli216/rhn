@@ -1,19 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { age, formatDateTimeParts, formatLocaleDateTime, regionDisplayName } from './format'
+import { age, formatDateTimeParts, formatTime, formatLocaleDateTime, regionDisplayName } from './format'
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs() })
 describe('patient age by calendar date', () => {
-  it('changes age on the birthday rather than on the preceding UTC date', () => {
+  it('changes age on the business-zone birthday regardless of browser TZ', () => {
     vi.stubEnv('TZ', 'America/Los_Angeles')
     vi.useFakeTimers()
-    vi.setSystemTime(new Date(2026, 9, 13, 23, 59))
+    vi.setSystemTime(new Date('2026-10-13T23:59:00+08:00'))
     expect(age('1990-10-14')).toBe(35)
-    vi.setSystemTime(new Date(2026, 9, 14, 0, 0))
+    vi.setSystemTime(new Date('2026-10-14T00:00:00+08:00'))
     expect(age('1990-10-14')).toBe(36)
   })
   it('handles year boundaries and a patient born today', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date(2026, 0, 1, 12))
+    vi.setSystemTime(new Date('2026-01-01T12:00:00+08:00'))
     expect(age('1990-12-31')).toBe(35)
     expect(age('2026-01-01')).toBe(0)
   })
@@ -52,5 +52,14 @@ describe('locale date/time display helpers (TZ pinned to Asia/Shanghai by vitest
     expect(regionDisplayName('US')).toBe('美国')
     expect(regionDisplayName('CN')).toBe('中国')
     expect(() => regionDisplayName('not-a-region')).toThrow(RangeError)
+  })
+})
+
+describe('formatters default to business zone (Asia/Shanghai)', () => {
+  it('does not depend on the process TZ', () => {
+    expect(formatTime('2026-03-04T16:30:00Z')).toBe('03/05 00:30')
+    expect(formatLocaleDateTime('2026-03-04T16:30:00Z')).toBe('2026/3/5 00:30:00')
+    expect(formatDateTimeParts('2026-03-04T16:30:00Z')).toBe('2026/3/5')
+    expect(formatDateTimeParts('2026-03-04T16:30:00Z', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false })).toBe('16:30')
   })
 })

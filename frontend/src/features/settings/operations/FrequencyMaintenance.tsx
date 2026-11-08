@@ -6,6 +6,7 @@ import type { Organization } from "../../../shared/model";
 import { Alert, Button, DataTable as UiDataTable, Dialog, EmptyState, FormField, Icon, LoadingState, Select, TableShell } from "../../../shared/ui";
 import { today, Check, activeStatus, State, FormDialog } from './operationalShared'
 import { frequencyExecutionTimes, FrequencyTimeEditor, frequencyRuleLabel, frequencyApplicabilityLabel, type FrequencyDraft, frequencyDraftInput, frequencyDraftScopeLabel, frequencyTemplates, frequencyRuleOptions, periodUnitOptions, FrequencyDraftPreview } from './frequencyShared'
+import { businessNowWallTime } from '../../../shared/businessTime'
 
 export const FIRST_DAY_POLICIES: Array<{
   value: OrderFrequencyConfiguration['firstDayPolicy']
@@ -40,7 +41,7 @@ export function FrequencyConfigurationWorkbenchDialog({
   const orgConfig = currentOrgConfigurations.find((c) => !c.departmentId)
   const [selectedScope, setSelectedScope] = useState<string>('ORGANIZATION')
   const [saving, setSaving] = useState(false)
-  const [previewStart, setPreviewStart] = useState(() => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16))
+  const [previewStart, setPreviewStart] = useState(() => businessNowWallTime())
 
   const [scopeDrafts, setScopeDrafts] = useState<Record<string, {
     departmentId?: string

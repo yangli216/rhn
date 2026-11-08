@@ -11,7 +11,7 @@ import {
   useSystemEnum,
 } from '../../shared/ui'
 import { DateRangePicker } from '../../shared/ui/DateRangePicker'
-import { formatDate, getTodayRange, type DateRange } from '../../shared/utils/dateRange'
+import { formatDateKey, getTodayRange, type DateRange } from '../../shared/utils/dateRange'
 import { Icon } from '../../shared/ui/Icon'
 import { money } from './BillingShared'
 import './billing-query-workspace.css'
@@ -117,7 +117,7 @@ export function BillingQueryWorkspace({ api, clinicalContext }: {
   const filteredRecords = useMemo(() => {
     const normalized = submittedKeyword.trim().toLowerCase()
     return (records.data ?? []).filter((record) => {
-      const occurredDate = formatDate(new Date(record.finalizedAt ?? record.createdAt))
+      const occurredDate = formatDateKey(new Date(record.finalizedAt ?? record.createdAt))
       if (dateRange.from && occurredDate < dateRange.from) return false
       if (dateRange.to && occurredDate > dateRange.to) return false
       if (scene !== 'ALL' && record.settlementScene !== scene) return false

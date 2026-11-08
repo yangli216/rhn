@@ -7,6 +7,7 @@ import { Alert, Button, Dialog, FormField, Pagination, StatusBadge } from '../..
 import { MedicationKnowledgeFeedbackDialog, feedbackVerdicts } from './MedicationKnowledgeFeedbackDialog'
 import './medication-knowledge-deployment.css'
 import { formatLocaleDateTime } from '../../shared/format'
+import { businessWallTimeToIso } from '../../shared/businessTime'
 
 const outcomes: Record<string, string> = { MATCH: '命中', NO_MATCH: '未命中', NOT_APPLICABLE: '不适用', UNAVAILABLE: '不可评价' }
 const actions: Record<string, string> = { WARN: '提醒核对', REQUIRE_OVERRIDE: '需填写理由后继续', BLOCK: '阻止提交' }
@@ -24,7 +25,7 @@ export function MedicationKnowledgeDeploymentDialog({ api, candidate, onClose }:
     if (!current) return
     setBusy(true); setError(''); setNotice('')
     try {
-      const d = await api.medicationKnowledgeDrafts.deploymentCommand(candidate.id, { expectedRevision: current.revision, operation, mode: 'SHADOW', expectedBasisHash: current.approval?.basis.fingerprint, deploymentId: id, effectiveTo: operation === 'DEPLOY' && end ? new Date(end).toISOString() : undefined, reason: reason.trim() })
+      const d = await api.medicationKnowledgeDrafts.deploymentCommand(candidate.id, { expectedRevision: current.revision, operation, mode: 'SHADOW', expectedBasisHash: current.approval?.basis.fingerprint, deploymentId: id, effectiveTo: operation === 'DEPLOY' && end ? businessWallTimeToIso(end) : undefined, reason: reason.trim() })
       setSelected(d.id); setPage(0); setReason(''); setNotice(operation === 'DEPLOY' ? '已启用当前科室旁路。后续处方评价将自动留存观察结果。' : '已暂停该旁路记录。历史观察保留。')
     } catch (e) { setError(errorMessage(e)) }
     finally { await preview.refetch(); setBusy(false) }

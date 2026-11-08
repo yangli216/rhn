@@ -36,7 +36,7 @@ describe('independent diagnostic report queries', () => {
     fireEvent.change(screen.getByLabelText('签发结束日期'), { target: { value: '2024-01-01' } })
     fireEvent.click(screen.getByRole('button', { name: /^查询$/ }))
     await waitFor(() => expect(query).toHaveBeenLastCalledWith('LABORATORY', expect.objectContaining({ keyword: 'REP1',
-      issuedFrom: new Date(2024, 0, 1).toISOString(), issuedBefore: new Date(2024, 0, 2).toISOString() }), 0))
+      issuedFrom: new Date('2024-01-01T00:00:00+08:00').toISOString(), issuedBefore: new Date('2024-01-02T00:00:00+08:00').toISOString() }), 0))
   })
 
   it('keeps historic contents read only, shows correction evidence, and prints only the current version', async () => {

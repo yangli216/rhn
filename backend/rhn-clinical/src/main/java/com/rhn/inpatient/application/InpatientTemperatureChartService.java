@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -45,6 +46,7 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 
 @Service
 public class InpatientTemperatureChartService {
+    private static final Duration DEFAULT_COOLING_RECHECK_DELAY = Duration.ofMinutes(30);
     private static final String RECORD_AUTHORITY = "INPATIENT.VITALS_RECORD";
     private static final Set<String> TEMPERATURE_SITES = Set.of(
             "AXILLARY", "ORAL", "RECTAL", "EAR", "FOREHEAD");
@@ -128,6 +130,7 @@ public class InpatientTemperatureChartService {
         }
 
         requireOccurredWithinEpisode(relation.episode(), input.observedAt(), "测量时间");
+        input = withDefaultCoolingTime(input);
         String temperatureSite = normalize(input.temperatureSite());
         if (temperatureSite != null && !TEMPERATURE_SITES.contains(temperatureSite)) {
             throw badRequest("INPATIENT_TEMPERATURE_SITE_INVALID", "体温测量部位不合法");
@@ -300,6 +303,24 @@ public class InpatientTemperatureChartService {
         if (episode.status() != CareEpisodeStatus.ADMITTED) {
             throw conflict("INPATIENT_CHART_READ_ONLY", "已结束住院的体温单仅供查看");
         }
+    }
+
+    /**
+     * 降温后复测时间未填时由服务端推定：原始测量后 30 分钟，但不晚于服务器当前时间，
+     * 避免补录当前时点体温时把复测时间推到未来。
+     */
+    private ObservationCommand withDefaultCoolingTime(ObservationCommand input) {
+        if (input.coolingTemperatureCelsius() == null || input.coolingObservedAt() != null
+                || input.observedAt() == null) {
+            return input;
+        }
+        Instant expected = input.observedAt().plus(DEFAULT_COOLING_RECHECK_DELAY);
+        Instant capped = expected.isAfter(Instant.now()) ? Instant.now() : expected;
+        Instant coolingAt = capped.isBefore(input.observedAt()) ? input.observedAt() : capped;
+        return new ObservationCommand(input.observedAt(), input.temperatureSite(), input.temperatureCelsius(),
+                input.coolingTemperatureCelsius(), coolingAt, input.pulseRate(), input.respiratoryRate(),
+                input.systolicBloodPressure(), input.diastolicBloodPressure(), input.oxygenSaturation(),
+                input.bodyWeightKg(), input.intakeVolumeMl(), input.outputVolumeMl(), input.commandCode());
     }
 
     private void requireCoolingObservation(CareEpisode episode, ObservationCommand input) {

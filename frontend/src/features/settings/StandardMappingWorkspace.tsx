@@ -37,10 +37,11 @@ import {
 } from './BasicDataManagement'
 import '../../styles/features/operational-master-data.css'
 import '../../styles/features/standard-mapping.css'
+import { businessToday } from '../../shared/businessTime'
 
 export type StandardMappingDomain = 'SERVICE' | 'MEDICATION' | 'DIAGNOSIS' | 'CONSUMABLE'
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => businessToday()
 
 const domainTabs: Array<{ value: StandardMappingDomain; label: string }> = [
   { value: 'SERVICE', label: '诊疗服务' },

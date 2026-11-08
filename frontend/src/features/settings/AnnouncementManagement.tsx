@@ -8,6 +8,7 @@ import { errorMessage } from '../../shared/rhnApi'
 import { Alert, Button, Dialog, EmptyState, FormField, Icon, LoadingState, PageHeader, Panel, PanelHead,
   Select, StatusBadge } from '../../shared/ui'
 import { formatTime } from '../../shared/format'
+import { businessWallTimeToIso } from '../../shared/businessTime'
 
 const statusText: Record<AnnouncementStatus, string> = {
   DRAFT: '草稿', SCHEDULED: '待发布', PUBLISHED: '已发布', WITHDRAWN: '已撤回', EXPIRED: '已失效',
@@ -169,8 +170,8 @@ function PublishAnnouncement({ value, busy, onClose, onSubmit }: { value: System
   const [expireAt, setExpireAt] = useState('')
   function submit(event: FormEvent) {
     event.preventDefault()
-    onSubmit(publishAt ? new Date(publishAt).toISOString() : undefined,
-      expireAt ? new Date(expireAt).toISOString() : undefined)
+    onSubmit(publishAt ? businessWallTimeToIso(publishAt) : undefined,
+      expireAt ? businessWallTimeToIso(expireAt) : undefined)
   }
   return <Dialog title="发布系统公告" eyebrow={value.title} onClose={onClose}
     description="不填写发布时间将立即发布；不填写失效时间则长期有效。"

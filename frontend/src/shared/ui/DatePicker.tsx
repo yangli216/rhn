@@ -14,6 +14,7 @@ import {
 import { createPortal } from 'react-dom'
 import { Icon } from './Icon'
 import { useEditableRowScope } from './EditableTable'
+import { businessToday } from '../businessTime'
 
 export interface DatePickerProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> {
   value?: string // YYYY-MM-DD
@@ -65,6 +66,12 @@ export function parseFlexibleDate(text: string): string | null {
   }
 
   return null
+}
+
+/** 业务时区“今天”对应的本地日历 Date（年月日取自业务时区）。 */
+function businessCalendarDate(): Date {
+  const [y, m, d] = businessToday().split('-').map(Number)
+  return new Date(y, m - 1, d)
 }
 
 function formatDateString(date: Date): string {
@@ -126,7 +133,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
         return new Date(y, m - 1, d)
       }
     }
-    return new Date()
+    return businessCalendarDate()
   }, [value])
 
   const [viewYear, setViewYear] = useState(initialDate.getFullYear())
@@ -297,7 +304,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
 
   // 快捷效期预设
   const shortcuts = useMemo(() => {
-    const today = new Date()
+    const today = businessCalendarDate()
     return [
       { label: '今天', getDate: () => formatDateString(today) },
       { label: '+1年', getDate: () => formatDateString(addYears(today, 1)) },
@@ -323,7 +330,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
       isDisabled: boolean
     }> = []
 
-    const todayStr = formatDateString(new Date())
+    const todayStr = businessToday()
 
     for (let i = 0; i < 42; i++) {
       const current = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i)
@@ -532,8 +539,8 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
             {!showShortcuts && <button
               type="button"
               className="ui-date-picker__footer-btn"
-              onClick={() => selectDate(formatDateString(new Date()))}
-              disabled={!withinRange(formatDateString(new Date()))}
+              onClick={() => selectDate(businessToday())}
+              disabled={!withinRange(businessToday())}
             >
               今天
             </button>}

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { businessToday } from '../businessTime'
 
 const text = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0
 const record = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -9,8 +10,7 @@ const periodKnown = (row: Record<string, unknown>) => date(row.validFrom)
 const inPeriod = (row: Record<string, unknown>, at: string) => (row.validFrom as string) <= at && (row.validTo == null || (row.validTo as string) >= at)
 const knownStatus = new Set(['DRAFT', 'PENDING_REVIEW', 'PUBLISHED', 'ACTIVE', 'SUSPENDED', 'RETIRED', 'REPLACED', 'INACTIVE'])
 export function clinicalBusinessDate() {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  return businessToday()
 }
 const amountText = (value: number) => {
   const source = String(value)
