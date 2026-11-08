@@ -4,6 +4,7 @@ import type { CashierClose, CashierClosePreview } from '../../shared/api/billing
 import { errorMessage, type RhnApi } from '../../shared/rhnApi'
 import { Alert, Button, DictionarySelect, FormField, LoadingState, Select, useSystemEnum } from '../../shared/ui'
 import { money } from './BillingShared'
+import { businessWallTimeToIso } from '../../shared/businessTime'
 
 type Line = CashierClosePreview['lines'][number]
 const lineKey = (line: Pick<Line, 'paymentMethodCode' | 'paymentType'>) => `${line.paymentMethodCode}:${line.paymentType}`
@@ -20,12 +21,12 @@ export function CashierCloseCalculator({ api, scopeKey, terminalCode, rangeFrom,
   const [methodName, setMethodName] = useState('')
   const paymentTypes = useSystemEnum(api.dictionaries, 'BIL_PAYMENT_TYPE')
   const [paymentType, setPaymentType] = useState<'PAYMENT' | 'REFUND'>('PAYMENT')
-  const validRange = Boolean(terminalCode.trim() && rangeFrom && rangeTo && new Date(rangeTo) > new Date(rangeFrom))
+  const validRange = Boolean(terminalCode.trim() && rangeFrom && rangeTo && businessWallTimeToIso(rangeTo) > businessWallTimeToIso(rangeFrom))
   const preview = useQuery({
     queryKey: ['billing-cashier-close-preview', scopeKey, terminalCode, rangeFrom, rangeTo],
     enabled: validRange,
     queryFn: async () => {
-      const value = await api.billing.cashierClosePreview(terminalCode.trim(), new Date(rangeFrom).toISOString(), new Date(rangeTo).toISOString())
+      const value = await api.billing.cashierClosePreview(terminalCode.trim(), businessWallTimeToIso(rangeFrom), businessWallTimeToIso(rangeTo))
       if (!value || !value.currencyCode || !Number.isInteger(value.transactionCount) || !Array.isArray(value.lines)
           || value.lines.some((line) => !line.paymentMethodCode || !['PAYMENT', 'REFUND'].includes(line.paymentType)
             || !Number.isFinite(line.expectedAmount) || !Number.isInteger(line.transactionCount))) {
@@ -44,7 +45,7 @@ export function CashierCloseCalculator({ api, scopeKey, terminalCode, rangeFrom,
     mutationFn: () => {
       if (!complete) throw new Error('请核对所有收款和退款渠道的实际金额')
       return api.billing.calculateCashierClose({ commandCode: `CLOSE-${crypto.randomUUID()}`, terminalCode: terminalCode.trim(),
-        rangeFrom: new Date(rangeFrom).toISOString(), rangeTo: new Date(rangeTo).toISOString(),
+        rangeFrom: businessWallTimeToIso(rangeFrom), rangeTo: businessWallTimeToIso(rangeTo),
         actualAmounts: lines.map((line) => ({ paymentMethodCode: line.paymentMethodCode, paymentType: line.paymentType,
           amount: Number(amounts[lineKey(line)]) * (line.paymentType === 'REFUND' ? -1 : 1) })),
       })

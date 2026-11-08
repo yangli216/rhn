@@ -10,9 +10,10 @@ import { billingTone, money } from './BillingShared'
 import { CashierCloseCalculator } from './CashierCloseCalculator'
 import { formatDateKey } from '../../shared/utils/dateRange'
 import { formatLocaleDateTime } from '../../shared/format'
+import { BUSINESS_TIME_ZONE } from '../../shared/businessTime'
 
 function today() {
-  return formatDateKey(new Date(), 'Asia/Shanghai')
+  return formatDateKey(new Date(), BUSINESS_TIME_ZONE)
 }
 
 export function CashierCloseWorkspace({ api, clinicalContext }: { api: RhnApi; clinicalContext: ClinicalContext }) {

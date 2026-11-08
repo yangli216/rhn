@@ -5,9 +5,10 @@ import { Button, EmptyState, Icon, type IconName, LoadingState, Panel, PanelHead
 import '../../styles/features/dashboard-analytics.css'
 import { requirePortalSummary } from './portalSummary'
 import { formatDateTimeParts } from '../../shared/format'
+import { businessHour } from '../../shared/businessTime'
 
 function greetingTime(): string {
-  const hour = new Date().getHours()
+  const hour = businessHour()
   if (hour < 6) return '夜深了'
   if (hour < 11) return '早上好'
   if (hour < 13) return '中午好'

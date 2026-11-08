@@ -16,13 +16,15 @@ import { QUALIFICATION_TYPE_DICTIONARY } from './ReliefPolicyEditor'
 import { parseRosterText, ROSTER_IMPORT_LIMIT, ROSTER_TEMPLATE } from './rosterImport'
 import './billing-relief.css'
 import { formatDateKey } from '../../../shared/utils/dateRange'
+import { BUSINESS_TIME_ZONE } from '../../../shared/businessTime'
+import { addDaysToDateKey, businessToday } from '../../../shared/businessTime'
 
 const PAGE_SIZE = 50
 type Feedback = { tone: 'success' | 'error'; text: string } | null
 type DialogState = { kind: 'add' } | { kind: 'edit' | 'revoke'; entry: ReliefRosterEntry } | { kind: 'import' } | null
 
 function today() {
-  return formatDateKey(new Date(), 'Asia/Shanghai')
+  return formatDateKey(new Date(), BUSINESS_TIME_ZONE)
 }
 
 export function ReliefRosterManagement({ api, canEdit }: { api: RhnApi; canEdit: boolean }) {
@@ -43,8 +45,7 @@ export function ReliefRosterManagement({ api, canEdit }: { api: RhnApi; canEdit:
   const currentPage = Math.min(page, totalPages - 1)
   const visible = rows.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE)
   const expiringBefore = useMemo(() => {
-    const date = new Date(); date.setDate(date.getDate() + 30)
-    return date.toISOString().slice(0, 10)
+    return addDaysToDateKey(businessToday(), 30)
   }, [])
   const done = (text: string) => { setDialog(null); setFeedback({ tone: 'success', text }) }
 

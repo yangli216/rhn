@@ -7,6 +7,7 @@ import { Alert, Button, Dialog, FormField, Pagination } from '../../shared/ui'
 import { feedbackVerdicts } from './MedicationKnowledgeFeedbackDialog'
 import './medication-knowledge-publication.css'
 import { formatLocaleDateTime } from '../../shared/format'
+import { businessWallTimeToIso } from '../../shared/businessTime'
 const actions: Record<string, string> = { WARN: '提醒核对', REQUIRE_OVERRIDE: '须填写继续开立理由', BLOCK: '阻止提交' }
 const outcomes: Record<string, string> = { MATCH: '命中', NO_MATCH: '未命中', NOT_APPLICABLE: '不适用', UNAVAILABLE: '不可评价' }
 export function MedicationKnowledgePublicationDialog({ api, candidate, onClose }: { api: RhnApi; candidate: KnowledgeRuleCandidate; onClose: () => void }) {
@@ -25,7 +26,7 @@ export function MedicationKnowledgePublicationDialog({ api, candidate, onClose }
     if (!value || !source) return
     setBusy(true); setError(''); setNotice('')
     try {
-      await api.medicationKnowledgeDrafts.publicationCommand(source.versionId, { expectedRevision: value.revision, operation, sourceDeploymentId: source.id, throughRunId: value.basis.throughRunId, expectedFingerprint: value.basis.fingerprint, effectiveTo: end ? new Date(end).toISOString() : undefined, assessment: assessment.trim(), rollbackPlan: rollbackPlan.trim(), reason: reason.trim(), observationsConfirmed: checks[0], actionsConfirmed: checks[1], rollbackConfirmed: checks[2] })
+      await api.medicationKnowledgeDrafts.publicationCommand(source.versionId, { expectedRevision: value.revision, operation, sourceDeploymentId: source.id, throughRunId: value.basis.throughRunId, expectedFingerprint: value.basis.fingerprint, effectiveTo: end ? businessWallTimeToIso(end) : undefined, assessment: assessment.trim(), rollbackPlan: rollbackPlan.trim(), reason: reason.trim(), observationsConfirmed: checks[0], actionsConfirmed: checks[1], rollbackConfirmed: checks[2] })
       setSourceId(''); setNotice(operation === 'PROMOTE' ? '已独立启用当前科室正式规则，来源旁路已暂停。' : '已创建回退发布，替换当前科室原正式版本。')
     } catch (e) { setError(errorMessage(e)); setChecks([false, false, false]) }
     finally { await refresh(); setBusy(false) }

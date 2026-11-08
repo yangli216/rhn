@@ -3,7 +3,7 @@ import ts from 'typescript'
 const rawColor = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g
 const legacyClass = /(?:^|\s)(?:primary-button|secondary-button|error-banner|status-pill|panel-head)(?=\s|$)/
 // 展示格式化统一走共享函数，便于日后切换语言；排序/分词类 Intl API 不属于展示格式化。
-const localeFormatOwners = new Set(['shared/format.ts', 'shared/utils/precision.ts', 'shared/utils/dateRange.ts'])
+const localeFormatOwners = new Set(['shared/format.ts', 'shared/utils/precision.ts', 'shared/utils/dateRange.ts', 'shared/businessTime.ts'])
 const localeFormatMethods = new Set(['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'])
 const nonFormattingIntl = new Set(['Collator', 'Segmenter'])
 const inpatientStationFiles = new Set([

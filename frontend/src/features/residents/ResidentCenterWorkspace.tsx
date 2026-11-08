@@ -18,8 +18,10 @@ import {
 } from '../../shared/ui'
 import '../../styles/features/resident-center.css'
 import { formatDateKey } from '../../shared/utils/dateRange'
+import { BUSINESS_TIME_ZONE } from '../../shared/businessTime'
+import { businessWallTimeToIso } from '../../shared/businessTime'
 
-const today = () => formatDateKey(new Date(), 'Asia/Shanghai')
+const today = () => formatDateKey(new Date(), BUSINESS_TIME_ZONE)
 
 type GenderFilter = '' | '1' | '2' | '0' | '9'
 type StatusFilter = '' | 'ACTIVE' | 'MERGED' | 'INACTIVE'
@@ -385,7 +387,7 @@ function ResidentProfileDialog({ api, profile, available, checking, onRefresh, o
         sdBloodTypeText: _bloodText, sdRhTypeText: _rhText, ...demographicProfile } = input.demographicProfile
       return requireResidentProfile(await api.residents.updateProfile(profile.resident.id, {
         ...input, demographicProfile,
-        deceasedAt: input.deceased && input.deceasedAt ? new Date(input.deceasedAt).toISOString() : undefined,
+        deceasedAt: input.deceased && input.deceasedAt ? businessWallTimeToIso(input.deceasedAt) : undefined,
         addresses: input.addresses.map(({ id: _id, sdUseText: _text, ...item }) => item),
         relatedPersons: input.relatedPersons.map(({ id: _id, sdRelationshipText: _text, ...item }) => item),
         coverages: input.coverages.map(({ id: _id, sdCoverageTypeText: _text, ...item }) => item),

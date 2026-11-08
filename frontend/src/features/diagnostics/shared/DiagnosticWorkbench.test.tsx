@@ -67,7 +67,7 @@ describe('simple diagnostic business workbench', () => {
     fireEvent.change(screen.getByLabelText('申请结束日期'), { target: { value: '2026-10-13' } })
     fireEvent.click(screen.getByRole('button', { name: '查询' }))
     await waitFor(() => expect(api.worklistPage).toHaveBeenLastCalledWith('LABORATORY', '', 0, 20, undefined, undefined, {
-      activeAndRecent: true, status: 'IN_PROGRESS', createdFrom: new Date(2026, 9, 1).toISOString(), createdBefore: new Date(2026, 9, 14).toISOString(),
+      activeAndRecent: true, status: 'IN_PROGRESS', createdFrom: new Date('2026-10-01T00:00:00+08:00').toISOString(), createdBefore: new Date('2026-10-14T00:00:00+08:00').toISOString(),
     }))
     fireEvent.click(screen.getByRole('button', { name: '重置' }))
     expect(screen.getByLabelText('申请开始日期')).toHaveValue(defaultDiagnosticDates().from)
@@ -81,7 +81,7 @@ describe('simple diagnostic business workbench', () => {
     fireEvent.change(screen.getByLabelText('申请结束日期'), { target: { value: '2026-10-13' } })
     fireEvent.click(screen.getByRole('button', { name: '查询' }))
     await waitFor(() => expect(api.worklistPage).toHaveBeenLastCalledWith('LABORATORY', '', 0, 20, undefined, undefined, {
-      activeAndRecent: true, status: undefined, createdFrom: new Date(2026, 9, 13).toISOString(), createdBefore: new Date(2026, 9, 14).toISOString(),
+      activeAndRecent: true, status: undefined, createdFrom: new Date('2026-10-13T00:00:00+08:00').toISOString(), createdBefore: new Date('2026-10-14T00:00:00+08:00').toISOString(),
     }))
     await waitFor(() => expect(screen.getByLabelText('指标1结果')).toHaveValue('12.8'))
   })

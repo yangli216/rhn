@@ -11,6 +11,7 @@ import {
   StatusBadge, type DateRange,
 } from '../../shared/ui'
 import '../../styles/features/scheduling-registration.css'
+import { BUSINESS_TIME_ZONE } from '../../shared/businessTime'
 
 const queueStatuses: ReceptionQueueItem['status'][] = [
   'WAITING', 'CALLED', 'SERVING', 'SUSPENDED', 'MISSED', 'COMPLETED', 'CANCELLED',
@@ -21,7 +22,7 @@ function formatRegistrationDate(value?: string) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
   return formatDateTimeParts(date, {
-    timeZone: 'Asia/Shanghai',
+    timeZone: BUSINESS_TIME_ZONE,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -33,7 +34,7 @@ function formatRegistrationTime(value?: string) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
   return formatDateTimeParts(date, {
-    timeZone: 'Asia/Shanghai',
+    timeZone: BUSINESS_TIME_ZONE,
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,

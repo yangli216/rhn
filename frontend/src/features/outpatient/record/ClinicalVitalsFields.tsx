@@ -7,6 +7,7 @@ import { Button, Icon } from '../../../shared/ui'
 import { exceedsWarning, VITAL_HARD_LIMITS, vitalRule } from '../../../shared/validation/businessValidation'
 import type { VitalsSummary } from '../waiting/queueTypes'
 import type { RecordForm } from './clinicalRecordDraft'
+import { isoToBusinessWallTime } from '../../../shared/businessTime'
 
 export function ClinicalVitalsFields({ api, encounterId, historyEncounters, triageVitals,
   form, recordValues, bmi, signed, bloodPressureRequired }: {
@@ -335,8 +336,8 @@ export function ClinicalVitalsFields({ api, encounterId, historyEncounters, tria
 function formatShortDate(value?: string) {
   if (!value) return ''
   try {
-    const d = new Date(value)
-    return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const wall = isoToBusinessWallTime(value)
+    return wall ? wall.slice(5, 10) : value
   } catch {
     return value
   }
@@ -345,8 +346,8 @@ function formatShortDate(value?: string) {
 function formatShortTime(value?: string) {
   if (!value) return ''
   try {
-    const d = new Date(value)
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+    const wall = isoToBusinessWallTime(value)
+    return wall ? wall.slice(11, 16) : value
   } catch {
     return value
   }

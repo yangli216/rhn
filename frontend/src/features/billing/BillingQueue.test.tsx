@@ -29,15 +29,15 @@ function mockItem(partial: Partial<BillingWorkItem>): BillingWorkItem {
 }
 
 describe('formatRegistrationTime & formatBillingQueueSubtitle', () => {
-  const ref2026 = new Date('2026-10-30T12:00:00')
+  const ref2026 = new Date('2026-10-30T12:00:00+08:00')
 
   it('精简当年时间格式为 MM/DD HH:mm', () => {
-    const formatted = formatRegistrationTime('2026-10-27T20:39:00', ref2026)
+    const formatted = formatRegistrationTime('2026-10-27T20:39:00+08:00', ref2026)
     expect(formatted).toBe('10/27 20:39')
   })
 
   it('跨年时间保留完整 YYYY/MM/DD HH:mm', () => {
-    const formatted = formatRegistrationTime('2025-12-31T23:59:00', ref2026)
+    const formatted = formatRegistrationTime('2025-12-31T23:59:00+08:00', ref2026)
     expect(formatted).toBe('2025/12/31 23:59')
   })
 
@@ -53,7 +53,7 @@ describe('formatRegistrationTime & formatBillingQueueSubtitle', () => {
       genderText: '男',
       birthDate: '2020-05-01',
       departmentName: '全科门诊',
-      registeredAt: '2026-10-27T20:39:00',
+      registeredAt: '2026-10-27T20:39:00+08:00',
       status: 'PENDING_CHARGE',
       statusText: '待收费',
     })
@@ -68,7 +68,7 @@ describe('formatRegistrationTime & formatBillingQueueSubtitle', () => {
       residentName: '王小二',
       genderText: '女',
       birthDate: '2016-01-01',
-      registeredAt: '2026-10-27T20:39:00',
+      registeredAt: '2026-10-27T20:39:00+08:00',
     })
     expect(formatBillingQueueSubtitle(noDept, ref2026)).toBe('女 · 10岁 · 10/27 20:39')
 
@@ -79,7 +79,7 @@ describe('formatRegistrationTime & formatBillingQueueSubtitle', () => {
       genderText: undefined,
       birthDate: '',
       departmentName: '内科门诊',
-      registeredAt: '2026-10-27T20:39:00',
+      registeredAt: '2026-10-27T20:39:00+08:00',
     })
     expect(formatBillingQueueSubtitle(onlyDeptAndTime, ref2026)).toBe('内科门诊 · 10/27 20:39')
 
@@ -115,7 +115,7 @@ describe('BillingQueue 两行卡片渲染与交互规格', () => {
       genderText: '男',
       birthDate: '2020-05-01',
       departmentName: '全科门诊',
-      registeredAt: '2026-10-27T20:39:00',
+      registeredAt: '2026-10-27T20:39:00+08:00',
       status: 'PENDING_CHARGE',
       statusText: '待结算',
     }),

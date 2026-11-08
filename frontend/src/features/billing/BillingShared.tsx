@@ -3,6 +3,7 @@ import type { BillingWorkItem, Invoice, Payment, ReceiptView } from '../../share
 import { formatTime } from '../../shared/format'
 import { EmptyState, Panel, PanelHead, SearchField, StatusBadge } from '../../shared/ui'
 import { formatAmount } from '../../shared/utils/precision'
+import { businessToday, isoToBusinessWallTime } from '../../shared/businessTime'
 
 export function billingTone(status?: string) {
   if (status === 'SETTLED' || status === 'MATCHED' || status === 'CONFIRMED') return 'success' as const
@@ -30,15 +31,16 @@ export function formatRegistrationTime(registeredAt?: string, referenceDate: Dat
   if (!registeredAt) return ''
   const d = new Date(registeredAt)
   if (Number.isNaN(d.getTime())) return ''
-  const isCurrentYear = d.getFullYear() === referenceDate.getFullYear()
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const date = String(d.getDate()).padStart(2, '0')
-  const hours = String(d.getHours()).padStart(2, '0')
-  const minutes = String(d.getMinutes()).padStart(2, '0')
+  const wall = isoToBusinessWallTime(d)
+  const isCurrentYear = wall.slice(0, 4) === businessToday(referenceDate).slice(0, 4)
+  const month = wall.slice(5, 7)
+  const date = wall.slice(8, 10)
+  const hours = wall.slice(11, 13)
+  const minutes = wall.slice(14, 16)
   if (isCurrentYear) {
     return `${month}/${date} ${hours}:${minutes}`
   }
-  const year = d.getFullYear()
+  const year = wall.slice(0, 4)
   return `${year}/${month}/${date} ${hours}:${minutes}`
 }
 

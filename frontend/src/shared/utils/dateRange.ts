@@ -1,3 +1,5 @@
+import { BUSINESS_TIME_ZONE, businessToday } from '../businessTime'
+
 export interface DateRange {
   from: string
   to: string
@@ -25,6 +27,11 @@ export interface PresetOption {
   getRange: () => DateRange
 }
 
+/** 业务时区“今天”对应的日历 Date（本地零点，年月日取自业务时区），供下方日历运算使用。 */
+function businessCalendarNow(): Date {
+  return parseDate(businessToday())
+}
+
 /** 格式化 Date 对象为 YYYY-MM-DD（采用本地年月日，避免时区偏移） */
 export function formatDate(date: Date): string {
   const y = date.getFullYear()
@@ -48,12 +55,12 @@ export function offsetDays(base: Date, days: number): Date {
 
 /** 获取今天的日期字符串 */
 export function getTodayStr(): string {
-  return formatDate(new Date())
+  return businessToday()
 }
 
 /** 获取昨天 */
 export function getYesterdayRange(): DateRange {
-  const now = new Date()
+  const now = businessCalendarNow()
   const y = offsetDays(now, -1)
   const dateStr = formatDate(y)
   return { from: dateStr, to: dateStr }
@@ -67,7 +74,7 @@ export function getTodayRange(): DateRange {
 
 /** 近 3 天（包含今天，共 3 天） */
 export function getLast3DaysRange(): DateRange {
-  const now = new Date()
+  const now = businessCalendarNow()
   return {
     from: formatDate(offsetDays(now, -2)),
     to: formatDate(now),
@@ -76,7 +83,7 @@ export function getLast3DaysRange(): DateRange {
 
 /** 近 7 天（包含今天，共 7 天） */
 export function getLast7DaysRange(): DateRange {
-  const now = new Date()
+  const now = businessCalendarNow()
   return {
     from: formatDate(offsetDays(now, -6)),
     to: formatDate(now),
@@ -85,7 +92,7 @@ export function getLast7DaysRange(): DateRange {
 
 /** 近 30 天（包含今天，共 30 天） */
 export function getLast30DaysRange(): DateRange {
-  const now = new Date()
+  const now = businessCalendarNow()
   return {
     from: formatDate(offsetDays(now, -29)),
     to: formatDate(now),
@@ -94,7 +101,7 @@ export function getLast30DaysRange(): DateRange {
 
 /** 未来 7 天（从今天开始，共 7 天） */
 export function getNext7DaysRange(): DateRange {
-  const now = new Date()
+  const now = businessCalendarNow()
   return {
     from: formatDate(now),
     to: formatDate(offsetDays(now, 6)),
@@ -103,7 +110,7 @@ export function getNext7DaysRange(): DateRange {
 
 /** 本周（周一至周日） */
 export function getThisWeekRange(): DateRange {
-  const now = new Date()
+  const now = businessCalendarNow()
   const dayOfWeek = now.getDay() // 0 = 周日, 1 = 周一, ...
   const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek
   const monday = offsetDays(now, diffToMonday)
@@ -138,7 +145,7 @@ export function getNextWeekRange(): DateRange {
 
 /** 本月（当月 1 号至当月最后一天） */
 export function getThisMonthRange(): DateRange {
-  const now = new Date()
+  const now = businessCalendarNow()
   const firstDay = new Date(now.getFullYear(), now.getMonth(), 1)
   const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0)
   return {
@@ -149,7 +156,7 @@ export function getThisMonthRange(): DateRange {
 
 /** 上月（上月 1 号至上月最后一天） */
 export function getLastMonthRange(): DateRange {
-  const now = new Date()
+  const now = businessCalendarNow()
   const firstDay = new Date(now.getFullYear(), now.getMonth() - 1, 1)
   const lastDay = new Date(now.getFullYear(), now.getMonth(), 0)
   return {
@@ -193,16 +200,16 @@ export const SCHEDULING_DATE_PRESETS: PresetOption[] = [
   { key: 'NEXT_WEEK', label: '下周', getRange: getNextWeekRange },
   { key: 'NEXT_7_DAYS', label: '未来7天', getRange: getNext7DaysRange },
   { key: 'NEXT_14_DAYS', label: '未来14天', getRange: () => {
-    const now = new Date()
+    const now = businessCalendarNow()
     return { from: formatDate(now), to: formatDate(offsetDays(now, 13)) }
   } },
   { key: 'NEXT_28_DAYS', label: '未来28天', getRange: () => {
-    const now = new Date()
+    const now = businessCalendarNow()
     return { from: formatDate(now), to: formatDate(offsetDays(now, 27)) }
   } },
   { key: 'THIS_MONTH', label: '本月剩余', getRange: () => ({ from: getTodayStr(), to: getThisMonthRange().to }) },
   { key: 'NEXT_MONTH', label: '下月', getRange: () => {
-    const now = new Date()
+    const now = businessCalendarNow()
     return {
       from: formatDate(new Date(now.getFullYear(), now.getMonth() + 1, 1)),
       to: formatDate(new Date(now.getFullYear(), now.getMonth() + 2, 0)),
@@ -223,8 +230,8 @@ export function findMatchingPreset(range: DateRange, presets: PresetOption[] = D
 }
 
 /**
- * 业务日期键 YYYY-MM-DD。timeZone 不传时按运行环境本地时区。
+ * 业务日期键 YYYY-MM-DD。timeZone 不传时按业务时区（Asia/Shanghai）。
  */
-export function formatDateKey(value: Date | number = new Date(), timeZone?: string): string {
+export function formatDateKey(value: Date | number = new Date(), timeZone: string = BUSINESS_TIME_ZONE): string {
   return new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(value)
 }

@@ -12,9 +12,10 @@ import {
   Alert, Button, DataTable, Dialog, EmptyState, FormField, Icon, LoadingState, PageHeader, Panel,
   SearchField, Select, StatusBadge, TableShell, Tabs,
 } from '../../shared/ui'
+import { businessToday } from '../../shared/businessTime'
 
 type PartnerTab = 'manufacturers' | 'suppliers'
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => businessToday()
 
 export function BusinessPartnerManagement({ api, organization }: { api: RhnApi; organization: Organization }) {
   const queryClient = useQueryClient()

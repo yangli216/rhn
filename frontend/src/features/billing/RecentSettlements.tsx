@@ -7,10 +7,9 @@ import { Icon } from '../../shared/ui/Icon'
 import { formatDateTimeParts } from '../../shared/format'
 import { formatDateKey } from '../../shared/utils/dateRange'
 import { money } from './BillingShared'
+import { BUSINESS_TIME_ZONE } from '../../shared/businessTime'
 
 const RECENT_COUNT = 3
-/** 后端按机构业务时区（Asia/Shanghai）解释结算日期范围，“今日”与展示时间必须用同一时区，不能取浏览器本地日期。 */
-const BUSINESS_TIME_ZONE = 'Asia/Shanghai'
 
 export const recentSettlementsQueryKey = 'billing-recent-settlements'
 

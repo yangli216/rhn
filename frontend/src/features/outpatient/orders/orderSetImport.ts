@@ -5,6 +5,7 @@ import type { Encounter } from '../../../shared/model'
 import type { ServicePlanDraft } from './orderDraftTypes'
 import { resolveServicePricing } from './servicePricing'
 import { defaultServiceExecutionDepartment, resolveOrderExecutionDepartment } from './orderExecutionDepartment'
+import { businessToday } from '../../../shared/businessTime'
 
 const text = z.string().trim().min(1)
 const nullableText = text.nullable()
@@ -31,7 +32,7 @@ export interface SkippedOrderSetMember { memberId: string; label: string; reason
 /** 组套静态可用性（不发请求）：用于预览提前提示；真正导入仍由 resolveOrderSetRows 重新校验。 */
 export function orderSetStaticIssue(group: Pick<ItemGroup, 'status' | 'organizationId' | 'validFrom' | 'validTo' | 'members'>,
   encounter: Pick<Encounter, 'organizationId'>, at = new Date()): string | undefined {
-  const day = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`
+  const day = businessToday(at)
   if (group.status !== 'ACTIVE') return '组套已停用'
   if (!Array.isArray(group.members) || !group.members.length) return '组套没有成员项目'
   if (!effective(group.validFrom, group.validTo ?? null, day)) return '组套不在有效期内'
@@ -59,8 +60,7 @@ export async function resolveOrderSetRows(selected: Pick<ItemGroup, 'id' | 'revi
   if (group.code !== key.data.code || group.groupType !== key.data.groupType || group.revision !== key.data.revision) {
     throw new Error('组套已更新，请重新检索并核对后导入')
   }
-  const now = new Date()
-  const at = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const at = businessToday()
   if (!effective(group.validFrom, group.validTo, at)
     || (group.organizationId !== null && group.organizationId !== encounter.organizationId)) {
     throw new Error('组套在当前机构或业务日期不可用，请重新选择')

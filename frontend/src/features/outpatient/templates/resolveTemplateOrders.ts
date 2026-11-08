@@ -13,6 +13,7 @@ import { defaultServiceExecutionDepartment, resolveOrderExecutionDepartment } fr
 import { draftToBatchItem, matchSplitPreviewDraft } from '../orders/persistOrderDrafts'
 import { requireSplitPreview } from '../orders/usePrescriptionSplitPreview'
 import { requirePlanApplicationShape } from './templateApplicationReceipt'
+import { businessToday } from '../../../shared/businessTime'
 
 const text = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0
 const positive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0
@@ -82,7 +83,7 @@ export async function resolveTemplateOrders(plan: OutpatientPlanTemplate, encoun
   const allergyRecorded = allergies.some(item => item.clinicalStatus === 'ACTIVE' && item.verificationStatus === 'CONFIRMED'
     && (item.assertionType === 'NO_KNOWN_ALLERGY' || item.assertionType === 'NO_KNOWN_DRUG_ALLERGY'
       || (item.assertionType === 'ALLERGY' && item.categoryCode === 'DRUG')))
-  const now = new Date(), at = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const at = businessToday()
   const [routes, frequencies] = plan.medications.length ? await Promise.all([
     api.masterData.activeMedicationRoutes('OUTPATIENT'),
     api.masterData.activeOrderFrequencies(encounter.organizationId, encounter.departmentId, 'OUTPATIENT', 'MEDICATION'),

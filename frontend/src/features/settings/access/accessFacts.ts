@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { AccessUser, DepartmentDefaultRoles, PractitionerAccess, UserRoleAssignment } from '../../../shared/rhnApi'
 import { isIsoInstant } from '../../../shared/validation/instant'
 import { formatLocaleDateTime } from '../../../shared/format'
+import { addDaysToDateKey, businessDayStartIso } from '../../../shared/businessTime'
 
 const text = z.string().refine(value => value.trim().length > 0)
 const instant = z.string().refine(isIsoInstant)
@@ -84,11 +85,9 @@ export function formatValidity(from: string, to?: string | null) {
   return `${format(from)} 至 ${to ? format(to) : '长期'}`
 }
 
-/** 失效日期含当日：转换为次日零点（本地时间）。 */
+/** 失效日期含当日：转换为次日零点（业务时区）。 */
 export function endOfDateInstant(date: string) {
-  const value = new Date(`${date}T00:00:00`)
-  value.setDate(value.getDate() + 1)
-  return value.toISOString()
+  return businessDayStartIso(addDaysToDateKey(date, 1))
 }
 
 export const scopeText = (value: PractitionerAccess['scope']) => value.scopeType === 'TENANT' ? '全院'

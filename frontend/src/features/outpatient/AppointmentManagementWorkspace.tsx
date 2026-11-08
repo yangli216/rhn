@@ -21,14 +21,15 @@ import { pinyinInitials } from '../../shared/ui/pinyinInitials'
 import { formatDate, offsetDays, parseDate, formatDateKey } from '../../shared/utils/dateRange'
 import '../../styles/features/scheduling-registration.css'
 import { formatAmount } from '../../shared/utils/precision'
+import { BUSINESS_TIME_ZONE } from '../../shared/businessTime'
 
 function businessDate(days = 0) {
-  return formatDateKey(new Date(Date.now() + days * 86_400_000), 'Asia/Shanghai')
+  return formatDateKey(new Date(Date.now() + days * 86_400_000), BUSINESS_TIME_ZONE)
 }
 
 function dateTime(value: string) {
   return formatDateTimeParts(new Date(value), {
-    timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', weekday: 'short',
+    timeZone: BUSINESS_TIME_ZONE, month: '2-digit', day: '2-digit', weekday: 'short',
     hour: '2-digit', minute: '2-digit', hour12: false,
   })
 }
@@ -239,13 +240,13 @@ export function AppointmentManagementWorkspace({ api, clinicalContext, onNavigat
 
 function clock(value: string) {
   return formatDateTimeParts(new Date(value), {
-    timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hour12: false,
+    timeZone: BUSINESS_TIME_ZONE, hour: '2-digit', minute: '2-digit', hour12: false,
   })
 }
 
 function shortDate(value: string) {
   return formatDateTimeParts(new Date(value), {
-    timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', weekday: 'short',
+    timeZone: BUSINESS_TIME_ZONE, month: '2-digit', day: '2-digit', weekday: 'short',
   })
 }
 

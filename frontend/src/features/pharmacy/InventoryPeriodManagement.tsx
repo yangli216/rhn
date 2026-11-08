@@ -10,6 +10,7 @@ import { Alert, Button, Dialog, EmptyState, ListItemButton, LoadingState, Metric
 import { formatLocaleDateTime } from '../../shared/format'
 import { formatNumber } from '../../shared/utils/precision'
 import { formatDateKey } from '../../shared/utils/dateRange'
+import { BUSINESS_TIME_ZONE } from '../../shared/businessTime'
 
 export function InventoryPeriodManagement({ api, siteId, items, bins }: {
   api: RhnApi; siteId: string; items: StockItem[]; bins: StockBin[]
@@ -199,7 +200,7 @@ function formatPeriod(value?: InventoryPeriod) {
   if (!value) return '当前期间'
   return `${value.periodFrom.slice(0, 4)}年${Number(value.periodFrom.slice(5, 7))}月`
 }
-function currentYearMonth() { return formatDateKey(new Date(), 'Asia/Shanghai').slice(0, 7) }
+function currentYearMonth() { return formatDateKey(new Date(), BUSINESS_TIME_ZONE).slice(0, 7) }
 function formatTime(value: string) { return formatLocaleDateTime(value, { hour12: false }) }
 function money(value?: number, currency?: string) {
   return knownInventoryNumber(value) === undefined ? '金额未取得'

@@ -3,6 +3,7 @@ import type { RhnApi } from '../../../shared/rhnApi'
 import type { Department } from '../../../shared/api/organizationApi'
 import type { ServiceCatalogItem } from '../../../shared/api/masterDataApi'
 import { formatDateKey } from '../../../shared/utils/dateRange'
+import { businessToday } from '../../../shared/businessTime'
 
 export function defaultServiceExecutionDepartment(service: ServiceCatalogItem, encounterDepartmentId: string) {
   if (service.defaultExecutionDepartment) return service.defaultExecutionDepartment.departmentId ?? undefined
@@ -22,7 +23,7 @@ export async function resolveOrderExecutionDepartment(id: string, organizationId
   const known = (value: unknown) => typeof value === 'string' && value.trim().length > 0
   if (!known(id) || !known(organizationId)) throw new Error('执行机构或科室尚未确认')
   const profile = await api.organization.department(id), department = profile?.department
-  const now = new Date(), at = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const at = businessToday()
   if (!department || department.id !== id || department.organizationId !== organizationId || !known(department.name)
     || department.sdOrgStatus !== 'ACTIVE' || !z.iso.date().safeParse(department.validFrom).success
     || (department.validTo !== null && !z.iso.date().safeParse(department.validTo).success)

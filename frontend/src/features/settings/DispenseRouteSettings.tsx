@@ -29,8 +29,9 @@ import {
 } from '../../shared/ui'
 import type { IconName } from '../../shared/ui/Icon'
 import type { StatusTone } from '../../shared/ui'
+import { businessToday } from '../../shared/businessTime'
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => businessToday()
 
 export const careSettingLabels: Record<DispenseCareSetting, string> = {
   OUTPATIENT: '门诊',

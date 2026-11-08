@@ -27,14 +27,15 @@ import { InsuranceMediaButtons, useInsuranceMediaReader, type InsuranceMediaRead
 import { printReceipt } from '../../shared/desktop/desktopPrintDelivery'
 import '../../styles/features/scheduling-registration.css'
 import { formatDateKey } from '../../shared/utils/dateRange'
+import { BUSINESS_TIME_ZONE } from '../../shared/businessTime'
 
 export { getCashPresets }
 export type { PatientIntakeChannel, PatientIntakeMeta }
 
-const businessDate = (value = new Date()) => formatDateKey(value, 'Asia/Shanghai')
+const businessDate = (value = new Date()) => formatDateKey(value, BUSINESS_TIME_ZONE)
 
 function clock(value: string, includeSeconds = false) {
-  return formatDateTimeParts(new Date(value), { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit',
+  return formatDateTimeParts(new Date(value), { timeZone: BUSINESS_TIME_ZONE, hour: '2-digit', minute: '2-digit',
     second: includeSeconds ? '2-digit' : undefined, hour12: false })
 }
 
