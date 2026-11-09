@@ -2,17 +2,41 @@
 .clinical-scores { min-width: 0; border-bottom: 1px solid var(--color-border); }
 .clinical-scores__summary { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Expanded block stays compact so 诊断/医嘱 remain on screen: capped height with its own scroll. */
-.clinical-scores__body { display: grid; gap: var(--space-3); padding: var(--space-2) var(--space-3); max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; /* ui-allow: 诊断插槽内嵌区块的展开上限，非页面高度；按视口比例封顶以保证诊断与医嘱可见 */ }
+.clinical-scores__body { display: grid; gap: var(--space-3); padding: var(--space-2) var(--space-3); }
 .clinical-scores__scale { display: grid; gap: var(--space-2); min-width: 0; }
+/* ui-allow: 量表区块之间用细分隔线，不做卡片嵌套 */
+.clinical-scores__scale + .clinical-scores__scale { padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
 .clinical-scores__scale-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.clinical-scores__scale-title { min-width: 0; }
 .clinical-scores__actions { display: flex; align-items: center; gap: var(--space-2); margin-inline-start: auto; }
-.clinical-scores__scale p, .clinical-scores__notes { margin: 0; }
-.clinical-scores__notes { padding-inline-start: var(--space-4); }
+/* ui-allow: 分值醒目显示 */
+.clinical-scores__score { font-size: var(--font-size-h3); white-space: nowrap; }
+.clinical-scores__scale p { margin: 0; }
+/* ui-allow: 固定提示为次要色小字注释 */
+.clinical-scores__note { color: var(--color-text-secondary); font-size: var(--font-size-small); }
 .clinical-scores__item-label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); }
-.clinical-scores__items-toggle { display: flex; }
-.clinical-scores__reason { display: flex; align-items: flex-end; flex-wrap: wrap; gap: var(--space-2); }
+.clinical-scores__items-toggle { display: flex; justify-content: flex-start; }
+.clinical-scores__reason { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+/* ui-allow: 下拉框宽度适中（约 240px） */
+.clinical-scores__reason .ui-select { width: 15rem; }
 .clinical-scores__reason .ui-field { margin: 0; min-width: 12rem; }
-/* Resident host in the diagnosis AI slot: the diagnosis list scrolls horizontally (rows ≥48rem), so the block is pinned
-   to the visible width of the list instead of the scrolled row width; 2px is the list's own left/right border. */
-.doctor-diagnosis-content > .doctor-table-wrap { container-type: inline-size; }
-.clinical-scores-host { position: sticky; left: 0; min-width: 0; width: calc(100cqi - 2px); max-width: 100%; }
+.clinical-scores__items { width: 100%; table-layout: fixed; }
+.clinical-scores__items th, .clinical-scores__items td { padding-block: var(--space-1); }
+.clinical-scores__col-points { width: 4rem; }
+.clinical-scores__col-judge { width: 14rem; }
+.clinical-scores__items th.clinical-scores__col-judge, .clinical-scores__items th.clinical-scores__col-points, .clinical-scores__items td.clinical-scores__col-judge { text-align: right; }
+.clinical-scores__judge { display: flex; justify-content: flex-end; }
+
+/* Summary chip in the diagnosis row's 临床提示 cell; the full card floats in an anchored panel. */
+.clinical-scores__chip { height: auto; min-width: 0; max-width: 100%; padding-block: var(--space-0); min-height: 1.75rem; padding-inline: var(--space-1); gap: var(--space-1); }
+.clinical-scores__chip .ui-button__label { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; max-width: 100%; }
+/* ui-allow: 单元格内紧凑 chip，字号与同列管理项目 chip 一致 */
+.clinical-scores__chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-small); line-height: var(--line-height-small); }
+/* ui-allow: 缩小的待确认数字角标 */
+.clinical-scores__chip-count { flex: none; min-width: var(--space-4); justify-content: center; padding: 0 var(--space-1); border-radius: var(--radius-full); font-size: var(--font-size-caption); line-height: var(--line-height-small); }
+/* Count pill only: the status dot would cost width the scale name needs. */
+.clinical-scores__chip-count::before { content: none; }
+.clinical-scores-popover { z-index: var(--z-popover); display: flex; flex-direction: column; gap: var(--space-2); max-height: 70vh; max-width: calc(100vw - var(--space-6)); /* ui-allow: 悬浮面板高度上限，按视口比例封顶，内部滚动 */ padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-hover); }
+.clinical-scores-popover__header { display: flex; align-items: center; gap: var(--space-2); }
+.clinical-scores-popover__header strong { margin-inline-end: auto; }
+.clinical-scores-popover > .clinical-scores__body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0; }

@@ -97,6 +97,7 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
   const [aiPlans, setAiPlans] = useState<HTMLDivElement | null>(null)
   const [aiDetail, setAiDetail] = useState<HTMLDivElement | null>(null)
   const [aiChiefComplaint, setAiChiefComplaint] = useState<HTMLDivElement | null>(null)
+  const [clinicalHints, setClinicalHints] = useState<Record<string, HTMLElement | null>>({})
   const [recommendedPlanId, setRecommendedPlanId] = useState<string>()
   // 统一模板抽屉的打开用途：临床模板工具钮和 AI 推荐为 DIAGNOSIS，病历区为 RECORD，医嘱区为 ORDERS。
   const [templatePurpose, setTemplatePurpose] = useState<TemplatePurpose>('DIAGNOSIS')
@@ -112,6 +113,12 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
   const workspaceDrawerRef = useRef<HTMLElement | null>(null)
   const aiSurfaceRefs = useMemo<ClinicalAiSurfaceRefs>(() => ({
     note: setAiNote, diagnoses: setAiDiagnoses, plans: setAiPlans, chiefComplaint: setAiChiefComplaint,
+    clinicalHint: (key, element) => setClinicalHints(current => {
+      if ((current[key] ?? null) === element) return current
+      if (element) return { ...current, [key]: element }
+      const { [key]: _removed, ...rest } = current
+      return rest
+    }),
   }), [])
   const [draftState, setDraftState] = useState<EncounterDraftState>(emptyDraftState)
   const [currentMedications, setCurrentMedications] = useState<{ encounterId: string; items: ClinicalScoreCode[] } | null>(null)
@@ -562,7 +569,7 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
                   allergyState={allergyState} api={api}
                   disabled={outpatientNote?.status === 'SIGNED' || draftState.busy}
                   surfaces={{ summary: aiNote, note: aiNote, diagnoses: aiDiagnoses, plans: aiPlans, detail: aiDetail,
-                    chiefComplaint: aiChiefComplaint }}
+                    chiefComplaint: aiChiefComplaint, clinicalHints }}
                   onOpenDetail={() => setActiveTool('assistant')}
                   onReviewRecommendedPlan={(plan) => { setRecommendedPlanId(plan.templateId); openTemplateLibrary('DIAGNOSIS') }}
                   onOpenHistory={() => setActiveTool('history')} onOpenResults={(ids) => {

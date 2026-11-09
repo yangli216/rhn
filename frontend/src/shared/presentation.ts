@@ -364,3 +364,13 @@ export function diagnosisDomainLabel(domain?: string | null): string {
     default: return '体系待确认'
   }
 }
+
+/** Compact variant for dense tables (full name belongs in a title). */
+export function diagnosisDomainShortLabel(domain?: string | null): string {
+  switch (domain) {
+    case 'WESTERN_MEDICINE': return '西医'
+    case 'TCM_DISEASE': return '中医病'
+    case 'TCM_SYNDROME': return '中医证'
+    default: return '待确认'
+  }
+}

@@ -4,12 +4,12 @@ import type { DiseaseConcept } from '../../../shared/api/masterDataApi'
 import type { RhnApi } from '../../../shared/rhnApi'
 import { Alert, Button, ClinicalResourceSearch, Icon, IconButton, Panel, PanelHead, Popconfirm, Select, Tag, type ClinicalResourceOption } from '../../../shared/ui'
 import { diagnosisKey, moveDiagnosis, normalizeDiagnosisOrder } from './clinicalRecordDraft'
-import { diagnosisDomainLabel } from '../../../shared/presentation'
+import { diagnosisDomainLabel, diagnosisDomainShortLabel } from '../../../shared/presentation'
 import { diagnosisManagementFromCatalog, hasConfirmedDiagnosisManagement } from './diagnosisManagementEvidence'
 import { MedicalInsertViewerModal } from '../ai/MedicalInsertViewerModal'
 
 export function DiagnosisPanel({ encounterId, api, diagnoses, setDiagnoses, editing, signed,
-  actions, aiSuggestionSurfaceRef }: {
+  actions, aiSuggestionSurfaceRef, clinicalHintSurfaceRef }: {
   encounterId: string
   api: RhnApi
   diagnoses: DiagnosisInput[]
@@ -18,7 +18,19 @@ export function DiagnosisPanel({ encounterId, api, diagnoses, setDiagnoses, edit
   signed: boolean
   actions?: ReactNode
   aiSuggestionSurfaceRef?: Ref<HTMLDivElement>
+  /** Mount point per diagnosis row (by `diagnosisKey`) in the 临床提示 cell, for inline clinical hints such as score chips. */
+  clinicalHintSurfaceRef?: (key: string, element: HTMLElement | null) => void
 }) {
+  // Stable per-key ref callbacks: an inline arrow would be re-invoked every render and loop the parent's state.
+  const hintSurface = useRef(clinicalHintSurfaceRef)
+  hintSurface.current = clinicalHintSurfaceRef
+  const hintRefs = useRef(new Map<string, (element: HTMLElement | null) => void>())
+  const hintRef = (key: string) => {
+    if (!clinicalHintSurfaceRef) return undefined
+    let ref = hintRefs.current.get(key)
+    if (!ref) { ref = element => hintSurface.current?.(key, element); hintRefs.current.set(key, ref) }
+    return ref
+  }
   const [diagnosisSearch, setDiagnosisSearch] = useState<ClinicalResourceOption<DiseaseConcept>>()
   const [diagnosisDomainFilter, setDiagnosisDomainFilter] = useState('')
   const filterDiagnosis = useCallback((item: DiseaseConcept) =>
@@ -91,9 +103,9 @@ export function DiagnosisPanel({ encounterId, api, diagnoses, setDiagnoses, edit
         <div className={`doctor-diagnosis-list ${diagnoses.length === 0 ? 'is-empty' : ''}`} role="table" aria-label="本次诊断连续录入列表">
           <div className="doctor-diagnosis-head" role="row">
             <span className="doctor-diag-col-type">类型</span>
-            <span className="doctor-diag-col-main">诊断名称与ICD编码</span>
+            <span className="doctor-diag-col-main">诊断（ICD）</span>
             <span className="doctor-diag-col-domain">主次</span>
-            <span className="doctor-diag-col-management">公共卫生管理 / 临床提示</span>
+            <span className="doctor-diag-col-management">管理与提示</span>
             {editing && !signed && <span className="doctor-diag-col-actions">操作</span>}
           </div>
 
@@ -139,8 +151,9 @@ export function DiagnosisPanel({ encounterId, api, diagnoses, setDiagnoses, edit
                     <Icon name="drag" />
                   </span>
                 )}
-                <span className={`doctor-diag-domain-pill is-${(item.diagnosisDomain ?? 'unknown').toLowerCase()}`}>
-                  {diagnosisDomainLabel(item.diagnosisDomain)}
+                <span className={`doctor-diag-domain-pill is-${(item.diagnosisDomain ?? 'unknown').toLowerCase()}`}
+                  title={diagnosisDomainLabel(item.diagnosisDomain)}>
+                  {diagnosisDomainShortLabel(item.diagnosisDomain)}
                 </span>
               </span>
               <span className="doctor-diag-col-main">
@@ -169,6 +182,7 @@ export function DiagnosisPanel({ encounterId, api, diagnoses, setDiagnoses, edit
                     ))}
                   </div>
                 ) : <span className="doctor-diag-subtle-dash">—</span>}
+                {editing && !signed && clinicalHintSurfaceRef && <span ref={hintRef(String(key))} className="doctor-diag-hint-slot" />}
               </span>
               {editing && !signed && (
                 <span className="doctor-diag-col-actions">

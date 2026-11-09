@@ -379,7 +379,7 @@
 .doctor-diagnosis-list::-webkit-scrollbar-track { background: var(--color-surface-subtle); border-radius: 0 0 var(--radius-md) var(--radius-md); }
 .doctor-diagnosis-list::-webkit-scrollbar-thumb { border-radius: var(--radius-round); background: color-mix(in srgb, var(--color-border-strong) 75%, transparent); }
 .doctor-diagnosis-list:hover::-webkit-scrollbar-thumb, .doctor-diagnosis-list:focus-within::-webkit-scrollbar-thumb { background: var(--color-brand-primary); }
-.doctor-diagnosis-head, .doctor-diagnosis-row { min-width: 48rem; display: grid; grid-template-columns: 7.5rem minmax(13rem, 1.5fr) 6.5rem minmax(10rem, 1fr) 10rem; align-items: center; padding: 0 var(--space-2); }
+.doctor-diagnosis-head, .doctor-diagnosis-row { min-width: 40rem; display: grid; grid-template-columns: 4.5rem minmax(13rem, 3fr) 4.5rem minmax(9.5rem, 2fr) 8.5rem; align-items: center; padding: 0 var(--space-2); }
 .doctor-diagnosis-head { min-height: 2.25rem; color: var(--color-text-secondary); background: var(--color-surface-subtle); font-size: var(--font-size-small); font-weight: var(--font-weight-semibold); border-bottom: 1px solid var(--color-border); }
 .doctor-diagnosis-head > span { padding: var(--space-1) var(--space-2); }
 .doctor-diagnosis-head > span:last-child { text-align: right; }
@@ -416,10 +416,14 @@
 .doctor-diag-badge.is-secondary { background: var(--color-surface-subtle); color: var(--color-text-secondary); border: 1px solid var(--color-border); }
 .doctor-diag-badge.is-composer { background: var(--color-brand-soft); color: var(--color-brand-primary); }
 
-.doctor-diag-name-wrap { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.doctor-diagnosis-row > .doctor-diag-col-main { overflow: visible; white-space: normal; }
+.doctor-diag-name-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; }
 .doctor-ai-diagnosis-main { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .doctor-ai-diagnosis-reason { font-size: var(--font-size-small); color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .doctor-diag-name { font-size: var(--font-size-body); color: var(--color-text-primary); font-weight: var(--font-weight-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Diagnosis rows wrap long names instead of clipping them; the ICD tag drops to the next line. */
+.doctor-diagnosis-row .doctor-diag-name { min-width: 0; overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+.doctor-diag-name-wrap > .ui-tag { flex: none; }
 .doctor-diag-code-pill { font-family: var(--font-mono, monospace); font-size: var(--font-size-small); color: var(--color-text-secondary); background: var(--color-surface-subtle); border: 1px solid var(--color-border); border-radius: var(--radius-xs); padding: calc(var(--space-1) * 0.2) calc(var(--space-1) * 1.4); }
 
 .doctor-diag-domain-pill { display: inline-flex; font-size: var(--font-size-small); color: var(--color-text-secondary); padding: calc(var(--space-1) * 0.4) calc(var(--space-1) * 1.6); border-radius: var(--radius-xs); background: var(--color-surface-subtle); }
@@ -429,6 +433,10 @@
 .doctor-diag-management-flow { display: flex; align-items: center; gap: calc(var(--space-1) * 1.4); flex-wrap: wrap; }
 .doctor-diag-management-chip { display: inline-flex; align-items: center; padding: calc(var(--space-1) * 0.4) calc(var(--space-1) * 1.8); border-radius: var(--radius-xs); background: color-mix(in srgb, var(--color-danger-soft) 75%, var(--color-warning-soft)); color: var(--color-danger); border: 1px solid color-mix(in srgb, var(--color-danger) 30%, transparent); font-size: var(--font-size-small); font-weight: var(--font-weight-medium); }
 .doctor-diag-subtle-dash { color: var(--color-text-secondary); font-size: var(--font-size-small); }
+.doctor-diagnosis-row > .doctor-diag-col-management { display: flex; align-items: center; gap: calc(var(--space-1) * 1.4); }
+.doctor-diag-hint-slot { display: contents; }
+/* A hint chip in the slot (e.g. clinical score) replaces the empty-state dash. */
+.doctor-diag-subtle-dash:has(+ .doctor-diag-hint-slot:not(:empty)) { display: none; }
 
 .doctor-diag-col-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); }
 .doctor-diag-col-actions .ui-button { padding-inline: var(--space-2); font-size: var(--font-size-small); }

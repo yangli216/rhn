@@ -35,6 +35,7 @@ import type { PrepareAiPlan } from '../record/useAiPlanApplication'
 import { requireUsedPlanReceipt, templateApiScope } from '../templates/templateApplicationReceipt'
 import { requirePlanPreflight } from './planPreflightReceipt'
 import { formatDateTimeParts } from '../../../shared/format'
+import { diagnosisKey } from '../record/clinicalRecordDraft'
 import { ClinicalScoresCard } from './clinicalScores/ClinicalScoresCard'
 import { clinicalScoreIdentity, clinicalScoreInputs, clinicalScoreRecordRequest } from './clinicalScores/clinicalScoreContext'
 
@@ -608,10 +609,12 @@ export function ClinicalAiAssistantPanel({ encounter, currentContext, allergies,
       }} />
 
   // Independent of AI suggestions; writes reuse the AI draft adoption channel (onApply → useClinicalAiDraft).
-  // Mounted exactly once: in the diagnosis AI slot when inline surfaces exist (resident, not tied to the drawer),
-  // otherwise at the top of the assistant panel.
+  // Mounted exactly once: with inline surfaces it stays resident (not tied to the drawer) and shows a summary chip
+  // in the triggering diagnosis row's 临床提示 cell with the full card in a floating panel; otherwise it is
+  // rendered at the top of the assistant panel.
   const clinicalScores = <ClinicalScoresCard api={api} encounterId={encounter.id} identity={clinicalScoreIdentity(encounter)}
     inputs={clinicalScoreInputs(currentContext, currentMedications)} recordText={currentContext.auxiliaryExaminations ?? ''}
+    chipSurface={surfaces ? { hosts: surfaces.clinicalHints ?? {}, keys: currentContext.diagnoses.map(diagnosisKey) } : undefined}
     disabled={disabled || currentContext.busy} onWriteRecord={(text, onApplied) => {
       const request = !disabled && clinicalScoreRecordRequest(latestContext.current, encounter, text, onApplied)
       if (request) onApply(request)
@@ -937,9 +940,8 @@ export function ClinicalAiAssistantPanel({ encounter, currentContext, allergies,
   if (!surfaces) return <>{assistantPanel}{sharedDrawersAndModals}</>
 
   return <>
-    {/* Stable host first in the slot so later AI diagnosis suggestions render below the scores. */}
-    {surfaces.diagnoses && createPortal(<div className="clinical-scores-host">{clinicalScores}</div>,
-      surfaces.diagnoses, 'clinical-scores')}
+    {/* Resident: state lives in the card's hook; the chip portals into the diagnosis row, so no slot ordering matters. */}
+    {clinicalScores}
     <ClinicalAiInlineWorkspace api={api} encounter={encounter} surfaces={surfaces}
       context={currentContext} capability={capability} suggestion={currentSuggestion} current={liveCurrent}
       diagnosisBatchDismissed={dismissedDiagnosisBatchId === currentSuggestion?.id}

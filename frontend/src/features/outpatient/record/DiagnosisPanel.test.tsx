@@ -10,13 +10,29 @@ const initial: DiagnosisInput[] = [
   { conceptId: 'd1', code: 'I10', display: '高血压', type: 'PRIMARY' },
   { conceptId: 'd2', code: 'E11', display: '糖尿病', type: 'SECONDARY' },
 ]
-function Harness({ editing = true, signed = false, values = initial, api = {} as RhnApi }) {
+function Harness({ editing = true, signed = false, values = initial, api = {} as RhnApi, hintRef }: {
+  editing?: boolean; signed?: boolean; values?: DiagnosisInput[]; api?: RhnApi; hintRef?: (key: string, element: HTMLElement | null) => void
+}) {
   const [diagnoses, setDiagnoses] = useState(values)
   return <DiagnosisPanel encounterId="enc-1" api={api} diagnoses={diagnoses}
-    setDiagnoses={setDiagnoses} editing={editing} signed={signed} />
+    setDiagnoses={setDiagnoses} editing={editing} signed={signed} clinicalHintSurfaceRef={hintRef} />
 }
 
 describe('diagnosis panel', () => {
+  it('offers one clinical-hint mount point per diagnosis row, only while editing an unsigned note', () => {
+    const hintRef = vi.fn()
+    const { rerender } = render(<Harness hintRef={hintRef} />)
+    const mounted = hintRef.mock.calls.filter(([, element]) => element).map(([key]) => key)
+    expect(mounted).toHaveLength(2)
+    expect(new Set(mounted).size).toBe(2)
+    const rows = screen.getAllByRole('row').filter(row => row.matches('.doctor-diagnosis-row:not(.is-launcher)'))
+    expect(rows[0].querySelector('.doctor-diag-col-management .doctor-diag-hint-slot')).not.toBeNull()
+    const callCount = hintRef.mock.calls.length
+    rerender(<Harness hintRef={hintRef} />)
+    expect(hintRef.mock.calls.length).toBe(callCount)
+    rerender(<Harness hintRef={hintRef} signed />)
+    expect(document.querySelector('.doctor-diag-hint-slot')).toBeNull()
+  })
   it.each(['different-system', 'different-version', 'same-concept'] as const)('uses catalog identity to distinguish same-code selections: %s', async variant => {
     const candidate = { id: variant === 'same-concept' ? 'original' : 'new-concept', code: 'SAME', display: '候选诊断',
       systemCode: variant === 'different-system' ? 'SYS_B' : 'SYS_A', systemName: '目录', sdDiagnosisDomain: 'WESTERN_MEDICINE',
@@ -50,17 +66,17 @@ describe('diagnosis panel', () => {
     const diagnoses = [{ code: 'HISTORY', display: '历史诊断', type: 'PRIMARY', diagnosisDomain: domain }] as DiagnosisInput[]
     render(<DiagnosisPanel encounterId="enc-1" api={{} as RhnApi} diagnoses={diagnoses}
       setDiagnoses={() => {}} editing={false} signed={true} />)
-    expect(screen.getByText('体系待确认')).toBeInTheDocument()
-    expect(screen.queryByText('西医诊断')).not.toBeInTheDocument()
+    expect(screen.getByText('待确认')).toHaveAttribute('title', '体系待确认')
+    expect(screen.queryByText('西医')).not.toBeInTheDocument()
   })
 
-  it.each([['WESTERN_MEDICINE', '西医诊断'], ['TCM_DISEASE', '中医病名'], ['TCM_SYNDROME', '中医证候']])(
-    'preserves the explicitly recorded domain %s', (domain, label) => {
+  it.each([['WESTERN_MEDICINE', '西医', '西医诊断'], ['TCM_DISEASE', '中医病', '中医病名'], ['TCM_SYNDROME', '中医证', '中医证候']])(
+    'preserves the explicitly recorded domain %s', (domain, label, fullName) => {
       const diagnoses = [{ code: 'KNOWN', display: '已知体系诊断', type: 'PRIMARY', diagnosisDomain: domain }] as DiagnosisInput[]
       render(<DiagnosisPanel encounterId="enc-1" api={{} as RhnApi} diagnoses={diagnoses}
         setDiagnoses={() => {}} editing={false} signed={true} />)
-      expect(screen.getByText(label)).toBeInTheDocument()
-      expect(screen.queryByText('体系待确认')).not.toBeInTheDocument()
+      expect(screen.getByText(label)).toHaveAttribute('title', fullName)
+      expect(screen.queryByText('待确认')).not.toBeInTheDocument()
     },
   )
 

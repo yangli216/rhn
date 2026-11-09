@@ -45,3 +45,11 @@ it('unmount removes pending outside registration and keyboard handlers', () => {
   fireEvent.keyDown(document, { key: 'Escape' })
   expect(close).not.toHaveBeenCalled()
 })
+
+it('anchors with a default width of 450 and accepts a custom width', () => {
+  const rect = { left: 400, bottom: 100, top: 80 } as DOMRect
+  const { rerender } = render(<AnchoredPanel label="默认宽度" anchorRect={rect} onClose={vi.fn()} />)
+  expect(screen.getByRole('dialog', { name: '默认宽度' })).toHaveStyle({ width: '450px' })
+  rerender(<AnchoredPanel label="默认宽度" anchorRect={rect} width={560} onClose={vi.fn()} />)
+  expect(screen.getByRole('dialog', { name: '默认宽度' })).toHaveStyle({ width: '560px' })
+})

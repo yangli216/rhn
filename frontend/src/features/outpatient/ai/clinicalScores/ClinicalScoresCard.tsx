@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { ClinicalScoreItem, ClinicalScoreSource } from '../../../../shared/api/clinicalAiApi'
 import { formatLocaleDateTime } from '../../../../shared/format'
 import {
@@ -6,13 +7,14 @@ import {
 } from '../../../../shared/presentation/clinicalScores'
 import type { RhnApi } from '../../../../shared/rhnApi'
 import {
-  Alert, Button, CellStack, DataTable, FormField, PanelHead, SegmentedControl, Select, StatusBadge, Tag, tableCellClass,
+  Alert, AnchoredPanel, Button, CellStack, DataTable, FormField, IconButton, PanelHead, SegmentedControl, Select, StatusBadge, Tag, tableCellClass,
 } from '../../../../shared/ui'
 import { mergeScoreLine, scoreLineScaleName } from './clinicalScoreRecordLine'
 import {
   isNumericScoreItem, modifiedScoreItems, useClinicalScores, type ClinicalScoreCardState, type ClinicalScoreInputs, type ClinicalScoreValue,
   type NoAnticoagulationReason,
 } from './useClinicalScores'
+import { clinicalScoreTriggerIndex } from './clinicalScoreTrigger'
 import './clinical-scores.css'
 
 type Choice = 'yes' | 'no' | 'pending'
@@ -28,6 +30,17 @@ const specialChoiceItems = choiceItems.filter(choice => choice.value !== 'pendin
  */
 export type WriteClinicalScoreRecord = (auxiliaryExaminations: string, onApplied: () => void) => boolean
 
+/**
+ * Inline-workspace placement: the summary chip is portalled into the 临床提示 cell of the diagnosis row that
+ * triggered the scores, and the full card floats in an anchored panel opened by that chip.
+ */
+export interface ClinicalScoreChipSurface {
+  /** Mount points by diagnosis key (one per diagnosis row). */
+  hosts: Record<string, HTMLElement | null>
+  /** Diagnosis key of `inputs.diagnoses[i]`, same order and length. */
+  keys: string[]
+}
+
 export interface ClinicalScoresCardProps {
   api: RhnApi
   encounterId: string
@@ -38,6 +51,8 @@ export interface ClinicalScoresCardProps {
   recordText: string
   disabled: boolean
   onWriteRecord: WriteClinicalScoreRecord
+  /** Omit for the standalone panel mode, where the full card renders in place. */
+  chipSurface?: ClinicalScoreChipSurface
   debounceMs?: number
 }
 
@@ -57,14 +72,33 @@ function shortName(state: ClinicalScoreCardState) {
   return clinicalScoreShortNames[calculator] ?? state.card.title ?? calculator
 }
 
+/** Summary text of one scale, e.g. “CHA2DS2-VA 4分 · 6项待确认”. */
+function scaleSummary(state: ClinicalScoreCardState) {
+  const name = shortName(state), card = state.card
+  if (card.status === 'UNAVAILABLE') return `${name} 暂不可用`
+  if (card.status === 'SPECIAL_POPULATION') return `${name} 特殊人群`
+  const score = card.score == null ? `${name} —` : `${name} ${card.score}分`
+  return card.status === 'PENDING' && card.pendingCount ? `${score} · ${card.pendingCount}项待确认` : score
+}
+
 export function clinicalScoreSummary(cards: ClinicalScoreCardState[]) {
-  return cards.map(state => {
-    const name = shortName(state), card = state.card
-    if (card.status === 'UNAVAILABLE') return `${name} 暂不可用`
-    if (card.status === 'SPECIAL_POPULATION') return `${name} 特殊人群`
-    const score = card.score == null ? `${name} —` : `${name} ${card.score}分`
-    return card.status === 'PENDING' && card.pendingCount ? `${score} · ${card.pendingCount}项待确认` : score
-  }).join(' | ')
+  return cards.map(scaleSummary).join(' | ')
+}
+
+/** The chip shows the first primary scale (CHA2DS2-VA → CRB-65 → Centor); HAS-BLED only assists. */
+const PRIMARY_SCALES = ['cha2ds2_va', 'crb_65', 'centor']
+function primaryScale(cards: ClinicalScoreCardState[]) {
+  for (const calculator of PRIMARY_SCALES) {
+    const found = cards.find(state => state.card.calculator === calculator)
+    if (found) return found
+  }
+  return cards[0]
+}
+
+/** Pending items over all scales. */
+function pendingTotal(cards: ClinicalScoreCardState[]) {
+  return cards.reduce((sum, state) => sum + (state.card.pendingCount
+    ?? (state.card.items ?? []).filter(item => item.pending).length), 0)
 }
 
 function itemValue(state: ClinicalScoreCardState, item: ClinicalScoreItem): ClinicalScoreValue {
@@ -87,7 +121,7 @@ function needsAnticoagulationReason(state: ClinicalScoreCardState) {
     && (state.card.score ?? 0) >= 2 && !state.card.anticoagulated
 }
 
-export function ClinicalScoresCard({ api, encounterId, identity, inputs, recordText, disabled, onWriteRecord, debounceMs }: ClinicalScoresCardProps) {
+export function ClinicalScoresCard({ api, encounterId, identity, inputs, recordText, disabled, onWriteRecord, chipSurface, debounceMs }: ClinicalScoresCardProps) {
   const scores = useClinicalScores({ api, encounterId, identity, inputs, enabled: true, debounceMs })
   const [manual, setManual] = useState<{ identity: string; expanded: boolean } | null>(null)
   const [writeError, setWriteError] = useState<{ identity: string; message: string } | null>(null)
@@ -95,6 +129,9 @@ export function ClinicalScoresCard({ api, encounterId, identity, inputs, recordT
   const [itemToggles, setItemToggles] = useState<{ identity: string; open: Record<string, boolean> }>({ identity, open: {} })
   // Once auto-expanded in this encounter, recalculation must not fold the block under the doctor.
   const [autoOpened, setAutoOpened] = useState<string | null>(null)
+  // Popover mode: open state lives here, the item state in the hook, so closing the panel loses nothing.
+  const [popoverOpen, setPopoverOpen] = useState(false)
+  const [chip, setChip] = useState<HTMLButtonElement | null>(null)
   const autoExpand = scores.cards.some(state => state.card.autoExpand)
   if (autoExpand && autoOpened !== identity) setAutoOpened(identity)
   if (!scores.available || !scores.cards.length) return null
@@ -116,29 +153,59 @@ export function ClinicalScoresCard({ api, encounterId, identity, inputs, recordT
     if (!onWriteRecord(merged, confirm)) setWriteError({ identity, message: '当前病历正在保存或已切换就诊，本次未写入，请稍后重试。' })
   }
 
+  const body = <>
+    {scores.error && <Alert placement="inline" tone="warning">{`重新评估失败：${scores.error}；以下为上次结果。`}</Alert>}
+    {writeError?.identity === identity && <Alert placement="inline" tone="warning">{writeError.message}</Alert>}
+    {scores.cards.map(state => {
+      const calculator = state.card.calculator ?? ''
+      const itemsOpen = toggles[calculator] ?? hasPendingItems(state)
+      return <ScoreBlock key={`${identity}:${calculator}`} state={state} disabled={disabled} itemsOpen={itemsOpen}
+        onToggleItems={() => setItemToggles({ identity, open: { ...toggles, [calculator]: !itemsOpen } })}
+        onChange={(key, value) => scores.setItem(calculator, key, value)}
+        onWrite={() => write(state)}
+        onReason={(reason, note) => { void scores.sendFeedback(calculator, { reason, reasonNote: note }) }}
+        onRetryFeedback={() => { void scores.sendFeedback(calculator) }} />
+    })}
+  </>
+  const reassess = <Button size="sm" variant="text" busy={scores.assessing} disabled={scores.assessing}
+    onClick={() => { void scores.reassess() }}>重新评估</Button>
+
+  if (chipSurface) {
+    const index = clinicalScoreTriggerIndex(inputs.diagnoses, scores.cards.map(state => state.card.calculator ?? ''))
+    const host = index >= 0 ? chipSurface.hosts[chipSurface.keys[index]] : null
+    if (!host) return null
+    const close = () => { setPopoverOpen(false); chip?.focus() }
+    const pending = pendingTotal(scores.cards)
+    const label = scores.assessing ? '评分中…' : scaleSummary(primaryScale(scores.cards))
+    return createPortal(<>
+      <Button ref={setChip} size="sm" variant="soft" className="clinical-scores__chip"
+        aria-haspopup="dialog" aria-expanded={popoverOpen} title={summary}
+        aria-label={`临床评分：${summary}${pending ? `（共 ${pending} 项待确认）` : ''}，点击查看`}
+        onClick={() => setPopoverOpen(value => !value)}>
+        <span className="clinical-scores__chip-text">{label}</span>
+        {pending > 0 && <StatusBadge tone="warning" className="clinical-scores__chip-count">{pending}</StatusBadge>}
+      </Button>
+      {popoverOpen && <AnchoredPanel label="临床评分" anchorRect={chip?.getBoundingClientRect() ?? null} anchorElement={chip}
+        width={680} onClose={close} className="clinical-scores-popover">
+        <header className="clinical-scores-popover__header">
+          <strong>临床评分</strong>
+          {reassess}
+          <IconButton icon="close" label="关闭临床评分" onClick={close} />
+        </header>
+        <div className="clinical-scores__body">{body}</div>
+      </AnchoredPanel>}
+    </>, host)
+  }
+
   return <section className="clinical-scores" aria-label="临床评分">
     <PanelHead level="section" title="临床评分"
       meta={<span className="clinical-scores__summary" title={summary}>{scores.assessing ? `评估中 · ${summary}` : summary}</span>}
       actions={<>
-        <Button size="sm" variant="text" busy={scores.assessing} disabled={scores.assessing}
-          onClick={() => { void scores.reassess() }}>重新评估</Button>
+        {reassess}
         <Button size="sm" variant="text" aria-expanded={expanded}
           onClick={() => setManual({ identity, expanded: !expanded })}>{expanded ? '收起' : '展开'}</Button>
       </>} />
-    {expanded && <div className="clinical-scores__body">
-      {scores.error && <Alert placement="inline" tone="warning">{`重新评估失败：${scores.error}；以下为上次结果。`}</Alert>}
-      {writeError?.identity === identity && <Alert placement="inline" tone="warning">{writeError.message}</Alert>}
-      {scores.cards.map(state => {
-        const calculator = state.card.calculator ?? ''
-        const itemsOpen = toggles[calculator] ?? hasPendingItems(state)
-        return <ScoreBlock key={`${identity}:${calculator}`} state={state} disabled={disabled} itemsOpen={itemsOpen}
-          onToggleItems={() => setItemToggles({ identity, open: { ...toggles, [calculator]: !itemsOpen } })}
-          onChange={(key, value) => scores.setItem(calculator, key, value)}
-          onWrite={() => write(state)}
-          onReason={(reason, note) => { void scores.sendFeedback(calculator, { reason, reasonNote: note }) }}
-          onRetryFeedback={() => { void scores.sendFeedback(calculator) }} />
-      })}
-    </div>}
+    {expanded && <div className="clinical-scores__body">{body}</div>}
   </section>
 }
 
@@ -168,32 +235,31 @@ function ScoreBlock({ state, disabled, itemsOpen, onToggleItems, onChange, onWri
   const tableId = useId()
   const row = (item: ClinicalScoreItem) => <ScoreItemRow key={item.key} item={item} state={state}
     modified={modified.has(item.key ?? '')} disabled={disabled} onChange={onChange} />
+  const pendingLabel = card.status === 'PENDING' && card.pendingCount ? `${card.pendingCount} 项待确认` : status.label
   return <article className="clinical-scores__scale" aria-label={card.title}>
     <header className="clinical-scores__scale-head">
-      <strong>{card.title}</strong>
-      <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-      {!unavailable && card.score != null && card.status !== 'PENDING' && <span>{`${card.score} 分`}</span>}
+      <strong className="clinical-scores__scale-title">{card.title}</strong>
+      <StatusBadge tone={status.tone}>{pendingLabel}</StatusBadge>
       {progress && <StatusBadge tone={state.stale ? 'warning' : 'info'}><span role="status">{progress}</span></StatusBadge>}
       <span className="clinical-scores__actions">
         {state.written && (writtenOutdated ? <Tag tone="warning">评分已变化，请重新写入</Tag> : <Tag tone="success">已写入草稿</Tag>)}
+        {!unavailable && card.score != null && <strong className="clinical-scores__score">{`${card.score} 分`}</strong>}
         {!unavailable && <Button size="sm" variant="secondary" disabled={disabled || !writable || state.calculating || state.stale}
           onClick={onWrite}>写入病历</Button>}
       </span>
     </header>
-    {unavailable ? !card.notes?.length && <p>评分服务暂不可用</p>
-      : card.status === 'PENDING' ? <p>{`当前 ${card.score ?? 0} 分（${card.pendingCount ?? 0} 项待确认）`}</p>
-        : card.conclusion && <p className="clinical-scores__conclusion">{card.conclusion}</p>}
+    {unavailable ? !card.notes?.length && <p className="clinical-scores__conclusion">评分服务暂不可用</p>
+      : card.status !== 'PENDING' && card.conclusion && <p className="clinical-scores__conclusion">{card.conclusion}</p>}
     {/* Fixed scale notes (e.g. HAS-BLED, CRB-65) are shown in every status, pending included. */}
-    {!!card.notes?.length && <ul className="clinical-scores__notes">{card.notes.map(item => <li key={item}>{item}</li>)}</ul>}
+    {card.notes?.map(item => <p key={item} className="clinical-scores__note">{item}</p>)}
     {state.feedbackError && <Alert placement="inline" tone="warning">
       {state.feedbackError}<Button size="sm" variant="text" disabled={state.feedbackBusy} onClick={onRetryFeedback}>重试</Button>
     </Alert>}
     {!unavailable && needsAnticoagulationReason(state) && <div className="clinical-scores__reason">
-      <FormField label="未抗凝原因（可选）">
-        <Select aria-label="未抗凝原因" value={state.reason ?? ''} options={noAnticoagulationReasonOptions} clearable
-          disabled={disabled || state.feedbackBusy} placeholder="不填写不影响诊疗"
-          onChange={value => onReason((value || null) as NoAnticoagulationReason | null, value === 'OTHER' ? note : null)} />
-      </FormField>
+      <span className="clinical-scores__reason-label">未抗凝原因（可选）</span>
+      <Select aria-label="未抗凝原因" value={state.reason ?? ''} options={noAnticoagulationReasonOptions} clearable
+        disabled={disabled || state.feedbackBusy} placeholder="不填写不影响诊疗"
+        onChange={value => onReason((value || null) as NoAnticoagulationReason | null, value === 'OTHER' ? note : null)} />
       {state.reason === 'OTHER' && <>
         <FormField label="其他原因说明">
           <input aria-label="其他原因说明" value={note} maxLength={500} disabled={disabled || state.feedbackBusy}
@@ -204,12 +270,9 @@ function ScoreBlock({ state, disabled, itemsOpen, onToggleItems, onChange, onWri
       </>}
     </div>}
     {!unavailable && !!items.length && <>
-      <div className="clinical-scores__items-toggle">
-        <Button size="sm" variant="text" aria-expanded={itemsOpen} aria-controls={tableId} onClick={onToggleItems}>
-          {itemsOpen ? '收起条目' : `核对条目（${items.length}）`}</Button>
-      </div>
       {itemsOpen && <DataTable id={tableId} aria-label={`${card.title}条目`} className="clinical-scores__items">
-        <thead><tr><th>条目与来源</th><th className={tableCellClass('numeric')}>分值</th><th>判定</th></tr></thead>
+        <thead><tr><th>条目</th><th className={`${tableCellClass('numeric')} clinical-scores__col-points`}>分值</th>
+          <th className="clinical-scores__col-judge">判定</th></tr></thead>
         <tbody>
           {listed.map(row)}
           {!!unmentioned.length && <tr className="clinical-scores__special-group">
@@ -221,6 +284,10 @@ function ScoreBlock({ state, disabled, itemsOpen, onToggleItems, onChange, onWri
           {specialOpen && unmentioned.map(row)}
         </tbody>
       </DataTable>}
+      <div className="clinical-scores__items-toggle">
+        <Button size="sm" variant="text" aria-expanded={itemsOpen} aria-controls={tableId} onClick={onToggleItems}>
+          {itemsOpen ? '收起条目' : `核对条目（${items.length}）`}</Button>
+      </div>
     </>}
   </article>
 }
@@ -247,11 +314,13 @@ function ScoreItemRow({ item, state, modified, disabled, onChange }: {
       </span>} secondary={source} />
     </td>
     <td className={tableCellClass('numeric')}>{item.points ?? 0}</td>
-    <td className={tableCellClass('control')}>
-      {numeric ? <span>{value == null ? '待确认' : String(value)}</span>
-        : <SegmentedControl<Choice> label={`${item.label}判定`} value={choiceOf(value)}
-          items={(special ? specialChoiceItems : choiceItems).map(choice => ({ ...choice, disabled }))}
-          onChange={choice => onChange(key, choice === 'yes' ? true : choice === 'no' ? false : null)} />}
+    <td className="clinical-scores__col-judge">
+      <div className="clinical-scores__judge">
+        {numeric ? <span>{value == null ? '待确认' : String(value)}</span>
+          : <SegmentedControl<Choice> label={`${item.label}判定`} value={choiceOf(value)}
+            items={(special ? specialChoiceItems : choiceItems).map(choice => ({ ...choice, disabled }))}
+            onChange={choice => onChange(key, choice === 'yes' ? true : choice === 'no' ? false : null)} />}
+      </div>
     </td>
   </tr>
 }

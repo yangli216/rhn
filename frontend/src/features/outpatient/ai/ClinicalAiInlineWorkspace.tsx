@@ -23,10 +23,14 @@ export interface ClinicalAiSurfaces {
   detail: HTMLDivElement | null
   /** Inline slot under the chief complaint for the record-expansion shortcut. */
   chiefComplaint?: HTMLDivElement | null
+  /** 临床提示 cell mount points of the diagnosis rows, by `diagnosisKey` (score chips). */
+  clinicalHints?: Record<string, HTMLElement | null>
 }
 
 export type ClinicalAiSurfaceRefs = Pick<Record<keyof ClinicalAiSurfaces,
-  (element: HTMLDivElement | null) => void>, 'note' | 'diagnoses' | 'plans' | 'chiefComplaint'>
+  (element: HTMLDivElement | null) => void>, 'note' | 'diagnoses' | 'plans' | 'chiefComplaint'> & {
+  clinicalHint: (diagnosisKey: string, element: HTMLElement | null) => void
+}
 
 /** Optional generation mode; omitted means the full record/diagnosis/order analysis. */
 export interface ClinicalAiGenerateOptions {

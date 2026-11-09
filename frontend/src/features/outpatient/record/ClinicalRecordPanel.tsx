@@ -697,7 +697,8 @@ export function ClinicalRecordPanel({ encounter, allergies, allergyState, api, h
     </div>
     <aside className="doctor-clinical-aside" aria-label="诊断与医嘱工作区">
       <DiagnosisPanel encounterId={encounter.id} api={api} diagnoses={diagnoses} setDiagnoses={setDiagnoses}
-        editing={editing} signed={signed} aiSuggestionSurfaceRef={aiSurfaceRefs.diagnoses} />
+        editing={editing} signed={signed} aiSuggestionSurfaceRef={aiSurfaceRefs.diagnoses}
+        clinicalHintSurfaceRef={aiSurfaceRefs.clinicalHint} />
       <OrdersPanel draftDiagnoses={diagnoses} onSaveClinicalDraft={async () => {
         if (!recordContentChanged && !diagnosesChanged && !structuredChanged
           && medicationDrafts.length === 0 && serviceDrafts.length === 0) return true

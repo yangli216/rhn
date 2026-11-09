@@ -1,9 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { ClinicalScoreAssessResult, ClinicalScoreCard } from '../../../../shared/api/clinicalAiApi'
 import type { RhnApi } from '../../../../shared/rhnApi'
-import { ClinicalScoresCard, type WriteClinicalScoreRecord } from './ClinicalScoresCard'
+import { ClinicalScoresCard, type ClinicalScoreChipSurface, type WriteClinicalScoreRecord } from './ClinicalScoresCard'
 import type { ClinicalScoreInputs } from './useClinicalScores'
 
 const chaComplete: ClinicalScoreCard = {
@@ -77,7 +77,8 @@ describe('ClinicalScoresCard', () => {
     const user = userEvent.setup()
     setup({ runId: '7', scores: [chaPending] })
     await user.click(await screen.findByRole('button', { name: '展开' }))
-    expect(screen.getByText('当前 3 分（1 项待确认）')).toBeInTheDocument()
+    expect(within(screen.getByRole('article', { name: chaPending.title! })).getByText('1 项待确认')).toBeInTheDocument()
+    expect(screen.getByText('3 分')).toBeInTheDocument()
     expect(screen.queryByText('推荐口服抗凝（Ⅰ类）')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '写入病历' })).toBeDisabled()
   })
@@ -156,7 +157,8 @@ describe('ClinicalScoresCard', () => {
     setup({ runId: '7', scores: [{ ...hasBled, status: 'PENDING', pendingCount: 1, conclusion: null, recordLine: null, notes: [note],
       items: [...hasBled.items!, { key: 'sbp', label: '收缩压（>160mmHg 计分）', points: 0, value: null, pending: true, modifiable: true }] }] })
     await user.click(await screen.findByRole('button', { name: '展开' }))
-    expect(screen.getByText('当前 2 分（1 项待确认）')).toBeInTheDocument()
+    expect(screen.getByText('1 项待确认')).toBeInTheDocument()
+    expect(screen.getByText('2 分')).toBeInTheDocument()
     expect(screen.getByText(note)).toBeInTheDocument()
   })
 
@@ -220,5 +222,63 @@ describe('ClinicalScoresCard', () => {
     await user.click(within(screen.getByRole('radiogroup', { name: '糖尿病判定' })).getByRole('radio', { name: '无' }))
     expect(await screen.findByText('评分已变化，请重新写入')).toBeInTheDocument()
     expect(screen.queryByText('已写入草稿')).not.toBeInTheDocument()
+  })
+
+  describe('chip + floating panel (inline workspace)', () => {
+    function setupChip(result: ClinicalScoreAssessResult, calculate = vi.fn()) {
+      const hostA = document.body.appendChild(document.createElement('div')), hostB = document.body.appendChild(document.createElement('div'))
+      const surface: ClinicalScoreChipSurface = { hosts: { a: hostA, b: hostB }, keys: ['a', 'b'] }
+      const api = { clinicalAi: { assessClinicalScores: vi.fn().mockResolvedValue(result), calculateClinicalScore: calculate,
+        clinicalScoreFeedback: vi.fn().mockResolvedValue({ id: '1' }) } } as unknown as RhnApi
+      const chipInputs = { ...inputs, diagnoses: [{ code: 'I10', name: '高血压' }, { code: 'I48.0', name: '阵发性心房颤动' }] }
+      render(<ClinicalScoresCard api={api} encounterId="E1" identity="P1/E1" inputs={chipInputs} recordText="" disabled={false}
+        onWriteRecord={vi.fn().mockReturnValue(true)} chipSurface={surface} debounceMs={0} />)
+      return { hostA, hostB }
+    }
+
+    it('puts the summary chip on the triggering diagnosis and opens the full card only on click', async () => {
+      const user = userEvent.setup()
+      const { hostA, hostB } = setupChip({ runId: '7', scores: [chaComplete, hasBled] })
+      const chip = await within(hostB).findByRole('button', { name: /临床评分：CHA2DS2-VA 2分 \| .*2分，点击查看/ })
+      expect(chip).toHaveAttribute('title', expect.stringContaining('CHA2DS2-VA 2分'))
+      // One line: the primary scale only (HAS-BLED assists), no pending badge at zero.
+      expect(chip).toHaveTextContent(/^CHA2DS2-VA 2分$/)
+      expect(chip.querySelector('.clinical-scores__chip-count')).toBeNull()
+      expect(within(hostA).queryByRole('button')).not.toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: '临床评分' })).not.toBeInTheDocument()
+      expect(screen.queryByText('推荐口服抗凝（Ⅰ类）')).not.toBeInTheDocument()
+      await user.click(chip)
+      const panel = screen.getByRole('dialog', { name: '临床评分' })
+      expect(within(panel).getByText('推荐口服抗凝（Ⅰ类）')).toBeInTheDocument()
+      expect(within(panel).getByRole('button', { name: '重新评估' })).toBeInTheDocument()
+      expect(within(panel).getAllByRole('button', { name: '写入病历' })).toHaveLength(2)
+    })
+
+    it('closes with Esc and outside clicks, keeping the doctor’s item changes', async () => {
+      const user = userEvent.setup()
+      const calculate = vi.fn().mockResolvedValue({ ...chaComplete, score: 1, conclusion: '可考虑口服抗凝',
+        items: chaComplete.items!.map(item => ({ ...item, value: item.key === 'dm' ? false : item.value })) })
+      const { hostB } = setupChip({ runId: '7', scores: [chaComplete] }, calculate)
+      const chip = await within(hostB).findByRole('button', { name: /临床评分/ })
+      await user.click(chip)
+      await user.click(screen.getByRole('button', { name: '核对条目（3）' }))
+      await user.click(within(screen.getByRole('radiogroup', { name: '糖尿病判定' })).getByRole('radio', { name: '无' }))
+      expect(await screen.findByText('可考虑口服抗凝')).toBeInTheDocument()
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog', { name: '临床评分' })).not.toBeInTheDocument()
+      await user.click(chip)
+      expect(screen.getByText('医生修改')).toBeInTheDocument()
+      expect(within(screen.getByRole('radiogroup', { name: '糖尿病判定' })).getByRole('radio', { name: '无' })).toHaveAttribute('aria-checked', 'true')
+      await new Promise(resolve => setTimeout(resolve, 30))
+      fireEvent.mouseDown(document.body)
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: '临床评分' })).not.toBeInTheDocument())
+    })
+
+    it('shows a pending count badge on the chip', async () => {
+      const { hostB } = setupChip({ runId: '7', scores: [chaPending] })
+      const chip = await within(hostB).findByRole('button', { name: /共 1 项待确认/ })
+      expect(chip.querySelector('.clinical-scores__chip-count')).toHaveTextContent('1')
+      expect(chip).toHaveTextContent('CHA2DS2-VA 3分')
+    })
   })
 })

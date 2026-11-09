@@ -2,8 +2,10 @@ import { useEffect, useRef, type PropsWithChildren, type CSSProperties } from 'r
 import { createPortal } from 'react-dom'
 
 /** Nonmodal reference surface. Business content owns its heading and close action. */
-export function AnchoredPanel({ label, anchorRect, anchorElement, onClose, className = '', children }: PropsWithChildren<{
+export function AnchoredPanel({ label, anchorRect, anchorElement, onClose, className = '', width = 450, children }: PropsWithChildren<{
   label: string; anchorRect: DOMRect | null; anchorElement?: HTMLElement | null; onClose: () => void; className?: string
+  /** Panel width in px when anchored; defaults to 450. */
+  width?: number
 }>) {
   const surface = useRef<HTMLDivElement>(null)
   const close = useRef(onClose)
@@ -27,7 +29,7 @@ export function AnchoredPanel({ label, anchorRect, anchorElement, onClose, class
       document.removeEventListener('keydown', escape)
     }
   }, [])
-  const width = 450, margin = 12
+  const margin = 12
   const position: CSSProperties = anchorRect ? {
     position: 'fixed', width,
     left: Math.max(margin, Math.min(anchorRect.left - 120, window.innerWidth - width - margin)),

@@ -1,3 +1,4 @@
+import { diagnosisKey } from '../record/clinicalRecordDraft'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -400,28 +401,61 @@ describe('ClinicalAiAssistantPanel clinical scores', () => {
       calculator: 'crb_65', writtenToRecord: true })))
   })
 
-  it('stays resident in the diagnosis slot in inline mode, mounted once and not tied to the assistant drawer', async () => {
-    const scoreContext: ClinicalAiDraftContext = { ...context, diagnoses: [{ code: 'J18.9', display: '肺炎', type: 'PRIMARY' }] }
+  it('shows a chip in the matching diagnosis row, opens a floating panel, and keeps edits after closing it with Esc', async () => {
+    const scoreContext: ClinicalAiDraftContext = { ...context, diagnoses: [
+      { code: 'I10', display: '高血压', type: 'PRIMARY' }, { code: 'J18.9', display: '肺炎', type: 'SECONDARY' }] }
     const assessClinicalScores = vi.fn().mockResolvedValue({ runId: '9', scores: [{ calculator: 'crb_65', title: '肺炎严重程度（CRB-65）',
       status: 'COMPLETE', score: 1, pendingCount: 0, conclusion: '建议评估住院', notes: [], anticoagulated: false, autoExpand: true,
-      recordLine: '【临床评分】CRB-65 1分：建议评估住院', items: [] }] })
+      recordLine: '【临床评分】CRB-65 1分：建议评估住院',
+      items: [{ key: 'confusion', label: '新发意识障碍', points: 1, value: true, pending: false, modifiable: false }] }] })
+    const calculateClinicalScore = vi.fn().mockResolvedValue({ calculator: 'crb_65', title: '肺炎严重程度（CRB-65）',
+      status: 'COMPLETE', score: 0, pendingCount: 0, conclusion: '可门诊治疗', notes: [], anticoagulated: false,
+      items: [{ key: 'confusion', label: '新发意识障碍', points: 0, value: false, pending: false, modifiable: false }] })
+    const api = assistantApi({ assessClinicalScores, calculateClinicalScore, clinicalScoreFeedback: vi.fn() })
+    const make = () => document.body.appendChild(document.createElement('div'))
+    const [note, diagnoses, plans, detail, hintHtn, hintPneumonia] = [make(), make(), make(), make(), make(), make()]
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    const keys = scoreContext.diagnoses.map(diagnosisKey)
+    render(<QueryClientProvider client={client}><ClinicalAiAssistantPanel encounter={encounter}
+      currentContext={scoreContext} allergies={[]} allergyState="READY" api={api} disabled={false}
+      surfaces={{ summary: note, note, diagnoses, plans, detail, clinicalHints: { [keys[0]]: hintHtn, [keys[1]]: hintPneumonia } }}
+      onAdoptionBusyChange={vi.fn()} onApply={vi.fn()} /></QueryClientProvider>)
+    const chip = await within(hintPneumonia).findByRole('button', { name: /临床评分：.*CRB-65/ }, { timeout: 3000 })
+    expect(within(hintHtn).queryByRole('button', { name: /临床评分/ })).not.toBeInTheDocument()
+    // No standalone score row in the diagnosis slot, and nothing opens by itself.
+    expect(within(diagnoses).queryByText(/临床评分/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: '临床评分' })).not.toBeInTheDocument()
+    await userEvent.click(chip)
+    const panel = await screen.findByRole('dialog', { name: '临床评分' })
+    expect(within(panel).getByText('建议评估住院')).toBeInTheDocument()
+    await userEvent.click(within(panel).getByRole('button', { name: '核对条目（1）' }))
+    await userEvent.click(within(panel).getByRole('radio', { name: '无' }))
+    await waitFor(() => expect(calculateClinicalScore).toHaveBeenCalled())
+    expect(await within(panel).findByText('医生修改')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '临床评分' })).not.toBeInTheDocument())
+    await userEvent.click(within(hintPneumonia).getByRole('button', { name: /临床评分：/ }))
+    const reopened = await screen.findByRole('dialog', { name: '临床评分' })
+    expect(within(reopened).getByText('医生修改')).toBeInTheDocument()
+    expect(assessClinicalScores).toHaveBeenCalledTimes(1)
+  })
+
+  it('falls back to the primary diagnosis row when no diagnosis matches a trigger rule', async () => {
+    const scoreContext: ClinicalAiDraftContext = { ...context, diagnoses: [
+      { code: 'I10', display: '高血压', type: 'PRIMARY' }, { code: 'E11', display: '糖尿病', type: 'SECONDARY' }] }
+    const assessClinicalScores = vi.fn().mockResolvedValue({ runId: '9', scores: [{ calculator: 'crb_65', title: '肺炎严重程度（CRB-65）',
+      status: 'PENDING', score: 1, pendingCount: 2, notes: [], anticoagulated: false, autoExpand: false, items: [] }] })
     const api = assistantApi({ assessClinicalScores, calculateClinicalScore: vi.fn(), clinicalScoreFeedback: vi.fn() })
     const make = () => document.body.appendChild(document.createElement('div'))
-    const [note, diagnoses, plans, detail] = [make(), make(), make(), make()]
+    const [note, diagnoses, plans, detail, first, second] = [make(), make(), make(), make(), make(), make()]
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-    const panel = (drawer: HTMLDivElement | null) => <QueryClientProvider client={client}><ClinicalAiAssistantPanel encounter={encounter}
+    const keys = scoreContext.diagnoses.map(diagnosisKey)
+    render(<QueryClientProvider client={client}><ClinicalAiAssistantPanel encounter={encounter}
       currentContext={scoreContext} allergies={[]} allergyState="READY" api={api} disabled={false}
-      surfaces={{ summary: note, note, diagnoses, plans, detail: drawer }} onAdoptionBusyChange={vi.fn()} onApply={vi.fn()} /></QueryClientProvider>
-    const view = render(panel(detail))
-    const region = await within(diagnoses).findByRole('region', { name: '临床评分' }, { timeout: 3000 })
-    expect(within(region).getByText('建议评估住院')).toBeInTheDocument()
-    expect(within(detail).queryByRole('region', { name: '临床评分' })).not.toBeInTheDocument()
-    await userEvent.click(within(region).getByRole('button', { name: '收起' }))
-    view.rerender(panel(null))
-    view.rerender(panel(detail))
-    await new Promise(resolve => setTimeout(resolve, 900))
-    expect(assessClinicalScores).toHaveBeenCalledTimes(1)
-    expect(within(diagnoses).getByRole('button', { name: '展开' })).toBeInTheDocument()
-    expect(within(diagnoses).queryByText('建议评估住院')).not.toBeInTheDocument()
+      surfaces={{ summary: note, note, diagnoses, plans, detail, clinicalHints: { [keys[0]]: first, [keys[1]]: second } }}
+      onAdoptionBusyChange={vi.fn()} onApply={vi.fn()} /></QueryClientProvider>)
+    const chip = await within(first).findByRole('button', { name: /临床评分：.*2项待确认/ }, { timeout: 3000 })
+    expect(chip.querySelector('.clinical-scores__chip-count')).toHaveTextContent('2')
+    expect(within(second).queryByRole('button')).not.toBeInTheDocument()
   })
 })
