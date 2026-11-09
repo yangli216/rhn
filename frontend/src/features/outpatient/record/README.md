@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 诊断搜索、主次、排序、移除 | `DiagnosisPanel.tsx` | `DiagnosisPanel.test.tsx` |
 | 生命体征输入、分诊／历史引用 | `ClinicalVitalsFields.tsx` | `ClinicalVitalsFields.test.tsx` |
-| 结构化字段、病历阅读视图 | `StructuredNoteFields.tsx` | `../DoctorWorkstation.test.tsx` |
+| 结构化字段、病历阅读视图；编辑区书写段落（查体所见之后为“辅助检查结果”，承接临床评分写入，再接健康宣教／随访复诊） | `StructuredNoteFields.tsx`、`ClinicalRecordPanel.tsx` | `../DoctorWorkstation.test.tsx` |
 | 病历区模板入口：“套用模板”（以 `purpose=RECORD` 打开统一模板抽屉）、“存为模板”、段落合并规则 | `NoteTemplateBar.tsx`（入口、保存、`mergeNoteTemplateContent`）、`../templates/noteTemplateSaveInput.ts` | `NoteTemplateBar.test.tsx`、`../templates/noteTemplateSaveInput.test.ts`、`../DoctorNoteTemplate.test.ts`、`../DoctorWorkstation.test.tsx` |
 | 统一模板抽屉：按用途（`RECORD`/`ORDERS`/`DIAGNOSIS`）过滤，病历／诊断／医嘱三区预览、重复与失效行、统一回执；页签与名称固定为“诊疗方案、医嘱组套、病历模板”，范围叫法“我的／科室／全院”；医嘱组套含新 `ORDER_SET` 模板与旧主数据组合（只读，标注“全院 · 由医务科维护”），`initialOrderSet` 由医嘱检索选中新组套时预选 | `../templates/TemplateLibraryDrawer.tsx`、`../templates/templateLibrary.ts`、`../templates/orderSetTemplate.ts`、`../templates/TemplatePreviewParts.tsx`；开关与用途由 `../workstation/PatientWorkspace.tsx` 持有，`ClinicalRecordPanel.tsx` 经 `planTemplateDrawerHost` 门户挂载 | `../templates/TemplateLibraryDrawer.test.tsx`、`../templates/templateLibrary.test.ts`、`../DoctorWorkstation.test.tsx` |
 | 临床模板库维护页（`/outpatient/plan-templates`）：诊疗方案／医嘱组套／病历模板三类页签，新建先选类型（`NewTemplateTypeDialog`）；医嘱组套详情、编辑（`ManualClinicalTemplateDialog` 的 `ORDER_SET` 模式，隐藏诊断、任务、病历关联，行级默认勾选与项目执行科室）、复制为我的、停用；主数据旧组合只读 | `../templates/OutpatientPlanTemplatesWorkspace.tsx`、`NewTemplateTypeDialog.tsx`、`OrderSetTemplateDetail.tsx`、`ManualClinicalTemplateDialog.tsx`、`PlanTemplateClinicalEditor.tsx`（`mode="ORDER_SET"`）、`orderSetTemplate.ts`（错误编码提示按 `code`） | `../templates/OrderSetTemplatesWorkspace.test.tsx`、`../templates/OutpatientPlanTemplatesWorkspace.test.tsx`、`../templates/ManualClinicalTemplateDialog.test.tsx` |
@@ -20,7 +20,7 @@
 | 行内来源与变量标记 | `recordAnnotations.ts`、`AnnotatedRecordField.tsx` | `recordAnnotations.test.ts`、`../DoctorWorkstation.test.tsx` |
 | 诊断身份与管理提示 | `diagnosisIdentity.ts`、`diagnosisManagementEvidence.ts` | `diagnosisManagementEvidence.test.ts`、`DiagnosisPanel.test.tsx` |
 | 病历完整性、文字矛盾与反馈 | 标题栏 `RecordQualityControl.tsx` 的数量角标和按需浮层、`RecordQualityReview.tsx`、`useRecordQualityDecision.ts`；正文不保留核查区域，保存回执由 ClinicalRecordPanel 对接 | `useRecordQualityDecision.test.tsx`、后端 `RecordQualityDecisionTest` |
-| 门诊临床评分（常驻诊断区 AI 插槽，写入“辅助检查结果”复用 AI 采纳通道） | `../ai/clinicalScores/`（见其 README） | `../ai/clinicalScores/*.test.ts(x)`、`../ai/ClinicalAiAssistantPanel.test.tsx` |
+| 门诊临床评分（常驻诊断区 AI 插槽，写入编辑区可见可改的“辅助检查结果”，复用 AI 采纳通道） | `../ai/clinicalScores/`（见其 README） | `../ai/clinicalScores/*.test.ts(x)`、`../ai/ClinicalAiAssistantPanel.test.tsx` |
 | 主诉扩写病历 | `../ai/recordExpansion.ts`、`../ai/RecordExpansionTrigger.tsx` | `../ai/recordExpansion.test.tsx`、后端 `ClinicalAiModelModeTest` |
 
 ## 关键约束速查

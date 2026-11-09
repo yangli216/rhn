@@ -9,7 +9,7 @@ const record = { id: 'r1', scene: 'PLAN_COMPILATION', mode: 'SHADOW', outcome: '
 const page = { organizationId: 'o1', departmentId: 'd1', auditVersion: 'DECISION-OBSERVATION-V1',
   scenes: [{ scene: 'OUTPATIENT_TRIAGE', label: '预检分诊辅助', mode: 'SHADOW', state: 'SCENE_DISABLED' }],
   records: { content: [record], totalElements: 21, totalPages: 2, page: 0, size: 20 },
-  statistics: { total: 21, comparable: 0, equal: 0, reviewed: 1, averageLatencyMs: 10, p95LatencyMs: 15, outcomes: { SHADOW: 21 } } }
+  statistics: { total: 21, comparable: 0, equal: 0, reviewed: 1, reviewPending: undefined as number | undefined, averageLatencyMs: 10, p95LatencyMs: 15, outcomes: { SHADOW: 21 } } }
 function setup(data = page) {
   const observations = { list: vi.fn().mockResolvedValue(data), detail: vi.fn().mockResolvedValue({ run: { ...record, version: 'v1', input: { state: { name: '合成候选' } }, answers: { intent_0: { confidence: .9 } } }, reviews: [] }), review: vi.fn().mockResolvedValue({}) }
   const api = { decisionObservations: observations } as unknown as RhnApi
@@ -56,20 +56,33 @@ describe('DecisionRunObservation', () => {
   })
   it('labels clinical score runs and shows the doctor confirmation read-only', async () => {
     const scoreRecord = { ...record, scene: 'CLINICAL_SCORES', mode: 'RULE', outcome: 'PARTIAL', comparison: 'NOT_APPLICABLE', model: '' }
-    const api = setup({ ...page, records: { ...page.records, content: [scoreRecord] } }), user = userEvent.setup()
-    api.detail.mockResolvedValue({ run: { ...scoreRecord, version: 'v1', input: {}, answers: [{ calculator: 'cha2ds2_va',
-      items: [{ key: 'htn', label: '高血压', source: { type: 'STRUCTURED_DIAGNOSIS', detail: 'I10 高血压' } }, { key: 'dm', label: '糖尿病' }] }] },
-      reviews: [], clinicalScoreFeedback: [{ id: 'f1', runId: 'r1', calculator: 'cha2ds2_va', finalItems: { htn: true, dm: false },
+    const api = setup({ ...page, records: { ...page.records, content: [scoreRecord] },
+      statistics: { ...page.statistics, reviewPending: 0 } }), user = userEvent.setup()
+    api.detail.mockResolvedValue({ run: { ...scoreRecord, version: 'v1', input: {}, selected: ['cha2ds2_va', 'has_bled'], answers: [{ calculator: 'cha2ds2_va',
+      items: [{ key: 'htn', label: '高血压', value: true, source: { type: 'STRUCTURED_DIAGNOSIS', detail: 'I10 高血压' } },
+        { key: 'dm', label: '糖尿病', value: true, source: { type: 'RECORD_TEXT', detail: '病历文字：糖尿病5年' } },
+        { key: 'hcm', label: '肥厚型心肌病', value: null }] }] },
+      reviews: [], clinicalScoreFeedback: [{ id: 'f1', runId: 'r1', calculator: 'cha2ds2_va', finalItems: { htn: true, dm: false, hcm: null },
         modifiedItems: ['dm'], finalScore: 1, writtenToRecord: true, noAnticoagulationReason: 'OTHER', reasonNote: '合成说明',
         actor: '测试医生', time: '2026-10-10T02:00:00Z' }] })
     const row = (await screen.findByRole('button', { name: '详情与研判' })).closest('tr')!
     expect(row).toHaveTextContent('门诊临床评分')
     expect(row).toHaveTextContent('规则计算')
     expect(row).toHaveTextContent('部分待确认')
+    // Rule calculations have no model or baseline: not comparable and never pending review.
+    expect(row).toHaveTextContent('不适用（规则计算）')
+    expect(row).toHaveTextContent('无需研判')
+    expect(row).not.toHaveTextContent('待研判')
+    expect(screen.getByText(/待研判 0/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '详情与研判' }))
+    expect(await screen.findByText('比较依据：不适用（规则计算）；触发量表 CHA2DS2-VA、出血风险因素')).toBeInTheDocument()
     const table = await screen.findByRole('table', { name: '临床评分医生确认' })
     expect(table).toHaveTextContent('高血压：有 · I10 高血压')
-    expect(table).toHaveTextContent('糖尿病：无')
+    // A doctor-modified item shows the original value, not the prefill source text.
+    expect(table).toHaveTextContent('糖尿病：无 · 医生修改（原：有）')
+    expect(table).not.toHaveTextContent('糖尿病5年')
+    expect(table).toHaveTextContent('肥厚型心肌病：未提及')
+    expect(table).not.toHaveTextContent('待确认')
     expect(table).toHaveTextContent('CHA2DS2-VA')
     expect(table).toHaveTextContent('其他')
     expect(table).toHaveTextContent('合成说明')

@@ -662,6 +662,10 @@ export function ClinicalRecordPanel({ encounter, allergies, allergyState, api, h
         <FormField appearance="document" className="doctor-record-narrative doctor-record-field--exam" label="查体所见" error={formState.errors.physicalExam?.message}>
           <AnnotatedRecordField {...annotatedField('physicalExam', '查体所见')} {...streamingField('physicalExam')} disabled={signed} placeholder="阳性体征及必要的阴性体征" rows={3} />
         </FormField>
+        {/* Clinical scores are written here through the AI adoption channel, so the doctor must see and edit it. */}
+        <FormField appearance="document" className="doctor-record-narrative doctor-record-writing-field" label="辅助检查结果" error={formState.errors.auxiliaryExaminations?.message}>
+          <AnnotatedRecordField {...annotatedField('auxiliaryExaminations', '辅助检查结果')} {...streamingField('auxiliaryExaminations')} disabled={signed} placeholder="检查检验结果及临床评分" rows={2} />
+        </FormField>
         {clinicalRecordAdditionalFields
           .map(({ key, label }) => <FormField appearance="document" key={key} className="doctor-record-narrative doctor-record-writing-field" label={label} error={formState.errors[key]?.message}>
             <AnnotatedRecordField {...annotatedField(key as RecordTextField, label)} {...streamingField(key)} disabled={signed} rows={2}

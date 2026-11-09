@@ -25,6 +25,8 @@ export interface ClinicalScoreCardState {
   calculating: boolean
   stale: boolean
   written: boolean
+  /** Record line last written into the draft; a different current line means the written score is outdated. */
+  writtenLine?: string
   reason?: NoAnticoagulationReason
   reasonNote?: string
   feedbackBusy: boolean
@@ -39,6 +41,8 @@ interface ScoreState {
 
 export interface ScoreFeedbackInput {
   writtenToRecord?: boolean
+  /** The record line that was written (local state only, not sent). */
+  writtenLine?: string
   reason?: NoAnticoagulationReason | null
   reasonNote?: string | null
 }
@@ -208,7 +212,7 @@ export function useClinicalScores({ api, encounterId, identity, inputs, enabled,
     const previous = commands.current.get(calculator)
     const commandId = previous?.key === key ? previous.commandId : globalThis.crypto.randomUUID()
     commands.current.set(calculator, { key, commandId })
-    updateCard(captured, runId, calculator, card => ({ ...card, written, reason, reasonNote,
+    updateCard(captured, runId, calculator, card => ({ ...card, written, writtenLine: input.writtenLine ?? card.writtenLine, reason, reasonNote,
       feedbackBusy: true, feedbackError: '' }))
     try {
       await captured.api.clinicalAi.clinicalScoreFeedback(session.current.encounterId, runId, { commandId, ...body })

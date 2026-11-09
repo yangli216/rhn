@@ -233,7 +233,9 @@ public class ClinicalScoreService {
         boolean af=CHA2DS2_VA.equals(calculator)||HAS_BLED.equals(calculator);
         boolean anticoag=af&&anticoagulated;
         var pendingKeys=new LinkedHashSet<String>();
-        if(result!=null) result.pendingFields().forEach(k->pendingKeys.add(itemKey(calculator,k)));
+        // Special-population items are optional: “not mentioned” is a valid answer, so they never count as pending.
+        if(result!=null) result.pendingFields().stream().map(k->itemKey(calculator,k))
+                .filter(k->scale.item(k).map(i->!i.optional()).orElse(true)).forEach(pendingKeys::add);
         else scale.items().stream().filter(i->!i.optional()&&values.get(i.key())==null).forEach(i->pendingKeys.add(i.key()));
         var items=new ArrayList<ClinicalScoreItem>();
         for(var spec:scale.items()) items.add(new ClinicalScoreItem(spec.key(),spec.label(),points(calculator,spec,values.get(spec.key()),values),
@@ -254,9 +256,9 @@ public class ClinicalScoreService {
         String status;String conclusion=null;
         if(CHA2DS2_VA.equals(calculator)&&!result.specialPopulationKeys().isEmpty()) {
             status="SPECIAL_POPULATION";conclusion=specialConclusion(result.specialPopulationKeys());
-        } else if(!result.complete()||!pendingKeys.isEmpty()) status="PENDING";
+        } else if(!pendingKeys.isEmpty()||!result.complete()&&result.pendingFields().isEmpty()) status="PENDING";
         else {status="COMPLETE";conclusion=ClinicalScoreRules.conclusion(calculator,result.score(),anticoag);}
-        if("PENDING".equals(status)) notes.add(0,"尚有 "+pendingKeys.size()+" 项待确认，确认后给出结论");
+        // Pending state is carried by status/pendingCount; notes stay the fixed scale notes so the card can show them always.
         String risk="PENDING".equals(status)?null:result.riskLevel();
         return new ClinicalScoreCard(calculator,scale.title(),status,result.score(),"SPECIAL_POPULATION".equals(status)?0:pendingKeys.size(),risk,conclusion,
                 List.copyOf(notes),List.copyOf(items),anticoag,autoExpand(calculator,status,result.score(),anticoag),

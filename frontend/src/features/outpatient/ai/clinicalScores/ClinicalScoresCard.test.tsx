@@ -87,7 +87,8 @@ describe('ClinicalScoresCard', () => {
     let resolve!: (card: ClinicalScoreCard) => void
     const calculate = vi.fn().mockReturnValue(new Promise<ClinicalScoreCard>(r => { resolve = r }))
     setup({ runId: '7', scores: [chaComplete] }, { calculate })
-    const group = await screen.findByRole('radiogroup', { name: '糖尿病判定' })
+    await user.click(await screen.findByRole('button', { name: '核对条目（3）' }))
+    const group = screen.getByRole('radiogroup', { name: '糖尿病判定' })
     await user.click(within(group).getByRole('radio', { name: '无' }))
     expect(calculate).toHaveBeenCalledWith('E1', { calculator: 'cha2ds2_va', items: { htn: true, dm: false, age: 60 }, anticoagulated: false })
     expect(screen.getByText('计算中')).toBeInTheDocument()
@@ -103,7 +104,8 @@ describe('ClinicalScoresCard', () => {
   it('keeps the doctor choice and shows “未更新” when recalculation fails', async () => {
     const user = userEvent.setup()
     setup({ runId: '7', scores: [chaComplete] }, { calculate: vi.fn().mockRejectedValue(new Error('down')) })
-    const group = await screen.findByRole('radiogroup', { name: '高血压判定' })
+    await user.click(await screen.findByRole('button', { name: '核对条目（3）' }))
+    const group = screen.getByRole('radiogroup', { name: '高血压判定' })
     await user.click(within(group).getByRole('radio', { name: '待确认' }))
     expect(await screen.findByText('未更新')).toBeInTheDocument()
     expect(within(group).getByRole('radio', { name: '待确认' })).toHaveAttribute('aria-checked', 'true')
@@ -146,5 +148,77 @@ describe('ClinicalScoresCard', () => {
     const [first, second] = client.clinicalScoreFeedback.mock.calls.map(call => call[2])
     expect(second).toEqual(first)
     expect(screen.getByText('已写入草稿')).toBeInTheDocument()
+  })
+
+  it('always shows the fixed HAS-BLED note, also while items are pending', async () => {
+    const user = userEvent.setup()
+    const note = '出血风险高不能作为不启用口服抗凝的依据'
+    setup({ runId: '7', scores: [{ ...hasBled, status: 'PENDING', pendingCount: 1, conclusion: null, recordLine: null, notes: [note],
+      items: [...hasBled.items!, { key: 'sbp', label: '收缩压（>160mmHg 计分）', points: 0, value: null, pending: true, modifiable: true }] }] })
+    await user.click(await screen.findByRole('button', { name: '展开' }))
+    expect(screen.getByText('当前 2 分（1 项待确认）')).toBeInTheDocument()
+    expect(screen.getByText(note)).toBeInTheDocument()
+  })
+
+  it('folds the item table unless something is pending, and keeps the doctor toggle through re-assessment', async () => {
+    const user = userEvent.setup()
+    const { client } = setup({ runId: '7', scores: [chaComplete, { ...chaPending, calculator: 'has_bled', title: '出血风险' }] })
+    expect(await screen.findByText('推荐口服抗凝（Ⅰ类）')).toBeInTheDocument()
+    // Complete scale: header, conclusion and write action visible, items folded.
+    expect(screen.queryByRole('table', { name: `${chaComplete.title}条目` })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '核对条目（3）' })).toHaveAttribute('aria-expanded', 'false')
+    // Pending scale opens its items by default.
+    expect(screen.getByRole('table', { name: '出血风险条目' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '核对条目（3）' }))
+    expect(screen.getByRole('table', { name: `${chaComplete.title}条目` })).toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: '收起条目' })[1])
+    expect(screen.queryByRole('table', { name: '出血风险条目' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '重新评估' }))
+    await waitFor(() => expect(client.assessClinicalScores).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.getByRole('button', { name: '重新评估' })).not.toBeDisabled())
+    expect(screen.getByRole('table', { name: `${chaComplete.title}条目` })).toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: '出血风险条目' })).not.toBeInTheDocument()
+  })
+
+  it('groups unmentioned special-population items as “未提及” with a 有/无 choice only', async () => {
+    const user = userEvent.setup()
+    const special = (key: string, label: string) => ({ key, label, points: 0, value: null, pending: false, modifiable: false })
+    const specials = [special('hcm', '肥厚型心肌病'), special('cardiac_amyloidosis', '心脏淀粉样变'), special('mechanical_valve', '机械瓣膜'),
+      special('moderate_severe_mitral_stenosis', '中重度二尖瓣狭窄')]
+    const calculate = vi.fn().mockResolvedValue({ ...chaComplete, status: 'SPECIAL_POPULATION', autoExpand: false,
+      items: [...chaComplete.items!, ...specials.map(item => item.key === 'hcm' ? { ...item, value: true } : item)] })
+    setup({ runId: '7', scores: [{ ...chaComplete, items: [...chaComplete.items!, ...specials] }] }, { calculate })
+    await user.click(await screen.findByRole('button', { name: '核对条目（7）' }))
+    const table = screen.getByRole('table', { name: `${chaComplete.title}条目` })
+    expect(within(table).queryByText('肥厚型心肌病')).not.toBeInTheDocument()
+    const group = within(table).getByRole('button', { name: '特殊人群（未提及 4 项）' })
+    expect(group).toHaveAttribute('aria-expanded', 'false')
+    await user.click(group)
+    const hcm = within(table).getByRole('radiogroup', { name: '肥厚型心肌病判定' })
+    expect(within(hcm).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['有', '无'])
+    expect(within(hcm).getAllByRole('radio').every(radio => radio.getAttribute('aria-checked') === 'false')).toBe(true)
+    expect(within(table).getAllByText('未提及')).toHaveLength(4)
+    expect(within(table).queryByText('来源：无记录')).not.toBeInTheDocument()
+    await user.click(within(hcm).getByRole('radio', { name: '有' }))
+    expect(calculate).toHaveBeenCalledWith('E1', expect.objectContaining({ items: expect.objectContaining({ hcm: true }) }))
+    // A positive special-population item leaves the group and is shown prominently.
+    expect(await within(table).findByRole('button', { name: '特殊人群（未提及 3 项）' })).toBeInTheDocument()
+    expect(within(table).getByText('特殊人群')).toBeInTheDocument()
+  })
+
+  it('warns that the written score is outdated once the result changes', async () => {
+    const user = userEvent.setup()
+    const write = vi.fn<WriteClinicalScoreRecord>().mockReturnValue(true)
+    const changed = { ...chaComplete, score: 1, conclusion: '可考虑口服抗凝', autoExpand: false,
+      recordLine: '【临床评分】CHA2DS2-VA 1分（高血压1）：可考虑口服抗凝',
+      items: chaComplete.items!.map(item => ({ ...item, value: item.key === 'dm' ? false : item.value })) }
+    setup({ runId: '7', scores: [chaComplete] }, { write, calculate: vi.fn().mockResolvedValue(changed) })
+    await user.click(await screen.findByRole('button', { name: '写入病历' }))
+    write.mock.calls[0][1]()
+    expect(await screen.findByText('已写入草稿')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '核对条目（3）' }))
+    await user.click(within(screen.getByRole('radiogroup', { name: '糖尿病判定' })).getByRole('radio', { name: '无' }))
+    expect(await screen.findByText('评分已变化，请重新写入')).toBeInTheDocument()
+    expect(screen.queryByText('已写入草稿')).not.toBeInTheDocument()
   })
 })

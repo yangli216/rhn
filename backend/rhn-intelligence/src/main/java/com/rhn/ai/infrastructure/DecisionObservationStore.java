@@ -55,9 +55,10 @@ public class DecisionObservationStore {
             select count(*),sum(case when SD_COMPARE='COMPARABLE' then 1 else 0 end),
             sum(case when FG_EQUAL=1 then 1 else 0 end),avg(NO_LATENCY),
             percentile_disc(0.95) within group (order by NO_LATENCY),
-            sum(case when exists (select 1 from RHN_AUD_AI_DCSN_REVIEW r where r.ID_TNT=v.ID_TNT and r.ID_RUN=v.ID_RUN) then 1 else 0 end),sum(FG_CALL),sum(FG_JUDGED),sum(FG_UNCERT)
+            sum(case when exists (select 1 from RHN_AUD_AI_DCSN_REVIEW r where r.ID_TNT=v.ID_TNT and r.ID_RUN=v.ID_RUN) then 1 else 0 end),sum(FG_CALL),sum(FG_JUDGED),sum(FG_UNCERT),
+            sum(case when SD_MODE<>'RULE' and not exists (select 1 from RHN_AUD_AI_DCSN_REVIEW r where r.ID_TNT=v.ID_TNT and r.ID_RUN=v.ID_RUN) then 1 else 0 end)
             from RHN_AUD_AI_DCSN_RUN v
-            """+q.where(),(r,n)->new DecisionStatistics(r.getInt(1),Map.copyOf(outcomes),r.getInt(2),r.getInt(3),r.getInt(6),
+            """+q.where(),(r,n)->new DecisionStatistics(r.getInt(1),Map.copyOf(outcomes),r.getInt(2),r.getInt(3),r.getInt(6),r.getInt(10),
                 r.getObject(4)==null?null:r.getDouble(4),r.getObject(5)==null?null:r.getInt(5),r.getInt(7),r.getInt(8),r.getInt(9)),q.args());
     }
     public Optional<Instant> latest(ExecutionContext c,String scene) {

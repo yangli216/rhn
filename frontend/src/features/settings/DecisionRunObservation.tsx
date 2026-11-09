@@ -5,7 +5,8 @@ import type { RhnApi } from '../../shared/rhnApi'
 import { errorMessage } from '../../shared/rhnApi'
 import { Alert, Button, DataTable, DateRangePicker, Dialog, FormField, LoadingState, Pagination, Select, TableShell } from '../../shared/ui'
 import { WorkspacePane } from '../../shared/ui/templates/PageTemplates'
-import { decisionComparisons, decisionModes, decisionOutcomes, decisionScenes, decisionVerdicts, labelOf, observationDates, observationRange, observationTime } from '../../shared/presentation/decisionObservation'
+import { comparisonText, decisionComparisons, decisionModes, isRuleCalculation, RULE_CALCULATION_COMPARISON, decisionOutcomes, decisionScenes, decisionVerdicts, labelOf, observationDates, observationRange, observationTime } from '../../shared/presentation/decisionObservation'
+import { clinicalScoreShortNames } from '../../shared/presentation/clinicalScores'
 import { ClinicalScoreFeedbackTable } from './ClinicalScoreFeedbackTable'
 import './decision-run-observation.css'
 
@@ -86,7 +87,7 @@ export function DecisionRunObservation({ api, onClose }: { api: RhnApi; onClose:
             <div className="decision-observation__stat-card">
               <span className="stat-label">人工研判</span>
               <span className="stat-value">已研判 {stats?.reviewed ?? 0}</span>
-              <span className="stat-sub">待研判 {(stats?.total ?? 0) - (stats?.reviewed ?? 0)}</span>
+              <span className="stat-sub">待研判 {stats?.reviewPending ?? (stats?.total ?? 0) - (stats?.reviewed ?? 0)}</span>
             </div>
             <div className="decision-observation__stat-card">
               <span className="stat-label">模型调用</span>
@@ -114,8 +115,8 @@ export function DecisionRunObservation({ api, onClose }: { api: RhnApi; onClose:
               <td>{observationTime(r.time)}<br />{labelOf(sceneNames, r.scene)}</td>
               <td>{labelOf(decisionModes, r.mode)}<br />{labelOf(decisionOutcomes, r.outcome)}{r.uncertain && <p>存在不确定／无匹配判断</p>}</td>
               <td>{r.modelCalled ? r.model || '模型名称未返回' : '未调用模型'}<br />{r.latencyMs ?? '—'} ms</td>
-              <td>{r.comparison === 'COMPARABLE' ? r.equal ? '与基线一致' : '与基线不同' : labelOf(decisionComparisons, r.comparison)}</td>
-              <td>{r.review ? labelOf(decisionVerdicts, r.review.verdict) : '待研判'}</td>
+              <td>{comparisonText(r)}</td>
+              <td>{r.review ? labelOf(decisionVerdicts, r.review.verdict) : isRuleCalculation(r.mode) ? '无需研判' : '待研判'}</td>
               <td><Button variant="secondary" size="sm" onClick={() => setSelected(r.id)}>详情与研判</Button></td>
             </tr>)}{!data.records?.content?.length && <tr><td colSpan={6}>当前范围暂无记录。请核对上方场景状态；启用后还需业务触发，不会自动调用模型；若确认已触发但无记录，请核对服务日志中的留痕写入告警。</td></tr>}</tbody>
           </DataTable>}
@@ -137,7 +138,9 @@ function DecisionRunDetail({ api, id, sceneNames, onClose, onReviewed }: { api: 
       <p>{labelOf(sceneNames, run.scene)} · {labelOf(decisionModes, run.mode)} · {labelOf(decisionOutcomes, run.outcome)} · {observationTime(run.time)}</p>
       <p>模型 {run.model || '未调用'} · 版本 {run.version} · 阈值 {run.threshold ?? '—'} · 耗时 {run.latencyMs ?? '—'} ms</p>
       <p>追踪 {run.traceId || '—'} · 关联 {run.correlationId || '—'} · 输入指纹 {run.inputHash || '未形成模型输入'}</p>
-      <p>比较依据：{labelOf(decisionComparisons, run.comparison)}；模型选择 {run.selected?.join('、') || '无可确认选择'}；规则选择 {run.baseline?.join('、') || '需人工核对'}</p>
+      {isRuleCalculation(run.mode)
+        ? <p>{`比较依据：${RULE_CALCULATION_COMPARISON}；触发量表 ${run.selected?.map(key => labelOf(clinicalScoreShortNames, key)).join('、') || '无'}`}</p>
+        : <p>比较依据：{labelOf(decisionComparisons, run.comparison)}；模型选择 {run.selected?.join('、') || '无可确认选择'}；规则选择 {run.baseline?.join('、') || '需人工核对'}</p>}
       {run.exceptionType && <Alert tone="warning">异常类型：{run.exceptionType}；业务继续原流程。</Alert>}
       <div className="decision-observation__snapshots">
         <details><summary>输入与候选快照（核对资料使用）</summary><pre>{JSON.stringify(run.input, null, 2) || '本次未形成模型输入'}</pre></details>

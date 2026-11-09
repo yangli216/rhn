@@ -98,6 +98,8 @@ export function SegmentedControl<T extends string>({ value, items, onChange, lab
 }) {
   const refs = useRef<Array<HTMLButtonElement | null>>([])
   const enabled = items.map((item, index) => ({ item, index })).filter(entry => !entry.item.disabled)
+  // With nothing selected (e.g. an unanswered item) the first enabled option stays reachable by keyboard.
+  const focusIndex = items.some(item => item.value === value) ? -1 : enabled[0]?.index ?? -1
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, current: number) {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key) || !enabled.length) return
@@ -114,7 +116,7 @@ export function SegmentedControl<T extends string>({ value, items, onChange, lab
       {items.map((item, index) => {
         const selected = item.value === value
         return <button key={item.value} type="button" role="radio" aria-checked={selected} disabled={item.disabled}
-          tabIndex={selected ? 0 : -1} ref={node => { refs.current[index] = node }}
+          tabIndex={selected || index === focusIndex ? 0 : -1} ref={node => { refs.current[index] = node }}
           className={`ui-tabs__tab ${selected ? 'is-active' : ''}`}
           onKeyDown={event => handleKeyDown(event, index)} onClick={() => onChange(item.value)}>
           <strong>{item.label}</strong>{item.meta && <small>{item.meta}</small>}

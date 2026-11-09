@@ -21,8 +21,10 @@ public final class DecisionObservationContracts {
     public record DecisionDetail(DecisionRun run, List<DecisionReview> reviews, List<RecordQualityContracts.RecordQualityFeedback> feedback,
                                  List<ClinicalScoreContracts.ClinicalScoreFeedback> clinicalScoreFeedback) {}
     public record DecisionSceneState(String scene, String label, String mode, String state, Instant lastTriggeredAt) {}
+    /** reviewPending: unreviewed runs excluding rule calculations (mode RULE), which have no model or baseline to judge. */
     public record DecisionStatistics(int total, Map<String,Integer> outcomes, int comparable, int equal,
-                             int reviewed, Double averageLatencyMs, Integer p95LatencyMs, int modelCalls, int judged, int uncertain) {}
+                             int reviewed, int reviewPending,
+                             Double averageLatencyMs, Integer p95LatencyMs, int modelCalls, int judged, int uncertain) {}
     public record DecisionObservation(PageResult<DecisionRow> records, DecisionStatistics statistics, List<DecisionSceneState> scenes,
                               Long organizationId, Long departmentId, String auditVersion, RecordQualityContracts.DecisionFeedbackStatistics feedback) {}
 }

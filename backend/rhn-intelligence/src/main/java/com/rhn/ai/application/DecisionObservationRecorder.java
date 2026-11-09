@@ -34,12 +34,16 @@ public class DecisionObservationRecorder {
         catch(RuntimeException e){log.warn("decision_observation_not_persisted correlationId={} scene={} run={} exceptionType={}",c.correlationId(),scene,null,e.getClass().getSimpleName());return null;}
     }
 
-    /** Rule/knowledge-base runs without a decision model: snapshots are supplied as JSON, nothing is judged by a model. */
+    /**
+     * Rule/knowledge-base runs without a decision model: snapshots are supplied as JSON, nothing is judged by a model.
+     * There is no model choice and no baseline to compare, so comparison is NOT_APPLICABLE and the run (mode RULE)
+     * stays out of the pending-review count.
+     */
     public Long record(ExecutionContext c,DecisionScene scene,String mode,String outcome,String version,String hash,long started,
                        tools.jackson.databind.JsonNode input,tools.jackson.databind.JsonNode output,List<String> selected,String exceptionType) {
         try {
             var run=new DecisionRun(GlobalIds.next(),scene.name(),mode,outcome,Instant.now(),c.correlationId(),null,null,version,hash,
-                    (int)Math.min(Integer.MAX_VALUE,(System.nanoTime()-started)/1_000_000),null,false,false,false,"MANUAL_REVIEW",null,
+                    (int)Math.min(Integer.MAX_VALUE,(System.nanoTime()-started)/1_000_000),null,false,false,false,"NOT_APPLICABLE",null,
                     input,output,selected==null?List.of():List.copyOf(selected),List.of(),exceptionType);
             store.append(c,run);
             return run.id();

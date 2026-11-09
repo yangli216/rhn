@@ -1,13 +1,15 @@
 /* ui-allow: 与诊疗伙伴面板其他分区（护栏、页签）一致的分隔线 */
 .clinical-scores { min-width: 0; border-bottom: 1px solid var(--color-border); }
 .clinical-scores__summary { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.clinical-scores__body { display: grid; gap: var(--space-3); padding: var(--space-2) var(--space-3); }
+/* Expanded block stays compact so 诊断/医嘱 remain on screen: capped height with its own scroll. */
+.clinical-scores__body { display: grid; gap: var(--space-3); padding: var(--space-2) var(--space-3); max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; /* ui-allow: 诊断插槽内嵌区块的展开上限，非页面高度；按视口比例封顶以保证诊断与医嘱可见 */ }
 .clinical-scores__scale { display: grid; gap: var(--space-2); min-width: 0; }
 .clinical-scores__scale-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .clinical-scores__actions { display: flex; align-items: center; gap: var(--space-2); margin-inline-start: auto; }
 .clinical-scores__scale p, .clinical-scores__notes { margin: 0; }
 .clinical-scores__notes { padding-inline-start: var(--space-4); }
 .clinical-scores__item-label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); }
+.clinical-scores__items-toggle { display: flex; }
 .clinical-scores__reason { display: flex; align-items: flex-end; flex-wrap: wrap; gap: var(--space-2); }
 .clinical-scores__reason .ui-field { margin: 0; min-width: 12rem; }
 /* Resident host in the diagnosis AI slot: the diagnosis list scrolls horizontally (rows ≥48rem), so the block is pinned

@@ -49,6 +49,8 @@ class ClinicalScoreDecisionTest extends RhnIntegrationTestSupport {
         String snapshot=jdbc.queryForObject("select JSON_RUN from RHN_AUD_AI_DCSN_RUN where ID_RUN=?",String.class,Long.valueOf(run));
         assertThat(snapshot).contains("CLINICAL_SCORES").contains("高血压10年").doesNotContain("合成评分样本").doesNotContain("13900000000");
         assertThat(jdbc.queryForObject("select SD_MODE from RHN_AUD_AI_DCSN_RUN where ID_RUN=?",String.class,Long.valueOf(run))).isEqualTo("RULE");
+        // Rule calculation: no model, no baseline, so it is not comparable and never waits in the review queue.
+        assertThat(jdbc.queryForObject("select SD_COMPARE from RHN_AUD_AI_DCSN_RUN where ID_RUN=?",String.class,Long.valueOf(run))).isEqualTo("NOT_APPLICABLE");
 
         @SuppressWarnings("unchecked") ArgumentCaptor<Map<String,Object>> patient=ArgumentCaptor.forClass(Map.class);
         verify(knowledge,atLeastOnce()).hydrateCalculator(anyString(),patient.capture(),any());
@@ -77,7 +79,9 @@ class ClinicalScoreDecisionTest extends RhnIntegrationTestSupport {
         assertThat(detail.path("clinicalScoreFeedback").path(0).path("noAnticoagulationReason").asString()).isEqualTo("PATIENT_REFUSED");
         mockMvc.perform(get("/api/ai/administration/decision-observations").param("scene","CLINICAL_SCORES").param("mode","RULE")
                 .param("outcome","COMPUTED").with(rhnWorkContext())).andExpect(status().isOk())
-                .andExpect(jsonPath("$.records.content[0].scene").value("CLINICAL_SCORES"));
+                .andExpect(jsonPath("$.records.content[0].scene").value("CLINICAL_SCORES"))
+                .andExpect(jsonPath("$.records.content[0].comparison").value("NOT_APPLICABLE"))
+                .andExpect(jsonPath("$.statistics.reviewPending").value(0));
 
         String other=encounter();
         var crossRun=feedback(other,run,body.replace("score-cmd-1","score-cmd-2"),404);

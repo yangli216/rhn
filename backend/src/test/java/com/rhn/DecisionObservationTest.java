@@ -27,6 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DecisionObservationTest extends RhnIntegrationTestSupport {
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean DecisionObservationStore store;
     @Autowired DecisionObservationService observations;
+    @Autowired DecisionObservationRecorder recorder;
     @Autowired TreatmentCatalogDecisionService catalog;
     @Autowired ClinicalTriageDecisionService triage;
     @Autowired MedicationWorkbenchService medications;
@@ -83,9 +84,26 @@ class DecisionObservationTest extends RhnIntegrationTestSupport {
         observations.review(802L,new DecisionReviewRequest("APPROPRIATE","补充研判"));
         assertThat(observations.detail(802L).reviews()).hasSize(2);
         assertThat(list(0,20).statistics().reviewed()).isEqualTo(1);
+        assertThat(list(0,20).statistics().reviewPending()).isEqualTo(1);
         assertThat(list(0,20).records().content().getFirst().review().verdict()).isEqualTo("APPROPRIATE");
         var only=observations.list("PLAN_COMPILATION","SHADOW","SHADOW",null,null,0,20);
         assertThat(only.statistics().total()).isEqualTo(1);
+    }
+    @Test void ruleCalculationRunsAreNotComparableAndStayOutOfPendingReview() {
+        // Clinical-score runs are rule calculations: no model, no baseline, nothing for a reviewer to judge.
+        Long id=recorder.record(context(t,o,d),DecisionScene.CLINICAL_SCORES,"RULE","COMPUTED","v1","hash",System.nanoTime(),
+                codec.readTree("{}"),codec.readTree("[]"),List.of("cha2ds2_va","has_bled"),null);
+        store.append(context(t,o,d),run(805,"OUTPATIENT_TRIAGE","COMPARABLE",true,10));
+        var page=list(0,20);
+        var row=page.records().content().stream().filter(r->r.id().equals(id)).findFirst().orElseThrow();
+        assertThat(row.mode()).isEqualTo("RULE");
+        assertThat(row.comparison()).isEqualTo("NOT_APPLICABLE");
+        assertThat(row.equal()).isNull();
+        assertThat(page.statistics().total()).isEqualTo(2);
+        assertThat(page.statistics().comparable()).isEqualTo(1);
+        assertThat(page.statistics().reviewPending()).isEqualTo(1);
+        observations.review(805L,new DecisionReviewRequest("APPROPRIATE","合成研判"));
+        assertThat(list(0,20).statistics().reviewPending()).isZero();
     }
     @Test void explainsEmptyStateAndRejectsInvalidFiltersAndMissingScope() {
         assertThat(list(0,20).scenes()).filteredOn(s->!s.scene().equals("CLINICAL_SCORES")).allMatch(s->s.state().equals("MODE_DISABLED"));

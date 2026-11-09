@@ -754,8 +754,14 @@ describe('DoctorWorkstation reception flow', () => {
     await user.click(screen.getByRole('button', { name: '关闭扩展工具' }))
     expect(screen.getByPlaceholderText('症状、持续时间及本次就诊原因')).toBeInTheDocument()
     expect(screen.getByPlaceholderText('起病、演变、伴随症状及诊治经过')).toBeInTheDocument()
-    expect(screen.queryByRole('textbox', { name: '辅助检查结果' })).not.toBeInTheDocument()
-    expect(screen.queryByPlaceholderText('记录已获得的检查结果及日期；拟开检查在医嘱区管理')).not.toBeInTheDocument()
+    // 临床评分写入“辅助检查结果”，编辑态须可见可改，位于查体所见之后、健康宣教之前。
+    const auxiliary = screen.getByRole('textbox', { name: '辅助检查结果' })
+    expect(auxiliary).toHaveAttribute('placeholder', '检查检验结果及临床评分')
+    expect(auxiliary).toBeEnabled()
+    const exam = screen.getByRole('textbox', { name: '查体所见' })
+    const education = screen.getByRole('textbox', { name: '健康宣教' })
+    expect(exam.compareDocumentPosition(auxiliary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(auxiliary.compareDocumentPosition(education) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     const complaint = screen.getByPlaceholderText('症状、持续时间及本次就诊原因')
     await user.type(complaint, '咳嗽三天')

@@ -194,6 +194,29 @@ class ClinicalScoreServiceTest {
         assertThat(item(cha,"cardiac_amyloidosis").value()).isNull();
     }
 
+    @Test void unmentionedSpecialPopulationItemsNeverCountAsPending() {
+        var values=new LinkedHashMap<String,Object>();
+        scale(CHA2DS2_VA).items().forEach(i->values.put(i.key(),i.optional()?null:i.kind()==Kind.NUMBER?70:false));
+        values.put("htn",true);
+        // Even if the knowledge base lists optional special-population fields as missing, they are “not mentioned”, not pending.
+        var result=new CalculatorResult(2,"HIGH",false,List.of("hcm","mechanical_valve"),Map.of(),List.of(),false);
+        var cha=ClinicalScoreService.card(CHA2DS2_VA,values,Map.of(),result,false);
+        assertThat(cha.status()).isEqualTo("COMPLETE");assertThat(cha.pendingCount()).isZero();
+        assertThat(item(cha,"hcm").pending()).isFalse();assertThat(item(cha,"hcm").value()).isNull();
+        assertThat(cha.recordLine()).startsWith("【临床评分】CHA2DS2-VA 2分");
+    }
+
+    @Test void hasBledAndCrbFixedNotesAreReturnedInEveryStatus() {
+        var pending=ClinicalScoreService.card(HAS_BLED,new LinkedHashMap<>(),Map.of(),
+                new CalculatorResult(0,null,false,List.of("sbp","age"),Map.of(),List.of(),true),false);
+        assertThat(pending.status()).isEqualTo("PENDING");assertThat(pending.notes()).contains(HAS_BLED_NOTE);
+        var unavailable=ClinicalScoreService.card(HAS_BLED,new LinkedHashMap<>(),Map.of(),null,false);
+        assertThat(unavailable.notes()).contains(HAS_BLED_NOTE);
+        var crb=ClinicalScoreService.card(CRB_65,new LinkedHashMap<>(),Map.of(),
+                new CalculatorResult(0,null,false,List.of("rr"),Map.of(),List.of(),true),false);
+        assertThat(crb.status()).isEqualTo("PENDING");assertThat(crb.notes()).contains(CRB_NOTE);
+    }
+
     @Test void hcmCodeIsSpecialPopulation() {
         when(history.recentForResident(eq(99L),eq(30L),any(),anyInt())).thenReturn(List.of(new EncounterHistorySnapshot(20L,0,encounterTime,
                 List.of(new DiagnosisFact(1L,"I42.100","梗阻性肥厚型心肌病","ENCOUNTER")),List.of(),List.of())));

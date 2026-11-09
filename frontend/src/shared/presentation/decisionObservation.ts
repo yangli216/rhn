@@ -14,6 +14,13 @@ export const decisionOutcomes = {
   COMPUTED: '已计算', PARTIAL: '部分待确认', UNAVAILABLE: '服务不可用',
 }
 export const decisionComparisons = { COMPARABLE: '可比较', MANUAL_REVIEW: '原流程需人工核对', NOT_APPLICABLE: '本次不可比较' }
+/** 规则计算（模式 RULE，如门诊临床评分）没有模型选择与基线，不比较、不进入待研判。 */
+export const isRuleCalculation = (mode?: string | null) => mode === 'RULE'
+export const RULE_CALCULATION_COMPARISON = '不适用（规则计算）'
+export function comparisonText(run: { mode?: string | null; comparison?: string | null; equal?: boolean | null }) {
+  if (isRuleCalculation(run.mode)) return RULE_CALCULATION_COMPARISON
+  return run.comparison === 'COMPARABLE' ? run.equal ? '与基线一致' : '与基线不同' : labelOf(decisionComparisons, run.comparison)
+}
 export const decisionVerdicts = { APPROPRIATE: '建议适当', INAPPROPRIATE: '建议不适当', UNCERTAIN: '资料不足／暂无法研判' }
 export const medicationEvaluationDecisions = { PASS: '未记录需处理项', WARN: '提醒核对', REQUIRE_OVERRIDE: '需填写理由', BLOCK: '阻止提交', UNAVAILABLE: '不可评价' }
 export const labelOf = (labels: Record<string, string>, value?: string | null) => value ? labels[value] ?? value : '—'

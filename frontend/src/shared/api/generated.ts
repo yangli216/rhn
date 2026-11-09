@@ -31385,6 +31385,8 @@ export interface components {
             equal?: number;
             /** Format: int32 */
             reviewed?: number;
+            /** Format: int32 */
+            reviewPending?: number;
             /** Format: double */
             averageLatencyMs?: number;
             /** Format: int32 */
