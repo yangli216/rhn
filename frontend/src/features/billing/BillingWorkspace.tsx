@@ -416,7 +416,6 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
   }, [statement.data, fullySettledChargeIds])
 
   const documentGroups = useMemo(() => {
-    if (!statement.data) return []
     const map = new Map<string, BillingDocumentGroup>()
 
     for (const charge of activeCharges) {
