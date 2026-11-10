@@ -2413,6 +2413,8 @@ describe('DoctorWorkstation reception flow', () => {
       adoptionId: 'adoption', adoptionRevision: 1, quantity: 1, itemAttributeSnapshot: {}, itemAttributeHash: 'hash',
       itemAttributeResolvedAt: '2026-10-21T08:00:00Z', standardMappings: [], serviceType: 'TREATMENT',
       authoredAt: '2026-10-21T08:00:00Z', performerDepartmentId: 'dept-1', editBlockedReason,
+      // 与服务端口径一致：草稿，或简单模式下未被阻止的已生效医嘱可物理删除。
+      deletable: status === 'DRAFT' || (reviewMode === 'SIMPLE' && !editBlockedReason),
     }) as ServiceRequest
     vi.mocked(api.encounters.serviceRequests).mockResolvedValue([
       issued('svc-unpaid', '雾化吸入', null), issued('svc-paid', '针灸', '收费处已划价或已缴费'),
@@ -2426,6 +2428,21 @@ describe('DoctorWorkstation reception flow', () => {
     return api
   }
   const rowOf = (table: HTMLElement, name: string) => within(table).getByText(name).closest('[role="row"]') as HTMLElement
+
+  it('deletes a deletable issued order physically and keeps cancelling a settled one', async () => {
+    const user = userEvent.setup()
+    const api = issuedServicesApi('SIMPLE')
+    api.encounters.deleteServiceRequest = vi.fn().mockResolvedValue(undefined)
+    api.encounters.cancelServiceRequest = vi.fn().mockResolvedValue({})
+    renderStation(api)
+    await user.click(await screen.findByRole('button', { name: '继续接诊 张建国' }))
+    const orderTable = await screen.findByRole('table', { name: '本次医嘱连续录入列表' })
+    await within(orderTable).findByText('针灸')
+    await user.click(within(rowOf(orderTable, '雾化吸入')).getByRole('button', { name: '删除' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: '删除' }))
+    await waitFor(() => expect(api.encounters.deleteServiceRequest).toHaveBeenCalledWith('encounter-101', 'svc-unpaid', 3))
+    expect(api.encounters.cancelServiceRequest).not.toHaveBeenCalled()
+  })
 
   it('edits an unpaid issued order in place in simple mode and hides editing once it is in settlement', async () => {
     const user = userEvent.setup()

@@ -74,8 +74,10 @@ export function PrescriptionListEditor({
     searchKeywords: [route.code, route.name],
   }))
   const cancelLine = useMutation({
-    mutationFn: (value: MedicationRequest) => api.encounters.cancelMedicationRequest(
-      encounter.id, value.id, value.revision, '医生站撤销'),
+    mutationFn: async (value: MedicationRequest) => {
+      if (value.deletable) await api.encounters.deleteMedicationRequest(encounter.id, value.id, value.revision)
+      else await api.encounters.cancelMedicationRequest(encounter.id, value.id, value.revision, '医生站撤销')
+    },
     onSuccess: onRefresh,
   })
 
