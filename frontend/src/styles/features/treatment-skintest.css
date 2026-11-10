@@ -1907,3 +1907,6 @@
 .parameter-detail__body > .ui-panel__head { padding-inline: 0; }
 .parameter-table code { font-size: inherit; overflow-wrap: anywhere; }
 .parameter-detail__body .ui-panel__titles small { white-space: normal; }
+.stale-assets-notice { position: fixed; top: 0; left: 0; right: 0; z-index: var(--z-toast); display: flex; justify-content: center; }
+.stale-assets-notice .ui-alert { flex: 1; align-items: center; }
+.chunk-load-fallback { max-width: 35rem; margin: var(--space-8) auto; display: grid; gap: var(--space-4); }

@@ -1,3 +1,4 @@
+import { ChunkLoadBoundary } from '../shared/ui/ChunkLoadBoundary'
 import { FontSizeControl } from '../shared/ui/FontSizeControl'
 import { useFontSizePreference } from '../shared/preferences/useFontSizePreference'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -1128,7 +1129,7 @@ export function AppShell() {
               <div className="page" key={slotKey}>
                 {!authorized ? <EmptyState icon="error" title="无权访问该功能"
                   copy={`当前工作上下文缺少权限：${requiredAuthority}`} /> :
-                <Suspense fallback={<LoadingState label="正在加载功能…" />}><Routes location={tab.path}>
+                <ChunkLoadBoundary><Suspense fallback={<LoadingState label="正在加载功能…" />}><Routes location={tab.path}>
                   <Route path="/" element={<Dashboard api={tabSlot.api} contextKey={`${tabSlot.option.workContextType}:${workContextKey(tabSlot.option)}`} onStart={() => navigate('/outpatient/registration')}
                     onOpenTasks={() => navigate('/tasks')}
                     onNavigate={(path) => navigate(path)} />} />
@@ -1301,7 +1302,7 @@ export function AppShell() {
                   )}
                   <Route path="/roadmap/:module" element={<PlannedPage title="后续业务模块" copy="该模块将在门诊主链后按业务优先级接入共享底座。" />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes></Suspense>}
+                </Routes></Suspense></ChunkLoadBoundary>}
               </div>
               </FocusLayoutContext.Provider>
             </div>

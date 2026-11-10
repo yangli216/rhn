@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState, type PropsWithChildren } from 'react'
 import { BrowserRouter } from 'react-router-dom'
 import { ErrorBoundary } from '../shared/ui/ErrorBoundary'
+import { StaleAssetsNotice } from '../shared/ui/StaleAssetsNotice'
 
 export function AppProviders({ children }: PropsWithChildren) {
   const [queryClient] = useState(() => new QueryClient({
@@ -11,6 +12,7 @@ export function AppProviders({ children }: PropsWithChildren) {
     },
   }))
   return <ErrorBoundary><QueryClientProvider client={queryClient}>
+    <StaleAssetsNotice />
     <BrowserRouter>{children}</BrowserRouter>
   </QueryClientProvider></ErrorBoundary>
 }
