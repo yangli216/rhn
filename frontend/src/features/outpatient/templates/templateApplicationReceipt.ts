@@ -40,7 +40,8 @@ function canonical(value: unknown): unknown {
     .filter(([, field]) => field != null).sort(([a], [b]) => a.localeCompare(b)).map(([key, field]) => [key, canonical(field)]))
   return typeof value === 'string' ? value.trim() : value
 }
-const equal = (left: unknown, right: unknown) => JSON.stringify(canonical(left)) === JSON.stringify(canonical(right))
+// 顶层缺省值（undefined）与后端回显的 null 视为同一值，否则空的可选字段（如模板说明）会被误判为不一致。
+const equal = (left: unknown, right: unknown) => JSON.stringify(canonical(left) ?? null) === JSON.stringify(canonical(right) ?? null)
 const planContent = (plan: OutpatientPlanTemplate) => ({ name: plan.name, scopeType: plan.scopeType, noteTemplateId: plan.noteTemplateId,
   diagnoses: plan.diagnoses, medications: plan.medications, services: plan.services, tasks: plan.tasks })
 
@@ -106,7 +107,7 @@ export function requireSavedNoteReceipt(receipt: OutpatientNoteTemplate, input: 
     || receipt.specialtyCode !== input.specialtyCode || receipt.sortOrder !== input.sortOrder
     || !equal({ ...receipt.content, annotations: receipt.content.annotations ?? [] },
       { ...input.content, annotations: input.content.annotations ?? [] })) {
-    throw new Error('病历模板保存未确认：回执缺少有效身份或与提交内容不一致，请先查询模板核实，勿重复创建。')
+    throw new Error('病历模板保存未确认：服务端返回的内容与提交内容不一致。请先刷新“病历模板”列表核对：已有则无需重复保存，没有再重新保存。')
   }
   return receipt
 }
