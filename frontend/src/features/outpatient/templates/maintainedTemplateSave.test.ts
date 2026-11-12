@@ -69,6 +69,31 @@ describe('maintained template save facts', () => {
     f.api.outpatientNoteTemplates.update.mockResolvedValueOnce(next)
     await expect(saveMaintainedNote(f.api, input, previous)).rejects.toThrow('保存未确认')
   })
+  it('accepts a receipt that echoes an empty description as null (create and update)', async () => {
+    const f = setup(), api = f.api
+    const echoNull = <T extends { description?: string | null }>(receipt: T) => ({ ...receipt, description: null })
+    api.outpatientNoteTemplates.create.mockImplementationOnce(async input => echoNull(maintainedNoteReceipt(input)) as never)
+    const input: SaveOutpatientNoteTemplateInput = { scopeType: 'PERSONAL', name: '测试2', specialtyCode: 'GENERAL_PRACTICE',
+      content: { chiefComplaint: '主诉', presentIllness: '现病史', healthEducation: '宣教', followUp: '随访' } }
+    const created = await saveMaintainedNote(api, input)
+    expect(created.description).toBeNull()
+    api.outpatientNoteTemplates.update.mockImplementationOnce(async (id, body) =>
+      ({ ...echoNull(maintainedNoteReceipt(body) as { description?: string | null }), id, revision: body.expectedRevision + 1 }) as never)
+    await expect(saveMaintainedNote(api, { ...input, description: '   ' }, created)).resolves.toMatchObject({ revision: 2 })
+  })
+  it('keeps annotations when the empty-description receipt is verified', async () => {
+    const f = setup()
+    f.api.outpatientNoteTemplates.create.mockImplementationOnce(async input => ({ ...maintainedNoteReceipt(input), description: null }) as never)
+    const saved = await saveMaintainedNote(f.api, { scopeType: 'PERSONAL', name: '带标注', specialtyCode: 'GENERAL_PRACTICE',
+      content: { chiefComplaint: '头痛三天', annotations: [{ field: 'chiefComplaint', text: '头痛', start: 0, source: 'DOCTOR', kind: 'IMPORTANT' }] } })
+    expect(saved.content.annotations).toEqual([expect.objectContaining({ field: 'chiefComplaint', text: '头痛', start: 0 })])
+  })
+  it('rejects a genuinely different description with a clear next step', async () => {
+    const f = setup()
+    f.api.outpatientNoteTemplates.create.mockImplementationOnce(async input => ({ ...maintainedNoteReceipt(input), description: '被改动' }) as never)
+    await expect(saveMaintainedNote(f.api, { scopeType: 'PERSONAL', name: 'x', specialtyCode: 'GENERAL_PRACTICE',
+      content: { chiefComplaint: '主诉' } })).rejects.toThrow('刷新“病历模板”列表核对')
+  })
   it('never links an unverified note ID into a plan', async () => {
     const f = setup(); f.api.outpatientNoteTemplates.create.mockResolvedValueOnce({ id: 'unverified' } as never)
     await expect(saveAiMaintainedPlan(f.api, f.plan,
