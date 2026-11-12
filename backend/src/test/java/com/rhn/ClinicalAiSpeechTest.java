@@ -145,6 +145,33 @@ class ClinicalAiSpeechTest extends RhnIntegrationTestSupport {
     }
 
     @Test
+    void logsSpeechFailureStageAndProviderStatusWithoutSensitiveContent() throws Exception {
+        String encounterId = createStartedEncounter();
+        when(speechGateway.transcribe(any(), any())).thenThrow(new ClinicalAiModelException(
+                ClinicalAiModelException.Reason.PROVIDER_REJECTED, 415, "upstream-secret-body", null));
+        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger)
+                org.slf4j.LoggerFactory.getLogger("com.rhn.ai.application.ClinicalAssistantApplicationService");
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            mockMvc.perform(multipart("/api/ai/clinical-assistant/encounters/{encounterId}/transcriptions", encounterId)
+                            .file(file("note.wav", "audio/wav", new byte[]{1, 2, 3})).with(rhnWorkContext())
+                            .header(com.rhn.shared.api.CorrelationIds.HEADER_NAME, "corr-123"))
+                    .andExpect(status().isBadGateway());
+        } finally {
+            logger.detachAppender(appender);
+        }
+        String line = appender.list.stream().map(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage)
+                .filter(m -> m.contains("speech transcription failed")).findFirst().orElseThrow();
+        org.junit.jupiter.api.Assertions.assertTrue(line.contains("correlationId=corr-123")
+                && line.contains("stage=PROVIDER_REJECTED") && line.contains("providerStatus=415")
+                && line.contains("audioBytes=3") && line.contains("elapsedMs="), line);
+        org.junit.jupiter.api.Assertions.assertFalse(line.contains("upstream-secret"), line);
+    }
+
+    @Test
     void masksSpeechProviderFailure() throws Exception {
         String encounterId = createStartedEncounter();
         when(speechGateway.transcribe(any(), any())).thenThrow(new IllegalStateException("upstream-secret"));

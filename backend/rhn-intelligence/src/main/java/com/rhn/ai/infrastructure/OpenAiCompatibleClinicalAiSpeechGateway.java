@@ -80,13 +80,13 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
             requireQwenSuccess(response);
             JsonNode root = jsonCodec.readTree(response.body());
             String text = root.path("choices").path(0).path("message").path("content").asString("");
-            if (text.isBlank()) throw new ClinicalAiModelException("语音转写服务未返回文本");
+            if (text.isBlank()) throw new ClinicalAiModelException(ClinicalAiModelException.Reason.INVALID_RESPONSE, null, "语音转写服务未返回文本", null);
             return text.trim();
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            throw new ClinicalAiModelException("语音转写请求被中断", exception);
+            throw new ClinicalAiModelException(ClinicalAiModelException.Reason.INTERRUPTED, null, "语音转写请求被中断", exception);
         } catch (IOException exception) {
-            throw new ClinicalAiModelException("语音转写服务调用失败", exception);
+            throw new ClinicalAiModelException(ClinicalAiModelException.Reason.CONNECTION, null, "语音转写服务调用失败", exception);
         }
     }
 
@@ -114,13 +114,13 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
             JsonNode root = jsonCodec.readTree(response.body());
             String text = root.path("output").path("text").asString("");
             if (text.isBlank()) text = root.path("text").asString("");
-            if (text.isBlank()) throw new ClinicalAiModelException("语音转写服务未返回文本");
+            if (text.isBlank()) throw new ClinicalAiModelException(ClinicalAiModelException.Reason.INVALID_RESPONSE, null, "语音转写服务未返回文本", null);
             return text.trim();
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            throw new ClinicalAiModelException("语音转写请求被中断", exception);
+            throw new ClinicalAiModelException(ClinicalAiModelException.Reason.INTERRUPTED, null, "语音转写请求被中断", exception);
         } catch (IOException exception) {
-            throw new ClinicalAiModelException("语音转写服务调用失败", exception);
+            throw new ClinicalAiModelException(ClinicalAiModelException.Reason.CONNECTION, null, "语音转写服务调用失败", exception);
         }
     }
 
@@ -135,7 +135,7 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
             }
         } catch (ClinicalAiModelException exception) { throw exception; }
         catch (RuntimeException ignored) { /* Do not expose provider response. */ }
-        throw new ClinicalAiModelException("语音转写服务返回非成功状态：" + response.statusCode());
+        throw new ClinicalAiModelException(ClinicalAiModelException.Reason.PROVIDER_REJECTED, response.statusCode(), "语音转写服务返回非成功状态：" + response.statusCode(), null);
     }
 
     private String transcribeDashScope(SpeechRequest request, ClinicalAssistantSettings active) {
@@ -172,7 +172,7 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
             return awaitDashScopeTranscription(endpoint, taskId, active, started);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            throw new ClinicalAiModelException("DashScope 语音转写请求被中断", exception);
+            throw new ClinicalAiModelException(ClinicalAiModelException.Reason.INTERRUPTED, null, "DashScope 语音转写请求被中断", exception);
         } catch (IOException | RuntimeException exception) {
             if (exception instanceof ClinicalAiModelException modelException) throw modelException;
             throw new ClinicalAiModelException("DashScope 语音转写服务调用或结果解析失败: " + exception.getMessage(), exception);
@@ -182,8 +182,7 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
     private String submitDashScopeTask(HttpRequest.Builder submitBuilder) throws IOException, InterruptedException {
         HttpResponse<String> submitResponse = httpClient.send(submitBuilder.build(), HttpResponse.BodyHandlers.ofString());
         if (submitResponse.statusCode() < 200 || submitResponse.statusCode() >= 300) {
-            String body = submitResponse.body();
-            throw new ClinicalAiModelException("DashScope 语音服务提交失败 (HTTP " + submitResponse.statusCode() + "): " + body);
+            throw new ClinicalAiModelException(ClinicalAiModelException.Reason.PROVIDER_REJECTED, submitResponse.statusCode(), "DashScope 语音服务提交失败 (HTTP " + submitResponse.statusCode() + ")", null);
         }
         JsonNode submitNode = jsonCodec.readTree(submitResponse.body());
         JsonNode outputNode = submitNode == null ? null : submitNode.get("output");
@@ -232,7 +231,7 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
     private Duration remainingTimeout(ClinicalAssistantSettings active, long started) {
         long remaining = active.requestTimeout().toNanos() - (nanoTime.getAsLong() - started);
         if (remaining <= 0) {
-            throw new ClinicalAiModelException("DashScope 语音转写超时 (" + active.requestTimeout().toSeconds() + " 秒)");
+            throw new ClinicalAiModelException(ClinicalAiModelException.Reason.TIMEOUT, null, "DashScope 语音转写超时 (" + active.requestTimeout().toSeconds() + " 秒)", null);
         }
         return Duration.ofNanos(remaining);
     }
@@ -259,7 +258,7 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
                 if (!text.isBlank()) return text.trim();
             }
         }
-        throw new ClinicalAiModelException("DashScope 语音转写成功但未获取到有效文本内容");
+        throw new ClinicalAiModelException(ClinicalAiModelException.Reason.INVALID_RESPONSE, null, "DashScope 语音转写成功但未获取到有效文本内容", null);
     }
 
     private String transcribeOpenAi(SpeechRequest request, ClinicalAssistantSettings active) {
@@ -284,15 +283,15 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
         try {
             HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new ClinicalAiModelException("语音转写服务返回非成功状态：" + response.statusCode());
+                throw new ClinicalAiModelException(ClinicalAiModelException.Reason.PROVIDER_REJECTED, response.statusCode(), "语音转写服务返回非成功状态：" + response.statusCode(), null);
             }
             JsonNode root = jsonCodec.readTree(response.body());
             String text = root == null || root.get("text") == null ? null : root.get("text").asString();
-            if (text == null || text.isBlank()) throw new ClinicalAiModelException("语音转写服务未返回文本");
+            if (text == null || text.isBlank()) throw new ClinicalAiModelException(ClinicalAiModelException.Reason.INVALID_RESPONSE, null, "语音转写服务未返回文本", null);
             return text.trim();
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            throw new ClinicalAiModelException("语音转写请求被中断", exception);
+            throw new ClinicalAiModelException(ClinicalAiModelException.Reason.INTERRUPTED, null, "语音转写请求被中断", exception);
         } catch (IOException | RuntimeException exception) {
             if (exception instanceof ClinicalAiModelException modelException) throw modelException;
             throw new ClinicalAiModelException("语音转写服务调用或结果解析失败", exception);
