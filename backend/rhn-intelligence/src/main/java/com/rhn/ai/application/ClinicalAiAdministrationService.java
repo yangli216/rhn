@@ -397,12 +397,17 @@ public class ClinicalAiAdministrationService {
         }
     }
 
-    // Fixed synthetic "你好" sample; never contains user or patient recordings.
-    private static final byte[] SPEECH_PROBE_WAV = loadSpeechProbe();
+    /** One synthetic sample per audio format the browser/API can really send; never a user or patient recording. */
+    private record SpeechProbe(String label, byte[] audio, String mime, String format, String fileName) {}
 
-    private static byte[] loadSpeechProbe() {
-        try (var input = ClinicalAiAdministrationService.class.getResourceAsStream("/ai/speech-probe.wav")) {
-            if (input == null) throw new IllegalStateException("Speech probe audio is missing");
+    // Fixed synthetic "你好": a WAV, and the same speech recorded by Chrome as webm/opus (the real recording format).
+    private static final List<SpeechProbe> SPEECH_PROBES = List.of(
+            new SpeechProbe("WAV", loadSpeechProbe("/ai/speech-probe.wav"), "audio/wav", "wav", "test.wav"),
+            new SpeechProbe("webm", loadSpeechProbe("/ai/speech-probe.webm"), "audio/webm", "webm", "test.webm"));
+
+    private static byte[] loadSpeechProbe(String resource) {
+        try (var input = ClinicalAiAdministrationService.class.getResourceAsStream(resource)) {
+            if (input == null) throw new IllegalStateException("Speech probe audio is missing: " + resource);
             return input.readAllBytes();
         } catch (java.io.IOException exception) {
             throw new IllegalStateException("Unable to load speech probe audio", exception);
@@ -432,6 +437,25 @@ public class ClinicalAiAdministrationService {
 
         int timeout = probeTimeout(request, context);
 
+        long totalMs = 0;
+        ConfigurationTestResult last = null;
+        for (SpeechProbe probe : SPEECH_PROBES) {
+            ConfigurationTestResult result = sendSpeechProbe(endpoint, model, apiKey, timeout, probe);
+            totalMs += result.latencyMs();
+            if (!result.success()) {
+                // Name the failing format so a passing WAV can never hide a rejected real recording format.
+                return new ConfigurationTestResult(result.target(), false, result.statusCode(), totalMs,
+                        probe.label() + " 录音格式自检失败：" + result.message(), result.rawDetail());
+            }
+            last = result;
+        }
+        String formats = SPEECH_PROBES.stream().map(SpeechProbe::label).collect(java.util.stream.Collectors.joining("、"));
+        return new ConfigurationTestResult(last.target(), true, last.statusCode(), totalMs,
+                last.message() + " 已覆盖录音格式：" + formats + "。", last.rawDetail());
+    }
+
+    private ConfigurationTestResult sendSpeechProbe(String endpoint, String model, String apiKey, int timeout,
+                                                    SpeechProbe probe) {
         HttpClient probeClient = probeHttpClient(timeout);
 
         long start = System.nanoTime();
@@ -442,13 +466,13 @@ public class ClinicalAiAdministrationService {
                     && model.toLowerCase(Locale.ROOT).startsWith("qwen3-asr-flash");
             boolean qwenAudio = ClinicalAiRequestOptions.usesQwenAudioSpeech(URI.create(endpoint), model);
             if (qwenAudio) {
-                httpRequest = qwenAudioSpeechRequest(endpoint, apiKey, model, timeout);
+                httpRequest = qwenAudioSpeechRequest(endpoint, apiKey, model, timeout, probe);
             } else if (qwenCompatible) {
-                httpRequest = qwenSpeechRequest(endpoint, apiKey, model, timeout);
+                httpRequest = qwenSpeechRequest(endpoint, apiKey, model, timeout, probe);
             } else if (isDashScope) {
-                httpRequest = dashScopeRequest(endpoint, apiKey, model, timeout);
+                httpRequest = dashScopeRequest(endpoint, apiKey, model, timeout, probe);
             } else {
-                httpRequest = openAiRequest(endpoint, apiKey, model, timeout);
+                httpRequest = openAiRequest(endpoint, apiKey, model, timeout, probe);
             }
 
             HttpResponse<String> response = sendProbe(probeClient, httpRequest);
@@ -489,12 +513,13 @@ public class ClinicalAiAdministrationService {
         }
     }
 
-    private HttpRequest qwenAudioSpeechRequest(String endpoint, String apiKey, String model, int timeout) {
-        String data = "data:audio/wav;base64," + java.util.Base64.getEncoder().encodeToString(SPEECH_PROBE_WAV);
+    private HttpRequest qwenAudioSpeechRequest(String endpoint, String apiKey, String model, int timeout,
+                                               SpeechProbe probe) {
+        String data = "data:" + probe.mime() + ";base64," + java.util.Base64.getEncoder().encodeToString(probe.audio());
         String body = jsonCodec.write(Map.of("model", model,
                 "input", Map.of("messages", List.of(Map.of("role", "user", "content", List.of(
                         Map.of("type", "input_audio", "input_audio", Map.of("data", data)))))),
-                "parameters", Map.of("format", "wav")));
+                "parameters", Map.of("format", probe.format())));
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(endpoint))
                 .timeout(Duration.ofSeconds(timeout)).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
@@ -502,8 +527,9 @@ public class ClinicalAiAdministrationService {
         return builder.build();
     }
 
-    private HttpRequest qwenSpeechRequest(String endpoint, String apiKey, String model, int timeout) {
-        String data = "data:audio/wav;base64," + java.util.Base64.getEncoder().encodeToString(SPEECH_PROBE_WAV);
+    private HttpRequest qwenSpeechRequest(String endpoint, String apiKey, String model, int timeout,
+                                          SpeechProbe probe) {
+        String data = "data:" + probe.mime() + ";base64," + java.util.Base64.getEncoder().encodeToString(probe.audio());
         String body = jsonCodec.write(Map.of("model", model, "stream", false,
                 "messages", List.of(Map.of("role", "user", "content", List.of(
                         Map.of("type", "input_audio", "input_audio", Map.of("data", data))))),
@@ -515,9 +541,10 @@ public class ClinicalAiAdministrationService {
         return builder.build();
     }
 
-    private HttpRequest dashScopeRequest(String targetEndpoint, String apiKey, String model, int timeout) {
+    private HttpRequest dashScopeRequest(String targetEndpoint, String apiKey, String model, int timeout,
+                                         SpeechProbe probe) {
         // DashScope ASR 协议：JSON 负载 + X-DashScope-Async: enable + Data URI 音频
-        String dataUrl = "data:audio/wav;base64," + java.util.Base64.getEncoder().encodeToString(SPEECH_PROBE_WAV);
+        String dataUrl = "data:" + probe.mime() + ";base64," + java.util.Base64.getEncoder().encodeToString(probe.audio());
         String effectiveModel = model;
         if ("qwen3-asr-flash".equalsIgnoreCase(effectiveModel)) {
             effectiveModel = "qwen3-asr-flash-filetrans";
@@ -537,21 +564,22 @@ public class ClinicalAiAdministrationService {
         return b.build();
     }
 
-    private HttpRequest openAiRequest(String targetEndpoint, String apiKey, String model, int timeout) {
+    private HttpRequest openAiRequest(String targetEndpoint, String apiKey, String model, int timeout,
+                                      SpeechProbe probe) {
         // 标准 OpenAI-compatible 协议：multipart/form-data
         String boundary = "rhn-test-speech-" + Long.toUnsignedString(GlobalIds.next(), 36);
         byte[] prefix = ("--" + boundary + "\r\n"
                 + "Content-Disposition: form-data; name=\"model\"\r\n\r\n" + model + "\r\n"
                 + "--" + boundary + "\r\n"
-                + "Content-Disposition: form-data; name=\"file\"; filename=\"test.wav\"\r\n"
-                + "Content-Type: audio/wav\r\n\r\n").getBytes(StandardCharsets.UTF_8);
+                + "Content-Disposition: form-data; name=\"file\"; filename=\"" + probe.fileName() + "\"\r\n"
+                + "Content-Type: " + probe.mime() + "\r\n\r\n").getBytes(StandardCharsets.UTF_8);
         byte[] suffix = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
 
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(targetEndpoint))
                 .timeout(Duration.ofSeconds(timeout))
                 .header("Content-Type", "multipart/form-data; boundary=" + boundary)
                 .header("Accept", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofByteArrays(List.of(prefix, SPEECH_PROBE_WAV, suffix)));
+                .POST(HttpRequest.BodyPublishers.ofByteArrays(List.of(prefix, probe.audio(), suffix)));
         if (apiKey != null && !apiKey.isBlank()) {
             b.header("Authorization", "Bearer " + apiKey.trim());
         }
@@ -572,8 +600,9 @@ public class ClinicalAiAdministrationService {
                         "参数校验失败 (HTTP 400)：模型标识无效或参数格式受限，请确认模型是否为 qwen3-asr-flash-filetrans / sensevoice-v1 等。",
                         truncatedBody);
             }
-            return new ConfigurationTestResult("SPEECH", true, code, latencyMs,
-                    String.format(Locale.ROOT, "语音端点与鉴权连通通过 (HTTP 400 校验音频格式)，耗时 %d ms。", latencyMs),
+            // The probes carry real speech, so a rejection means this audio format/request is not accepted.
+            return new ConfigurationTestResult("SPEECH", false, code, latencyMs,
+                    "语音服务拒绝了测试录音 (HTTP 400)：请核对模型、接口格式及是否支持该录音格式。",
                     truncatedBody);
         } else if (code == 401) {
             return new ConfigurationTestResult("SPEECH", false, code, latencyMs,

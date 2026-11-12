@@ -213,8 +213,8 @@ public class ClinicalAssistantApplicationService {
             transcript = speechGateway.transcribe(new ClinicalAiSpeechGateway.SpeechRequest(
                     normalizedType, "clinical-dictation." + extension, audio, "zh"), runtime);
         } catch (ClinicalAiModelException exception) {
-            logSpeechFailure(correlationId, exception.reason().name(), exception.providerStatus(), startedNanos,
-                    audio.length, normalizedType);
+            logSpeechFailure(correlationId, exception.reason().name(), exception.providerStatus(),
+                    exception.providerCode(), startedNanos, audio.length, normalizedType);
             if (exception.reason() == ClinicalAiModelException.Reason.QUOTA_EXHAUSTED) {
                 throw new BusinessException("AI_SPEECH_QUOTA_EXHAUSTED",
                         "语音识别额度已用尽，请联系管理员核对百炼额度或切换可用模型。", HttpStatus.SERVICE_UNAVAILABLE);
@@ -222,7 +222,7 @@ public class ClinicalAssistantApplicationService {
             throw new BusinessException("AI_SPEECH_PROVIDER_UNAVAILABLE",
                     "语音转写暂时不可用，请改用文字输入或稍后重试。", HttpStatus.BAD_GATEWAY);
         } catch (RuntimeException exception) {
-            logSpeechFailure(correlationId, "UNEXPECTED:" + exception.getClass().getSimpleName(), null,
+            logSpeechFailure(correlationId, "UNEXPECTED:" + exception.getClass().getSimpleName(), null, null,
                     startedNanos, audio.length, normalizedType);
             throw new BusinessException("AI_SPEECH_PROVIDER_UNAVAILABLE",
                     "语音转写暂时不可用，请改用文字输入或稍后重试。", HttpStatus.BAD_GATEWAY);
@@ -232,10 +232,10 @@ public class ClinicalAssistantApplicationService {
     }
 
     /** Operational trace only: stage, upstream status, timing and size; never audio, text or patient data. */
-    private void logSpeechFailure(String correlationId, String stage, Integer providerStatus, long startedNanos,
-                                  int audioBytes, String contentType) {
-        log.warn("speech transcription failed correlationId={} stage={} providerStatus={} elapsedMs={} audioBytes={} contentType={}",
-                safe(correlationId), stage, providerStatus, (System.nanoTime() - startedNanos) / 1_000_000,
+    private void logSpeechFailure(String correlationId, String stage, Integer providerStatus, String providerCode,
+                                  long startedNanos, int audioBytes, String contentType) {
+        log.warn("speech transcription failed correlationId={} stage={} providerStatus={} providerCode={} elapsedMs={} audioBytes={} contentType={}",
+                safe(correlationId), stage, providerStatus, providerCode, (System.nanoTime() - startedNanos) / 1_000_000,
                 audioBytes, contentType);
     }
 

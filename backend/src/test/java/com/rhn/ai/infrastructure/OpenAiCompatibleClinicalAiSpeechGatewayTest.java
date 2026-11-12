@@ -142,6 +142,33 @@ class OpenAiCompatibleClinicalAiSpeechGatewayTest {
     }
 
     @ParameterizedTest
+    @CsvSource(delimiter = '|', nullValues = "NULL", value = {
+            "{\"code\":\"InvalidParameter\",\"message\":\"private detail\"}|InvalidParameter",
+            "{\"error\":{\"code\":\"invalid_request.audio\"}}|invalid_request.audio",
+            "{}|NULL",
+            "not json|NULL",
+            "{\"code\":\"bad code with spaces\"}|NULL",
+            "{\"code\":\"含中文的错误\"}|NULL"})
+    void keepsOnlyShortUpstreamErrorCodeOnQwenAudioRejection(String body, String expectedCode) throws Exception {
+        HttpClient client = mock(HttpClient.class);
+        @SuppressWarnings("unchecked") HttpResponse<String> response = mock(HttpResponse.class);
+        when(response.statusCode()).thenReturn(400);
+        when(response.body()).thenReturn(body);
+        when(client.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(response);
+        var settings = new ClinicalAssistantSettings("MODEL", "test", "model", Duration.ofMinutes(30),
+                "http://example.com/chat", "secret", Duration.ofSeconds(5), 1200,
+                "https://example.com/api/v1/services/aigc/multimodal-generation/generation",
+                "qwen-audio-3.0-asr-flash", 1024, "", "", 5);
+        var gateway = new OpenAiCompatibleClinicalAiSpeechGateway(settings, jsonCodec, client);
+        var error = assertThrows(ClinicalAiModelException.class, () -> gateway.transcribe(
+                new SpeechRequest("audio/webm", "a.webm", new byte[]{1}, "zh")));
+        assertEquals(ClinicalAiModelException.Reason.PROVIDER_REJECTED, error.reason());
+        assertEquals(400, error.providerStatus());
+        assertEquals(expectedCode, error.providerCode());
+        assertFalse(error.getMessage().contains("private detail"));
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"/services/audio/asr/transcription", "/private-asr/submit", "/api/v1/private-asr/submit"})
     void sendsDashScopeAsrRequestAndPollsTranscript(String submitPath) throws Exception {
         AtomicReference<String> asyncHeader = new AtomicReference<>();

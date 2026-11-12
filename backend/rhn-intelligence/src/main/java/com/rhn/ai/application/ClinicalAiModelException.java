@@ -8,6 +8,7 @@ public final class ClinicalAiModelException extends RuntimeException {
 
     private final Reason reason;
     private final Integer providerStatus;
+    private final String providerCode;
 
     public ClinicalAiModelException(String message) {
         this(Reason.UNKNOWN, null, message, null);
@@ -18,13 +19,26 @@ public final class ClinicalAiModelException extends RuntimeException {
     }
 
     public ClinicalAiModelException(Reason reason, Integer providerStatus, String message, Throwable cause) {
+        this(reason, providerStatus, null, message, cause);
+    }
+
+    /** {@code providerCode} is an upstream short identifier; anything outside {@link #safeProviderCode} is dropped. */
+    public ClinicalAiModelException(Reason reason, Integer providerStatus, String providerCode,
+                                    String message, Throwable cause) {
         super(message, cause);
         this.reason = reason;
         this.providerStatus = providerStatus;
+        this.providerCode = safeProviderCode(providerCode);
     }
 
     public Reason reason() { return reason; }
     public Integer providerStatus() { return providerStatus; }
+    public String providerCode() { return providerCode; }
+
+    /** Keeps only short alphanumeric identifiers so upstream free text can never reach logs. */
+    public static String safeProviderCode(String code) {
+        return code != null && code.matches("[A-Za-z0-9_.-]{1,64}") ? code : null;
+    }
 
     public String userMessage() {
         return switch (reason) {

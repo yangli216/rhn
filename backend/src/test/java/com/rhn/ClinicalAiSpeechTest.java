@@ -148,7 +148,8 @@ class ClinicalAiSpeechTest extends RhnIntegrationTestSupport {
     void logsSpeechFailureStageAndProviderStatusWithoutSensitiveContent() throws Exception {
         String encounterId = createStartedEncounter();
         when(speechGateway.transcribe(any(), any())).thenThrow(new ClinicalAiModelException(
-                ClinicalAiModelException.Reason.PROVIDER_REJECTED, 415, "upstream-secret-body", null));
+                ClinicalAiModelException.Reason.PROVIDER_REJECTED, 415, "InvalidParameter",
+                "upstream-secret-body", null));
         ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger)
                 org.slf4j.LoggerFactory.getLogger("com.rhn.ai.application.ClinicalAssistantApplicationService");
         ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
@@ -167,6 +168,7 @@ class ClinicalAiSpeechTest extends RhnIntegrationTestSupport {
                 .filter(m -> m.contains("speech transcription failed")).findFirst().orElseThrow();
         org.junit.jupiter.api.Assertions.assertTrue(line.contains("correlationId=corr-123")
                 && line.contains("stage=PROVIDER_REJECTED") && line.contains("providerStatus=415")
+                && line.contains("providerCode=InvalidParameter")
                 && line.contains("audioBytes=3") && line.contains("elapsedMs="), line);
         org.junit.jupiter.api.Assertions.assertFalse(line.contains("upstream-secret"), line);
     }

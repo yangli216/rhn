@@ -210,6 +210,94 @@ class ClinicalAiAdministrationServiceTest {
         }
     }
 
+    private static final String QWEN_AUDIO_ENDPOINT =
+            "https://example.com/api/v1/services/aigc/multimodal-generation/generation";
+
+    @SuppressWarnings("unchecked")
+    private java.util.List<HttpRequest> runQwenAudioProbe(int wavStatus, int webmStatus,
+                                                          java.util.concurrent.atomic.AtomicReference<ConfigurationTestResultHolder> out) throws Exception {
+        var builder = mock(HttpClient.Builder.class, RETURNS_SELF);
+        var client = mock(HttpClient.class);
+        HttpResponse<String> wav = mock(HttpResponse.class);
+        when(wav.statusCode()).thenReturn(wavStatus);
+        when(wav.body()).thenReturn("{\"output\":{\"text\":\"你好\"}}");
+        HttpResponse<String> webm = mock(HttpResponse.class);
+        when(webm.statusCode()).thenReturn(webmStatus);
+        when(webm.body()).thenReturn("{}");
+        when(builder.build()).thenReturn(client);
+        when(client.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(wav, webm);
+        try (var clients = mockStatic(HttpClient.class)) {
+            clients.when(HttpClient::newBuilder).thenReturn(builder);
+            out.set(new ConfigurationTestResultHolder(service.test(new ConfigurationTestRequest(Scope.TENANT, "SPEECH",
+                    QWEN_AUDIO_ENDPOINT, "qwen-audio-3.0-asr-flash", "test-key", 30))));
+        }
+        var sent = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(client, atLeastOnce()).send(sent.capture(), any(HttpResponse.BodyHandler.class));
+        return sent.getAllValues();
+    }
+
+    private record ConfigurationTestResultHolder(com.rhn.ai.api.ClinicalAiAdministrationContracts.ConfigurationTestResult value) {}
+
+    private static String bodyOf(HttpRequest request) {
+        var subscriber = new java.util.concurrent.Flow.Subscriber<java.nio.ByteBuffer>() {
+            final java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+            public void onSubscribe(java.util.concurrent.Flow.Subscription s) { s.request(Long.MAX_VALUE); }
+            public void onNext(java.nio.ByteBuffer item) { while (item.hasRemaining()) bytes.write(item.get()); }
+            public void onError(Throwable t) { throw new IllegalStateException(t); }
+            public void onComplete() { }
+        };
+        request.bodyPublisher().orElseThrow().subscribe(subscriber);
+        return subscriber.bytes.toString(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void speechProbeCoversWavAndRealWebmRecordingFormat() throws Exception {
+        var out = new java.util.concurrent.atomic.AtomicReference<ConfigurationTestResultHolder>();
+        var sent = runQwenAudioProbe(200, 200, out);
+        assertEquals(2, sent.size());
+        var wav = new JsonMapper().readTree(bodyOf(sent.get(0)));
+        var webm = new JsonMapper().readTree(bodyOf(sent.get(1)));
+        assertEquals("wav", wav.path("parameters").path("format").asString());
+        assertTrue(wav.path("input").path("messages").path(0).path("content").path(0).path("input_audio")
+                .path("data").asString().startsWith("data:audio/wav;base64,"));
+        assertEquals("webm", webm.path("parameters").path("format").asString());
+        assertTrue(webm.path("input").path("messages").path(0).path("content").path(0).path("input_audio")
+                .path("data").asString().startsWith("data:audio/webm;base64,"));
+        var result = out.get().value();
+        assertTrue(result.success());
+        assertTrue(result.message().contains("WAV") && result.message().contains("webm"), result.message());
+    }
+
+    @Test
+    void speechProbeFailsAndNamesFormatWhenWebmIsRejectedEvenIfWavPasses() throws Exception {
+        var out = new java.util.concurrent.atomic.AtomicReference<ConfigurationTestResultHolder>();
+        runQwenAudioProbe(200, 400, out);
+        var result = out.get().value();
+        assertFalse(result.success());
+        assertEquals(400, result.statusCode());
+        assertTrue(result.message().startsWith("webm 录音格式自检失败"), result.message());
+        assertNull(result.rawDetail());
+    }
+
+    @Test
+    void speechProbeStopsAtWavFailureWithoutSendingWebm() throws Exception {
+        var out = new java.util.concurrent.atomic.AtomicReference<ConfigurationTestResultHolder>();
+        var sent = runQwenAudioProbe(401, 200, out);
+        assertEquals(1, sent.size());
+        assertFalse(out.get().value().success());
+        assertTrue(out.get().value().message().startsWith("WAV 录音格式自检失败"));
+    }
+
+    @Test
+    void speechProbeWebmResourceIsRealWebmContainer() throws Exception {
+        try (var input = ClinicalAiAdministrationService.class.getResourceAsStream("/ai/speech-probe.webm")) {
+            byte[] bytes = java.util.Objects.requireNonNull(input).readAllBytes();
+            assertTrue(bytes.length > 1000 && bytes.length < 100_000);
+            // EBML magic number that starts every Matroska/WebM file.
+            assertArrayEquals(new byte[]{0x1A, 0x45, (byte) 0xDF, (byte) 0xA3}, java.util.Arrays.copyOf(bytes, 4));
+        }
+    }
+
     @Test void speechProbeExplainsMissingProxyRoute() throws Exception {
         var builder = mock(HttpClient.Builder.class, RETURNS_SELF);
         var client = mock(HttpClient.class);

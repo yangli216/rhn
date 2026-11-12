@@ -1,10 +1,13 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RhnApi } from '../../../shared/rhnApi'
 import { useRecordedTranscription } from './useRecordedTranscription'
 
+// Recording length is driven by this fake clock (performance.now), so tests never wait in real time.
+let clock = 0
 class FakeRecorder {
   static current: FakeRecorder
+  static durationMs = 3000
   static isTypeSupported() { return true }
   state: RecordingState = 'inactive'
   mimeType = 'audio/webm'
@@ -14,13 +17,19 @@ class FakeRecorder {
   constructor() { FakeRecorder.current = this }
   start() { this.state = 'recording' }
   stop() {
+    clock += FakeRecorder.durationMs
     this.state = 'inactive'
     this.ondataavailable?.({ data: new Blob(['sound'], { type: this.mimeType }) })
     this.onstop?.()
   }
 }
 
-afterEach(() => { vi.unstubAllGlobals() })
+beforeEach(() => {
+  clock = 0
+  FakeRecorder.durationMs = 3000
+  vi.spyOn(performance, 'now').mockImplementation(() => clock)
+})
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe('recorded transcription', () => {
   it('uploads the recording for its encounter and releases the microphone', async () => {
@@ -111,5 +120,30 @@ describe('recorded transcription', () => {
     await waitFor(() => expect(result.current.canRetry).toBe(false))
     await act(async () => { result.current.retry() })
     expect(transcribe).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not upload a too-short recording, tells the doctor and keeps nothing to retry', async () => {
+    FakeRecorder.durationMs = 400
+    const transcribe = vi.fn()
+    const { result, onText, onError } = setup(transcribe)
+    await recordOnce(result)
+    expect(onError).toHaveBeenCalledWith('录音时间太短，请说完整后再试')
+    expect(transcribe).not.toHaveBeenCalled()
+    expect(onText).not.toHaveBeenCalled()
+    expect(result.current.canRetry).toBe(false)
+    expect(result.current.state).toBe('idle')
+    // The next, long enough recording works as usual.
+    FakeRecorder.durationMs = 2500
+    transcribe.mockResolvedValue({ text: '再来一次' })
+    await recordOnce(result)
+    await waitFor(() => expect(onText).toHaveBeenCalledWith('再来一次'))
+  })
+
+  it('uploads a recording that is exactly at the minimum length', async () => {
+    FakeRecorder.durationMs = 1000
+    const transcribe = vi.fn().mockResolvedValue({ text: '刚好一秒' })
+    const { result, onText } = setup(transcribe)
+    await recordOnce(result)
+    await waitFor(() => expect(onText).toHaveBeenCalledWith('刚好一秒'))
   })
 })

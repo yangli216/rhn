@@ -3,6 +3,9 @@ import type { RhnApi } from '../../../shared/rhnApi'
 import { errorMessage } from '../../../shared/rhnApi'
 
 const NETWORK_ERROR_MESSAGE = '网络连接失败，请检查网络后重试'
+/** Clips this short carry no usable speech (the speech service rejects them), so they are never uploaded. */
+const MIN_RECORDING_MS = 1000
+const TOO_SHORT_MESSAGE = '录音时间太短，请说完整后再试'
 
 /** Server rejections arrive as plain ApiError objects with a code; anything else never got an HTTP response. */
 function transcriptionErrorMessage(error: unknown): string {
@@ -10,7 +13,7 @@ function transcriptionErrorMessage(error: unknown): string {
   return isApiError ? errorMessage(error) : NETWORK_ERROR_MESSAGE
 }
 
-type Session = { encounterId: string; stream?: MediaStream; recorder?: MediaRecorder; timer?: number }
+type Session = { encounterId: string; stream?: MediaStream; recorder?: MediaRecorder; timer?: number; startedAt?: number }
 
 /** A recording belongs to the encounter that started it, including while upload is pending. */
 export function useRecordedTranscription(api: RhnApi, encounterId: string,
@@ -94,10 +97,15 @@ export function useRecordedTranscription(api: RhnApi, encounterId: string,
         stream.getTracks().forEach((track) => track.stop())
         if (next.timer) window.clearTimeout(next.timer)
         if (session.current !== next) return
+        if (performance.now() - (next.startedAt ?? 0) < MIN_RECORDING_MS) {
+          session.current = null; setState('idle'); callbacks.current.onError(TOO_SHORT_MESSAGE)
+          return
+        }
         const audio = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' })
         upload(next, audio)
       }
       recorder.start()
+      next.startedAt = performance.now()
       setState('recording')
       next.timer = window.setTimeout(() => { if (recorder.state === 'recording') recorder.stop() }, 5 * 60 * 1000)
     } catch {

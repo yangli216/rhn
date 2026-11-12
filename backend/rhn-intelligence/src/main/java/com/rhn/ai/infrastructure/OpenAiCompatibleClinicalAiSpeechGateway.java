@@ -126,16 +126,24 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
 
     private void requireQwenSuccess(HttpResponse<String> response) {
         if (response.statusCode() >= 200 && response.statusCode() < 300) return;
+        String code = providerErrorCode(response);
+        if ("insufficient_quota".equalsIgnoreCase(code)) {
+            throw new ClinicalAiModelException(ClinicalAiModelException.Reason.QUOTA_EXHAUSTED,
+                    response.statusCode(), "语音服务额度已用尽", null);
+        }
+        throw new ClinicalAiModelException(ClinicalAiModelException.Reason.PROVIDER_REJECTED, response.statusCode(),
+                code, "语音转写服务返回非成功状态：" + response.statusCode(), null);
+    }
+
+    /** Upstream error identifier only (never the message); null when absent or not a short identifier. */
+    private String providerErrorCode(HttpResponse<String> response) {
         try {
             JsonNode root = jsonCodec.readTree(response.body());
-            String code = root.path("error").path("code").asString(root.path("code").asString(""));
-            if ("insufficient_quota".equalsIgnoreCase(code)) {
-                throw new ClinicalAiModelException(ClinicalAiModelException.Reason.QUOTA_EXHAUSTED,
-                        response.statusCode(), "语音服务额度已用尽", null);
-            }
-        } catch (ClinicalAiModelException exception) { throw exception; }
-        catch (RuntimeException ignored) { /* Do not expose provider response. */ }
-        throw new ClinicalAiModelException(ClinicalAiModelException.Reason.PROVIDER_REJECTED, response.statusCode(), "语音转写服务返回非成功状态：" + response.statusCode(), null);
+            return ClinicalAiModelException.safeProviderCode(
+                    root.path("error").path("code").asString(root.path("code").asString("")));
+        } catch (RuntimeException ignored) {
+            return null; // Do not expose provider response.
+        }
     }
 
     private String transcribeDashScope(SpeechRequest request, ClinicalAssistantSettings active) {
@@ -283,7 +291,8 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
         try {
             HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new ClinicalAiModelException(ClinicalAiModelException.Reason.PROVIDER_REJECTED, response.statusCode(), "语音转写服务返回非成功状态：" + response.statusCode(), null);
+                throw new ClinicalAiModelException(ClinicalAiModelException.Reason.PROVIDER_REJECTED, response.statusCode(),
+                        providerErrorCode(response), "语音转写服务返回非成功状态：" + response.statusCode(), null);
             }
             JsonNode root = jsonCodec.readTree(response.body());
             String text = root == null || root.get("text") == null ? null : root.get("text").asString();
