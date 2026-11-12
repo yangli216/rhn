@@ -7,6 +7,7 @@ import type { RhnApi } from '../shared/rhnApi'
 import { InpatientOrderWorkspace } from '../features/inpatient/InpatientOrderWorkspace'
 import { InpatientStationPatientWorkspace, InpatientStationTabPanel } from '../features/inpatient/InpatientStationShared'
 import { Button, Tabs } from '../shared/ui'
+import { inpatientSystemEnumSample, inpatientSystemEnumSampleName } from './inpatientSystemEnumSamples'
 
 // 虚构数据:覆盖医嘱各状态、药房履约受阻、病区待签收批次与余药退回,供住院医嘱面板截图基线使用。
 const episode = (index: number, patch: Partial<InpatientEpisode>): InpatientEpisode => ({
@@ -18,12 +19,22 @@ const episode = (index: number, patch: Partial<InpatientEpisode>): InpatientEpis
   admittedAt: '2026-10-26T09:30:00+08:00', ...patch,
 } as InpatientEpisode)
 
+/** 模拟服务端翻译的 xxxText 字段与入院病情系统枚举缓存。 */
+const withTexts = (value: InpatientEpisode): InpatientEpisode => ({ ...value, statusText: '在院',
+  paymentMethodCodeText: inpatientSystemEnumSampleName('VIS_INPATIENT_PAYMENT_METHOD', value.paymentMethodCode),
+  nursingLevelCodeText: inpatientSystemEnumSampleName('VIS_INPATIENT_NURSING_LEVEL', value.nursingLevelCode) })
+const sampleQueryClient = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+  client.setQueryData(['system-enum', 'VIS_INPATIENT_CONDITION'], inpatientSystemEnumSample('VIS_INPATIENT_CONDITION'))
+  return client
+}
+
 const episodes: InpatientEpisode[] = [
   episode(1, { residentName: '张建国', conditionCode: 'CRITICAL', nursingLevelCode: 'SPECIAL' }),
   episode(2, { residentName: '李翠华', gender: '2', genderText: '女', birthDate: '1975-08-20', nursingLevelCode: 'LEVEL_I', conditionCode: 'URGENT' }),
   episode(3, { residentName: '王振华', paymentMethodCode: 'SELF_PAY' }),
   episode(4, { residentName: '赵秀兰', gender: '2', genderText: '女', birthDate: '1950-01-05', nursingLevelCode: 'LEVEL_III' }),
-]
+].map(withTexts)
 const selected = episodes[1]
 
 const baseOrder: InpatientOrder = {
@@ -97,7 +108,7 @@ const api = {
 /** 住院医嘱面板演示页:?view=doctor(默认) | nurse | medication;?composer=1 展开「开立医嘱」。 */
 export function InpatientOrdersSample() {
   useFontSizePreference()
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }))
+  const [client] = useState(sampleQueryClient)
   const params = new URLSearchParams(location.search)
   const view = params.get('view') ?? 'doctor'
   const [keyword, setKeyword] = useState('')

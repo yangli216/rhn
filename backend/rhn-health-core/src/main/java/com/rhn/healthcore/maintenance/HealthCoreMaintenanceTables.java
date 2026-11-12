@@ -22,6 +22,7 @@ final class HealthCoreMaintenanceTables {
                 new TableDefinition("RHN_PI_PAT_SRC_RECORD", "ID_PAT_SRC_RECORD", "OUTPATIENT", "患者来源记录", true),
                 new TableDefinition("RHN_VIS_ALLERGY_INTOL", "ID_ALLERGY_INTOL", "OUTPATIENT", "过敏不耐受", true, java.util.Set.of("ID_ENC")),
                 new TableDefinition("RHN_VIS_CLIN_DOC", "ID_CLIN_DOC", "OUTPATIENT", "临床文书", false),
+                new TableDefinition("RHN_VIS_CLIN_DOC_SIGN", "ID_CLIN_DOC_SIGN", "OUTPATIENT", "临床文书签名", false),
                 new TableDefinition("RHN_VIS_CLIN_DOC_VER", "ID_CLIN_DOC_VER", "OUTPATIENT", "临床文书版本", false),
                 new TableDefinition("RHN_VIS_HEALTH_EVT", "ID_HEALTH_EVT", "OUTPATIENT", "健康事件", false)
         );

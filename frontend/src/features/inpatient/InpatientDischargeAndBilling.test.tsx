@@ -6,6 +6,7 @@ import type { InpatientBillingAccount, InpatientDischargeReadiness, InpatientEpi
 import type { RhnApi } from '../../shared/rhnApi'
 import { InpatientBillingPanel } from './InpatientBillingPanel'
 import { DischargeDialog } from './InpatientWorkspace'
+import { inpatientSystemEnumMock } from '../../test/inpatientSystemEnums'
 
 const episode: InpatientEpisode = {
   id: 'episode-1', revision: 3, episodeNo: 'ZY20260831001', status: 'ADMITTED', residentId: 'resident-1',
@@ -40,7 +41,7 @@ describe('DischargeDialog', () => {
     const api = { inpatient: { dischargeReadiness, saveDischargeDiagnoses, discharge }, masterData: {
       diseases: vi.fn().mockResolvedValue([{ id: 'disease-1', code: diagnosis.code, display: diagnosis.display,
         systemName: 'ICD-10', sdDiagnosisDomain: 'WESTERN_MEDICINE' }]),
-    } } as unknown as RhnApi
+    }, dictionaries: { systemEnum: inpatientSystemEnumMock() } } as unknown as RhnApi
     vi.stubGlobal('crypto', { randomUUID: () => 'command-1' })
     renderWithQuery(<DischargeDialog api={api} episode={episode} onClose={vi.fn()} onSuccess={vi.fn()} />)
 

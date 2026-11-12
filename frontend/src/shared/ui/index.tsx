@@ -805,5 +805,7 @@ export * from './Switch'
 export * from './UnitNumberInput'
 export * from './BodySiteSelect'
 export * from './DatePicker'
+export * from './DateTimePicker'
+export { TagInput, type TagInputProps } from './TagInput'
 
 export { AnchoredPanel } from './AnchoredPanel'

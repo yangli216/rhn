@@ -4,6 +4,7 @@ import com.rhn.healthcore.api.ClinicalDocumentDirectory;
 import com.rhn.healthcore.api.ResidentDirectory;
 import com.rhn.platform.eventing.api.DomainEventPublisher;
 import com.rhn.platform.organization.api.OrganizationDirectory;
+import com.rhn.platform.organization.api.PractitionerQualificationDirectory;
 import com.rhn.platform.cryptography.api.CryptographicEvidenceService;
 import com.rhn.platform.cryptography.api.EvidenceReceipt;
 import com.rhn.platform.cryptography.api.ProtectionProfile;
@@ -38,6 +39,9 @@ public class ClinicalDocumentService implements ClinicalDocumentDirectory {
     private final JsonCodec jsonCodec;
     private final ExecutionContextProvider executionContextProvider;
     private final CryptographicEvidenceService cryptographicEvidenceService;
+    private final ClinicalDocumentSignatureRepository signatureRepository;
+    private final ClinicalDocumentTypeCatalog typeCatalog;
+    private final PractitionerQualificationDirectory qualificationDirectory;
 
     public ClinicalDocumentService(ClinicalDocumentRepository documentRepository,
                                    ClinicalDocumentVersionRepository versionRepository,
@@ -46,7 +50,10 @@ public class ClinicalDocumentService implements ClinicalDocumentDirectory {
                                    DomainEventPublisher eventPublisher,
                                    JsonCodec jsonCodec,
                                    ExecutionContextProvider executionContextProvider,
-                                   CryptographicEvidenceService cryptographicEvidenceService) {
+                                   CryptographicEvidenceService cryptographicEvidenceService,
+                                   ClinicalDocumentSignatureRepository signatureRepository,
+                                   ClinicalDocumentTypeCatalog typeCatalog,
+                                   PractitionerQualificationDirectory qualificationDirectory) {
         this.documentRepository = documentRepository;
         this.versionRepository = versionRepository;
         this.residentDirectory = residentDirectory;
@@ -55,6 +62,9 @@ public class ClinicalDocumentService implements ClinicalDocumentDirectory {
         this.jsonCodec = jsonCodec;
         this.executionContextProvider = executionContextProvider;
         this.cryptographicEvidenceService = cryptographicEvidenceService;
+        this.signatureRepository = signatureRepository;
+        this.typeCatalog = typeCatalog;
+        this.qualificationDirectory = qualificationDirectory;
     }
 
     @Transactional
@@ -124,6 +134,7 @@ public class ClinicalDocumentService implements ClinicalDocumentDirectory {
                         "documentVersion", Integer.toString(version.versionNumber()),
                         "signatureMeaning", signatureMeaning)));
         version.sign(actor(), signatureMeaning, signatureEvidence);
+        saveSignature(document, version, ClinicalDocumentSignature.AUTHOR, signatureEvidence);
         documentRepository.flush();
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("summary", "临床文档已签署：" + document.title());
@@ -144,6 +155,59 @@ public class ClinicalDocumentService implements ClinicalDocumentDirectory {
         eventPublisher.publish(document.tenantId(), document.organizationId(), "CLINICAL_DOCUMENT_SIGNED", 1,
                 "ClinicalDocument", document.id(), document.version(), document.residentId(), version.signedAt(), payload);
         return toResponse(document);
+    }
+
+    /**
+     * A senior physician reviews the signed current version and adds their own signature to it. The meaning follows
+     * the reviewer's registered title, so the client cannot claim a review level the reviewer does not hold.
+     */
+    @Transactional
+    public ClinicalDocumentResponse countersign(Long documentId, int expectedCurrentVersion) {
+        ClinicalDocument document = requireDocument(documentId);
+        if (document.currentVersion() != expectedCurrentVersion) {
+            throw conflict("DOCUMENT_VERSION_CONFLICT", "临床文档已被更新，请刷新后重试");
+        }
+        if (document.status() != ClinicalDocumentStatus.SIGNED) {
+            throw conflict("DOCUMENT_NOT_COUNTERSIGNABLE", "只有已签署的文档可以审签");
+        }
+        ClinicalDocumentVersion version = requireVersion(document, expectedCurrentVersion);
+        String actor = actor();
+        if (actor.equals(version.signedBy())) {
+            throw conflict("DOCUMENT_COUNTERSIGN_SELF", "书写者本人不能审签自己签署的文档");
+        }
+        boolean alreadySigned = signatureRepository.findByDocumentIdOrderBySignedAtAsc(document.id()).stream()
+                .anyMatch(value -> value.versionNumber() == expectedCurrentVersion && value.signedBy().equals(actor));
+        if (alreadySigned) {
+            throw conflict("DOCUMENT_ALREADY_COUNTERSIGNED", "您已审签过该文档的当前版本");
+        }
+        int rank = ClinicalDocumentSignature.titleRank(currentProfessionalTitle());
+        if (rank < ClinicalDocumentTypeCatalog.ReviewLevel.ATTENDING.rank()) {
+            throw forbidden("DOCUMENT_COUNTERSIGN_TITLE_REQUIRED", "审签需要已登记主治医师及以上职称");
+        }
+        String meaning = rank >= ClinicalDocumentTypeCatalog.ReviewLevel.CHIEF.rank()
+                ? ClinicalDocumentSignature.CHIEF_REVIEW : ClinicalDocumentSignature.ATTENDING_REVIEW;
+        cryptographicEvidenceService.requireValid(version.integrityEvidenceId(), contentBytes(version.contentJson()));
+        EvidenceReceipt evidence = cryptographicEvidenceService.protect(new ProtectionRequest(
+                ProtectionProfile.CLINICAL_ACTION_ATTESTATION, "ClinicalDocumentVersion", version.id(),
+                (long) version.versionNumber(), "COUNTERSIGN", version.contentSchema(),
+                contentBytes(version.contentJson()),
+                Map.of("documentId", document.id().toString(),
+                        "documentVersion", Integer.toString(version.versionNumber()),
+                        "signatureMeaning", meaning)));
+        ClinicalDocumentSignature signature = saveSignature(document, version, meaning, evidence);
+        eventPublisher.publish(document.tenantId(), document.organizationId(), "CLINICAL_DOCUMENT_COUNTERSIGNED", 1,
+                "ClinicalDocument", document.id(), document.version(), document.residentId(), signature.signedAt(),
+                Map.of("summary", "临床文档已审签：" + document.title(),
+                        "documentType", document.documentType(),
+                        "documentVersion", expectedCurrentVersion,
+                        "signatureMeaning", meaning,
+                        "signatureEvidenceId", signature.signatureEvidenceId()));
+        return toResponse(document);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ClinicalDocumentTypeCatalog.ClinicalDocumentType> documentTypes(String careSetting) {
+        return typeCatalog.byCareSetting(careSetting);
     }
 
     @Transactional
@@ -228,6 +292,7 @@ public class ClinicalDocumentService implements ClinicalDocumentDirectory {
         ClinicalDocumentVersion current = versions.stream()
                 .filter(version -> version.versionNumber() == document.currentVersion())
                 .findFirst().orElseThrow(() -> new IllegalStateException("Clinical document version is missing"));
+        List<ClinicalDocumentResponse.DocumentSignatureView> signatures = signatureViews(document, versions);
         return new ClinicalDocumentResponse(document.id(), document.residentId(), document.encounterId(),
                 document.organizationId(), document.departmentId(), document.documentType(), document.instanceKey(), document.title(),
                 document.status().name(), document.currentVersion(), parse(current.contentJson()),
@@ -237,7 +302,60 @@ public class ClinicalDocumentService implements ClinicalDocumentDirectory {
                         version.createdAt(), version.signedBy(), version.signedAt(), version.signatureMeaning(),
                         version.contentDigestAlgorithm(), version.contentDigest(), version.integrityEvidenceId(),
                         version.signatureEvidenceId()))
-                        .toList());
+                        .toList(),
+                signatures, reviewView(document, signatures));
+    }
+
+    /** Versions signed before signatures were recorded separately still show their author signature. */
+    private List<ClinicalDocumentResponse.DocumentSignatureView> signatureViews(ClinicalDocument document,
+                                                                         List<ClinicalDocumentVersion> versions) {
+        List<ClinicalDocumentSignature> stored = signatureRepository.findByDocumentIdOrderBySignedAtAsc(document.id());
+        List<ClinicalDocumentResponse.DocumentSignatureView> views = new java.util.ArrayList<>(stored.stream()
+                .map(value -> new ClinicalDocumentResponse.DocumentSignatureView(value.versionNumber(), value.meaning(),
+                        value.signedBy(), value.professionalTitle(), value.signedAt(), value.signatureEvidenceId()))
+                .toList());
+        for (ClinicalDocumentVersion version : versions) {
+            boolean recorded = stored.stream().anyMatch(value -> value.versionNumber() == version.versionNumber()
+                    && ClinicalDocumentSignature.AUTHOR.equals(value.meaning()));
+            if (version.signedAt() != null && !recorded) {
+                views.add(new ClinicalDocumentResponse.DocumentSignatureView(version.versionNumber(),
+                        ClinicalDocumentSignature.AUTHOR, version.signedBy(), null, version.signedAt(),
+                        version.signatureEvidenceId()));
+            }
+        }
+        views.sort(java.util.Comparator.comparing(ClinicalDocumentResponse.DocumentSignatureView::signedAt));
+        return views;
+    }
+
+    private ClinicalDocumentResponse.DocumentReviewView reviewView(ClinicalDocument document,
+                                                           List<ClinicalDocumentResponse.DocumentSignatureView> signatures) {
+        ClinicalDocumentTypeCatalog.ReviewLevel required = typeCatalog.reviewLevel(document.documentType());
+        String state;
+        if (required == ClinicalDocumentTypeCatalog.ReviewLevel.NONE) {
+            state = "NOT_REQUIRED";
+        } else if (document.status() != ClinicalDocumentStatus.SIGNED
+                && document.status() != ClinicalDocumentStatus.ARCHIVED) {
+            state = "AWAITING_SIGNATURE";
+        } else {
+            int highest = signatures.stream().filter(value -> value.version() == document.currentVersion())
+                    .mapToInt(value -> ClinicalDocumentSignature.titleRank(value.sdProfessionalTitle())).max().orElse(0);
+            state = highest >= required.rank() ? "SATISFIED" : "PENDING";
+        }
+        return new ClinicalDocumentResponse.DocumentReviewView(required.name(), state);
+    }
+
+    private ClinicalDocumentSignature saveSignature(ClinicalDocument document, ClinicalDocumentVersion version,
+                                                    String meaning, EvidenceReceipt evidence) {
+        return signatureRepository.save(new ClinicalDocumentSignature(document.tenantId(), document.id(),
+                version.versionNumber(), meaning, actor(), executionContextProvider.requireCurrent().practitionerId(),
+                currentProfessionalTitle(), evidence));
+    }
+
+    /** Null when the signer is not a registered practitioner or has no qualification on file. */
+    private String currentProfessionalTitle() {
+        ExecutionContext context = executionContextProvider.requireCurrent();
+        if (context.practitionerId() == null) return null;
+        return qualificationDirectory.qualification(context.tenantId(), context.practitionerId()).sdProfessionalTitle();
     }
 
     private ClinicalDocument requireDocument(Long documentId) {

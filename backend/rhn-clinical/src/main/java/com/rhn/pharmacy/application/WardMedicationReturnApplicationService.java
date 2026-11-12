@@ -410,11 +410,15 @@ public class WardMedicationReturnApplicationService {
     private WardMedicationReturnRequestView view(WardMedicationReturnRequest request) {
         List<WardMedicationReturnLineView> lines = requestLines
                 .findByTenantIdAndReturnRequestIdOrderById(request.tenantId(), request.id()).stream()
-                .map(value -> new WardMedicationReturnLineView(value.id(), value.requestId(),
-                        value.originalDispenseId(), value.originalDispenseLineId(), value.dispenseTaskLineId(),
-                        value.medicationNameSnapshot(), value.requestedQuantity(), value.unitCode(),
-                        value.requestedBaseQuantity(), value.baseUnitCode(), value.disposition(),
-                        value.stockReturnId(), value.returnDispenseId()))
+                .map(value -> {
+                    DispenseOrigin origin = dispenseOrigin(request.tenantId(), value.originalDispenseId());
+                    return new WardMedicationReturnLineView(value.id(), value.requestId(),
+                            value.originalDispenseId(), value.originalDispenseLineId(), value.dispenseTaskLineId(),
+                            value.medicationNameSnapshot(), value.requestedQuantity(), value.unitCode(),
+                            value.requestedBaseQuantity(), value.baseUnitCode(), value.disposition(),
+                            value.stockReturnId(), value.returnDispenseId(),
+                            origin.deliveryNo(), origin.dispensedAt(), origin.stockSiteName());
+                })
                 .toList();
         List<WardMedicationReturnEventView> events = requestEvents
                 .findByTenantIdAndReturnRequestIdOrderByOccurredAtAscIdAsc(request.tenantId(), request.id()).stream()
@@ -531,6 +535,21 @@ public class WardMedicationReturnApplicationService {
     private record RequestedDetail(ReturnableDetail detail, BigDecimal quantity, BigDecimal baseQuantity) {
     }
 
+    /** 原发药的核对信息：病区签收的配送交接单号、发药时间与发药药房名称；任一来源缺失时留空，不影响读取。 */
+    private DispenseOrigin dispenseOrigin(Long tenantId, Long dispenseId) {
+        MedicationDispense dispense = dispenses.findByIdAndTenantId(dispenseId, tenantId).orElse(null);
+        WardDelivery delivery = deliveryLines.findByTenantIdAndDispenseId(tenantId, dispenseId)
+                .flatMap(line -> deliveries.findByIdAndTenantId(line.deliveryId(), tenantId)).orElse(null);
+        String stockSiteName = delivery != null ? delivery.stockSiteNameSnapshot()
+                : dispense == null ? null
+                : stockSites.findByIdAndTenantId(dispense.stockSiteId(), tenantId).map(StockSite::name).orElse(null);
+        return new DispenseOrigin(delivery == null ? null : delivery.deliveryNo(),
+                dispense == null ? null : dispense.occurredAt(), stockSiteName);
+    }
+
+    private record DispenseOrigin(String deliveryNo, Instant dispensedAt, String stockSiteName) {
+    }
+
     private record ReturnableDetail(MedicationDispenseLine line, MedicationDispense dispense,
                                     DispenseTaskLine taskLine, WardDelivery delivery,
                                     StockSite stockSite, StockItem stockItem,
@@ -549,7 +568,8 @@ public class WardMedicationReturnApplicationService {
                     returnedBase.divide(factor, 8, RoundingMode.DOWN).stripTrailingZeros(),
                     consumedBase.divide(factor, 8, RoundingMode.DOWN).stripTrailingZeros(),
                     pendingBase.divide(factor, 8, RoundingMode.DOWN).stripTrailingZeros(),
-                    availableQuantity(), line.dispenseUnitCode(), factor, stockItem.baseUnitCode());
+                    availableQuantity(), line.dispenseUnitCode(), factor, stockItem.baseUnitCode(),
+                    delivery.deliveryNo(), dispense.occurredAt(), stockSite.name());
         }
     }
 }

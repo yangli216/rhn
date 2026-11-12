@@ -13,7 +13,9 @@ import type {
 } from '../../shared/api/inpatientApi'
 import { errorMessage, type RhnApi } from '../../shared/rhnApi'
 import { VITAL_HARD_LIMITS } from '../../shared/validation/businessValidation'
-import { Alert, Button, EmptyState, LoadingState, Panel, Select, StatusBadge } from '../../shared/ui'
+import { Alert, Button, DataTable, DatePicker, EmptyState, FormField, LoadingState, Panel, PanelHead, Select, StatusBadge, TableShell, UnitNumberInput, tableCellClass } from '../../shared/ui'
+import { PaneBody } from '../../shared/ui/templates/PageTemplates'
+import { inpatientClinicalFactStatusPresentation } from '../../shared/presentation'
 import './inpatient-temperature-chart.css'
 import { formatDateTimeParts } from '../../shared/format'
 import { addDaysToDateKey, dateKeyWeekday, businessWallTimeToIso, isoToBusinessWallTime } from '../../shared/businessTime'
@@ -25,10 +27,10 @@ const TEMP_MIN = 35
 const TEMP_MAX = 42
 const PULSE_MIN = 40
 const PULSE_MAX = 180
-const SVG_WIDTH = 1180
+const SVG_WIDTH = 1212
 const SVG_HEIGHT = 478
-const PLOT_LEFT = 64
-const PLOT_RIGHT = 1114
+const PLOT_LEFT = 96
+const PLOT_RIGHT = 1146
 const PLOT_TOP = 102
 const PLOT_BOTTOM = 298
 const DAY_WIDTH = (PLOT_RIGHT - PLOT_LEFT) / CHART_DAYS
@@ -67,31 +69,31 @@ export function InpatientTemperatureChartPanel({ api, episode }: { api: RhnApi; 
     onSuccess: refresh,
   })
   const chart = chartQuery.data
-  const readOnly = episode.status !== 'ADMITTED' || chart?.readOnly === true
+  const ended = episode.status !== 'ADMITTED'
+  const readOnly = ended || chart?.readOnly === true
 
-  return <Panel className="inpatient-temperature-panel" aria-labelledby="inpatient-temperature-heading">
-    <header className="inpatient-temperature-head">
-      <div><span>护理记录 · 七日视图</span><h2 id="inpatient-temperature-heading">体温单</h2>
-        <p>{episode.residentName} · {episode.episodeNo} · {episode.bedNo ?? '已离院'}</p></div>
-      <div className="inpatient-temperature-head__actions">
-        <StatusBadge tone={readOnly ? 'neutral' : 'success'}>{readOnly ? '历史只读' : '可新增记录'}</StatusBadge>
+  return <Panel className="inpatient-temperature-panel" aria-label="体温单">
+    <PanelHead title="体温单"
+      meta={readOnly ? <StatusBadge tone="neutral">{ended ? '出院只读' : '已锁定'}</StatusBadge> : undefined}
+      actions={<div className="inpatient-temperature-head__actions">
         <Button size="sm" variant="secondary" onClick={() => setWeekStart(addDays(weekStart, -7))}>上一周</Button>
         <strong>{shortDate(weekStart)}—{shortDate(addDays(weekStart, 6))}</strong>
         <Button size="sm" variant="secondary" onClick={() => setWeekStart(addDays(weekStart, 7))}>下一周</Button>
-      </div>
-    </header>
-    {(chartQuery.error || vitalMutation.error || eventMutation.error) &&
-      <Alert className="inpatient-temperature-alert">{errorMessage(chartQuery.error || vitalMutation.error || eventMutation.error)}</Alert>}
-    {chartQuery.isPending ? <LoadingState label="正在加载体温单…" /> : chart ? <>
-      <TemperatureChartView chart={chart} weekStart={weekStart} />
-      {readOnly ? <Alert tone="info" className="inpatient-temperature-alert">该住院记录已结束或体温单已锁定，历史事实仅供查看。</Alert> :
-        <TemperatureChartEntry
-          weekStart={weekStart}
-          busy={vitalMutation.isPending || eventMutation.isPending}
-          onRecordVital={(input) => vitalMutation.mutateAsync(input)}
-          onRecordEvent={(input) => eventMutation.mutateAsync(input)}
-        />}
-    </> : !chartQuery.error && <EmptyState icon="clinical" title="暂无体温单" copy="选择日期后新增首条生命体征记录。" />}
+      </div>} />
+    <PaneBody label="体温单内容">
+      {(chartQuery.error || vitalMutation.error || eventMutation.error) &&
+        <Alert>{errorMessage(chartQuery.error || vitalMutation.error || eventMutation.error)}</Alert>}
+      {chartQuery.isPending ? <LoadingState label="正在加载体温单…" /> : chart ? <>
+        <TemperatureChartView chart={chart} weekStart={weekStart} />
+        {readOnly ? <Alert tone="info">该住院记录已结束或体温单已锁定，历史事实仅供查看。</Alert> :
+          <TemperatureChartEntry
+            weekStart={weekStart}
+            busy={vitalMutation.isPending || eventMutation.isPending}
+            onRecordVital={(input) => vitalMutation.mutateAsync(input)}
+            onRecordEvent={(input) => eventMutation.mutateAsync(input)}
+          />}
+      </> : !chartQuery.error && <EmptyState icon="clinical" title="暂无体温单" copy="选择日期后新增首条生命体征记录。" />}
+    </PaneBody>
   </Panel>
 }
 
@@ -156,11 +158,14 @@ export function TemperatureChartView({ chart, weekStart }: { chart: InpatientTem
       </svg>
     </div>
     <details className="inpatient-temperature-facts"><summary>查看本周记录明细（{observations.length + events.length} 条）</summary>
-      {observations.length + events.length === 0 ? <p>本周暂无生命体征或事件记录。</p> : <table><caption className="visually-hidden">本周体温单事实明细</caption>
-        <thead><tr><th>时间</th><th>类别</th><th>记录</th><th>状态</th></tr></thead><tbody>
-          {[...observations.map(observationFact), ...events.map(eventFact)].sort((a, b) => a.at.localeCompare(b.at)).map((fact) =>
-            <tr key={fact.key}><td>{formatDateTime(fact.at)}</td><td>{fact.type}</td><td>{fact.text}</td>
-              <td>{fact.status === 'SIGNED' ? '已签' : fact.status === 'CORRECTED' ? '已更正' : '已记录'}</td></tr>)}</tbody></table>}
+      {observations.length + events.length === 0 ? <p>本周暂无生命体征或事件记录。</p> : <TableShell scrollLabel="本周体温单明细">
+        <DataTable><caption className="visually-hidden">本周体温单事实明细</caption>
+          <thead><tr><th>时间</th><th>类别</th><th>记录</th><th className={tableCellClass('status')}>状态</th></tr></thead><tbody>
+            {[...observations.map(observationFact), ...events.map(eventFact)].sort((a, b) => a.at.localeCompare(b.at)).map((fact) => {
+              const status = inpatientClinicalFactStatusPresentation(fact.status)
+              return <tr key={fact.key}><td>{formatDateTime(fact.at)}</td><td>{fact.type}</td><td>{fact.text}</td>
+                <td className={tableCellClass('status')}><StatusBadge tone={status.tone}>{status.label}</StatusBadge></td></tr>
+            })}</tbody></DataTable></TableShell>}
     </details>
   </div>
 }
@@ -197,15 +202,15 @@ function ObservationMarks({ value, weekStart }: { value: InpatientVitalObservati
   const x = factX(value.observedAt, weekStart)
   const title = observationFact(value).text
   return <g><title>{formatDateTime(value.observedAt)}　{title}</title>
-    {value.temperatureCelsius !== undefined && (isWithinRange(value.temperatureCelsius, TEMP_MIN, TEMP_MAX)
+    {value.temperatureCelsius != null && (isWithinRange(value.temperatureCelsius, TEMP_MIN, TEMP_MAX)
       ? <TemperatureMark x={x} y={temperatureY(value.temperatureCelsius)} site={value.temperatureSite} />
       : <OutOfRangeMark x={x} value={value.temperatureCelsius} max={TEMP_MAX}
         kind="temperature" unit="℃" />)}
-    {value.pulseRate !== undefined && (isWithinRange(value.pulseRate, PULSE_MIN, PULSE_MAX)
+    {value.pulseRate != null && (isWithinRange(value.pulseRate, PULSE_MIN, PULSE_MAX)
       ? <circle className="temperature-chart-mark is-pulse" cx={x} cy={pulseY(value.pulseRate)} r="3.6" />
       : <OutOfRangeMark x={x} value={value.pulseRate} max={PULSE_MAX}
         kind="pulse" unit="次/分" />)}
-    {value.coolingTemperatureCelsius !== undefined && <g>
+    {value.coolingTemperatureCelsius != null && <g>
       <line className="temperature-chart-cooling-link" x1={x} y1={temperatureY(value.temperatureCelsius ?? value.coolingTemperatureCelsius)}
         x2={value.coolingObservedAt ? factX(value.coolingObservedAt, weekStart) : x + 6}
         y2={temperatureY(value.coolingTemperatureCelsius)} />
@@ -257,6 +262,8 @@ function ChartEventMarker({ value, weekStart, index }: {
       transform={`rotate(-58 ${x + 2 + index % 2 * 5} 80)`}>{label}</text></g>
 }
 
+const hourOptions = OBSERVATION_HOURS.map((hour) => ({ value: String(hour), label: `${String(hour).padStart(2, '0')}:00` }))
+
 export function TemperatureChartEntry({ weekStart, busy, onRecordVital, onRecordEvent }: {
   weekStart: string
   busy?: boolean
@@ -264,108 +271,139 @@ export function TemperatureChartEntry({ weekStart, busy, onRecordVital, onRecord
   onRecordEvent: (input: InpatientChartEventInput) => void | Promise<unknown>
 }) {
   const [entryError, setEntryError] = useState('')
-  const recordVital = async (event: FormEvent<HTMLFormElement>) => {
+  return <section className="inpatient-temperature-entry" aria-label="新增体温单记录">
+    <PanelHead level="section" title="新增记录" meta="已签记录不可覆盖" />
+    {entryError && <Alert>{entryError}</Alert>}
+    <VitalEntryForm key={`vital-${weekStart}`} weekStart={weekStart} busy={busy}
+      onError={setEntryError} onRecord={onRecordVital} />
+    <EventEntryForm key={`event-${weekStart}`} weekStart={weekStart} busy={busy}
+      onError={setEntryError} onRecord={onRecordEvent} />
+  </section>
+}
+
+type VitalDraft = {
+  date: string; hour: string; temperature: string; site: string; pulse: string; respiration: string; cooling: string
+  systolic: string; diastolic: string; oxygen: string; weight: string; intake: string; output: string
+}
+
+function VitalEntryForm({ weekStart, busy, onError, onRecord }: {
+  weekStart: string
+  busy?: boolean
+  onError: (message: string) => void
+  onRecord: (input: InpatientVitalObservationInput) => void | Promise<unknown>
+}) {
+  const [draft, setDraft] = useState<VitalDraft>({
+    date: weekStart, hour: '10', temperature: '', site: 'AXILLARY', pulse: '', respiration: '', cooling: '',
+    systolic: '', diastolic: '', oxygen: '', weight: '', intake: '', output: '',
+  })
+  const set = (field: keyof VitalDraft) => (value: string) => setDraft((current) => ({ ...current, [field]: value }))
+  const number = (field: keyof VitalDraft) => {
+    const raw = draft[field].trim()
+    return raw === '' ? undefined : Number(raw)
+  }
+  const unitField = (field: keyof VitalDraft, label: string, unit: string, limits: { minimum: number; maximum: number }, step?: string) =>
+    <FormField label={label} size="sm"><UnitNumberInput aria-label={`${label} ${unit}`} unit={unit} unitReadOnly
+      min={limits.minimum} max={limits.maximum} step={step} placeholder="" value={draft[field]} onValueChange={set(field)} /></FormField>
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const form = event.currentTarget
-    const data = new FormData(form)
-    const observedAt = observedAtIso(String(data.get('date')), String(data.get('hour')))
-    const temperature = optionalNumber(data, 'temperatureCelsius')
-    const coolingTemperature = optionalNumber(data, 'coolingTemperatureCelsius')
+    const temperature = number('temperature')
     const input: InpatientVitalObservationInput = {
-      observedAt,
+      observedAt: observedAtIso(draft.date, draft.hour),
       temperatureCelsius: temperature,
-      temperatureSite: temperature === undefined ? undefined : String(data.get('temperatureSite')) as InpatientTemperatureSite,
-      coolingTemperatureCelsius: coolingTemperature,
-      pulseRate: optionalNumber(data, 'pulseRate'),
-      respiratoryRate: optionalNumber(data, 'respiratoryRate'),
-      systolicBloodPressure: optionalNumber(data, 'systolicBloodPressure'),
-      diastolicBloodPressure: optionalNumber(data, 'diastolicBloodPressure'),
-      oxygenSaturation: optionalNumber(data, 'oxygenSaturation'),
-      bodyWeightKg: optionalNumber(data, 'bodyWeightKg'),
-      intakeVolumeMl: optionalNumber(data, 'intakeVolumeMl'),
-      outputVolumeMl: optionalNumber(data, 'outputVolumeMl'),
+      temperatureSite: temperature === undefined ? undefined : draft.site as InpatientTemperatureSite,
+      coolingTemperatureCelsius: number('cooling'),
+      pulseRate: number('pulse'),
+      respiratoryRate: number('respiration'),
+      systolicBloodPressure: number('systolic'),
+      diastolicBloodPressure: number('diastolic'),
+      oxygenSaturation: number('oxygen'),
+      bodyWeightKg: number('weight'),
+      intakeVolumeMl: number('intake'),
+      outputVolumeMl: number('output'),
       commandCode: `VITAL-${crypto.randomUUID()}`,
     }
     if (!hasClinicalValue(input)) {
-      setEntryError('请至少填写一项生命体征或出入量。')
+      onError('请至少填写一项生命体征或出入量。')
       return
     }
     if ((input.systolicBloodPressure === undefined) !== (input.diastolicBloodPressure === undefined)) {
-      setEntryError('血压需要同时填写收缩压和舒张压。')
+      onError('血压需要同时填写收缩压和舒张压。')
       return
     }
     if (input.systolicBloodPressure !== undefined && input.diastolicBloodPressure !== undefined
         && input.systolicBloodPressure <= input.diastolicBloodPressure) {
-      setEntryError('收缩压必须大于舒张压。')
+      onError('收缩压必须大于舒张压。')
       return
     }
-    setEntryError('')
-    await onRecordVital(input)
+    onError('')
+    try {
+      await onRecord(input)
+    } catch (error) {
+      onError(errorMessage(error))
+    }
   }
-  const recordEvent = async (event: FormEvent<HTMLFormElement>) => {
+  return <form className="inpatient-vital-form" onSubmit={(event) => void submit(event)}>
+    <FormField label="日期" size="sm"><DatePicker aria-label="日期" clearable={false} min={weekStart} max={addDays(weekStart, 6)}
+      value={draft.date} onChange={set('date')} /></FormField>
+    <FormField label="时点" size="sm"><Select aria-label="时点" value={draft.hour} options={hourOptions} clearable={false}
+      searchable={false} onChange={set('hour')} /></FormField>
+    {unitField('temperature', '体温', '℃', VITAL_HARD_LIMITS.temperature, '0.1')}
+    <FormField label="测温方式" size="sm"><Select aria-label="测温方式" value={draft.site} clearable={false} searchable={false}
+      options={Object.entries(temperatureSiteText).map(([value, label]) => ({ value, label }))} onChange={set('site')} /></FormField>
+    {unitField('pulse', '脉搏', '次/分', VITAL_HARD_LIMITS.pulse)}
+    {unitField('respiration', '呼吸', '次/分', VITAL_HARD_LIMITS.respiratoryRate)}
+    {unitField('cooling', '降温后', '℃', VITAL_HARD_LIMITS.temperature, '0.1')}
+    <FormField label="血压 mmHg" size="sm" className="is-pressure"><span className="inpatient-vital-form__pressure">
+      <UnitNumberInput aria-label="收缩压" unit="收缩" unitReadOnly placeholder="" value={draft.systolic} onValueChange={set('systolic')}
+        min={VITAL_HARD_LIMITS.systolicPressure.minimum} max={VITAL_HARD_LIMITS.systolicPressure.maximum} />
+      <UnitNumberInput aria-label="舒张压" unit="舒张" unitReadOnly placeholder="" value={draft.diastolic} onValueChange={set('diastolic')}
+        min={VITAL_HARD_LIMITS.diastolicPressure.minimum} max={VITAL_HARD_LIMITS.diastolicPressure.maximum} />
+    </span></FormField>
+    {unitField('oxygen', 'SpO₂', '%', VITAL_HARD_LIMITS.oxygenSaturation)}
+    {unitField('weight', '体重', 'kg', VITAL_HARD_LIMITS.weight, '0.1')}
+    {unitField('intake', '入量', 'ml', VITAL_HARD_LIMITS.volume)}
+    {unitField('output', '出量', 'ml', VITAL_HARD_LIMITS.volume)}
+    <Button type="submit" size="sm" busy={busy}>保存体征</Button>
+  </form>
+}
+
+function EventEntryForm({ weekStart, busy, onError, onRecord }: {
+  weekStart: string
+  busy?: boolean
+  onError: (message: string) => void
+  onRecord: (input: InpatientChartEventInput) => void | Promise<unknown>
+}) {
+  const [date, setDate] = useState(weekStart)
+  const [hour, setHour] = useState('10')
+  const [eventType, setEventType] = useState('OTHER')
+  const [displayText, setDisplayText] = useState('')
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    const displayText = String(data.get('displayText')).trim()
-    if (!displayText) return
-    await onRecordEvent({
-      occurredAt: observedAtIso(String(data.get('eventDate')), String(data.get('eventHour'))),
-      eventType: String(data.get('eventType')) as InpatientChartEventType,
-      displayText,
-      commandCode: `CHART-EVENT-${crypto.randomUUID()}`,
-    })
+    const text = displayText.trim()
+    if (!text) return
+    onError('')
+    try {
+      await onRecord({
+        occurredAt: observedAtIso(date, hour),
+        eventType: eventType as InpatientChartEventType,
+        displayText: text,
+        commandCode: `CHART-EVENT-${crypto.randomUUID()}`,
+      })
+    } catch (error) {
+      onError(errorMessage(error))
+    }
   }
-  return <section className="inpatient-temperature-entry" aria-label="新增体温单记录">
-    <header><div><h3>紧凑录入</h3><span>新增事实；已签记录不可覆盖</span></div></header>
-    {entryError && <Alert>{entryError}</Alert>}
-    <form key={`vital-${weekStart}`} className="inpatient-vital-form" onSubmit={recordVital}>
-      <CompactField label="日期"><input name="date" type="date" min={weekStart} max={addDays(weekStart, 6)} defaultValue={weekStart} required /></CompactField>
-      <CompactSelect label="时点" name="hour" defaultValue="10" options={OBSERVATION_HOURS.map((hour) => ({
-        value: String(hour), label: `${String(hour).padStart(2, '0')}:00`,
-      }))} />
-      <CompactField label="体温 ℃"><input name="temperatureCelsius" type="number" min={VITAL_HARD_LIMITS.temperature.minimum} max={VITAL_HARD_LIMITS.temperature.maximum} step="0.1" /></CompactField>
-      <CompactSelect label="测温方式" name="temperatureSite" defaultValue="AXILLARY"
-        options={Object.entries(temperatureSiteText).map(([value, label]) => ({ value, label }))} />
-      <CompactField label="脉搏 次/分"><input name="pulseRate" type="number" min={VITAL_HARD_LIMITS.pulse.minimum} max={VITAL_HARD_LIMITS.pulse.maximum} /></CompactField>
-      <CompactField label="呼吸 次/分"><input name="respiratoryRate" type="number" min={VITAL_HARD_LIMITS.respiratoryRate.minimum} max={VITAL_HARD_LIMITS.respiratoryRate.maximum} /></CompactField>
-      <CompactField label="降温后 ℃"><input name="coolingTemperatureCelsius" type="number" min={VITAL_HARD_LIMITS.temperature.minimum} max={VITAL_HARD_LIMITS.temperature.maximum} step="0.1" /></CompactField>
-      <CompactField label="血压 mmHg" className="is-pressure"><span><input name="systolicBloodPressure" type="number" min={VITAL_HARD_LIMITS.systolicPressure.minimum} max={VITAL_HARD_LIMITS.systolicPressure.maximum} aria-label="收缩压" placeholder="收缩压" />
-        <b>/</b><input name="diastolicBloodPressure" type="number" min={VITAL_HARD_LIMITS.diastolicPressure.minimum} max={VITAL_HARD_LIMITS.diastolicPressure.maximum} aria-label="舒张压" placeholder="舒张压" /></span></CompactField>
-      <CompactField label="SpO₂ %"><input name="oxygenSaturation" type="number" min={VITAL_HARD_LIMITS.oxygenSaturation.minimum} max={VITAL_HARD_LIMITS.oxygenSaturation.maximum} /></CompactField>
-      <CompactField label="体重 kg"><input name="bodyWeightKg" type="number" min={VITAL_HARD_LIMITS.weight.minimum} max={VITAL_HARD_LIMITS.weight.maximum} step="0.1" /></CompactField>
-      <CompactField label="入量 ml"><input name="intakeVolumeMl" type="number" min={VITAL_HARD_LIMITS.volume.minimum} max={VITAL_HARD_LIMITS.volume.maximum} /></CompactField>
-      <CompactField label="出量 ml"><input name="outputVolumeMl" type="number" min={VITAL_HARD_LIMITS.volume.minimum} max={VITAL_HARD_LIMITS.volume.maximum} /></CompactField>
-      <Button type="submit" size="sm" busy={busy}>保存体征</Button>
-    </form>
-    <form key={`event-${weekStart}`} className="inpatient-chart-event-form" onSubmit={recordEvent}>
-      <CompactField label="事件日期"><input name="eventDate" type="date" min={weekStart} max={addDays(weekStart, 6)} defaultValue={weekStart} required /></CompactField>
-      <CompactSelect label="时点" name="eventHour" defaultValue="10" options={OBSERVATION_HOURS.map((hour) => ({
-        value: String(hour), label: `${String(hour).padStart(2, '0')}:00`,
-      }))} />
-      <CompactSelect label="事件" name="eventType" defaultValue="OTHER"
-        options={Object.entries(manualEventTypeText).map(([value, label]) => ({ value, label }))} />
-      <CompactField label="显示内容" className="is-event-text"><input name="displayText" maxLength={30} placeholder="如：转入、手术、出院" required /></CompactField>
-      <Button type="submit" size="sm" variant="secondary" busy={busy}>记录事件</Button>
-    </form>
-  </section>
-}
-
-function CompactField({ label, className = '', children }: {
-  label: string
-  className?: string
-  children: React.ReactNode
-}) {
-  return <label className={`inpatient-compact-field ${className}`}><span>{label}</span>{children}</label>
-}
-
-function CompactSelect({ label, name, defaultValue, options }: {
-  label: string
-  name: string
-  defaultValue: string
-  options: Array<{ value: string; label: string }>
-}) {
-  const [value, setValue] = useState(defaultValue)
-  return <div className="inpatient-compact-field"><span>{label}</span><Select aria-label={label} name={name}
-    value={value} options={options} clearable={false} searchable={false} onChange={setValue} /></div>
+  return <form className="inpatient-chart-event-form" onSubmit={(event) => void submit(event)}>
+    <FormField label="事件日期" size="sm"><DatePicker aria-label="事件日期" clearable={false} min={weekStart} max={addDays(weekStart, 6)}
+      value={date} onChange={setDate} /></FormField>
+    <FormField label="时点" size="sm"><Select aria-label="事件时点" value={hour} options={hourOptions} clearable={false}
+      searchable={false} onChange={setHour} /></FormField>
+    <FormField label="事件" size="sm"><Select aria-label="事件" value={eventType} clearable={false} searchable={false}
+      options={Object.entries(manualEventTypeText).map(([value, label]) => ({ value, label }))} onChange={setEventType} /></FormField>
+    <FormField label="显示内容" size="sm" className="is-event-text"><input maxLength={30} placeholder="如：转入、手术、出院" required
+      value={displayText} onChange={(event) => setDisplayText(event.target.value)} /></FormField>
+    <Button type="submit" size="sm" variant="secondary" busy={busy}>记录事件</Button>
+  </form>
 }
 
 const summaryRows: Array<{
@@ -405,15 +443,15 @@ function mergeDailySummaries(days: string[], supplied: InpatientTemperatureChart
 
 function observationFact(value: InpatientVitalObservation) {
   const parts: string[] = []
-  if (value.temperatureCelsius !== undefined) parts.push(`${temperatureSiteText[value.temperatureSite ?? 'AXILLARY']} ${value.temperatureCelsius}℃`)
-  if (value.coolingTemperatureCelsius !== undefined) parts.push(`降温后 ${value.coolingTemperatureCelsius}℃`)
-  if (value.pulseRate !== undefined) parts.push(`脉搏 ${value.pulseRate}`)
-  if (value.respiratoryRate !== undefined) parts.push(`呼吸 ${value.respiratoryRate}`)
-  if (value.systolicBloodPressure !== undefined && value.diastolicBloodPressure !== undefined) parts.push(`血压 ${value.systolicBloodPressure}/${value.diastolicBloodPressure}`)
-  if (value.oxygenSaturation !== undefined) parts.push(`SpO₂ ${value.oxygenSaturation}%`)
-  if (value.bodyWeightKg !== undefined) parts.push(`体重 ${value.bodyWeightKg}kg`)
-  if (value.intakeVolumeMl !== undefined) parts.push(`入量 ${value.intakeVolumeMl}ml`)
-  if (value.outputVolumeMl !== undefined) parts.push(`出量 ${value.outputVolumeMl}ml`)
+  if (value.temperatureCelsius != null) parts.push(`${temperatureSiteText[value.temperatureSite ?? 'AXILLARY']} ${value.temperatureCelsius}℃`)
+  if (value.coolingTemperatureCelsius != null) parts.push(`降温后 ${value.coolingTemperatureCelsius}℃`)
+  if (value.pulseRate != null) parts.push(`脉搏 ${value.pulseRate}`)
+  if (value.respiratoryRate != null) parts.push(`呼吸 ${value.respiratoryRate}`)
+  if (value.systolicBloodPressure != null && value.diastolicBloodPressure != null) parts.push(`血压 ${value.systolicBloodPressure}/${value.diastolicBloodPressure}`)
+  if (value.oxygenSaturation != null) parts.push(`SpO₂ ${value.oxygenSaturation}%`)
+  if (value.bodyWeightKg != null) parts.push(`体重 ${value.bodyWeightKg}kg`)
+  if (value.intakeVolumeMl != null) parts.push(`入量 ${value.intakeVolumeMl}ml`)
+  if (value.outputVolumeMl != null) parts.push(`出量 ${value.outputVolumeMl}ml`)
   return { key: `observation-${value.id}`, at: value.observedAt, type: '生命体征', text: parts.join('；'), status: value.status }
 }
 
@@ -470,11 +508,6 @@ function dayDistance(from: string, to: string) {
 
 function observedAtIso(date: string, hour: string) {
   return businessWallTimeToIso(`${date}T${hour.padStart(2, '0')}:00:00`)
-}
-
-function optionalNumber(data: FormData, name: string) {
-  const raw = String(data.get(name) ?? '').trim()
-  return raw === '' ? undefined : Number(raw)
 }
 
 function hasClinicalValue(input: InpatientVitalObservationInput) {

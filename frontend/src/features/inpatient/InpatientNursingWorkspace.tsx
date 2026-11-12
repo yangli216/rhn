@@ -10,7 +10,12 @@ import type {
 import type { VitalValidationProfile } from '../../shared/api/clinicalSafetyApi'
 import { errorMessage, type RhnApi } from '../../shared/rhnApi'
 import { exceedsWarning, VITAL_HARD_LIMITS, vitalRule } from '../../shared/validation/businessValidation'
-import { Alert, Button, EmptyState, FormField, LoadingState, Panel, Select, StatusBadge, Tabs } from '../../shared/ui'
+import { dictionaryTextList, inpatientNursingAssessmentTypeLabel } from '../../shared/presentation'
+import {
+  Alert, Button, DateTimePicker, DictionarySelect, EmptyState, FormField, LoadingState, Panel, PanelHead, Select,
+  StatusBadge, Tabs, Tag, TagInput, UnitNumberInput,
+} from '../../shared/ui'
+import { PaneBody } from '../../shared/ui/templates/PageTemplates'
 import './inpatient-nursing.css'
 import { businessWallTimeToIso, isoToBusinessWallTime } from '../../shared/businessTime'
 
@@ -21,6 +26,10 @@ const recordTypeText: Record<InpatientNursingRecordType, string> = {
   ROUTINE: '一般护理', CONDITION: '病情观察', INTERVENTION: '护理措施', MEDICATION: '用药护理',
   SAFETY: '安全护理', EDUCATION: '健康教育', OTHER: '其他',
 }
+/** 护理风险标记字典：评估、护理记录与交接班共用，提交字典编码。 */
+export const NURSING_RISK_FLAG_DICTIONARY = 'NURSING_RISK_FLAG'
+type DictionaryApi = RhnApi['dictionaries']
+
 const recordEntryTypes = (Object.keys(recordTypeText) as InpatientNursingRecordType[])
   .filter((value) => value !== 'ASSESSMENT')
 
@@ -41,7 +50,9 @@ export function InpatientNursingWorkspace({ api, episode }: { api: RhnApi; episo
     queryFn: api.clinicalSafety.vitalSignRules,
     staleTime: 5 * 60 * 1000,
   })
+  const [formOpen, setFormOpen] = useState(false)
   useEffect(() => setTab('RECORD'), [episode.id])
+  useEffect(() => setFormOpen(false), [episode.id, tab])
   const refreshRecords = () => queryClient.invalidateQueries({ queryKey: ['inpatient-nursing-records', episode.id] })
   const append = useMutation({
     mutationFn: (input: Parameters<typeof api.inpatient.appendNursingRecord>[1]) =>
@@ -51,36 +62,44 @@ export function InpatientNursingWorkspace({ api, episode }: { api: RhnApi; episo
   const assessments = (records.data ?? []).filter((value) => value.recordType === 'ASSESSMENT' && value.assessment)
   const error = records.error || append.error
   const busy = append.isPending
+  const readOnly = episode.status !== 'ADMITTED'
+  const submitRecord = async (input: Parameters<typeof api.inpatient.appendNursingRecord>[1]) => {
+    await append.mutateAsync(input)
+    setFormOpen(false)
+  }
 
-  return <Panel className="inpatient-nursing" aria-labelledby="inpatient-nursing-heading">
-    <header className="inpatient-nursing__head"><div><span>住院护理 · 事实记录</span>
-      <h2 id="inpatient-nursing-heading">护理评估与记录</h2>
-      <p>{episode.residentName} · {episode.episodeNo} · {episode.bedNo ?? (episode.status === 'ADMITTED' ? '未分床' : '已离院')}</p></div>
-      <div><StatusBadge tone={episode.status === 'ADMITTED' ? 'success' : 'neutral'}>
-        {episode.status === 'ADMITTED' ? '在院可记录' : '出院只读'}</StatusBadge>
-        <Tabs value={tab} onChange={setTab} label="护理工作面" variant="line" items={[
-          { value: 'ASSESSMENT', label: '入院评估', meta: records.isSuccess ? assessments.length : '—', panelId: 'nursing-assessment-panel' },
-          { value: 'RECORD', label: '护理记录', meta: records.isSuccess ? records.data.length : '—', panelId: 'nursing-record-panel' },
-        ]} /></div></header>
-    {error && <Alert>{errorMessage(error)}</Alert>}
-    {records.isPending ? <LoadingState label="正在读取护理记录…" />
-      : records.isError ? <Alert tone="warning">护理记录查询失败，尚未核验
-        <Button size="sm" variant="secondary" onClick={() => void records.refetch()}>重试护理记录</Button>
-      </Alert> : tab === 'ASSESSMENT'
-        ? <NursingAssessmentPane key={episode.id} values={assessments} readOnly={episode.status !== 'ADMITTED'} busy={busy}
-            onSubmit={(input) => append.mutateAsync(input)} />
-        : <NursingRecordPane key={episode.id} records={records.data ?? []} readOnly={episode.status !== 'ADMITTED'} busy={busy}
-            profile={vitalRules.data} onSubmit={(input) => append.mutateAsync(input)} />}
+  return <Panel className="inpatient-nursing" aria-label="护理评估与记录">
+    <PanelHead title="护理评估与记录"
+      meta={readOnly ? <StatusBadge tone="neutral">出院只读</StatusBadge> : undefined}
+      actions={<div className="inpatient-nursing__actions">
+        <Tabs value={tab} onChange={setTab} label="护理工作面" variant="segmented" items={[
+          { value: 'ASSESSMENT', label: '入院评估', meta: records.isSuccess ? String(assessments.length) : '—', panelId: 'nursing-assessment-panel' },
+          { value: 'RECORD', label: '护理记录', meta: records.isSuccess ? String(records.data.length) : '—', panelId: 'nursing-record-panel' },
+        ]} />
+        {!readOnly && records.isSuccess && <Button size="sm" onClick={() => setFormOpen((value) => !value)}>
+          {tab === 'ASSESSMENT' ? (formOpen ? '收起评估' : '新增护理评估') : (formOpen ? '收起录入' : '新增护理记录')}</Button>}
+      </div>} />
+    <PaneBody label="护理评估与记录内容">
+      {error && <Alert>{errorMessage(error)}</Alert>}
+      {records.isPending ? <LoadingState label="正在读取护理记录…" />
+        : records.isError ? <Alert tone="warning">护理记录查询失败，尚未核验
+          <Button size="sm" variant="secondary" onClick={() => void records.refetch()}>重试护理记录</Button>
+        </Alert> : tab === 'ASSESSMENT'
+          ? <NursingAssessmentPane key={episode.id} values={assessments} open={formOpen && !readOnly} busy={busy}
+              dictionaries={api.dictionaries} onSubmit={submitRecord} />
+          : <NursingRecordPane key={episode.id} records={records.data ?? []} open={formOpen && !readOnly} busy={busy}
+              profile={vitalRules.data} dictionaries={api.dictionaries} onSubmit={submitRecord} />}
+    </PaneBody>
   </Panel>
 }
 
-function NursingAssessmentPane({ values, readOnly, busy, onSubmit }: {
+function NursingAssessmentPane({ values, open, busy, dictionaries, onSubmit }: {
   values: InpatientNursingRecord[]
-  readOnly: boolean
+  open: boolean
   busy: boolean
+  dictionaries: DictionaryApi
   onSubmit: (input: Parameters<RhnApi['inpatient']['appendNursingRecord']>[1]) => Promise<unknown>
 }) {
-  const [open, setOpen] = useState(false)
   const [occurredAt, setOccurredAt] = useState(toLocalDateTime(new Date()))
   const [assessmentType, setAssessmentType] = useState<InpatientNursingAssessment['assessmentType']>('ADMISSION')
   const [admissionMethod, setAdmissionMethod] = useState<InpatientNursingAssessment['admissionMethod'] | ''>('')
@@ -92,9 +111,9 @@ function NursingAssessmentPane({ values, readOnly, busy, onSubmit }: {
   const [fallRiskLevel, setFallRiskLevel] = useState<InpatientNursingAssessment['fallRiskLevel'] | ''>('')
   const [pressureInjuryRiskLevel, setPressureInjuryRiskLevel] = useState<InpatientNursingAssessment['pressureInjuryRiskLevel'] | ''>('')
   const [painScore, setPainScore] = useState('')
-  const [riskFlags, setRiskFlags] = useState('')
+  const [riskFlags, setRiskFlags] = useState<string[]>([])
   const [conclusion, setConclusion] = useState('')
-  const [immediateActions, setImmediateActions] = useState('')
+  const [immediateActions, setImmediateActions] = useState<string[]>([])
   const assessmentComplete = Boolean(admissionMethod && communicationStatus && selfCareLevel && mobilityLevel
     && skinStatus && nutritionStatus && fallRiskLevel && pressureInjuryRiskLevel)
   const submit = async (event: FormEvent) => {
@@ -103,26 +122,24 @@ function NursingAssessmentPane({ values, readOnly, busy, onSubmit }: {
       || !skinStatus || !nutritionStatus || !fallRiskLevel || !pressureInjuryRiskLevel) return
     await onSubmit({
       occurredAt: businessWallTimeToIso(occurredAt), recordType: 'ASSESSMENT',
-      content: { focus: assessmentType === 'ADMISSION' ? '入院护理评估' : '护理再评估' },
+      content: { focus: inpatientNursingAssessmentTypeLabel(assessmentType) },
       assessment: {
         assessmentType, admissionMethod, communicationStatus, selfCareLevel, mobilityLevel,
         skinStatus, nutritionStatus, fallRiskLevel, pressureInjuryRiskLevel,
-        painScore: numberOrUndefined(painScore), riskFlags: splitItems(riskFlags),
-        conclusion: conclusion.trim() || undefined, immediateActions: splitItems(immediateActions),
+        painScore: numberOrUndefined(painScore), riskFlags,
+        conclusion: conclusion.trim() || undefined, immediateActions,
       },
       commandCode: `IP-NURSING-ASSESSMENT-${crypto.randomUUID()}`,
     })
     setAdmissionMethod(''); setCommunicationStatus(''); setSelfCareLevel(''); setMobilityLevel('');
     setSkinStatus(''); setNutritionStatus(''); setFallRiskLevel(''); setPressureInjuryRiskLevel(''); setPainScore('');
-    setOccurredAt(toLocalDateTime(new Date())); setRiskFlags(''); setConclusion(''); setImmediateActions(''); setOpen(false)
+    setOccurredAt(toLocalDateTime(new Date())); setRiskFlags([]); setConclusion(''); setImmediateActions([])
   }
-  return <div className="inpatient-nursing__pane" role="tabpanel">
-    {!readOnly && <div className="inpatient-nursing__toolbar"><span>记录基础状态与风险分层；专业量表后续按机构发布版本接入。</span>
-      <Button size="sm" onClick={() => setOpen((value) => !value)}>{open ? '收起评估' : '新增护理评估'}</Button></div>}
-    {open && !readOnly && <form className="inpatient-nursing__form inpatient-nursing__form--assessment"
+  return <div className="inpatient-nursing__pane" role="tabpanel" id="nursing-assessment-panel">
+    {open && <form className="inpatient-nursing__form inpatient-nursing__form--assessment"
       onSubmit={(event) => void submit(event).catch(() => undefined)}>
-      <FormField label="评估时间" required><input aria-label="护理评估时间" type="datetime-local" value={occurredAt}
-        onChange={(event) => setOccurredAt(event.target.value)} required /></FormField>
+      <FormField label="评估时间" required><DateTimePicker aria-label="护理评估时间" value={occurredAt} clearable={false}
+        onChange={setOccurredAt} /></FormField>
       <AssessmentSelect label="评估类型" value={assessmentType} onChange={(value) => setAssessmentType(value as typeof assessmentType)}
         options={{ ADMISSION: '入院评估', REASSESSMENT: '护理再评估' }} />
       <AssessmentSelect label="入院方式" value={admissionMethod} onChange={(value) => setAdmissionMethod(value as typeof admissionMethod)}
@@ -141,17 +158,17 @@ function NursingAssessmentPane({ values, readOnly, busy, onSubmit }: {
         options={{ LOW: '低', MEDIUM: '中', HIGH: '高' }} />
       <AssessmentSelect label="压力损伤风险" value={pressureInjuryRiskLevel} onChange={(value) => setPressureInjuryRiskLevel(value as typeof pressureInjuryRiskLevel)}
         options={{ LOW: '低', MEDIUM: '中', HIGH: '高' }} />
-      <FormField label="疼痛评分 0–10"><input aria-label="护理评估疼痛评分" type="number" min="0" max="10"
-        value={painScore} onChange={(event) => setPainScore(event.target.value)} /></FormField>
-      <FormField label="风险标记" hint="多项使用逗号分隔"><input aria-label="护理评估风险标记" value={riskFlags}
-        placeholder="如：跌倒、压力损伤" onChange={(event) => setRiskFlags(event.target.value)} /></FormField>
+      <FormField label="疼痛评分"><UnitNumberInput aria-label="护理评估疼痛评分" unit="分" unitReadOnly step="1" min={0} max={10}
+        value={painScore} placeholder="0–10" onValueChange={setPainScore} /></FormField>
+      <FormField label="风险标记"><DictionarySelect api={dictionaries} dictionaryCode={NURSING_RISK_FLAG_DICTIONARY} multiple
+        aria-label="护理评估风险标记" placeholder="未标记" value={riskFlags} onChange={(next) => setRiskFlags(next)} /></FormField>
       <FormField label="评估结论" className="is-wide"><input aria-label="护理评估结论" value={conclusion}
         placeholder="可补充个体化观察结论" onChange={(event) => setConclusion(event.target.value)} /></FormField>
-      <FormField label="即时护理措施" className="is-wide" hint="多项使用逗号分隔"><input aria-label="护理评估即时措施" value={immediateActions}
-        placeholder="记录已立即采取的措施" onChange={(event) => setImmediateActions(event.target.value)} /></FormField>
+      <FormField label="即时护理措施" className="is-wide"><TagInput aria-label="护理评估即时措施" value={immediateActions}
+        maxItems={20} maxLength={500} placeholder="输入已立即采取的措施，回车添加一条" onChange={setImmediateActions} /></FormField>
       <div className="inpatient-nursing__form-actions"><Button type="submit" size="sm" busy={busy} disabled={!assessmentComplete}>保存评估事实</Button></div>
     </form>}
-    {values.length === 0 ? <EmptyState icon="clinical" title="尚未完成护理评估" copy="入院后记录基础状态，专业量表可按机构要求逐步启用。" />
+    {values.length === 0 ? <EmptyState icon="clinical" title="尚未完成护理评估" copy="新增护理评估后显示在这里。" />
       : <div className="inpatient-nursing__assessments">{[...values].reverse().map((value) =>
         <NursingAssessmentRow key={value.id} value={value} />)}</div>}
   </div>
@@ -167,19 +184,18 @@ function AssessmentSelect({ label, value, options, onChange }: {
 function NursingAssessmentRow({ value }: { value: InpatientNursingRecord }) {
   const item = value.assessment!
   const highRisk = item.fallRiskLevel === 'HIGH' || item.pressureInjuryRiskLevel === 'HIGH'
-  return <article><header><div><strong>{item.assessmentType === 'ADMISSION' ? '入院护理评估' : '护理再评估'}</strong>
+  return <article><header><div><strong>{inpatientNursingAssessmentTypeLabel(item.assessmentType)}</strong>
     <small>{formatTime(value.occurredAt)} · {value.recorderName}</small></div>
     <StatusBadge tone={highRisk ? 'danger' : 'success'}>{highRisk ? '存在高风险' : '基础评估完成'}</StatusBadge></header>
     <div className="inpatient-nursing__assessment-facts">
-      <span>自理 {assessmentText.selfCare[item.selfCareLevel]}</span><span>活动 {assessmentText.mobility[item.mobilityLevel]}</span>
-      <span>皮肤 {assessmentText.skin[item.skinStatus]}</span><span>营养 {assessmentText.nutrition[item.nutritionStatus]}</span>
-      <span>跌倒 {assessmentText.risk[item.fallRiskLevel]}</span><span>压力损伤 {assessmentText.risk[item.pressureInjuryRiskLevel]}</span>
-      {item.painScore !== undefined && <span>疼痛 {item.painScore}</span>}
+      <Tag>自理 {assessmentText.selfCare[item.selfCareLevel]}</Tag><Tag>活动 {assessmentText.mobility[item.mobilityLevel]}</Tag>
+      <Tag>皮肤 {assessmentText.skin[item.skinStatus]}</Tag><Tag>营养 {assessmentText.nutrition[item.nutritionStatus]}</Tag>
+      <Tag>跌倒 {assessmentText.risk[item.fallRiskLevel]}</Tag><Tag>压力损伤 {assessmentText.risk[item.pressureInjuryRiskLevel]}</Tag>
+      {item.painScore !== undefined && <Tag>疼痛 {item.painScore}</Tag>}
     </div>
     {item.conclusion && <p>{item.conclusion}</p>}
     {item.immediateActions.length > 0 && <small>即时措施：{item.immediateActions.join('、')}</small>}
-    {item.riskFlags.length > 0 && <small className="is-risk">风险：{item.riskFlags.join('、')}</small>}
-    <footer>完整性已固化</footer>
+    <NursingRiskFlags flags={item.riskFlags} texts={item.riskFlagsText} />
   </article>
 }
 
@@ -191,14 +207,14 @@ const assessmentText = {
   risk: { LOW: '低', MEDIUM: '中', HIGH: '高' },
 } as const
 
-function NursingRecordPane({ records, readOnly, busy, profile, onSubmit }: {
+function NursingRecordPane({ records, open, busy, profile, dictionaries, onSubmit }: {
   records: InpatientNursingRecord[]
-  readOnly: boolean
+  open: boolean
   busy: boolean
+  dictionaries: DictionaryApi
   profile?: VitalValidationProfile
   onSubmit: (input: Parameters<RhnApi['inpatient']['appendNursingRecord']>[1]) => Promise<unknown>
 }) {
-  const [open, setOpen] = useState(false)
   const [occurredAt, setOccurredAt] = useState(toLocalDateTime(new Date()))
   const [recordType, setRecordType] = useState<InpatientNursingRecordType>('CONDITION')
   const [focus, setFocus] = useState('')
@@ -208,7 +224,7 @@ function NursingRecordPane({ records, readOnly, busy, profile, onSubmit }: {
   const [temperature, setTemperature] = useState('')
   const [pulse, setPulse] = useState('')
   const [oxygen, setOxygen] = useState('')
-  const [riskFlags, setRiskFlags] = useState('')
+  const [riskFlags, setRiskFlags] = useState<string[]>([])
   const [validation, setValidation] = useState('')
   const warningItems = [
     exceedsWarning(numberOrUndefined(temperature), vitalRule(profile, 'temperature')) ? '体温' : '',
@@ -227,21 +243,19 @@ function NursingRecordPane({ records, readOnly, busy, profile, onSubmit }: {
       content: cleanObject({ focus, observation, intervention, response }),
       observationSummary: cleanObject({
         temperatureCelsius: numberOrUndefined(temperature), pulseRate: numberOrUndefined(pulse),
-        oxygenSaturation: numberOrUndefined(oxygen), riskFlags: splitItems(riskFlags),
+        oxygenSaturation: numberOrUndefined(oxygen), riskFlags,
       }),
       commandCode: `IP-NURSING-${crypto.randomUUID()}`,
     })
-    setObservation(''); setIntervention(''); setResponse(''); setTemperature(''); setPulse(''); setOxygen(''); setRiskFlags('')
-    setOccurredAt(toLocalDateTime(new Date())); setOpen(false)
+    setObservation(''); setIntervention(''); setResponse(''); setTemperature(''); setPulse(''); setOxygen(''); setRiskFlags([])
+    setOccurredAt(toLocalDateTime(new Date()))
   }
-  return <div className="inpatient-nursing__pane" role="tabpanel">
-    {!readOnly && <div className="inpatient-nursing__toolbar"><span>按发生时间连续记录，提交后保留原始事实。</span>
-      <Button size="sm" onClick={() => setOpen((value) => !value)}>{open ? '收起录入' : '新增护理记录'}</Button></div>}
-    {open && !readOnly && <form className="inpatient-nursing__form" onSubmit={(event) => void submit(event).catch(() => undefined)}>
+  return <div className="inpatient-nursing__pane" role="tabpanel" id="nursing-record-panel">
+    {open && <form className="inpatient-nursing__form" onSubmit={(event) => void submit(event).catch(() => undefined)}>
       {validation && <Alert>{validation}</Alert>}
       {warningItems.length > 0 && <Alert tone="warning">{warningItems.join('、')}达到警戒范围，请核对测量结果并及时处置。</Alert>}
-      <FormField label="记录时间" required><input aria-label="护理记录时间" type="datetime-local" value={occurredAt}
-        onChange={(event) => setOccurredAt(event.target.value)} required /></FormField>
+      <FormField label="记录时间" required><DateTimePicker aria-label="护理记录时间" value={occurredAt} clearable={false}
+        onChange={setOccurredAt} /></FormField>
       <FormField label="记录类型"><Select aria-label="护理记录类型" value={recordType} clearable={false} searchable={false}
         options={recordEntryTypes.map((value) => ({ value, label: recordTypeText[value] }))}
         onChange={(value) => setRecordType(value as InpatientNursingRecordType)} /></FormField>
@@ -253,20 +267,20 @@ function NursingRecordPane({ records, readOnly, busy, profile, onSubmit }: {
         placeholder="记录已采取的护理措施" onChange={(event) => setIntervention(event.target.value)} /></FormField>
       <FormField label="护理反应"><input aria-label="护理反应" value={response}
         placeholder="如：症状缓解" onChange={(event) => setResponse(event.target.value)} /></FormField>
-      <FormField label="体温 ℃"><input aria-label="护理记录体温" type="number" step="0.1"
+      <FormField label="体温"><UnitNumberInput aria-label="护理记录体温" unit="℃" unitReadOnly step="0.1"
         min={VITAL_HARD_LIMITS.temperature.minimum} max={VITAL_HARD_LIMITS.temperature.maximum} value={temperature}
-        placeholder="36.5" onChange={(event) => setTemperature(event.target.value)} /></FormField>
-      <FormField label="脉搏 次/分"><input aria-label="护理记录脉搏" type="number" step="1"
+        placeholder="36.5" onValueChange={setTemperature} /></FormField>
+      <FormField label="脉搏"><UnitNumberInput aria-label="护理记录脉搏" unit="次/分" unitReadOnly step="1"
         min={VITAL_HARD_LIMITS.pulse.minimum} max={VITAL_HARD_LIMITS.pulse.maximum} value={pulse}
-        placeholder="72" onChange={(event) => setPulse(event.target.value)} /></FormField>
-      <FormField label="血氧 %"><input aria-label="护理记录血氧" type="number" step="1"
+        placeholder="72" onValueChange={setPulse} /></FormField>
+      <FormField label="血氧"><UnitNumberInput aria-label="护理记录血氧" unit="%" unitReadOnly step="1"
         min={VITAL_HARD_LIMITS.oxygenSaturation.minimum} max={VITAL_HARD_LIMITS.oxygenSaturation.maximum} value={oxygen}
-        placeholder="98" onChange={(event) => setOxygen(event.target.value)} /></FormField>
-      <FormField label="风险标记" className="is-wide" hint="可选，多项使用逗号分隔"><input aria-label="护理风险标记" value={riskFlags}
-        placeholder="如：跌倒、压力损伤" onChange={(event) => setRiskFlags(event.target.value)} /></FormField>
+        placeholder="98" onValueChange={setOxygen} /></FormField>
+      <FormField label="风险标记"><DictionarySelect api={dictionaries} dictionaryCode={NURSING_RISK_FLAG_DICTIONARY} multiple
+        aria-label="护理风险标记" placeholder="未标记" value={riskFlags} onChange={(next) => setRiskFlags(next)} /></FormField>
       <div className="inpatient-nursing__form-actions"><Button type="submit" size="sm" busy={busy}>保存护理事实</Button></div>
     </form>}
-    {records.length === 0 ? <EmptyState icon="clinical" title="暂无护理记录" copy="首次护理记录提交后会按时间显示在这里。" />
+    {records.length === 0 ? <EmptyState icon="clinical" title="暂无护理记录" copy="新增护理记录后按时间显示在这里。" />
       : <div className="inpatient-nursing__timeline">{[...records].reverse().map((value) => <NursingRecordRow key={value.id} value={value} />)}</div>}
   </div>
 }
@@ -282,8 +296,18 @@ function NursingRecordRow({ value }: { value: InpatientNursingRecord }) {
     {value.content.intervention && <p><b>措施：</b>{value.content.intervention}</p>}
     {value.content.response && <p><b>反应：</b>{value.content.response}</p>}
     {vitals.length > 0 && <small>{vitals.join(' · ')}</small>}
-    {summary?.riskFlags?.length ? <small className="is-risk">风险：{summary.riskFlags.join('、')}</small> : null}
-    <footer>{value.recorderName} · 完整性已固化</footer></div></article>
+    <NursingRiskFlags flags={summary?.riskFlags} texts={summary?.riskFlagsText} />
+    <footer>{value.recorderName}</footer></div></article>
+}
+
+/**
+ * 风险标记展示：字典编码显示服务端同序返回的字典文本；字典化之前保存的自由文本没有对应字典项，按原值显示。
+ */
+export function NursingRiskFlags({ flags, texts }: { flags?: string[]; texts?: readonly string[] | null }) {
+  if (!flags?.length) return null
+  return <div className="inpatient-nursing__risk-flags" role="group" aria-label="风险标记"><small>风险</small>
+    {dictionaryTextList(flags, texts).map((text, index) => <Tag key={`${flags[index]}-${index}`} tone="danger">{text}</Tag>)}
+  </div>
 }
 
 function nursingQueryRange() {
@@ -298,10 +322,6 @@ function toLocalDateTime(value: Date) {
 
 function numberOrUndefined(value: string) {
   return value.trim() ? Number(value) : undefined
-}
-
-function splitItems(value: string) {
-  return value.split(/[,，\n]/).map((item) => item.trim()).filter(Boolean)
 }
 
 function cleanObject<T extends Record<string, unknown>>(value: T) {

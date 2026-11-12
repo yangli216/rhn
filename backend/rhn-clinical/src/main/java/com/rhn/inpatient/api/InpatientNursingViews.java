@@ -1,5 +1,7 @@
 package com.rhn.inpatient.api;
 
+import com.rhn.platform.dictionary.api.DictionaryBinding;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -24,7 +26,7 @@ public final class InpatientNursingViews {
             BigDecimal outputVolumeMl,
             Integer painScore,
             String consciousnessCode,
-            List<String> riskFlags) {
+            @DictionaryBinding("NURSING_RISK_FLAG") List<String> riskFlags) {
         public ObservationSummary {
             riskFlags = riskFlags == null ? List.of() : List.copyOf(riskFlags);
         }
@@ -41,7 +43,7 @@ public final class InpatientNursingViews {
             String fallRiskLevel,
             String pressureInjuryRiskLevel,
             Integer painScore,
-            List<String> riskFlags,
+            @DictionaryBinding("NURSING_RISK_FLAG") List<String> riskFlags,
             String conclusion,
             List<String> immediateActions) {
         public NursingAssessment {
@@ -63,7 +65,7 @@ public final class InpatientNursingViews {
     public record HandoffPatientView(
             Long id, Long episodeId, Long encounterId, Long residentId,
             String residentName, String bedNo, String situation,
-            List<String> pendingActions, List<String> riskFlags, int sortOrder) {
+            List<String> pendingActions, @DictionaryBinding("NURSING_RISK_FLAG") List<String> riskFlags, int sortOrder) {
         public HandoffPatientView {
             pendingActions = List.copyOf(pendingActions);
             riskFlags = List.copyOf(riskFlags);

@@ -37,6 +37,12 @@ public class ClinicalDocumentController {
                 request.contentSchema().trim(), request.content(), request.changeReason().trim());
     }
 
+    /** Document types the client may offer for a care setting, with the sections each template carries. */
+    @GetMapping("/types")
+    List<ClinicalDocumentTypeCatalog.ClinicalDocumentType> types(@RequestParam String careSetting) {
+        return service.documentTypes(careSetting.trim());
+    }
+
     @GetMapping("/{documentId}")
     ClinicalDocumentResponse get(@PathVariable Long documentId) { return service.get(documentId); }
 
@@ -74,6 +80,12 @@ public class ClinicalDocumentController {
         return service.sign(documentId, request.expectedCurrentVersion(), request.signatureMeaning().trim());
     }
 
+    @PostMapping("/{documentId}/countersign")
+    ClinicalDocumentResponse countersign(@PathVariable Long documentId,
+                                         @Valid @RequestBody CountersignRequest request) {
+        return service.countersign(documentId, request.expectedCurrentVersion());
+    }
+
     @PostMapping("/{documentId}/archive")
     ClinicalDocumentResponse archive(@PathVariable Long documentId) { return service.archive(documentId); }
 
@@ -97,6 +109,8 @@ public class ClinicalDocumentController {
 
     record SignRequest(@Min(1) int expectedCurrentVersion,
                        @NotBlank @Size(max = 100) String signatureMeaning) {}
+
+    record CountersignRequest(@Min(1) int expectedCurrentVersion) {}
 
     private static String instanceKey(String value) {
         return value == null ? "DEFAULT" : value.trim();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { diffText, hasChanges } from './recordDiff'
+import { diffText, hasChanges } from './textDiff'
 
 describe('diffText', () => {
   it('returns one unchanged segment for equal text', () => {

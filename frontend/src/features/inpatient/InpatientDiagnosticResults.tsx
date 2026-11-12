@@ -7,7 +7,7 @@ import type { CriticalValueAlert } from '../../shared/api/diagnosticsApi'
 import type { InpatientEpisode } from '../../shared/api/inpatientApi'
 import { criticalValueStatusPresentation } from '../../shared/presentation'
 import { errorMessage, type RhnApi } from '../../shared/rhnApi'
-import { Alert, Button, EmptyState, FormField, LoadingState, Panel, Select, StatusBadge } from '../../shared/ui'
+import { Alert, Button, EmptyState, FormField, LoadingState, Panel, PanelHead, Select, StatusBadge } from '../../shared/ui'
 import { DiagnosticReportViewer } from '../../shared/clinical/DiagnosticReportViewer'
 import './inpatient-diagnostics.css'
 
@@ -33,10 +33,9 @@ export function InpatientDiagnosticResults({ api, episode }: { api: RhnApi; epis
   const reportsAvailable = reports.isSuccess && !reports.isFetching
   const values = reportsAvailable ? reports.data : []
   const activeCriticalValues = criticalValues.isSuccess && !criticalValues.isFetching ? criticalValues.data : []
-  return <Panel className="inpatient-diagnostic-results" aria-labelledby="inpatient-diagnostic-results-heading">
-    <header className="inpatient-section-head"><div><h2 id="inpatient-diagnostic-results-heading">检查检验结果</h2>
-      <span>医技科室完成后自动回到本次住院，无需重复录入</span></div>
-      <small>{reportsAvailable ? `${values.length} 份报告` : '报告数量待核实'}</small></header>
+  return <Panel className="inpatient-station-panel inpatient-diagnostic-results" aria-label="检查检验结果">
+    <PanelHead title="检查检验结果" meta={reportsAvailable ? `${values.length} 份报告` : '报告数量待核实'} />
+    <div className="inpatient-station-panel__body">
     {(criticalValues.isPending || criticalValues.isFetching) && <LoadingState label="正在核实住院危急值…" />}
     {criticalValues.error && <Alert>{errorMessage(criticalValues.error)}
       <Button onClick={() => void criticalValues.refetch()}>重试读取危急值</Button></Alert>}
@@ -54,6 +53,7 @@ export function InpatientDiagnosticResults({ api, episode }: { api: RhnApi; epis
               subject={{ patientName: episode.residentName, genderText: episode.genderText,
                 healthRecordNo: episode.healthRecordNo, encounterNo: episode.encounterNo,
                 departmentName: episode.departmentName }} />)}</div>}
+    </div>
   </Panel>
 }
 
@@ -86,6 +86,7 @@ function CriticalValueCard({ api, value, encounterId, refreshing }: {
   })
   const error = acknowledge.error || close.error
   const status = criticalValueStatusPresentation(value.status)
+  const acknowledged = value.status === 'ACKNOWLEDGED'
   return <article className={`inpatient-critical-value is-${value.status.toLowerCase()}`}>
     <div className="inpatient-critical-value__summary"><div><strong>{value.observationName}</strong>
       <span>{value.triggerEvidence}</span></div>
@@ -93,16 +94,16 @@ function CriticalValueCard({ api, value, encounterId, refreshing }: {
     <small>发现于 {formatTime(value.detectedAt)} · 确认时限 {formatTime(value.acknowledgeDeadlineAt)}</small>
     {error && <Alert>{errorMessage(error)}</Alert>}
     <div className="inpatient-critical-value__action">
-      {value.status === 'ACKNOWLEDGED' && <FormField label="处置结果" required><Select value={disposition}
+      {acknowledged && <FormField label="处置结果" required><Select value={disposition}
         placeholder="请选择实际处置结果" clearable={false} searchable={false} options={[
           { value: 'TREATED', label: '已采取治疗措施' },
           { value: 'RETEST_ORDERED', label: '已安排复检' },
           { value: 'CLINICALLY_ACCEPTED', label: '结合临床接受结果' },
         ]} onChange={setDisposition} /></FormField>}
-      <FormField label={value.status === 'ACKNOWLEDGED' ? '处置记录' : '确认说明'}><input value={note}
-        placeholder={value.status === 'ACKNOWLEDGED' ? '记录处理措施和患者情况' : '可填写通知或初步处理情况'}
+      <FormField label={acknowledged ? '处置记录' : '确认说明'}><input value={note}
+        placeholder={acknowledged ? '记录处理措施和患者情况' : '可填写通知或初步处理情况'}
         onChange={(event) => setNote(event.target.value)} /></FormField>
-      {value.status === 'ACKNOWLEDGED'
+      {acknowledged
         ? <Button busy={close.isPending} disabled={!disposition || refreshing} onClick={() => close.mutate()}>记录处置并关闭</Button>
         : <Button busy={acknowledge.isPending} disabled={refreshing} onClick={() => acknowledge.mutate()}>确认已知晓</Button>}
     </div>

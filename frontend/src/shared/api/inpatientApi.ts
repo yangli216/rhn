@@ -44,6 +44,7 @@ export interface InpatientEpisode {
   revision: number
   episodeNo: string
   status: InpatientEpisodeStatus
+  statusText?: string
   residentId: string
   residentName: string
   healthRecordNo: string
@@ -67,11 +68,16 @@ export interface InpatientEpisode {
   admissionDepartmentName?: string
   insuranceRegistration?: InpatientInsuranceRegistration
   admissionTypeCode?: string
+  admissionTypeCodeText?: string
   admissionSourceCode?: string
+  admissionSourceCodeText?: string
   admissionReason?: string
   admissionMethodCode?: 'WALKING' | 'WHEELCHAIR' | 'STRETCHER' | 'AMBULANCE'
+  admissionMethodCodeText?: string
+  /** 系统枚举 VIS_INPATIENT_CONDITION；响应不带文本，名称经 useSystemEnum 取得。 */
   conditionCode?: 'GENERAL' | 'URGENT' | 'CRITICAL'
   paymentMethodCode?: 'SELF_PAY' | 'BASIC_MEDICAL_INSURANCE' | 'COMMERCIAL_INSURANCE' | 'OTHER'
+  paymentMethodCodeText?: string
   referralOrganizationName?: string
   emergencyContactName?: string
   emergencyContactRelationship?: string
@@ -79,11 +85,14 @@ export interface InpatientEpisode {
   emergencyContactPhone?: string
   admissionNote?: string
   nursingLevelCode?: string
+  nursingLevelCodeText?: string
   dietCode?: string
+  dietCodeText?: string
   primaryPractitionerId?: string
   admittedAt: string
   dischargedAt?: string
   dischargeDispositionCode?: string
+  dischargeDispositionCodeText?: string
   dischargeNote?: string
 }
 
@@ -103,6 +112,7 @@ export interface InpatientWardPatient {
   bedNo?: string
   wardName?: string
   nursingLevelCode?: string
+  nursingLevelCodeText?: string
   admittedAt: string
   pendingVerificationCount: number
   pendingTaskCount: number
@@ -292,6 +302,7 @@ export interface InpatientOrderTask {
   dispenseId?: string
   netDispensedQuantity?: number
   pharmacyFulfillmentStatus?: string
+  pharmacyFulfillmentStatusText?: string
   medicationConsumptions: InpatientMedicationConsumption[]
 }
 
@@ -445,6 +456,7 @@ export interface InpatientCostLine {
   itemCode: string
   itemName: string
   status: string
+  statusText?: string
   quantity: number
   unitCode?: string
   unitPrice: number
@@ -594,7 +606,10 @@ export interface InpatientNursingObservationSummary {
   outputVolumeMl?: number
   painScore?: number
   consciousnessCode?: 'ALERT' | 'DROWSY' | 'STUPOR' | 'COMA' | 'OTHER'
+  /** 字典 NURSING_RISK_FLAG 的编码；字典化之前的历史记录可能是自由文本原值。 */
   riskFlags: string[]
+  /** 只读：与 riskFlags 同序的字典文本，查不到字典项时为原值。 */
+  readonly riskFlagsText?: string[]
 }
 
 export interface InpatientNursingAssessment {
@@ -608,7 +623,10 @@ export interface InpatientNursingAssessment {
   fallRiskLevel: 'LOW' | 'MEDIUM' | 'HIGH'
   pressureInjuryRiskLevel: 'LOW' | 'MEDIUM' | 'HIGH'
   painScore?: number
+  /** 字典 NURSING_RISK_FLAG 的编码；字典化之前的历史记录可能是自由文本原值。 */
   riskFlags: string[]
+  /** 只读：与 riskFlags 同序的字典文本，查不到字典项时为原值。 */
+  readonly riskFlagsText?: string[]
   conclusion?: string
   immediateActions: string[]
 }
@@ -643,7 +661,10 @@ export interface InpatientHandoffPatient {
   bedNo?: string
   situation: string
   pendingActions: string[]
+  /** 字典 NURSING_RISK_FLAG 的编码；字典化之前的历史记录可能是自由文本原值。 */
   riskFlags: string[]
+  /** 只读：与 riskFlags 同序的字典文本，查不到字典项时为原值。 */
+  readonly riskFlagsText?: string[]
   sortOrder: number
 }
 

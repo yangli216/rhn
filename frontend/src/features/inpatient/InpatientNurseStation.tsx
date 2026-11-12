@@ -1,19 +1,23 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ClinicalContext } from '../../shared/clinical/workContext'
 import type { InpatientBed } from '../../shared/api/inpatientApi'
 import { errorMessage, type RhnApi } from '../../shared/rhnApi'
-import { Alert, Button, StatChips, Tabs } from '../../shared/ui'
+import { Alert, Button, Tabs } from '../../shared/ui'
+import { WorkspaceColumns } from '../../shared/ui/templates/PageTemplates'
 import { InpatientNursingWorkspace } from './InpatientNursingWorkspace'
 import { InpatientOrderWorkspace } from './InpatientOrderWorkspace'
 import { InpatientShiftHandoffWorkspace } from './InpatientShiftHandoffWorkspace'
-import { InpatientPatientPool, InpatientStationPatientWorkspace, InpatientStationTabPanel,
+import { InpatientPatientPool, InpatientStationAreaPage, InpatientStationPatientWorkspace, InpatientStationTabPanel,
   useInpatientPatientSelection } from './InpatientStationShared'
 import { InpatientTemperatureChartPanel } from './InpatientTemperatureChart'
-import { currentWardShiftWindow, InpatientWardBoard } from './InpatientWardBoard'
+import { currentWardShiftWindow, InpatientWardBoard, WardMetricStrip } from './InpatientWardBoard'
 import { AssignBedDialog, BedBoard, TransferDialog } from './InpatientWorkspace'
 
-type NurseArea = 'OVERVIEW' | 'EXECUTION' | 'MEDICATION' | 'NURSING' | 'HANDOFF' | 'TEMPERATURE'
+/** 页面级页签：患者池/患者工作区、病区总览、交接班；病区级内容不依赖选中患者。 */
+type NurseSection = 'PATIENTS' | 'OVERVIEW' | 'HANDOFF'
+/** 选中患者后的二级页签，均为患者级内容（药品交接与余药退回按住院就诊 encounter 查询）。 */
+type NurseArea = 'EXECUTION' | 'MEDICATION' | 'NURSING' | 'TEMPERATURE'
 
 export function InpatientNurseStation({ api, clinicalContext }: {
   api: RhnApi
@@ -21,7 +25,8 @@ export function InpatientNurseStation({ api, clinicalContext }: {
 }) {
   const queryClient = useQueryClient()
   const patient = useInpatientPatientSelection(api, clinicalContext, 'ACTIVE', false)
-  const [area, setArea] = useState<NurseArea>('OVERVIEW')
+  const [section, setSection] = useState<NurseSection>('PATIENTS')
+  const [area, setArea] = useState<NurseArea>('EXECUTION')
   const [transferOpen, setTransferOpen] = useState(false)
   const [assignOpen, setAssignOpen] = useState(false)
   const shift = useMemo(() => currentWardShiftWindow(), [
@@ -47,84 +52,109 @@ export function InpatientNurseStation({ api, clinicalContext }: {
       ])
     },
   })
-  const available = patient.beds.filter((value) => value.displayStatus === 'AVAILABLE').length
-  const occupied = patient.beds.filter((value) => value.displayStatus === 'OCCUPIED').length
-  const cleaning = patient.beds.filter((value) => value.displayStatus === 'CLEANING').length
-  const error = patient.bootstrap.error || wardBoard.error || bedStatus.error
+  const releaseBed = (bed: InpatientBed) => bedStatus.mutate({
+    bed, status: 'AVAILABLE', reason: '床单位清洁消毒完成',
+  })
+  /** 已封床的恢复使用，其余封床。 */
+  const toggleBedBlock = (bed: InpatientBed) => {
+    const blocked = bed.displayStatus === 'BLOCKED'
+    bedStatus.mutate({ bed, status: blocked ? 'AVAILABLE' : 'BLOCKED', reason: blocked ? '恢复床位使用' : '人工封床' })
+  }
+  // 病区级页签需要完整的在院名单与床位，不受患者池关键词筛选影响；无关键词时与患者池共用同一份缓存。
+  const ward = useQuery({
+    queryKey: ['inpatient-bootstrap', clinicalContext.organization.id, 'ACTIVE', ''],
+    queryFn: () => api.inpatient.bootstrap('ACTIVE', ''),
+  })
+  const wardBeds = ward.data?.beds ?? []
+  const wardEpisodes = ward.data?.episodes ?? []
+  const available = wardBeds.filter((value) => value.displayStatus === 'AVAILABLE').length
+  const cleaning = wardBeds.filter((value) => value.displayStatus === 'CLEANING').length
+  const metrics = wardBoard.data?.metrics
+  const error = patient.bootstrap.error || ward.error || wardBoard.error || bedStatus.error
 
   const feedback = error ? <Alert>{errorMessage(error)}</Alert> : undefined
-  const selectEpisode = (id: string) => {
+  /** 从病区看板、床位板或患者池进入某位患者的工作区。 */
+  const openPatient = (id: string) => {
+    // 患者池正按关键词筛选且不含该患者时，先清除筛选，否则选中会被立即复位。
+    if (!patient.episodes.some((value) => value.id === id)) patient.clearSearch()
     patient.setSelectedId(id)
+    setSection('PATIENTS')
     setArea('EXECUTION')
   }
+  // 各页签对应不同的页面骨架，切换时页签条会重新挂载；用固定 id 在切换后把焦点还给当前页签，保证键盘连续操作。
+  const focusSection = useRef<NurseSection | null>(null)
+  useEffect(() => {
+    if (focusSection.current !== section) return
+    focusSection.current = null
+    document.getElementById(`nurse-section-${section}-tab`)?.focus()
+  }, [section])
+  const changeSection = (value: NurseSection) => {
+    focusSection.current = value
+    setSection(value)
+  }
+  const sectionTabs = <Tabs value={section} onChange={changeSection} label="护士站页面" variant="line" items={[
+    { value: 'PATIENTS', label: '在院患者', meta: wardEpisodes.length || undefined, tabId: 'nurse-section-PATIENTS-tab' },
+    { value: 'OVERVIEW', label: '病区总览', tabId: 'nurse-section-OVERVIEW-tab', panelId: 'nurse-overview-panel' },
+    { value: 'HANDOFF', label: '交接班', meta: metrics?.exceptionPatientCount || undefined,
+      tabId: 'nurse-section-HANDOFF-tab', panelId: 'nurse-handoff-panel' },
+  ]} />
+  const selectedBoard = wardBoard.data?.patients.find((value) => value.episodeId === patient.selected?.id)
+  const pageProps = { title: '病区护士站', eyebrow: '住院医疗 · 护理工作区', feedback, areaTabs: sectionTabs }
 
   return <>
-    {!patient.selected ? <InpatientPatientPool title="病区护士站" eyebrow="住院医疗 · 护理工作区"
-      description="先处理危重、逾期和重点护理患者，也可以按床号、住院号或姓名定位。" feedback={feedback}
-      episodes={patient.episodes} keyword={patient.keyword} loading={patient.bootstrap.isPending}
-      onKeywordChange={patient.setKeyword} onSearch={patient.search} onSelect={selectEpisode}
-      summary={<StatChips items={[
-        { label: '占用床位', value: occupied, note: clinicalContext.department.name },
-        { label: '可用床位', value: available },
-        { label: '待清洁', value: cleaning },
-        { label: '需重点交接', value: wardBoard.data?.metrics.exceptionPatientCount ?? 0 },
-      ]} />}
-      footer={<details className="inpatient-nurse-pool-support">
-        <summary><span>病区床位管理</span><small>空床 {available} · 待清洁 {cleaning}</small></summary>
-        <div className="inpatient-nurse-pool-support__body">
-          <BedBoard beds={patient.beds} onSelectEpisode={selectEpisode}
-            onRelease={(bed) => bedStatus.mutate({ bed, status: 'AVAILABLE', reason: '床单位清洁消毒完成' })}
-            onBlock={(bed) => bedStatus.mutate({ bed,
-              status: bed.displayStatus === 'BLOCKED' ? 'AVAILABLE' : 'BLOCKED',
-              reason: bed.displayStatus === 'BLOCKED' ? '恢复床位使用' : '人工封床' })} />
+    {section === 'OVERVIEW' ? <InpatientStationAreaPage {...pageProps}
+      description="病区运行指标、患者看板和床位状态；点击患者进入其工作区。">
+      <InpatientStationTabPanel id="nurse-overview-panel" fill>
+        <div className="inpatient-station-overview">
+          <div className="inpatient-station-overview__metrics">
+            <WardMetricStrip value={wardBoard.data} availableBeds={available} cleaningBeds={cleaning} />
+          </div>
+          <WorkspaceColumns columns="minmax(0, 1fr) minmax(0, 1.3fr)" label="病区患者与床位">
+            <InpatientWardBoard value={wardBoard.data} loading={wardBoard.isPending}
+              selectedId={patient.selected?.id} onSelect={openPatient} />
+            <BedBoard beds={wardBeds} selectedId={patient.selected?.id} onSelectEpisode={openPatient}
+              onRelease={releaseBed} onBlock={toggleBedBlock} />
+          </WorkspaceColumns>
         </div>
-      </details>} />
-    : <InpatientStationPatientWorkspace title="病区护士站" eyebrow="住院医疗 · 护理工作区" feedback={feedback} episodes={patient.episodes}
+      </InpatientStationTabPanel>
+    </InpatientStationAreaPage>
+    : section === 'HANDOFF' ? <InpatientStationAreaPage {...pageProps}
+      description="本班病区交接：汇总、患者交接要点与交接记录。">
+      <InpatientStationTabPanel id="nurse-handoff-panel" fill>
+        <InpatientShiftHandoffWorkspace api={api} episodes={wardEpisodes} />
+      </InpatientStationTabPanel>
+    </InpatientStationAreaPage>
+    : !patient.selected ? <InpatientPatientPool {...pageProps}
+      description="先处理危重、逾期和重点护理患者，也可以按床号、住院号或姓名定位。"
+      episodes={patient.episodes} keyword={patient.keyword} loading={patient.bootstrap.isPending}
+      onKeywordChange={patient.setKeyword} onSearch={patient.search} onSelect={openPatient} />
+    : <InpatientStationPatientWorkspace {...pageProps} episodes={patient.episodes}
       selected={patient.selected} selectedId={patient.selectedId} keyword={patient.keyword}
       loading={patient.bootstrap.isPending} onKeywordChange={patient.setKeyword} onSearch={patient.search}
       onSelect={patient.setSelectedId} onBack={() => {
         patient.setSelectedId('')
-        setArea('OVERVIEW')
+        setArea('EXECUTION')
       }} actions={patient.selected.bedId
         ? <Button size="sm" variant="secondary" onClick={() => setTransferOpen(true)}>转床</Button>
         : <Button size="sm" variant="secondary" onClick={() => setAssignOpen(true)}>分配床位</Button>}
-      tabs={<Tabs value={area} onChange={setArea} label="护士站工作区" variant="workspace" items={[
-          { value: 'EXECUTION', label: '执行任务', meta: wardBoard.data?.metrics.pendingTaskCount,
+      tabs={<Tabs value={area} onChange={setArea} label="护士站工作区" variant="workspace"
+        className="inpatient-station-tabbar" items={[
+          { value: 'EXECUTION', label: '执行任务', meta: selectedBoard?.pendingTaskCount || undefined,
             panelId: 'nurse-execution-panel' },
-          { value: 'MEDICATION', label: '病区药品', meta: wardBoard.data?.metrics.awaitingReceiptBatchCount,
+          { value: 'MEDICATION', label: '药品签收与退回', meta: selectedBoard?.awaitingReceiptCount || undefined,
             panelId: 'nurse-medication-panel' },
           { value: 'NURSING', label: '护理记录', panelId: 'nurse-nursing-panel' },
           { value: 'TEMPERATURE', label: '体温单', panelId: 'nurse-temperature-panel' },
-          { value: 'HANDOFF', label: '交接班', meta: wardBoard.data?.metrics.exceptionPatientCount,
-            panelId: 'nurse-handoff-panel' },
-          { value: 'OVERVIEW', label: '病区总览', panelId: 'nurse-overview-panel' },
         ]} />}>
-      {area === 'OVERVIEW' && <InpatientStationTabPanel id="nurse-overview-panel">
-        <section className="inpatient-metrics" aria-label="病区运行摘要">
-          <div><span>在院患者</span><strong>{occupied}</strong><small>{clinicalContext.department.name}</small></div>
-          <div><span>可用床位</span><strong>{available}</strong><small>可接收入院患者</small></div>
-          <div><span>待清洁</span><strong>{cleaning}</strong><small>清洁后释放</small></div>
-          <div><span>需重点交接</span><strong>{wardBoard.data?.metrics.exceptionPatientCount ?? 0}</strong><small>本班异常事项</small></div>
-        </section>
-        <InpatientWardBoard value={wardBoard.data} loading={wardBoard.isPending}
-          selectedId={patient.selected.id} onSelect={patient.setSelectedId} />
-        <BedBoard beds={patient.beds} selectedId={patient.selected.id} onSelectEpisode={patient.setSelectedId}
-          onRelease={(bed) => bedStatus.mutate({ bed, status: 'AVAILABLE', reason: '床单位清洁消毒完成' })}
-          onBlock={(bed) => bedStatus.mutate({ bed,
-            status: bed.displayStatus === 'BLOCKED' ? 'AVAILABLE' : 'BLOCKED',
-            reason: bed.displayStatus === 'BLOCKED' ? '恢复床位使用' : '人工封床' })} />
-      </InpatientStationTabPanel>}
       {area === 'EXECUTION'
       && <InpatientStationTabPanel id="nurse-execution-panel" fill><InpatientOrderWorkspace api={api} episode={patient.selected}
         fixedWorkbench="NURSE" nurseArea="EXECUTION" /></InpatientStationTabPanel>}
       {area === 'MEDICATION'
       && <InpatientStationTabPanel id="nurse-medication-panel" fill><InpatientOrderWorkspace api={api} episode={patient.selected}
         fixedWorkbench="NURSE" nurseArea="MEDICATION" /></InpatientStationTabPanel>}
-      {area === 'NURSING' && <InpatientStationTabPanel id="nurse-nursing-panel">
+      {area === 'NURSING' && <InpatientStationTabPanel id="nurse-nursing-panel" fill>
       <InpatientNursingWorkspace api={api} episode={patient.selected} /></InpatientStationTabPanel>}
-      {area === 'HANDOFF' && <InpatientStationTabPanel id="nurse-handoff-panel">
-      <InpatientShiftHandoffWorkspace api={api} episodes={patient.episodes} /></InpatientStationTabPanel>}
-      {area === 'TEMPERATURE' && <InpatientStationTabPanel id="nurse-temperature-panel">
+      {area === 'TEMPERATURE' && <InpatientStationTabPanel id="nurse-temperature-panel" fill>
       <InpatientTemperatureChartPanel api={api} episode={patient.selected} /></InpatientStationTabPanel>}
     </InpatientStationPatientWorkspace>}
     {transferOpen && patient.selected && <TransferDialog api={api} episode={patient.selected} beds={patient.beds}

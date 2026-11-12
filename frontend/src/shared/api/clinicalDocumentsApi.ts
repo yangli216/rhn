@@ -67,6 +67,49 @@ export interface OutpatientNoteContent {
   structuredData?: Record<string, unknown>
 }
 
+/** One signature on one version: the author's, or a senior physician's countersignature. */
+export interface ClinicalDocumentSignature {
+  version: number
+  meaning: 'AUTHOR' | 'ATTENDING_REVIEW' | 'CHIEF_REVIEW' | (string & {})
+  signedBy: string
+  /** Title the signer held when signing (dictionary PRACT_PROF_TITLE) and its display text. */
+  sdProfessionalTitle?: string | null
+  sdProfessionalTitleText?: string | null
+  signedAt: string
+  signatureEvidenceId?: string | null
+}
+
+/** Senior review expected for the document type and where the current version stands. */
+export interface ClinicalDocumentReview {
+  requiredLevel: 'NONE' | 'ATTENDING' | 'CHIEF'
+  state: 'NOT_REQUIRED' | 'AWAITING_SIGNATURE' | 'PENDING' | 'SATISFIED'
+}
+
+export interface ClinicalDocumentTypeField {
+  id: string
+  label: string
+  type: 'text' | 'textarea' | 'date'
+  placeholder?: string | null
+  required: boolean
+  /** Prefill from the care context; `readonly` locks the field once a bound value exists. */
+  binding?: 'TODAY' | 'ADMITTED_DATE' | 'DISCHARGED_DATE' | null
+  readonly: boolean
+}
+
+/** Server-owned definition of one document type and the sections its template carries. */
+export interface ClinicalDocumentType {
+  code: string
+  name: string
+  careSetting: string
+  category: string
+  multiInstance: boolean
+  reviewLevel: ClinicalDocumentReview['requiredLevel']
+  requiredForDischarge: boolean
+  templateId: string
+  templateVersion: string
+  sections: Array<{ title: string; fields: ClinicalDocumentTypeField[] }>
+}
+
 export interface ClinicalDocument {
   id: string
   residentId: string
@@ -84,12 +127,17 @@ export interface ClinicalDocument {
   createdAt: string
   updatedAt: string
   history: ClinicalDocumentVersion[]
+  signatures?: ClinicalDocumentSignature[]
+  review?: ClinicalDocumentReview
 }
 
 export function createClinicalDocumentsApi(client: ApiClient) {
   return {
     version: (documentId: string, version: number) => client.request<ClinicalDocumentVersionContent>(
       `/api/clinical-documents/${documentId}/versions/${version}`,
+    ),
+    types: (careSetting: string) => client.request<ClinicalDocumentType[]>(
+      `/api/clinical-documents/types?careSetting=${encodeURIComponent(careSetting)}`,
     ),
     byEncounter: (encounterId: string) => client.request<ClinicalDocument[]>(
       `/api/clinical-documents?encounterId=${encodeURIComponent(encounterId)}`,
@@ -127,6 +175,10 @@ export function createClinicalDocumentsApi(client: ApiClient) {
     sign: (documentId: string, expectedCurrentVersion: number, signatureMeaning = 'AUTHOR') =>
       client.request<ClinicalDocument>(`/api/clinical-documents/${documentId}/sign`, {
         method: 'POST', body: JSON.stringify({ expectedCurrentVersion, signatureMeaning }),
+      }),
+    countersign: (documentId: string, expectedCurrentVersion: number) =>
+      client.request<ClinicalDocument>(`/api/clinical-documents/${documentId}/countersign`, {
+        method: 'POST', body: JSON.stringify({ expectedCurrentVersion }),
       }),
   }
 }

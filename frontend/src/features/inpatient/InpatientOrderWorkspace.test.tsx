@@ -7,6 +7,7 @@ import type { ReturnableWardMedicationLine, WardDelivery, WardMedicationReturnRe
 import type { AllergyIntolerance } from '../../shared/api/residentsApi'
 import type { RhnApi } from '../../shared/rhnApi'
 import { InpatientOrderWorkspace, OrderComposer } from './InpatientOrderWorkspace'
+import { inpatientSystemEnumMock } from '../../test/inpatientSystemEnums'
 
 const episode: InpatientEpisode = {
   id: 'episode-1', revision: 1, episodeNo: 'ZY20260830001', status: 'ADMITTED', residentId: 'resident-1',
@@ -60,7 +61,8 @@ function renderWorkspace(api: RhnApi, value: InpatientEpisode = episode, fixedWo
 
 function mockApi(orders: InpatientOrder[], tasks: InpatientOrderTask[] = [], deliveries: WardDelivery[] = []) {
   return {
-    masterData: { activeMedicationRoutes: vi.fn().mockResolvedValue([]) },
+    masterData: { activeMedicationRoutes: vi.fn().mockResolvedValue([]), activeOrderFrequencies: vi.fn().mockResolvedValue([]) },
+    dictionaries: { systemEnum: inpatientSystemEnumMock() },
     inpatient: {
       doctorOrderWorklist: vi.fn().mockResolvedValue({ orders }),
       nurseOrderWorklist: vi.fn().mockResolvedValue({ tasks }),
@@ -91,7 +93,7 @@ describe('OrderComposer', () => {
     vi.stubGlobal('crypto', { randomUUID: () => 'request-1' })
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(<QueryClientProvider client={queryClient}>
-      <OrderComposer api={{ masterData: { activeMedicationRoutes: vi.fn().mockResolvedValue([]) } } as unknown as RhnApi}
+      <OrderComposer api={{ masterData: { activeMedicationRoutes: vi.fn().mockResolvedValue([]), activeOrderFrequencies: vi.fn().mockResolvedValue([]) } } as unknown as RhnApi}
         episode={episode} onCreate={onCreate} />
     </QueryClientProvider>)
 
@@ -159,6 +161,7 @@ describe('InpatientOrderWorkspace', () => {
       nursingUnitDepartmentId: episode.departmentId, medicationName: activeOrder.itemName,
       issuedQuantity: 2, returnedQuantity: 0, consumedQuantity: 1, pendingReturnQuantity: 0,
       returnableQuantity: 1, unitCode: '粒', baseQuantityFactor: 1, baseUnitCode: '粒',
+      deliveryNo: 'WD26083100001', dispensedAt: '2026-08-31T08:30:00+08:00', stockSiteName: '住院药房',
     }
     const requested: WardMedicationReturnRequest = {
       id: 'ward-return-1', revision: 0, requestNo: 'WMR001', status: 'REQUESTED',
@@ -184,6 +187,7 @@ describe('InpatientOrderWorkspace', () => {
     await userEvent.click(await screen.findByRole('tab', { name: /护士执行/ }))
     const panel = await screen.findByRole('region', { name: '病区余药退回' })
     expect(within(panel).getByText('当前可退').parentElement).toHaveTextContent('1 粒')
+    expect(within(panel).getByText(/^交接单 WD26083100001 · 08.31 08:30 发药 · 住院药房$/)).toBeInTheDocument()
     await userEvent.click(within(panel).getByRole('button', { name: '创建退药申请' }))
     await waitFor(() => expect(api.pharmacy.createWardMedicationReturn).toHaveBeenCalledWith({
       encounterId: episode.encounterId,
@@ -283,7 +287,7 @@ describe('InpatientOrderWorkspace', () => {
   it('shows request-level pharmacy fulfillment and blocks administration until dispensing is complete', async () => {
     const awaitingDispense = {
       ...plannedTask, pharmacyFulfilled: false, dispenseId: undefined, netDispensedQuantity: 0,
-      pharmacyFulfillmentStatus: 'NOT_INTAKE',
+      pharmacyFulfillmentStatus: 'NOT_INTAKE', pharmacyFulfillmentStatusText: '待药房接收',
     }
     const api = mockApi([activeOrder], [awaitingDispense])
     renderWorkspace(api)

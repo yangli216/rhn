@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import type { ClinicalDocument, ClinicalDocumentVersion } from '../../../shared/api/clinicalDocumentsApi'
 import type { RhnApi } from '../../../shared/rhnApi'
-import { diffText, hasChanges, type DiffSegment } from './recordDiff'
+import { diffText, hasChanges, type DiffSegment } from '../../../shared/utils/textDiff'
 
 /** Narrative fields shown by the reading view, in the order they appear in the note. */
 export const traceableRecordFields = [

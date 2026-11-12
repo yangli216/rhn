@@ -609,6 +609,7 @@ export interface WardDeliveryLine {
   unitCode: string
   status: 'PENDING' | 'MATCHED' | 'SHORTAGE' | 'REJECTED'
   discrepancyCode?: string
+  discrepancyCodeText?: string
   discrepancyNote?: string
 }
 export interface WardDeliveryEvent {
@@ -775,6 +776,10 @@ export interface ReturnableWardMedicationLine {
   unitCode: string
   baseQuantityFactor: number
   baseUnitCode: string
+  /** 病区签收的配送交接单号（业务编号）；发药操作本身没有展示编号。 */
+  deliveryNo?: string
+  dispensedAt?: string
+  stockSiteName?: string
 }
 
 export interface WardMedicationReturnLine {
@@ -792,6 +797,10 @@ export interface WardMedicationReturnLine {
   dispositionText?: string
   stockReturnId?: string
   returnDispenseId?: string
+  /** 原发药的核对信息：病区签收的配送交接单号、发药时间与发药药房。 */
+  deliveryNo?: string
+  dispensedAt?: string
+  stockSiteName?: string
 }
 
 export interface WardMedicationReturnEvent {

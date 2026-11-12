@@ -8,7 +8,7 @@ import type {
   InpatientOrderDurationType,
   InpatientOrderTask,
 } from './api/inpatientApi'
-import type { WardDelivery } from './api/pharmacyApi'
+import type { WardDelivery, WardMedicationReturnStatus } from './api/pharmacyApi'
 
 export type SemanticTone = 'success' | 'info' | 'warning' | 'danger' | 'neutral'
 const semanticTones: readonly SemanticTone[] = ['success', 'info', 'warning', 'danger', 'neutral']
@@ -291,6 +291,54 @@ export function clinicalDocumentStatusPresentation(document: ClinicalDocument): 
   return { label: `草稿 v${document.currentVersion}`, tone: 'warning' }
 }
 
+/** 文书目录条目的状态：多实例类型显示份数，单实例类型显示最近一份的签署/审签状态。 */
+export function clinicalDocumentCatalogEntryPresentation(multiInstance: boolean, existing: ClinicalDocument[]): StatusPresentation {
+  if (multiInstance && existing.length > 0) return { label: `${existing.length}份`, tone: 'info' }
+  const latest = existing[0]
+  if (!latest) return { label: '未创建', tone: 'neutral' }
+  if (latest.review?.state === 'PENDING') return { label: '待审签', tone: 'warning' }
+  return latest.status === 'SIGNED' ? { label: '已签', tone: 'success' } : { label: '草稿', tone: 'warning' }
+}
+
+/** 文书目录条目的状态徽标：未创建 / 草稿 / 已签署 / 待上级审签 / 修订中。 */
+export function clinicalDocumentDirectoryStatusPresentation(document?: ClinicalDocument): StatusPresentation {
+  if (!document) return { label: '未创建', tone: 'neutral' }
+  if (document.status === 'AMENDMENT_IN_PROGRESS') return { label: '修订中', tone: 'warning' }
+  if (document.status === 'ARCHIVED') return { label: '已归档', tone: 'neutral' }
+  if (document.status === 'SIGNED') {
+    return document.review?.state === 'PENDING' ? { label: '待上级审签', tone: 'warning' } : { label: '已签署', tone: 'success' }
+  }
+  return { label: '草稿', tone: 'warning' }
+}
+
+/** 住院费用账户状态：已有结算单时按财务结算状态，否则按是否有待结金额。 */
+export function inpatientBillingStatusPresentation(
+  settlement: { financialStatus: string; financialStatusText?: string } | undefined,
+  paymentDue: boolean,
+): StatusPresentation {
+  if (settlement) {
+    return { label: settlement.financialStatusText ?? settlement.financialStatus,
+      tone: settlement.financialStatus === 'SETTLED' ? 'success' : 'warning' }
+  }
+  return paymentDue ? { label: '待结算', tone: 'warning' } : { label: '余额正常', tone: 'success' }
+}
+
+export function clinicalDocumentSignatureMeaningLabel(meaning: string) {
+  if (meaning === 'AUTHOR') return '书写签名'
+  if (meaning === 'ATTENDING_REVIEW') return '主治医师审签'
+  if (meaning === 'CHIEF_REVIEW') return '主任医师审签'
+  return meaning
+}
+
+/** Review badge for a signed document; nothing to show when the type expects no review or the author's own title already meets it. */
+export function clinicalDocumentReviewPresentation(document: ClinicalDocument): StatusPresentation | undefined {
+  if (document.review?.state === 'PENDING') return { label: '待上级审签', tone: 'warning' }
+  const countersigned = (document.signatures ?? []).some((signature) =>
+    signature.version === document.currentVersion && signature.meaning !== 'AUTHOR')
+  if (document.review?.state === 'SATISFIED' && countersigned) return { label: '已审签', tone: 'success' }
+  return undefined
+}
+
 export function clinicalDocumentVersionLabel(version: ClinicalDocumentVersion) {
   if (version.signedAt) return '已签署'
   if (version.changeType === 'AMENDMENT') return '修订草稿'
@@ -373,4 +421,60 @@ export function diagnosisDomainShortLabel(domain?: string | null): string {
     case 'TCM_SYNDROME': return '中医证'
     default: return '待确认'
   }
+}
+
+const wardMedicationReturnStatusTones: Record<WardMedicationReturnStatus, SemanticTone> = {
+  REQUESTED: 'warning', IN_TRANSIT: 'info', RECEIVED: 'success',
+}
+
+/** 病区退药申请状态：文案取服务端 `statusText`（系统枚举 SUP_WARD_RETURN_STATUS），前端只决定语义色。 */
+export function wardMedicationReturnStatusPresentation(
+  value: WardMedicationReturnStatus, text?: string | null): StatusPresentation {
+  return { label: text || value, tone: wardMedicationReturnStatusTones[value] ?? 'neutral' }
+}
+
+/** 护士跳过住院执行任务时可选的原因。 */
+export const inpatientTaskSkipReasonOptions = [
+  { value: 'PATIENT_REFUSED', label: '患者拒绝' },
+  { value: 'CLINICAL_CHANGE', label: '病情变化' },
+  { value: 'NOT_AVAILABLE', label: '条件不具备' },
+  { value: 'OTHER', label: '其他' },
+] as const
+
+/**
+ * 字典/系统枚举编码的展示文本：优先取服务端翻译的 `xxxText`，缺失时（旧响应）回退编码，未登记时显示占位。
+ */
+export function dictionaryText(text?: string | null, code?: string | null, empty = '未登记'): string {
+  return text || code || empty
+}
+
+/** 住院入院病情（系统枚举 VIS_INPATIENT_CONDITION）：文案取服务端文本；一般不单独标示，急症为警示，危重为危险。 */
+export function inpatientConditionPresentation(code?: string | null, text?: string | null): StatusPresentation {
+  const tone: SemanticTone = code === 'CRITICAL' ? 'danger' : code === 'URGENT' ? 'warning' : 'neutral'
+  return { label: dictionaryText(text, code), tone }
+}
+
+/** 住院病程状态（系统枚举 VIS_INPATIENT_EPISODE_STATUS）：文案取服务端文本，在院为成功色。 */
+export function inpatientEpisodeStatusPresentation(status?: string | null, text?: string | null): StatusPresentation {
+  return { label: dictionaryText(text, status, '—'), tone: status === 'ADMITTED' ? 'success' : 'neutral' }
+}
+
+/** 住院体温单、护理记录等临床事实的签署状态；未识别的状态按已记录处理。 */
+export function inpatientClinicalFactStatusPresentation(value?: string): StatusPresentation {
+  if (value === 'SIGNED') return { label: '已签', tone: 'success' }
+  if (value === 'CORRECTED') return { label: '已更正', tone: 'warning' }
+  if (value === 'VOIDED') return { label: '已作废', tone: 'neutral' }
+  return { label: '已记录', tone: 'neutral' }
+}
+
+/**
+ * 字典编码数组的展示文本：优先取服务端按同序返回的 `xxxText`，缺失时（字典化前的历史自由文本、旧响应）回退原值。
+ */
+export function dictionaryTextList(codes: readonly string[] = [], texts?: readonly (string | null | undefined)[] | null): string[] {
+  return codes.map((code, index) => texts?.[index] || code)
+}
+
+/** 住院护理评估类型文案：入院评估与护理再评估。 */
+export function inpatientNursingAssessmentTypeLabel(value?: string) {
+  return value === 'ADMISSION' ? '入院护理评估' : '护理再评估'
 }

@@ -185,7 +185,7 @@ public final class PharmacyViews {
             Long id, Long dispenseId, Long residentId, Long encounterId,
             String residentName, String medicationName, BigDecimal expectedQuantity,
             BigDecimal receivedQuantity, String unitCode, String status,
-            String discrepancyCode, String discrepancyNote) {}
+            @DictionaryBinding("SUP_WARD_DELIVERY_DISCREPANCY") String discrepancyCode, String discrepancyNote) {}
 
     public record WardDeliveryEventView(
             Long id, @DictionaryBinding("SUP_WARD_DELIVERY_EVENT_TYPE") String eventType, @DictionaryBinding("SUP_WARD_DELIVERY_STATUS") String fromStatus, @DictionaryBinding("SUP_WARD_DELIVERY_STATUS") String toStatus,

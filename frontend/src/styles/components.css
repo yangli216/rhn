@@ -235,6 +235,9 @@
 .ui-list-item:hover:not(:disabled) { border-color: var(--color-brand-primary); background: var(--color-surface-subtle); }
 .ui-list-item.is-selected { border-color: var(--color-brand-primary); background: var(--color-brand-soft); box-shadow: var(--shadow-selection-marker); }
 .ui-list-item:disabled { color: var(--color-text-disabled); cursor: not-allowed; }
+.ui-list-item--plain { min-height: var(--control-height-sm); padding: var(--space-1) var(--space-2); gap: 0; border-color: transparent; background: transparent; }
+.ui-list-item--plain:hover:not(:disabled):not(.is-selected) { border-color: transparent; background: var(--color-surface-subtle); }
+.ui-list-item--plain.is-selected { border-color: var(--color-brand-primary); background: var(--color-brand-soft); }
 .ui-list-item__row { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .ui-list-item__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--font-weight-semibold); }
 .ui-list-item__row--meta { color: var(--color-text-secondary); font-size: var(--font-size-small); }
@@ -568,6 +571,8 @@
 .ui-patient-search__candidate-title { min-width: 0; display: flex; align-items: baseline; gap: var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-patient-search__candidate-title strong { flex-shrink: 0; }
 .ui-patient-search__candidate-title small { color: var(--color-text-secondary); font-size: var(--font-size-small); white-space: nowrap; }
+.ui-patient-search__candidate-meta { min-width: 0; display: flex; align-items: baseline; gap: var(--space-3); overflow: hidden; white-space: nowrap; }
+.ui-patient-search__candidate-meta small { color: var(--color-text-secondary); font-size: var(--font-size-small); }
 .ui-patient-search__results button small { color: var(--color-text-secondary); font-size: var(--font-size-small); }
 .ui-patient-search__results button > .ui-icon { color: var(--color-brand-primary); }
 .ui-patient-search__disabled-reason { max-width: 7rem; color: var(--color-danger) !important; text-align: right; }
@@ -2464,6 +2469,104 @@ button.ui-tree-panel__chevron:hover, button.ui-tree-panel__chevron:focus-visible
   width: 15px;
   height: 15px;
 }
+
+/* DateTimePicker：外框与 DatePicker 一致，内部复用 DatePicker 去框后并排时分输入 */
+.ui-date-time-picker {
+  display: flex;
+  align-items: stretch;
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height-md);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--color-border-strong) 20%, transparent);
+  transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
+  box-sizing: border-box;
+}
+.ui-date-time-picker.ui-field__control { padding: 0 !important; }
+.ui-date-time-picker:hover:not(.is-disabled):not(.is-readonly) { border-color: var(--color-text-disabled); }
+.ui-date-time-picker:focus-within {
+  border-color: var(--color-brand-primary);
+  box-shadow: 0 0 0 3px var(--color-focus-ring), 0 1px 2px color-mix(in srgb, var(--color-brand-primary) 12%, transparent);
+}
+.ui-date-time-picker.is-invalid { border-color: var(--color-danger); }
+.ui-date-time-picker.is-disabled { background: var(--color-surface-muted); border-color: var(--color-border); cursor: not-allowed; opacity: 0.75; }
+.ui-date-time-picker.is-readonly { background: var(--color-surface-muted); }
+.ui-date-time-picker .ui-date-time-picker__date.ui-date-picker {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.ui-date-time-picker__time {
+  flex: 0 0 4.25rem;
+  width: 4.25rem;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-left: 1px solid var(--color-border);
+  outline: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-small);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.ui-date-time-picker__time::placeholder { color: var(--color-text-secondary); }
+.ui-date-time-picker__time:disabled { color: var(--color-text-disabled); cursor: not-allowed; }
+.ui-field--sm > .ui-date-time-picker.ui-field__control { height: var(--control-height-sm); border-radius: var(--radius-sm); }
+
+/* TagInput：条目复用 Tag 外观；单行与输入框同高，多条自然换行增高 */
+.ui-tag-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height-default);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--color-border-strong) 20%, transparent);
+  transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
+  box-sizing: border-box;
+  cursor: text;
+}
+.ui-tag-input.ui-field__control { height: auto; padding: var(--space-1) var(--space-2); }
+.ui-field--sm > .ui-tag-input.ui-field__control { height: auto; min-height: var(--control-height-sm); padding: var(--space-1) var(--space-2); }
+.ui-tag-input:hover:not(.is-disabled) { border-color: var(--color-text-disabled); }
+.ui-tag-input:focus-within {
+  border-color: var(--color-brand-primary);
+  box-shadow: 0 0 0 3px var(--color-focus-ring), 0 1px 2px color-mix(in srgb, var(--color-brand-primary) 12%, transparent);
+}
+.ui-field.is-invalid .ui-tag-input { border-color: var(--color-danger); }
+.ui-tag-input.is-disabled { background: var(--color-surface-muted); box-shadow: none; cursor: not-allowed; }
+.ui-tag-input__item { flex: 0 1 auto; min-width: 0; gap: var(--space-1); }
+.ui-tag-input__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ui-tag-input__remove { flex: none; display: inline-flex; align-items: center; padding: 0; border: 0; border-radius: var(--radius-xs); color: inherit; background: transparent; cursor: pointer; }
+.ui-tag-input__remove:hover, .ui-tag-input__remove:focus-visible { color: var(--color-danger-strong); outline: 0; }
+.ui-tag-input__remove svg { width: var(--font-size-small); height: var(--font-size-small); }
+.ui-tag-input__input {
+  flex: 1 1 6rem;
+  min-width: 6rem;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: var(--color-text-primary);
+  background: transparent;
+  font: inherit;
+  font-size: inherit;
+  line-height: var(--line-height-small);
+}
+.ui-tag-input__input:disabled { color: var(--color-text-disabled); cursor: not-allowed; }
 
 .ui-date-picker__popover {
   position: fixed;

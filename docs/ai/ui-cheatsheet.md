@@ -57,6 +57,7 @@
 | 带数量的紧凑分段页签 | `Tabs variant="segmented"`，数量放进 `meta`（字符串），完成类页签加 `tone: 'success'` | 自写 `role="tab"` 的 button 和数量角标 |
 | 空/加载/失败 | `EmptyState` / `LoadingState` / `Alert` | 自写提示块 |
 | 弹窗、抽屉 | `Dialog`（抽屉 `presentation="drawer"`） | `<dialog>` 或自写遮罩 |
+| 日期时间录入（入院时间、执行时点） | `DateTimePicker`（值 `YYYY-MM-DDTHH:mm`，时区用 `shared/businessTime`） | 原生 `type="datetime-local"` |
 | 日期、数量、金额显示 | `shared/format.ts`、`utils/dateRange.ts`、`utils/precision.ts` | `toLocaleString`、`new Intl.*` |
 
 - 令牌只用 `styles/tokens.css` 里真实存在的（间距 `--space-1…16`、字号 `--font-size-small/compact/body/h3…`）；别自创 `--space-0-5`、`--font-size-tiny`、`--color-text-muted`，门禁 `undefined-token` 会拦。

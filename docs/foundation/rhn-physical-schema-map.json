@@ -2272,6 +2272,64 @@
     ]
   },
   {
+    "logical": "vis.clinical_document_signature",
+    "physical": "RHN_VIS_CLIN_DOC_SIGN",
+    "domain": "VIS",
+    "comment": "临床文书签名；一行代表一名签署人对一个文书版本的一次签名",
+    "columns": [
+      {
+        "logical": "id",
+        "physical": "ID_CLIN_DOC_SIGN",
+        "comment": "临床文书签名主键"
+      },
+      {
+        "logical": "tenant_id",
+        "physical": "ID_TNT",
+        "comment": "租户标识"
+      },
+      {
+        "logical": "document_id",
+        "physical": "ID_CLIN_DOC",
+        "comment": "文书标识"
+      },
+      {
+        "logical": "version_number",
+        "physical": "CD_VER_NUMBER",
+        "comment": "被签署的文书版本编号"
+      },
+      {
+        "logical": "meaning",
+        "physical": "SD_SIGN_MEANING",
+        "comment": "签名含义"
+      },
+      {
+        "logical": "signed_by",
+        "physical": "ID_USER_SIGNED",
+        "comment": "签署人标识"
+      },
+      {
+        "logical": "practitioner_id",
+        "physical": "ID_PRACT",
+        "comment": "签署人执业人员标识"
+      },
+      {
+        "logical": "professional_title",
+        "physical": "SD_PROF_TITLE",
+        "comment": "签名时的职称快照"
+      },
+      {
+        "logical": "signed_at",
+        "physical": "DT_SIGNED",
+        "comment": "签署时间"
+      },
+      {
+        "logical": "signature_evidence_id",
+        "physical": "ID_CRYPTO_EVID_SIGN",
+        "comment": "签名证据标识"
+      }
+    ]
+  },
+  {
     "logical": "vis.clinical_document_version",
     "legacy": "clinical_document_versions",
     "physical": "RHN_VIS_CLIN_DOC_VER",

@@ -7,6 +7,7 @@ import type { InpatientBed, InpatientEpisode } from '../../shared/api/inpatientA
 import type { Resident } from '../../shared/model'
 import type { RhnApi } from '../../shared/rhnApi'
 import { InpatientAdmissionWorkspace } from './InpatientWorkspace'
+import { inpatientSystemEnumMock } from '../../test/inpatientSystemEnums'
 
 const resident: Resident = {
   id: 'resident-1', healthRecordNo: 'HR0001', fullName: '张三', maskedNationalId: '3301********1234',
@@ -43,7 +44,8 @@ describe('InpatientAdmissionWorkspace quick deposit', () => {
         { code: 'SPOUSE', name: '配偶', sortOrder: 10 },
         { code: 'CHILD', name: '子女', sortOrder: 30 },
       ]), applicable: vi.fn().mockResolvedValue([{ code: 'CASH', name: '现金',
-        attributes: { TENDER_TYPE: 'CASH', PAYMENT_PRECISION: '0.01', ROUNDING_MODE: 'HALF_UP' } }]) },
+        attributes: { TENDER_TYPE: 'CASH', PAYMENT_PRECISION: '0.01', ROUNDING_MODE: 'HALF_UP' } }]),
+      systemEnum: inpatientSystemEnumMock() },
     } as unknown as RhnApi
     const clinicalContext = { organization: { id: 'org-1', name: '县医院' },
       department: { id: 'dept-1', name: '综合病区' } } as ClinicalContext
@@ -64,7 +66,7 @@ describe('InpatientAdmissionWorkspace quick deposit', () => {
     expect(screen.getByRole('button', { name: '确认入院登记' })).toBeDisabled()
     expect(screen.getByLabelText('饮食类别')).toHaveTextContent('请选择')
     for (const [label, option] of [['入院类型', '急诊入院'], ['入院来源', '急诊入院'], ['入院方式', '轮椅'],
-      ['入院病情', '急'], ['护理级别', '一级护理'], ['付费方式', '自费']]) {
+      ['入院病情', '急症'], ['护理级别', '一级护理'], ['付费方式', '自费']]) {
       expect(screen.getByLabelText(label)).toHaveTextContent('请选择')
       await userEvent.click(screen.getByLabelText(label))
       await userEvent.click(screen.getByRole('option', { name: option }))
@@ -80,7 +82,7 @@ describe('InpatientAdmissionWorkspace quick deposit', () => {
     await userEvent.click(relationship)
     await userEvent.click(await screen.findByRole('option', { name: /子女/ }))
     await userEvent.type(screen.getByLabelText('联系电话'), '13800000000')
-    await userEvent.type(screen.getByLabelText('快捷预交金（选填）'), '500')
+    await userEvent.type(screen.getByLabelText('快捷预交金'), '500')
     if (refreshFails) bootstrap.mockRejectedValue(new Error('床位刷新失败'))
     await userEvent.click(screen.getByRole('button', { name: '确认入院登记' }))
 

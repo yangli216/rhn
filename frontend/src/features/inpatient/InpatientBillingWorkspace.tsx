@@ -11,10 +11,10 @@ export function InpatientBillingWorkspace({ api, clinicalContext }: {
 }) {
   const patient = useInpatientPatientSelection(api, clinicalContext, 'ALL')
   return <>
-    <PageHeader eyebrow="住院医疗 · 费用工作区" title="住院费用"
-      description="按住院患者独立管理预交金、费用明细、日清单和出院结算，不占用医生站或护士站工作空间。" />
+    <PageHeader compact eyebrow="收费管理" title="住院费用结算"
+      description="查看费用明细和日清单，办理出院结算。" />
     {patient.bootstrap.error && <Alert>{errorMessage(patient.bootstrap.error)}</Alert>}
-    <InpatientPatientContextBar title="住院费用" episodes={patient.episodes} selected={patient.selected}
+    <InpatientPatientContextBar title="住院费用结算" episodes={patient.episodes} selected={patient.selected}
       selectedId={patient.selectedId} keyword={patient.keyword} loading={patient.bootstrap.isPending}
       onKeywordChange={patient.setKeyword} onSearch={patient.search} onSelect={patient.setSelectedId} />
     {!patient.selected && !patient.bootstrap.isPending

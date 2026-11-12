@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { inpatientSystemEnumSample } from './inpatientSystemEnumSamples'
 import { useFontSizePreference } from '../shared/preferences/useFontSizePreference'
 import type { ClinicalContext } from '../shared/clinical/workContext'
 import type { InpatientBed, InpatientEpisode } from '../shared/api/inpatientApi'
@@ -40,7 +41,8 @@ const api = {
   inpatient: { bootstrap: resolve({ beds, episodes: [] }), admit: resolve(episode()),
     retryInsuranceRegistration: resolve(episode({ insuranceRegistration: { status: 'REGISTERED', insuranceVisitNo: 'YB2026102900123' } })) },
   dictionaries: { resolve: resolve([]), applicable: resolve([{ code: 'CASH', name: '现金',
-    attributes: { TENDER_TYPE: 'CASH', PAYMENT_PRECISION: '0.01', ROUNDING_MODE: 'HALF_UP' } }]) },
+    attributes: { TENDER_TYPE: 'CASH', PAYMENT_PRECISION: '0.01', ROUNDING_MODE: 'HALF_UP' } }]),
+    systemEnum: (code: string) => Promise.resolve(inpatientSystemEnumSample(code)) },
 } as unknown as RhnApi
 
 const clinicalContext = { organization: { id: 'org-1', name: '示例医院' }, department: { id: 'dept-1', name: '内科' } } as ClinicalContext

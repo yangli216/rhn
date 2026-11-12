@@ -214,7 +214,7 @@ export function SelectableList({ label, className = '', children }: { label: str
 }
 
 /** 两行目录条目：第一行标题（可省略）+ 右侧徽标，第二行次要信息 + 右侧补充（如金额）。选中为品牌描边 + 左侧标记。 */
-export function ListItemButton({ title, hint, badge, meta, aside, selected = false, onSelect, disabled }: {
+export function ListItemButton({ title, hint, badge, meta, aside, selected = false, onSelect, disabled, plain = false }: {
   title: ReactNode
   /** 悬浮说明（完整名称、补充属性等）。 */
   hint?: string
@@ -224,8 +224,10 @@ export function ListItemButton({ title, hint, badge, meta, aside, selected = fal
   selected?: boolean
   onSelect: () => void
   disabled?: boolean
+  /** 紧凑列表行：无卡片边框与底色、不设最小高度，仅选中/悬浮时高亮；用于窄目录栏的密集条目。 */
+  plain?: boolean
 }) {
-  return <button type="button" className={`ui-list-item ${selected ? 'is-selected' : ''}`.trim()} aria-current={selected ? 'true' : undefined} disabled={disabled} title={hint} onClick={onSelect}>
+  return <button type="button" className={`ui-list-item ${plain ? 'ui-list-item--plain' : ''} ${selected ? 'is-selected' : ''}`.replace(/\s+/g, ' ').trim()} aria-current={selected ? 'true' : undefined} disabled={disabled} title={hint} onClick={onSelect}>
     <span className="ui-list-item__row"><strong className="ui-list-item__title">{title}</strong>{badge}</span>
     {(meta || aside) && <span className="ui-list-item__row ui-list-item__row--meta"><small>{meta}</small>{aside}</span>}
   </button>

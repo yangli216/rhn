@@ -21,11 +21,13 @@
 | `TableShell` / `DataTable` | 数据列表与表格 | 统一滚动容器、表头、行密度、悬停、列语义对齐和底部统计区 |
 | `EditableTable` / `EditableRow` / `EditableCell` | 连续行录入列表 | 聚焦行进入编辑、离开行恢复阅读、统一控件尺寸、回车跳格及末格追加行 |
 | `DatePicker` | 日期和药品效期录入 | 聚焦展开、失焦收起、日期格式化、效期快捷选项及不受表格裁剪的日历浮层 |
+| `DateTimePicker` | 日期 + 时分录入（入院时间、执行时点等） | `value` 为业务墙钟 `YYYY-MM-DDTHH:mm`（同原生 datetime-local，无时区换算）；日期复用 DatePicker 日历，时分可键入、上下键 ±1 分钟；`min`/`max` 同格式，键入越界不回调并 `aria-invalid`；可放入 `FormField`（含 `size="sm"`）。不要再用原生 `datetime-local` |
 | `Pagination` | 长列表分页 | 上一页、下一页、页码播报和边界禁用状态 |
 | `StatChips` | 统计胶囊行 | 筛选栏/标题栏右侧的“标签 + 数值”汇总；`items=[{label,value,note?,warn?,tone?}]`（`tone` 给整个胶囊语义色，如分诊级别计数），高度与 sm 控件一致，不要再写 `*-metric-chip` |
 | `Tag` | 方角分类标签 | 类型/编码/来源，`tone` 与 `mono`；状态用 StatusBadge。不要再写 `*-chip/-pill/-tag` 业务类 |
+| `TagInput` | 自由文本条目录入（待办事项、即时措施等 `string[]`） | `value`/`onChange(next)`；回车或失焦生成条目，Backspace 删末条，粘贴含逗号/顿号/分号/换行的文本自动拆分，去空白去重；`maxItems`、`maxLength`（单条）、`disabled`；单行与其它控件同高、多条自然换行；可放入 `FormField`（含 `size="sm"`）。字典值多选用 `DictionarySelect multiple`，不要再写“多项用逗号分隔”的文本框 |
 | `DescriptionList` | 字段网格 | `items=[{label,value,span?}]`，`bordered` 详情卡/`plain` 行内信息，空值显示“—”；不要再手写 `<dl>` 样式 |
-| `SelectableList` / `ListItemButton` | 可选中的两行目录条目 | 单据/期间/规则目录；标题 + 徽标，次要信息 + 金额；选中为品牌描边与左侧标记，方向键移动焦点。不要再手写 `*-card.is-selected` |
+| `SelectableList` / `ListItemButton` | 可选中的两行目录条目 | 单据/期间/规则目录；标题 + 徽标，次要信息 + 金额；选中为品牌描边与左侧标记，方向键移动焦点；`plain` 为无边框紧凑行（窄目录栏、单行条目）。不要再手写 `*-card.is-selected` |
 | `MetricStrip` | 合并格线指标条 | 面板顶部并列的“标签/数值/说明”汇总，`items=[{label,value,note?,tone?}]`；不要再写本地 `Metric` 组件和 `*__metrics` 网格 |
 | `ChoiceChip` | 可开关的选择胶囊 | 症状标签、绿色通道等多选/单选项；`selected` + `onToggle`，aria-pressed。圆角 sm、高度略低于 sm 控件；不要再写 `*-chip--active` |
 | `FormField` | 表单字段 | 标签绑定、错误关联、提示和统一控件样式；`size="sm"` 用于紧凑工具栏/行内编辑，与同行 sm 按钮、下拉同高 |

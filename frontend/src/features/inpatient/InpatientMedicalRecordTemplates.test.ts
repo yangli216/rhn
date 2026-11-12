@@ -1,7 +1,17 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { compileTemplate } from '@yangl/canvas-editor/dist/canvas-editor.es.js'
+import type { ClinicalDocumentType } from '../../shared/api/clinicalDocumentsApi'
 import type { InpatientEpisode } from '../../shared/api/inpatientApi'
-import { createInpatientDocumentTemplate, inpatientDocumentDefinitions } from './InpatientMedicalRecordTemplates'
+import { createInpatientDocumentTemplate, inpatientDocumentCategories } from './InpatientMedicalRecordTemplates'
+
+/** The catalog the backend serves; every type in it must compile in the editor. */
+const documentTypes = (JSON.parse(readFileSync(resolve(process.cwd(),
+  '../backend/rhn-health-core/src/main/resources/clinical-documents/document-types.json'), 'utf8')) as {
+  types: ClinicalDocumentType[]
+}).types
+const typeOf = (code: string) => documentTypes.find((item) => item.code === code)!
 
 const episode: InpatientEpisode = {
   id: '100', revision: 0, episodeNo: 'IP202608300001', status: 'ADMITTED',
@@ -11,21 +21,26 @@ const episode: InpatientEpisode = {
   admittedAt: '2026-08-30T08:00:00+08:00',
 }
 
-describe('住院 Canvas Editor 核心病历模板', () => {
-  it.each(inpatientDocumentDefinitions)('可编译 $label 模板并携带住院上下文', (definition) => {
-    const schema = createInpatientDocumentTemplate(definition, episode, '基层医疗机构')
+describe('住院 Canvas Editor 病历模板', () => {
+  it.each(documentTypes)('可编译 $name 模板并携带住院上下文', (type) => {
+    const schema = createInpatientDocumentTemplate(type, episode, '基层医疗机构')
     const data = compileTemplate(schema)
 
-    expect(schema.id).toBe(definition.templateId)
-    expect(schema.version).toBe(definition.templateVersion)
+    expect(schema.id).toBe(type.templateId)
+    expect(schema.version).toBe(type.templateVersion)
     expect(data.main.length).toBeGreaterThan(10)
     expect(JSON.stringify(data.main)).toContain('住院模板测试居民')
     expect(JSON.stringify(data.main)).toContain('IP202608300001')
   })
 
+  it('places every catalog type in a category the workspace shows', () => {
+    const categories = inpatientDocumentCategories.map((item) => item.value as string)
+    expect(documentTypes.filter((type) => !categories.includes(type.category))).toEqual([])
+  })
+
   it('locks patient context and provides the required doctor-facing sections', () => {
-    const admission = createInpatientDocumentTemplate(inpatientDocumentDefinitions[0], episode, '基层医疗机构')
-    const serialized = JSON.stringify(admission)
+    const serialized = JSON.stringify(createInpatientDocumentTemplate(
+      typeOf('INPATIENT_ADMISSION_RECORD'), episode, '基层医疗机构'))
 
     expect(serialized).toContain('"id":"patientName"')
     expect(serialized).toContain('"readonly":true')
@@ -36,10 +51,10 @@ describe('住院 Canvas Editor 核心病历模板', () => {
   })
 
   it('gives every progress-note template a recording date and clinically useful structure', () => {
-    const first = inpatientDocumentDefinitions.find((item) => item.type === 'INPATIENT_FIRST_PROGRESS_NOTE')!
-    const daily = inpatientDocumentDefinitions.find((item) => item.type === 'INPATIENT_DAILY_PROGRESS_NOTE')!
-    const firstSchema = JSON.stringify(createInpatientDocumentTemplate(first, episode, '基层医疗机构'))
-    const dailySchema = JSON.stringify(createInpatientDocumentTemplate(daily, episode, '基层医疗机构'))
+    const firstSchema = JSON.stringify(createInpatientDocumentTemplate(
+      typeOf('INPATIENT_FIRST_PROGRESS_NOTE'), episode, '基层医疗机构'))
+    const dailySchema = JSON.stringify(createInpatientDocumentTemplate(
+      typeOf('INPATIENT_DAILY_PROGRESS_NOTE'), episode, '基层医疗机构'))
 
     expect(firstSchema).toContain('"id":"recordedAt"')
     expect(firstSchema).toContain('诊断依据与鉴别诊断')
@@ -47,5 +62,21 @@ describe('住院 Canvas Editor 核心病历模板', () => {
     expect(dailySchema).toContain('"id":"recordedAt"')
     expect(dailySchema).toContain('治疗反应与医嘱调整')
     expect(dailySchema).toContain('沟通记录')
+  })
+
+  it('prefills bound dates and locks the discharge date only once the patient is discharged', () => {
+    const discharge = typeOf('INPATIENT_DISCHARGE_RECORD')
+    const fieldOf = (schema: unknown, id: string) => {
+      const match = JSON.stringify(schema).match(new RegExp(`\\{"id":"${id}"[^}]*\\}`))
+      return match ? JSON.parse(match[0]) as { defaultValue?: string; readonly: boolean } : undefined
+    }
+    const admitted = createInpatientDocumentTemplate(discharge, episode, '基层医疗机构')
+    const discharged = createInpatientDocumentTemplate(discharge,
+      { ...episode, dischargedAt: '2026-09-03T10:00:00+08:00' }, '基层医疗机构')
+
+    expect(fieldOf(admitted, 'admissionDate')).toMatchObject({ defaultValue: '2026-08-30', readonly: true })
+    expect(fieldOf(admitted, 'dischargeDate')).toMatchObject({ readonly: false })
+    expect(fieldOf(admitted, 'dischargeDate')?.defaultValue).toBeUndefined()
+    expect(fieldOf(discharged, 'dischargeDate')).toMatchObject({ defaultValue: '2026-09-03', readonly: true })
   })
 })

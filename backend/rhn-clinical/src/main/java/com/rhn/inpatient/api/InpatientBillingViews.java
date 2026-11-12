@@ -13,7 +13,8 @@ public final class InpatientBillingViews {
 
     public record CostLineView(
             String category, String sourceType, Long sourceId, String itemCode, String itemName,
-            String status, BigDecimal quantity, String unitCode, BigDecimal unitPrice,
+            @DictionaryBinding("BIL_INPATIENT_COST_LINE_STATUS") String status,
+            BigDecimal quantity, String unitCode, BigDecimal unitPrice,
             BigDecimal totalAmount, String currencyCode, Instant occurredAt, boolean posted) {
     }
 

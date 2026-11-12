@@ -24,9 +24,11 @@
   border-radius: var(--radius-md);
 }
 .inpatient-order-composer > .ui-alert { margin: 0; }
-.inpatient-order-composer .ui-query-filters > .inpatient-composer-field--xs { width: 6rem; }
-.inpatient-order-composer .ui-query-filters > .inpatient-composer-field--s { width: 8rem; }
-.inpatient-order-composer .ui-query-filters > .inpatient-composer-field--grow { flex: 1 1 12rem; width: auto; }
+.inpatient-order-composer .ui-query-filters > .inpatient-composer-field--s { width: var(--layout-query-field-width); }
+.inpatient-order-composer .ui-query-filters > .inpatient-composer-field--dose { width: calc(var(--layout-query-field-width) * 1.5); }
+.inpatient-order-composer .ui-query-filters > .inpatient-composer-field--grow { flex: 1 1 var(--layout-query-field-width); width: auto; }
+/* 表单操作靠右成组：取消在左、主操作在最右 */
+.inpatient-order-composer__actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 
 /* 医嘱行内操作与展开区 */
 .inpatient-row-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--space-1); }
@@ -69,8 +71,9 @@
 .inpatient-ward-delivery-history > summary { padding-block: var(--space-2); cursor: pointer; }
 
 /* 执行任务：批量条、分组行、行内操作 */
-.inpatient-task-batch-bar { padding-top: var(--space-2); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.inpatient-task-batch-bar { padding-top: var(--space-2); gap: var(--space-2); }
 .inpatient-task-batch-bar__select { display: flex; align-items: center; gap: var(--space-2); }
+.ui-query-filters > .inpatient-field--grow { flex: 1 1 var(--layout-query-field-width); width: auto; }
 /* 有待核对医嘱时：核对列表在上（限高内部滚动），执行任务占满其余高度，保证 1280 宽度下任务表有足够横向空间 */
 .ui-workspace-columns.inpatient-exec-stack { grid-template-rows: auto minmax(0, 1fr); }
 .inpatient-exec-stack > :first-child { max-height: 12rem; }
@@ -79,11 +82,8 @@
 .inpatient-task-group__inner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 /* ui-allow: 分组行次要信息 */
 .inpatient-task-group__inner span { color: var(--color-text-secondary); font-size: var(--font-size-small); }
-.inpatient-task-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
-.inpatient-task-actions > .ui-select { flex: 0 0 auto; width: 7rem; min-width: 0; }
-.inpatient-task-actions > .inpatient-inline-input, .inpatient-inline-input { flex: 1 1 6rem; width: 6rem; min-width: 0; height: var(--control-height-sm); margin-top: 0; padding: 0 var(--space-2); }
+.inpatient-task-actions { gap: var(--space-2); }
 /* ui-allow: 执行受阻原因的警示文字 */
 .inpatient-task-actions__blocked { flex: 1 1 100%; color: var(--color-warning); font-size: var(--font-size-small); }
 .inpatient-task-order { min-width: 0; display: grid; gap: var(--space-1); }
 .inpatient-task-result { min-width: 0; display: grid; }
-.inpatient-task-batch-bar > .inpatient-inline-input { flex: 1 1 10rem; width: auto; height: var(--control-height-default); }

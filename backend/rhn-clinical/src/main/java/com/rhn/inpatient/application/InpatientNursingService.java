@@ -32,6 +32,8 @@ import com.rhn.platform.cryptography.api.CryptographicEvidenceService;
 import com.rhn.platform.cryptography.api.EvidenceReceipt;
 import com.rhn.platform.cryptography.api.ProtectionProfile;
 import com.rhn.platform.cryptography.api.ProtectionRequest;
+import com.rhn.platform.dictionary.api.DictionaryDirectory;
+import com.rhn.platform.dictionary.api.DictionaryValue;
 import com.rhn.shared.context.ExecutionContext;
 import com.rhn.shared.context.ExecutionContextProvider;
 import com.rhn.shared.json.JsonCodec;
@@ -48,6 +50,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -64,6 +67,8 @@ public class InpatientNursingService {
     private static final String HANDOFF_AUTHORITY = "INPATIENT.SHIFT_HANDOFF";
     private static final String NURSING_SCHEMA = "RHN.INPATIENT_NURSING_RECORD.V2";
     private static final String HANDOFF_SCHEMA = "RHN.INPATIENT_SHIFT_HANDOFF.V1";
+    /** 护理评估、护理记录与交接班共用的风险标记字典；写入只接受启用项编码，历史自由文本原样读取。 */
+    public static final String RISK_FLAG_DICTIONARY = "NURSING_RISK_FLAG";
     private static final Set<String> RECORD_TYPES = Set.of(
             "ASSESSMENT", "ROUTINE", "CONDITION", "INTERVENTION", "MEDICATION", "SAFETY", "EDUCATION", "OTHER");
     private static final Set<String> CONSCIOUSNESS_CODES = Set.of(
@@ -90,6 +95,7 @@ public class InpatientNursingService {
     private final CryptographicEvidenceService evidenceService;
     private final JsonCodec jsonCodec;
     private final ClinicalValidationDirectory clinicalValidation;
+    private final DictionaryDirectory dictionaries;
 
     public InpatientNursingService(
             ExecutionContextProvider contextProvider,
@@ -104,7 +110,8 @@ public class InpatientNursingService {
             InpatientShiftHandoffSignatureRepository handoffSignatures,
             CryptographicEvidenceService evidenceService,
             JsonCodec jsonCodec,
-            ClinicalValidationDirectory clinicalValidation) {
+            ClinicalValidationDirectory clinicalValidation,
+            DictionaryDirectory dictionaries) {
         this.contextProvider = contextProvider;
         this.episodes = episodes;
         this.encounters = encounters;
@@ -118,6 +125,7 @@ public class InpatientNursingService {
         this.evidenceService = evidenceService;
         this.jsonCodec = jsonCodec;
         this.clinicalValidation = clinicalValidation;
+        this.dictionaries = dictionaries;
     }
 
     @Transactional
@@ -441,7 +449,7 @@ public class InpatientNursingService {
         if (consciousness != null && !CONSCIOUSNESS_CODES.contains(consciousness)) {
             throw badRequest("INPATIENT_CONSCIOUSNESS_INVALID", "意识状态编码不合法");
         }
-        List<String> flags = normalizedList(value.riskFlags(), 20, 100, "护理风险标记");
+        List<String> flags = riskFlagCodes(value.riskFlags(), "护理风险标记");
         ObservationSummary normalized = new ObservationSummary(
                 value.temperatureCelsius(), value.pulseRate(), value.respiratoryRate(),
                 value.systolicBloodPressure(), value.diastolicBloodPressure(), value.oxygenSaturation(),
@@ -474,7 +482,7 @@ public class InpatientNursingService {
         return new NursingAssessment(
                 assessmentType, admissionMethod, communication, selfCare, mobility, skin, nutrition,
                 fallRisk, pressureRisk, value.painScore(),
-                normalizedList(value.riskFlags(), 20, 100, "护理评估风险标记"),
+                riskFlagCodes(value.riskFlags(), "护理评估风险标记"),
                 text(value.conclusion(), 1000, "护理评估结论"),
                 normalizedList(value.immediateActions(), 20, 500, "即时护理措施"));
     }
@@ -493,7 +501,7 @@ public class InpatientNursingService {
         }
         return new HandoffPatientCommand(value.episodeId(), requireText(value.situation(), 2000, "患者交班情况"),
                 normalizedList(value.pendingActions(), 50, 500, "患者待办"),
-                normalizedList(value.riskFlags(), 20, 100, "患者风险标记"));
+                riskFlagCodes(value.riskFlags(), "患者风险标记"));
     }
 
     private void requireUniqueEpisodes(List<HandoffPatientCommand> patients) {
@@ -527,6 +535,27 @@ public class InpatientNursingService {
             result.add(normalized);
         }
         return List.copyOf(result);
+    }
+
+    /**
+     * 风险标记只保存 {@link #RISK_FLAG_DICTIONARY} 的启用项编码。只在写入时校验；已保存的历史自由文本
+     * 不经过这里，读取时原值返回。
+     */
+    private List<String> riskFlagCodes(List<String> values, String label) {
+        List<String> normalized = normalizedList(values, 20, 100, label);
+        if (normalized.isEmpty()) return normalized;
+        Set<String> codes = new LinkedHashSet<>(normalized);
+        Set<String> allowed = new HashSet<>();
+        for (DictionaryValue item : dictionaries.resolveActiveItems(
+                contextProvider.requireCurrent().tenantId(), RISK_FLAG_DICTIONARY)) {
+            allowed.add(item.code());
+        }
+        for (String code : codes) {
+            if (!allowed.contains(code)) {
+                throw badRequest("INPATIENT_NURSING_RISK_FLAG_INVALID", label + "必须从护理风险标记字典中选择");
+            }
+        }
+        return List.copyOf(codes);
     }
 
     private String requireText(String value, int maximumLength, String label) {
