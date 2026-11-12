@@ -143,8 +143,11 @@ class ClinicalAssistantController {
     @PostMapping(path = "/encounters/{encounterId}/transcriptions", consumes = "multipart/form-data")
     @ResponseStatus(HttpStatus.CREATED)
     Transcription transcribe(@PathVariable Long encounterId,
-                             @RequestPart("file") MultipartFile file) throws IOException {
-        return service.transcribe(encounterId, file.getContentType(), file.getBytes());
+                             @RequestPart("file") MultipartFile file,
+                             jakarta.servlet.http.HttpServletRequest request) throws IOException {
+        return service.transcribe(encounterId, file.getContentType(), file.getBytes(),
+                java.util.Objects.toString(request.getAttribute(
+                        com.rhn.shared.api.CorrelationIds.ATTRIBUTE_NAME), ""));
     }
 
     @PostMapping("/encounters/{encounterId}/knowledge-searches")

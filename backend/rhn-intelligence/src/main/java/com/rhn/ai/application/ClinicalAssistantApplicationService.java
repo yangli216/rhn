@@ -179,6 +179,10 @@ public class ClinicalAssistantApplicationService {
     }
 
     public Transcription transcribe(Long encounterId, String contentType, byte[] audio) {
+        return transcribe(encounterId, contentType, audio, "");
+    }
+
+    public Transcription transcribe(Long encounterId, String contentType, byte[] audio, String correlationId) {
         Access access = requireAccess(encounterId, true);
         ClinicalAssistantSettings runtime = runtimePolicy.current(access.context());
         requireAvailable(runtime, access.context());
@@ -204,10 +208,13 @@ public class ClinicalAssistantApplicationService {
                     HttpStatus.PAYLOAD_TOO_LARGE);
         }
         String transcript;
+        long startedNanos = System.nanoTime();
         try {
             transcript = speechGateway.transcribe(new ClinicalAiSpeechGateway.SpeechRequest(
                     normalizedType, "clinical-dictation." + extension, audio, "zh"), runtime);
         } catch (ClinicalAiModelException exception) {
+            logSpeechFailure(correlationId, exception.reason().name(), exception.providerStatus(), startedNanos,
+                    audio.length, normalizedType);
             if (exception.reason() == ClinicalAiModelException.Reason.QUOTA_EXHAUSTED) {
                 throw new BusinessException("AI_SPEECH_QUOTA_EXHAUSTED",
                         "语音识别额度已用尽，请联系管理员核对百炼额度或切换可用模型。", HttpStatus.SERVICE_UNAVAILABLE);
@@ -215,11 +222,21 @@ public class ClinicalAssistantApplicationService {
             throw new BusinessException("AI_SPEECH_PROVIDER_UNAVAILABLE",
                     "语音转写暂时不可用，请改用文字输入或稍后重试。", HttpStatus.BAD_GATEWAY);
         } catch (RuntimeException exception) {
+            logSpeechFailure(correlationId, "UNEXPECTED:" + exception.getClass().getSimpleName(), null,
+                    startedNanos, audio.length, normalizedType);
             throw new BusinessException("AI_SPEECH_PROVIDER_UNAVAILABLE",
                     "语音转写暂时不可用，请改用文字输入或稍后重试。", HttpStatus.BAD_GATEWAY);
         }
         return new Transcription(clipped(transcript, 10000), runtime.provider(), runtime.speechModel(),
                 normalizedType, audio.length, Instant.now());
+    }
+
+    /** Operational trace only: stage, upstream status, timing and size; never audio, text or patient data. */
+    private void logSpeechFailure(String correlationId, String stage, Integer providerStatus, long startedNanos,
+                                  int audioBytes, String contentType) {
+        log.warn("speech transcription failed correlationId={} stage={} providerStatus={} elapsedMs={} audioBytes={} contentType={}",
+                safe(correlationId), stage, providerStatus, (System.nanoTime() - startedNanos) / 1_000_000,
+                audioBytes, contentType);
     }
 
     public KnowledgeSearch searchKnowledge(Long encounterId, KnowledgeSearchRequest input) {
