@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { inpatientSystemEnumSample, inpatientSystemEnumSampleName } from './inpatientSystemEnumSamples'
 import { useFontSizePreference } from '../shared/preferences/useFontSizePreference'
 import type { InpatientEpisode } from '../shared/api/inpatientApi'
 import { InpatientPatientPool, InpatientStationPatientWorkspace, InpatientStationTabPanel } from '../features/inpatient/InpatientStationShared'
@@ -14,6 +16,16 @@ const episode = (index: number, patch: Partial<InpatientEpisode>): InpatientEpis
   admittedAt: '2026-10-26T09:30:00+08:00', ...patch,
 } as InpatientEpisode)
 
+/** 模拟服务端翻译的 xxxText 字段与入院病情系统枚举缓存。 */
+const withTexts = (value: InpatientEpisode): InpatientEpisode => ({ ...value, statusText: '在院',
+  paymentMethodCodeText: inpatientSystemEnumSampleName('VIS_INPATIENT_PAYMENT_METHOD', value.paymentMethodCode),
+  nursingLevelCodeText: inpatientSystemEnumSampleName('VIS_INPATIENT_NURSING_LEVEL', value.nursingLevelCode) })
+const sampleQueryClient = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+  client.setQueryData(['system-enum', 'VIS_INPATIENT_CONDITION'], inpatientSystemEnumSample('VIS_INPATIENT_CONDITION'))
+  return client
+}
+
 const episodes: InpatientEpisode[] = [
   episode(1, { residentName: '张建国', conditionCode: 'CRITICAL', nursingLevelCode: 'SPECIAL' }),
   episode(2, { residentName: '李翠华', gender: '2', genderText: '女', birthDate: '1975-08-20', nursingLevelCode: 'LEVEL_I', conditionCode: 'URGENT' }),
@@ -21,18 +33,19 @@ const episodes: InpatientEpisode[] = [
   episode(4, { residentName: '赵秀兰', gender: '2', genderText: '女', birthDate: '1950-01-05', nursingLevelCode: 'LEVEL_III' }),
   episode(5, { residentName: '陈海涛', birthDate: '1988-11-02', admissionReason: '' }),
   episode(6, { residentName: '周玉梅', gender: '2', genderText: '女', bedNo: undefined }),
-]
+].map(withTexts)
 
 /** 住院站点外壳演示页:只渲染外壳与上下文条,回调为空操作。?view=workspace 显示选中患者后的工作区。 */
 export function InpatientStationSample() {
   useFontSizePreference()
+  const [client] = useState(sampleQueryClient)
   const [keyword, setKeyword] = useState('')
   const [selectedId, setSelectedId] = useState('ep-2')
   const [area, setArea] = useState('ORDERS')
   const view = new URLSearchParams(location.search).get('view')
   const noop = () => undefined
   const selected = episodes.find(value => value.id === selectedId) ?? episodes[0]
-  return <main className="waiting-sample">
+  return <main className="waiting-sample"><QueryClientProvider client={client}>
     {view === 'workspace'
       ? <InpatientStationPatientWorkspace title="住院医生站" eyebrow="住院医疗 · 临床工作区" episodes={episodes} selected={selected}
         selectedId={selectedId} keyword={keyword} loading={false} onKeywordChange={setKeyword} onSearch={event => event.preventDefault()}
@@ -45,5 +58,5 @@ export function InpatientStationSample() {
       </InpatientStationPatientWorkspace>
       : <InpatientPatientPool title="住院医生站" eyebrow="住院医疗 · 临床工作区" description="点击患者进入诊疗工作区;危急和重点护理患者优先标识。"
         episodes={episodes} keyword={keyword} loading={false} onKeywordChange={setKeyword} onSearch={event => event.preventDefault()} onSelect={noop} />}
-  </main>
+  </QueryClientProvider></main>
 }

@@ -100,12 +100,22 @@ class PharmacySystemEnums implements SystemEnumContribution {
                     "PENDING_DISPATCH", "待送出", "待药房送出", "IN_TRANSIT", "配送中", "正在配送",
                     "RECEIVED", "病区已签收", "病区已签收", "DISCREPANCY", "存在差异", "签收时发现差异",
                     "RESOLVED", "差异已处理", "差异已处理")),
+            of("SUP_WARD_DELIVERY_DISCREPANCY", "病区配送差异类型", "病区签收药品时登记的差异类别", items(
+                    "SHORTAGE", "数量短少", "实收数量少于应收", "DAMAGED", "包装破损", "药品或包装破损",
+                    "WRONG_ITEM", "品项不符", "实收药品与单据不符", "OTHER", "其他", "其他差异")),
             of("SUP_WARD_RETURN_STATUS", "病区退药状态", "病区退药交接状态", WardMedicationReturnRequestStatus.class, items(
                     "REQUESTED", "病区待交出", "病区已申请退药", "IN_TRANSIT", "待药房接收", "已交出待药房接收",
                     "RECEIVED", "已接收", "药房已接收")),
             of(RETURN_DISPOSITION, "退药处置方式", "退回药品的处置去向", items(
                     "RESTOCK", "验收合格入库", "质量合格重新入库", "QUARANTINE", "隔离待处理", "隔离等待处理",
                     "DESTROY", "待销毁", "按规定销毁")),
+            of("SUP_MEDICATION_FULFILLMENT_STATUS", "用药任务药房履约状态", "下游用药任务对应的药房接方、配药与发药进度（MedicationFulfillmentDirectory 计算）", items(
+                    "NOT_REQUIRED", "无需发药", "该任务不需要药房供药", "NOT_INTAKE", "待药房接收", "药房尚未接方",
+                    "PENDING", "待配药", "已接方等待配药", "READY", "已备药", "审方通过已备药",
+                    "REJECTED", "审方驳回", "药师审方驳回", "PICKING", "配药中", "正在拣货配药",
+                    "READY_TO_DISPENSE", "待发药", "配药完成等待发药", "INCOMPLETE", "待发药", "多个明细进度不一且尚未发出",
+                    "PARTIAL", "部分发药", "已发出部分药品", "COMPLETED", "已发药", "药品已全部发出",
+                    "RETURNED", "已退药", "药品已全部退回", "CANCELLED", "已取消", "供药已取消")),
             of("SUP_TRACE_CODE_STATUS", "追溯码状态", "药品追溯码的在库与流转状态", InventoryTraceCodeStatus.class, items(
                     "PENDING_RECEIPT", "待入库", "已登记待入库", "AVAILABLE", "在库可用", "在库可发",
                     "ISSUED", "已出库", "已发出", "OPENED", "已开包", "已拆零开包",

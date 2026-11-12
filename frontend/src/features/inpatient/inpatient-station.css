@@ -13,25 +13,19 @@
 .inpatient-pool-row.is-urgent > td:first-child { box-shadow: inset var(--space-1) 0 0 var(--color-warning); }
 .inpatient-pool-badges { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); }
 
-.inpatient-nurse-pool-support { min-width: 0; }
-.inpatient-nurse-pool-support > summary {
-  padding: var(--space-1) var(--space-3);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  cursor: pointer;
-  font-weight: var(--font-weight-semibold);
-}
-.inpatient-nurse-pool-support > summary small { color: var(--color-text-secondary); font-weight: var(--font-weight-regular); }
-.inpatient-nurse-pool-support[open] > summary { border-bottom: 1px solid var(--color-border); }
-.inpatient-nurse-pool-support__body { max-height: 16rem; padding: var(--space-2) var(--space-3); overflow: auto; }
-
 /* 选中患者：左侧窄列表 */
 .inpatient-rail-search { margin-top: var(--space-2); }
 .inpatient-rail-list { display: flex; flex-direction: column; gap: var(--space-1); }
 /* ui-allow: 窄侧栏条目取消共享列表条目的 4.5rem 最小高度，按两行内容自然收紧 */
 .inpatient-rail-list .ui-list-item { min-height: 0; }
+
+/* 在院患者栏折叠：栏宽收成窄条，只留展开按钮与当前患者床号（宽度令牌只在此处定义） */
+.ui-page-template__master-detail:has(.inpatient-rail-collapsed) {
+  --inpatient-rail-collapsed-width: 4rem;
+  grid-template-columns: var(--inpatient-rail-collapsed-width) minmax(0, 1fr);
+}
+.inpatient-rail-collapsed { padding: var(--space-1); display: flex; justify-content: center; }
+.inpatient-rail-collapsed__bed { display: block; text-align: center; font-weight: var(--font-weight-semibold); white-space: nowrap; }
 
 /* 选中患者：页签内容占满剩余高度，滚动只在此处 */
 .inpatient-station-tabpanel {
@@ -41,6 +35,34 @@
   overflow: auto;
 }
 .inpatient-station-tabpanel.is-fill { display: flex; flex-direction: column; overflow: hidden; }
+
+/* 病区级页面（病区总览、交接班）：页头与页签之下的内容区占满剩余高度，不额外滚动 */
+.ui-page-template.inpatient-station-area > .inpatient-station-area__body {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 病区总览：指标条固定在上，患者看板与床位板左右并列，各自在面板内滚动 */
+.inpatient-station-overview { flex: 1 1 0%; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--layout-panel-gap); }
+.inpatient-station-overview__metrics { flex: none; }
+
+/* 一级页签条与患者上下文条、下方内容左边缘对齐：去掉工作区页签自带的左右内边距 */
+.ui-tabs.inpatient-station-tabbar { padding-inline: 0; }
+
+/* 页签内的面板：占满页签内容区，标题固定，滚动只在面板正文内 */
+.inpatient-station-panel {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.inpatient-station-panel__body { flex: 1 1 0%; min-height: 0; overflow: auto; }
+.inpatient-station-panel__body.is-padded { padding: var(--space-2) var(--space-3); }
 
 /* 患者上下文条：一行紧凑展示，空间不足时自然换行 */
 .inpatient-patient-context {
@@ -62,3 +84,6 @@
 .inpatient-patient-context__facts { flex: 1 1 24rem; min-width: 0; }
 .inpatient-patient-context__facts dd { white-space: nowrap; }
 .inpatient-patient-context__actions { margin-inline-start: auto; display: flex; align-items: center; gap: var(--space-2); }
+
+/* 病区患者看板：meta 短文本不换行，标题完整显示 */
+.inpatient-handover .ui-panel__meta { flex: none; white-space: nowrap; }

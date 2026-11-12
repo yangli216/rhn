@@ -92,6 +92,8 @@ class WardMedicationReturnFlowTest extends RhnIntegrationTestSupport {
                 """.formatted(dispenseId), pharmacyContext(), 201);
         String deliveryId = delivery.get("id").asString();
         String deliveryLineId = delivery.at("/lines/0/id").asString();
+        String deliveryNo = delivery.get("deliveryNo").asString();
+        assertEquals(true, deliveryNo.startsWith("WD"));
         postJson("/api/pharmacy/ward-deliveries/" + deliveryId + "/dispatch", """
                 {"expectedRevision":0,"commandCode":"WMR-DISPATCH"}
                 """, pharmacyContext(), 200);
@@ -120,7 +122,11 @@ class WardMedicationReturnFlowTest extends RhnIntegrationTestSupport {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].issuedQuantity").value(2))
                 .andExpect(jsonPath("$[0].consumedQuantity").value(1))
-                .andExpect(jsonPath("$[0].returnableQuantity").value(1));
+                .andExpect(jsonPath("$[0].returnableQuantity").value(1))
+                // 发药操作没有展示编号：核对信息为病区签收的配送交接单号、发药时间和发药药房。
+                .andExpect(jsonPath("$[0].deliveryNo").value(deliveryNo))
+                .andExpect(jsonPath("$[0].dispensedAt").isNotEmpty())
+                .andExpect(jsonPath("$[0].stockSiteName").isNotEmpty());
 
         mockMvc.perform(post("/api/pharmacy/ward-medication-returns").with(otherWardContext())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -135,6 +141,9 @@ class WardMedicationReturnFlowTest extends RhnIntegrationTestSupport {
         assertEquals(request.get("id").asString(), createReplay.get("id").asString());
         String returnRequestId = request.get("id").asString();
         String returnRequestLineId = request.at("/lines/0/id").asString();
+        assertEquals(deliveryNo, request.at("/lines/0/deliveryNo").asString());
+        assertEquals(false, request.at("/lines/0/dispensedAt").asString().isBlank());
+        assertEquals(false, request.at("/lines/0/stockSiteName").asString().isBlank());
         assertEquals(1, countId("select count(*) from RHN_SUP_WARD_MED_RETURN_REQ where ID_WARD_MED_RETURN_REQ = ?", returnRequestId));
 
         mockMvc.perform(get("/api/pharmacy/ward-medication-returns/returnable")

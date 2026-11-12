@@ -7,6 +7,7 @@ import type { InpatientEpisode } from '../../shared/api/inpatientApi'
 import type { RhnApi } from '../../shared/rhnApi'
 import { InpatientStationPatientWorkspace } from './InpatientStationShared'
 import { DischargeDialog, InpatientAdmissionQueryWorkspace, InpatientAdmissionWorkspace } from './InpatientWorkspace'
+import { inpatientSystemEnumMock } from '../../test/inpatientSystemEnums'
 
 const clinicalContext = { organization: { id: 'org-1' }, department: { id: 'ward-1' } } as ClinicalContext
 const episode = { id: 'episode-1', revision: 0, episodeNo: 'IP001', status: 'ADMITTED', residentId: 'resident-1',
@@ -40,8 +41,26 @@ describe('Inpatient registration facts', () => {
     expect(await screen.findByText('没有匹配的登记记录')).toBeInTheDocument()
   })
 
+  it('resets keyword and scope to the default and queries again', async () => {
+    const bootstrap = vi.fn().mockResolvedValue({ beds: [], episodes: [episode] })
+    const api = { inpatient: { bootstrap } } as unknown as RhnApi
+    renderWithQuery(<InpatientAdmissionQueryWorkspace api={api} clinicalContext={clinicalContext} />)
+    await screen.findAllByText('张三')
+    expect(bootstrap).toHaveBeenLastCalledWith('ACTIVE', '')
+    await userEvent.click(screen.getByRole('radio', { name: '全部登记' }).closest('button') ?? screen.getByText('全部登记'))
+    await userEvent.type(screen.getByRole('searchbox', { name: '搜索入院登记' }), '李四')
+    await userEvent.click(screen.getByRole('button', { name: '查询' }))
+    await waitFor(() => expect(bootstrap).toHaveBeenLastCalledWith('ALL', '李四'))
+    await userEvent.click(screen.getByRole('button', { name: '重置' }))
+    await waitFor(() => expect(bootstrap).toHaveBeenLastCalledWith('ACTIVE', ''))
+    expect(screen.getByRole('searchbox', { name: '搜索入院登记' })).toHaveValue('')
+    const calls = bootstrap.mock.calls.length
+    await userEvent.click(screen.getByRole('button', { name: '重置' }))
+    await waitFor(() => expect(bootstrap.mock.calls.length).toBe(calls + 1))
+  })
+
   it('does not label an unknown payment method as self pay', () => {
-    render(<InpatientStationPatientWorkspace title="护理" episodes={[episode]} selected={episode}
+    renderWithQuery(<InpatientStationPatientWorkspace title="护理" episodes={[episode]} selected={episode}
       selectedId={episode.id} keyword="" loading={false} onKeywordChange={vi.fn()} onSearch={vi.fn()}
       onSelect={vi.fn()} onBack={vi.fn()}><div /></InpatientStationPatientWorkspace>)
     expect(screen.getByText('付费方式未登记')).toBeInTheDocument()
@@ -53,7 +72,8 @@ describe('Inpatient registration facts', () => {
       pendingTaskCount: 0, requiredDocuments: [], dischargeDiagnoses: [], blockers: [] }
     const dischargeReadiness = vi.fn().mockResolvedValue(ready)
     const discharge = vi.fn()
-    const api = { inpatient: { dischargeReadiness, discharge }, masterData: { diseases: vi.fn() } } as unknown as RhnApi
+    const api = { inpatient: { dischargeReadiness, discharge }, masterData: { diseases: vi.fn() },
+      dictionaries: { systemEnum: inpatientSystemEnumMock() } } as unknown as RhnApi
     const client = renderWithQuery(<DischargeDialog api={api} episode={episode} onClose={vi.fn()} onSuccess={vi.fn()} />)
     await screen.findByText('临床条件已满足')
     await userEvent.click(screen.getByLabelText('出院转归'))

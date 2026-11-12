@@ -54,6 +54,14 @@ class InpatientNursingAndShiftHandoffTest extends RhnIntegrationTestSupport {
         assertEquals(encounterId, nursing.get("encounterId").asString());
         assertEquals("发热观察", nursing.at("/content/focus").asString());
         assertEquals("FALL", nursing.at("/observationSummary/riskFlags/0").asString());
+        // 风险标记保存字典编码，响应自动带出同序的字典文本数组。
+        assertEquals("跌倒/坠床", nursing.at("/observationSummary/riskFlagsText/0").asString());
+        mockMvc.perform(post("/api/inpatient/episodes/{episodeId}/nursing-records", episodeId)
+                        .with(ward).contentType(MediaType.APPLICATION_JSON)
+                        .content(nursingBody.replace("[\"FALL\"]", "[\"FALL\",\"跌倒\"]")
+                                .replace("IP-NURSING-RECORD-1", "IP-NURSING-RECORD-FREE-TEXT")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INPATIENT_NURSING_RISK_FLAG_INVALID"));
         assertEquals("SM3", nursing.get("contentDigestAlgorithm").asString());
 
         JsonNode nursingReplay = postJson("/api/inpatient/episodes/" + episodeId + "/nursing-records",
@@ -85,6 +93,13 @@ class InpatientNursingAndShiftHandoffTest extends RhnIntegrationTestSupport {
         assertEquals("ASSESSMENT", assessment.get("recordType").asString());
         assertEquals("HIGH", assessment.at("/assessment/fallRiskLevel").asString());
         assertEquals("床旁放置防跌倒提示", assessment.at("/assessment/immediateActions/0").asString());
+        assertEquals("跌倒/坠床", assessment.at("/assessment/riskFlagsText/0").asString());
+        mockMvc.perform(post("/api/inpatient/episodes/{episodeId}/nursing-records", episodeId)
+                        .with(ward).contentType(MediaType.APPLICATION_JSON)
+                        .content(assessmentBody.replace("\"riskFlags\":[\"FALL\"]", "\"riskFlags\":[\"NOT_IN_DICTIONARY\"]")
+                                .replace("IP-NURSING-ASSESSMENT-1", "IP-NURSING-ASSESSMENT-RISK-INVALID")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INPATIENT_NURSING_RISK_FLAG_INVALID"));
         assertEquals(assessmentId, postJson(
                 "/api/inpatient/episodes/" + episodeId + "/nursing-records", assessmentBody, ward, 201)
                 .get("id").asString());
@@ -126,7 +141,7 @@ class InpatientNursingAndShiftHandoffTest extends RhnIntegrationTestSupport {
                   "from":"%s","to":"%s","wardSummary":"本班病区运行平稳，重点观察发热患者",
                   "generalItems":["夜班复核抢救车"],
                   "patients":[{"episodeId":"%s","situation":"发热，经物理降温后继续观察",
-                    "pendingActions":["22:00复测体温"],"riskFlags":["FALL","FEVER"]}],
+                    "pendingActions":["22:00复测体温"],"riskFlags":["FALL","DVT"]}],
                   "commandCode":"IP-HANDOFF-CREATE-1"
                 }
                 """.formatted(shiftFrom, shiftTo, episodeId);
@@ -143,6 +158,15 @@ class InpatientNursingAndShiftHandoffTest extends RhnIntegrationTestSupport {
         assertEquals("DRAFT", handoff.get("status").asString());
         assertEquals("01床", handoff.at("/patients/0/bedNo").asString());
         assertEquals("夜班复核抢救车", handoff.at("/generalItems/0").asString());
+        assertEquals("DVT", handoff.at("/patients/0/riskFlags/1").asString());
+        assertEquals("跌倒/坠床", handoff.at("/patients/0/riskFlagsText/0").asString());
+        assertEquals("深静脉血栓", handoff.at("/patients/0/riskFlagsText/1").asString());
+        mockMvc.perform(post("/api/inpatient/shift-handoffs").with(ward)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(handoffBody.replace("\"DVT\"", "\"发热\"")
+                                .replace("IP-HANDOFF-CREATE-1", "IP-HANDOFF-RISK-INVALID")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INPATIENT_NURSING_RISK_FLAG_INVALID"));
 
         JsonNode replayHandoff = postJson("/api/inpatient/shift-handoffs", handoffBody, ward, 201);
         assertEquals(handoffId, replayHandoff.get("id").asString());
@@ -191,6 +215,22 @@ class InpatientNursingAndShiftHandoffTest extends RhnIntegrationTestSupport {
                 .andExpect(jsonPath("$[0].patients[0].bedNo").value("01床"))
                 .andExpect(jsonPath("$[0].signatures[0].signatureMeaning").value("HANDOVER"))
                 .andExpect(jsonPath("$[0].signatures[1].signatureMeaning").value("TAKEOVER"));
+
+        // 字典化之前保存的自由文本风险标记：读取不得失败，编码与文本都按原值返回。
+        jdbcTemplate.update("update RHN_VIS_INP_NURS_RECORD set JSON_OBS_SUM = replace(JSON_OBS_SUM, '\"FALL\"', '\"跌倒，夜间加强巡视\"') "
+                + "where ID_INP_NURS_RECORD = ?", Long.valueOf(nursingId));
+        jdbcTemplate.update("update RHN_VIS_INP_SHIFT_HANDOFF_ITEM set JSON_RISK_FLAGS = '[\"FALL\",\"发热\"]' "
+                + "where ID_INP_SHIFT_HANDOFF = ?", Long.valueOf(handoffId));
+        mockMvc.perform(get("/api/inpatient/episodes/{episodeId}/nursing-records", episodeId)
+                        .with(ward).queryParam("from", queryFrom.toString()).queryParam("to", queryTo.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].observationSummary.riskFlags[0]").value("跌倒，夜间加强巡视"))
+                .andExpect(jsonPath("$[0].observationSummary.riskFlagsText[0]").value("跌倒，夜间加强巡视"));
+        mockMvc.perform(get("/api/inpatient/shift-handoffs/{handoffId}", handoffId).with(ward))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.patients[0].riskFlags[1]").value("发热"))
+                .andExpect(jsonPath("$.patients[0].riskFlagsText[0]").value("跌倒/坠床"))
+                .andExpect(jsonPath("$.patients[0].riskFlagsText[1]").value("发热"));
 
         Instant dischargedAt = Instant.now();
         jdbcTemplate.update("update RHN_VIS_CARE_EPISODE set SD_STATUS = 'DISCHARGED', DT_END = ? where ID_CARE_EPISODE = ?",

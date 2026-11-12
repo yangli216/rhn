@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ITemplateSchema } from '@yangl/canvas-editor'
-import { CanvasMedicalRecordEditor } from './CanvasMedicalRecordEditor'
+import { CanvasMedicalRecordEditor, fitPageScale } from './CanvasMedicalRecordEditor'
 
 const editorState = vi.hoisted(() => ({
   instance: undefined as undefined | {
@@ -14,6 +14,7 @@ vi.mock('@yangl/canvas-editor/dist/canvas-editor.es.js', () => {
   class MockEditor {
     listener: { contentChange?: () => void } = {}
     command = {
+      executePageScale: vi.fn(),
       getValue: () => ({ version: '0.9.133', data: { header: [], main: [{ value: '病程' }], footer: [] } }),
       getText: () => ({ header: '', main: '病程正文', footer: '' }),
     }
@@ -56,5 +57,13 @@ describe('CanvasMedicalRecordEditor', () => {
     const destroy = editorState.instance!.destroy
     view.unmount()
     expect(destroy).toHaveBeenCalledOnce()
+  })
+
+  it('fits the page scale to the viewport width within 0.7-1', () => {
+    expect(fitPageScale(1200)).toBe(1)
+    expect(fitPageScale(560)).toBe(0.7)
+    expect(fitPageScale(300)).toBe(0.7)
+    expect(fitPageScale(0)).toBe(1)
+    expect(fitPageScale(650)).toBeCloseTo(0.76, 2)
   })
 })

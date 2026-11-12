@@ -1,6 +1,7 @@
 package com.rhn.platform.dictionary.translation;
 
 import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.media.ArraySchema;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.media.StringSchema;
 import org.springdoc.core.customizers.OpenApiCustomizer;
@@ -15,6 +16,7 @@ import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
 import java.lang.reflect.WildcardType;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -46,19 +48,27 @@ class DictionaryTextOpenApiCustomizer implements OpenApiCustomizer {
 
     @SuppressWarnings("unchecked")
     private void addTextProperties(OpenAPI openApi, Class<?> type) {
-        Map<String, String> textProperties = registry.textPropertiesFor(type);
-        if (textProperties.isEmpty()) return;
+        List<DictionaryBindingRegistry.ResponseProperty> bound = registry.planFor(type).properties().stream()
+                .filter(property -> property.binding() != null).toList();
+        if (bound.isEmpty()) return;
         Schema<Object> schema = openApi.getComponents().getSchemas().get(type.getSimpleName());
         if (schema == null) return;
-        textProperties.forEach((propertyName, dictionaryCode) -> {
+        for (DictionaryBindingRegistry.ResponseProperty property : bound) {
+            String propertyName = property.binding().textPropertyName();
             if (schema.getProperties() != null && schema.getProperties().containsKey(propertyName)) {
                 throw new IllegalStateException(type.getName() + " 同时声明了自动字典文本字段 " + propertyName);
             }
-            schema.addProperty(propertyName, new StringSchema()
-                    .readOnly(true)
-                    .nullable(true)
-                    .description("字典 " + dictionaryCode + " 的显示文本"));
-        });
+            String description = "字典 " + property.binding().dictionaryCode() + " 的显示文本";
+            // 运行时集合/数组字段生成顺序一致的文本数组（DictionaryTranslationContext），契约类型与之保持一致。
+            Schema<?> textSchema = isMultiValued(property.accessor().getReturnType())
+                    ? new ArraySchema().items(new StringSchema())
+                    : new StringSchema();
+            schema.addProperty(propertyName, textSchema.readOnly(true).nullable(true).description(description));
+        }
+    }
+
+    private boolean isMultiValued(Class<?> type) {
+        return type.isArray() || Iterable.class.isAssignableFrom(type);
     }
 
     private void collectResponseTypes(Type type, Set<Class<?>> result, Set<Type> visiting) {

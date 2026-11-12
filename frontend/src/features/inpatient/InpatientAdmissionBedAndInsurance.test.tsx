@@ -7,6 +7,7 @@ import type { InpatientBed, InpatientEpisode } from '../../shared/api/inpatientA
 import type { Resident } from '../../shared/model'
 import type { RhnApi } from '../../shared/rhnApi'
 import { AssignBedDialog, EpisodeDetail, InpatientAdmissionWorkspace } from './InpatientWorkspace'
+import { inpatientSystemEnumMock } from '../../test/inpatientSystemEnums'
 
 const resident: Resident = {
   id: 'resident-1', healthRecordNo: 'HR0001', fullName: '张三', maskedNationalId: '3301********1234',
@@ -36,7 +37,8 @@ function renderPage(inpatient: Record<string, unknown>) {
     organization: { departments: vi.fn().mockResolvedValue([
       unit('dept-1', '内科', 'CLINICAL_DEPARTMENT'), unit('dept-x', '停用科室', 'CLINICAL_DEPARTMENT', 'INACTIVE'),
       unit('ward-1', '内一病区', 'NURSING_UNIT'), unit('ward-2', '内二病区', 'NURSING_UNIT')]) },
-    dictionaries: { resolve: vi.fn().mockResolvedValue([]), applicable: vi.fn().mockResolvedValue([]) },
+    dictionaries: { resolve: vi.fn().mockResolvedValue([]), applicable: vi.fn().mockResolvedValue([]),
+      systemEnum: inpatientSystemEnumMock() },
   } as unknown as RhnApi
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   vi.stubGlobal('crypto', { randomUUID: () => 'command-1' })
@@ -115,12 +117,13 @@ describe('入院登记:床位可选与医保登记', () => {
 describe('未分床患者', () => {
   it('shows the unassigned state and offers bed assignment only for admitted patients without a bed', async () => {
     const onAssignBed = vi.fn()
-    const { rerender } = render(<EpisodeDetail value={episode()} onAssignBed={onAssignBed} />)
+    const client = new QueryClient()
+    const { rerender } = render(<QueryClientProvider client={client}><EpisodeDetail value={episode()} onAssignBed={onAssignBed} /></QueryClientProvider>)
     expect(screen.getAllByText(/未分床/).length).toBeGreaterThan(0)
     expect(screen.getByText('入院科室')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '分配床位' }))
     expect(onAssignBed).toHaveBeenCalled()
-    rerender(<EpisodeDetail value={episode({ bedId: 'bed-1', bedNo: '01床' })} onAssignBed={onAssignBed} />)
+    rerender(<QueryClientProvider client={client}><EpisodeDetail value={episode({ bedId: 'bed-1', bedNo: '01床' })} onAssignBed={onAssignBed} /></QueryClientProvider>)
     expect(screen.queryByRole('button', { name: '分配床位' })).not.toBeInTheDocument()
   })
 

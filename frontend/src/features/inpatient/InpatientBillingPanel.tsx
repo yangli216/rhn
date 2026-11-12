@@ -3,7 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { InpatientEpisode } from '../../shared/api/inpatientApi'
 import { errorMessage, type RhnApi } from '../../shared/rhnApi'
 import { useCashierPaymentMethods } from '../../shared/billing/useCashierPaymentMethods'
-import { Alert, Button, FormField, LoadingState, Panel, Select, StatusBadge } from '../../shared/ui'
+import {
+  Alert, Button, CellStack, DataTable, DatePicker, EmptyState, FormField, LoadingState, MetricStrip, PanelHead, Select,
+  StatChips, StatusBadge, TableShell, UnitNumberInput, tableCellClass,
+} from '../../shared/ui'
+import { WorkspaceColumns, WorkspacePane } from '../../shared/ui/templates/PageTemplates'
+import { inpatientBillingStatusPresentation } from '../../shared/presentation'
 import { formatAmount } from '../../shared/utils/precision'
 import { formatDateKey } from '../../shared/utils/dateRange'
 import { formatDateTimeParts } from '../../shared/format'
@@ -21,6 +26,7 @@ export function InpatientBillingPanel({ api, episode, view = 'full' }: {
   const paymentMethodOptions = paymentMethods.options.map((item) => ({ value: item.code, label: item.name }))
   const paymentMethodCode = chosenPaymentMethod || paymentMethodOptions[0]?.value || ''
   const [businessDate, setBusinessDate] = useState(today())
+  const [costLinesOpen, setCostLinesOpen] = useState(false)
   const billing = useQuery({
     queryKey: ['inpatient-billing', episode.id],
     queryFn: () => api.inpatient.billing(episode.id),
@@ -105,125 +111,155 @@ export function InpatientBillingPanel({ api, episode, view = 'full' }: {
   const settlement = account?.financialSettlement
   const validAmount = Number.isFinite(Number(amount)) && Number(amount) > 0 && Boolean(paymentMethodCode)
 
-  return <Panel className="inpatient-billing">
-    <header className="inpatient-section-head"><div><h2>{view === 'deposits' ? '住院预交金管理' : '住院费用与预交金'}</h2>
-      <span>{view === 'deposits' ? '收取和查询每笔预交金；出院结算默认使用全部可用余额'
-        : '床日按业务日期正式记账；临床出院与财务结算相互独立'}</span></div>
-      {account && <StatusBadge tone={settlement?.financialStatus === 'SETTLED' ? 'success'
-        : settlement ? 'warning' : account.paymentDue ? 'warning' : 'success'}>
-        {settlement ? (settlement.financialStatusText ?? settlement.financialStatus)
-          : account.paymentDue ? '待结算' : '余额正常'}</StatusBadge>}
-    </header>
+  const statusBadge = account && inpatientBillingStatusPresentation(settlement, account.paymentDue)
+  const title = view === 'deposits' ? '预交金账户' : '费用与结算'
+
+  return <WorkspaceColumns columns="minmax(0, 1fr)">
+    <WorkspacePane label={title} header={<PanelHead title={title}
+      actions={statusBadge && <StatusBadge tone={statusBadge.tone}>{statusBadge.label}</StatusBadge>} />}>
     {billing.isPending || billing.isFetching ? <LoadingState label="正在汇总住院费用…" /> : billing.error ? <>
       <Alert>{errorMessage(billing.error)}</Alert>
       <Button variant="secondary" onClick={() => void billing.refetch()}>重新读取住院费用</Button>
     </> : account && <>
-      <section className={`inpatient-billing__summary ${view === 'deposits' ? 'is-deposit-view' : ''}`}
-        aria-label={view === 'deposits' ? '住院预交金汇总' : '住院费用汇总'}>
-        {view === 'full' && <>
-          <div><span>已记账费用</span><strong>{money(account.postedChargeAmount, account.currencyCode)}</strong></div>
-          <div><span>预计医嘱</span><strong>{money(account.estimatedOrderAmount, account.currencyCode)}</strong></div>
-          <div><span>未记账床位</span><strong>{money(account.estimatedBedAmount, account.currencyCode)}</strong></div>
-        </>}
-        <div><span>可用预交金</span><strong>{money(account.depositAmount, account.currencyCode)}</strong></div>
-        <div><span>预计费用合计</span><strong>{money(account.estimatedTotalAmount, account.currencyCode)}</strong></div>
-        <div className={account.paymentDue ? 'is-warning' : 'is-success'}><span>预计待结</span>
-          <strong>{money(account.estimatedOutstandingAmount, account.currencyCode)}</strong></div>
-      </section>
-      {episode.status === 'ADMITTED' && <form className="inpatient-deposit" onSubmit={(event) => {
+      <MetricStrip label={view === 'deposits' ? '住院预交金汇总' : '住院费用汇总'} items={[
+        ...(view === 'full' ? [
+          { label: '已记账费用', value: money(account.postedChargeAmount, account.currencyCode) },
+          { label: '预计医嘱', value: money(account.estimatedOrderAmount, account.currencyCode) },
+          { label: '未记账床位', value: money(account.estimatedBedAmount, account.currencyCode) },
+        ] : []),
+        { label: '可用预交金', value: money(account.depositAmount, account.currencyCode) },
+        { label: '预计费用合计', value: money(account.estimatedTotalAmount, account.currencyCode) },
+        { label: '预计待结', value: money(account.estimatedOutstandingAmount, account.currencyCode),
+          tone: account.paymentDue ? 'warning' : undefined },
+      ]} />
+      {episode.status === 'ADMITTED' && <form className="ui-query-filters" onSubmit={(event) => {
         event.preventDefault(); if (validAmount) deposit.mutate()
       }}>
-        <FormField label="预交金额"><input inputMode="decimal" value={amount} placeholder="0.00"
-          onChange={(event) => setAmount(event.target.value)} /></FormField>
+        <FormField label="预交金额"><UnitNumberInput value={amount} unit="元" unitReadOnly min={0} step="0.01"
+          placeholder="0.00" onValueChange={setAmount} /></FormField>
         <FormField label="支付方式"><Select value={paymentMethodCode} options={paymentMethodOptions}
           searchable={false} clearable={false} onChange={setPaymentMethodCode} /></FormField>
-        <Button type="submit" variant="secondary" busy={deposit.isPending} disabled={!validAmount}>收取预交金</Button>
+        <div className="ui-query-filters__actions">
+          <Button type="submit" variant="secondary" busy={deposit.isPending} disabled={!validAmount}>收取预交金</Button>
+        </div>
       </form>}
       {deposit.error && <Alert>{errorMessage(deposit.error)}</Alert>}
-      <section className="inpatient-deposit-ledger" aria-label="预交金记录">
-        <header><div><strong>预交金记录</strong><small>共 {account.deposits?.length ?? 0} 笔</small></div>
-          <span>结算时默认按缴纳时间顺序自动抵扣</span></header>
-        {!account.deposits?.length ? <div className="inpatient-deposit-ledger__empty">暂无预交金记录</div>
-          : <div className="inpatient-deposit-ledger__table">
-            <div className="inpatient-deposit-ledger__head"><span>缴纳时间 / 凭证号</span><span>支付方式</span>
-              <span>原金额</span><span>已抵扣</span><span>已退款</span><span>可用余额</span></div>
-            {account.deposits.map((item) => <article key={item.paymentId}>
-              <span><strong>{dateTime(item.paidAt)}</strong><small>{item.paymentNo}</small></span>
-              <span>{item.paymentMethodCodeText ?? item.paymentMethodCode}</span>
-              <b>{money(item.originalAmount, item.currencyCode)}</b>
-              <span>{money(item.allocatedAmount, item.currencyCode)}</span>
-              <span>{money(item.refundedAmount, item.currencyCode)}</span>
-              <strong>{money(item.availableAmount, item.currencyCode)}</strong>
-            </article>)}</div>}
+      <section aria-label="预交金记录">
+        <PanelHead level="section" title="预交金记录"
+          meta={`共 ${account.deposits?.length ?? 0} 笔 · 结算时按缴纳时间顺序抵扣`} />
+        {!account.deposits?.length ? <EmptyState size="compact" title="暂无预交金记录" />
+          : <TableShell scrollLabel="预交金记录明细">
+            <DataTable aria-label="预交金记录明细">
+              <thead><tr><th>缴纳时间 / 凭证号</th><th>支付方式</th>
+                <th className={tableCellClass('numeric')}>原金额</th><th className={tableCellClass('numeric')}>已抵扣</th>
+                <th className={tableCellClass('numeric')}>已退款</th><th className={tableCellClass('numeric')}>可用余额</th></tr></thead>
+              <tbody>{account.deposits.map((item) => <tr key={item.paymentId}>
+                <td><CellStack primary={dateTime(item.paidAt)} secondary={item.paymentNo} mono /></td>
+                <td>{item.paymentMethodCodeText ?? item.paymentMethodCode}</td>
+                <td className={tableCellClass('numeric')}>{money(item.originalAmount, item.currencyCode)}</td>
+                <td className={tableCellClass('numeric')}>{money(item.allocatedAmount, item.currencyCode)}</td>
+                <td className={tableCellClass('numeric')}>{money(item.refundedAmount, item.currencyCode)}</td>
+                <td className={tableCellClass('numeric')}>{money(item.availableAmount, item.currencyCode)}</td>
+              </tr>)}</tbody>
+            </DataTable>
+          </TableShell>}
       </section>
-      {view === 'deposits' && settlement && <Alert tone="info">结算单 {settlement.settlementNo} 已自动使用预交金
+      {view === 'deposits' && settlement && <Alert tone="info" placement="inline">结算单 {settlement.settlementNo} 已自动使用预交金
         {' '}{money(settlement.prepaymentAmount, settlement.currencyCode)}。</Alert>}
-      {view === 'full' && <><section className="inpatient-billing__actions" aria-label="床日记账与出院结算">
-        {episode.status === 'ADMITTED' && <Button variant="secondary" busy={postBedDays.isPending}
-          onClick={() => postBedDays.mutate()}>床日记账至今日</Button>}
-        {episode.status === 'DISCHARGED' && !settlement && <Button busy={finalSettlement.isPending}
-          onClick={() => finalSettlement.mutate()}>生成结算单并自动抵扣预交金</Button>}
-        <small>{episode.status === 'DISCHARGED' && !settlement
-          ? `可用预交金 ${money(account.depositAmount, account.currencyCode)} 将默认优先参与本次结算。`
-          : '默认规则：入院日计费、出院日不重复加收；同日入出院计 1 个床日。'}</small>
-      </section>
-      {postBedDays.data && <Alert>床日记账完成：新增 {postBedDays.data.createdCount} 天，
+      {view === 'full' && <>
+      {episode.status === 'ADMITTED' && <section aria-label="床日记账">
+        <PanelHead level="section" title="床日记账" meta="入院日计费，出院日不重复；同日入出院计 1 个床日"
+          actions={<Button size="sm" variant="secondary" busy={postBedDays.isPending}
+            onClick={() => postBedDays.mutate()}>床日记账至今日</Button>} />
+      </section>}
+      {episode.status === 'DISCHARGED' && !settlement && <section aria-label="出院结算">
+        <PanelHead level="section" title="出院结算"
+          meta={`可用预交金 ${money(account.depositAmount, account.currencyCode)} 将默认优先参与本次结算。`}
+          actions={<Button size="sm" busy={finalSettlement.isPending}
+            onClick={() => finalSettlement.mutate()}>生成结算单并自动抵扣预交金</Button>} />
+      </section>}
+      {postBedDays.data && <Alert tone="success">床日记账完成：新增 {postBedDays.data.createdCount} 天，
         已存在 {postBedDays.data.existingCount} 天。</Alert>}
       {postBedDays.error && <Alert>{errorMessage(postBedDays.error)}</Alert>}
-      {finalSettlement.data && <Alert>结算单 {finalSettlement.data.settlementNo} 已生成，预交金抵扣
+      {finalSettlement.data && <Alert tone="success">结算单 {finalSettlement.data.settlementNo} 已生成，预交金抵扣
         {' '}{money(finalSettlement.data.prepaymentAmount, finalSettlement.data.currencyCode)}，
         尚待支付 {money(finalSettlement.data.outstandingAmount, finalSettlement.data.currencyCode)}。</Alert>}
       {finalSettlement.error && <Alert>{errorMessage(finalSettlement.error)}</Alert>}
-      {episode.status === 'DISCHARGED' && settlement && <section className="inpatient-deposit"
-        aria-label="出院费用结算处理">
-        <div><small>结算单 {settlement.settlementNo}</small><strong>
-          {settlement.financialStatusText ?? settlement.financialStatus}</strong></div>
-        {settlement.financialStatus === 'PENDING_PAYMENT' && <>
+      {episode.status === 'DISCHARGED' && settlement && <section aria-label="出院费用结算处理">
+        <PanelHead level="section" title="出院结算" meta={`结算单 ${settlement.settlementNo}`}
+          actions={<>
+            {settlement.financialStatus === 'PENDING_PAYMENT' && <Button size="sm"
+              busy={collectFinalPayment.isPending} onClick={() => collectFinalPayment.mutate()}>
+              补缴 {money(settlement.outstandingAmount, settlement.currencyCode)}</Button>}
+            {settlement.financialStatus === 'PENDING_REFUND' && <Button size="sm" variant="secondary"
+              busy={refundSurplus.isPending} onClick={() => refundSurplus.mutate()}>
+              退还预交金余额 {money(settlement.refundableAmount, settlement.currencyCode)}</Button>}
+          </>} />
+        {settlement.financialStatus === 'PENDING_PAYMENT' && <div className="ui-query-filters">
           <FormField label="补缴方式"><Select value={paymentMethodCode} options={paymentMethodOptions}
             searchable={false} clearable={false} onChange={setPaymentMethodCode} /></FormField>
-          <Button busy={collectFinalPayment.isPending} onClick={() => collectFinalPayment.mutate()}>
-            补缴 {money(settlement.outstandingAmount, settlement.currencyCode)}</Button></>}
-        {settlement.financialStatus === 'PENDING_REFUND' && <Button variant="secondary"
-          busy={refundSurplus.isPending} onClick={() => refundSurplus.mutate()}>
-          退还预交金余额 {money(settlement.refundableAmount, settlement.currencyCode)}</Button>}
-        {settlement.financialStatus === 'SETTLED' && <small>费用、支付及预交金余额均已核对完成。</small>}
+        </div>}
+        {settlement.financialStatus === 'SETTLED' && <EmptyState size="inline" icon="success"
+          title="费用、支付及预交金余额均已核对完成。" />}
       </section>}
-      {collectFinalPayment.data && <Alert>补缴已落账，当前状态：
+      {collectFinalPayment.data && <Alert tone="success">补缴已落账，当前状态：
         {collectFinalPayment.data.settlement.financialStatusText ?? collectFinalPayment.data.settlement.financialStatus}。</Alert>}
-      {refundSurplus.data && <Alert>预交金余额已退还，当前状态：
+      {refundSurplus.data && <Alert tone="success">预交金余额已退还，当前状态：
         {refundSurplus.data.settlement.financialStatusText ?? refundSurplus.data.settlement.financialStatus}。</Alert>}
       {collectFinalPayment.error && <Alert>{errorMessage(collectFinalPayment.error)}</Alert>}
       {refundSurplus.error && <Alert>{errorMessage(refundSurplus.error)}</Alert>}
-      <section className="inpatient-daily-statement" aria-label="患者日清单">
-        <header><div><strong>患者日清单</strong><small>实账与预计分开显示</small></div>
-          <input aria-label="日清单日期" type="date" value={businessDate} max={today()}
-            onChange={(event) => setBusinessDate(event.target.value)} /></header>
+      <section aria-label="患者日清单">
+        <PanelHead level="section" title="患者日清单"
+          actions={<div className="inpatient-billing-date"><DatePicker aria-label="日清单日期" value={businessDate} max={today()}
+            onChange={(value) => { if (value) setBusinessDate(value) }} /></div>} />
         {dailyStatement.isPending || dailyStatement.isFetching ? <LoadingState label="正在读取日清单…" />
           : dailyStatement.error ? <><Alert>{errorMessage(dailyStatement.error)}</Alert>
             <Button variant="secondary" onClick={() => void dailyStatement.refetch()}>重新读取日清单</Button></>
             : dailyStatement.data && <>
-              <div className="inpatient-daily-statement__summary">
-                <span>已记账 <b>{money(dailyStatement.data.postedAmount, account.currencyCode)}</b></span>
-                <span>预计 <b>{money(dailyStatement.data.estimatedAmount, account.currencyCode)}</b></span>
-                {dailyStatement.data.categorySummaries.map((item) => <span key={item.category}>
-                  {item.categoryName} <b>{money(item.amount, account.currencyCode)}</b></span>)}
-              </div>
-              {dailyStatement.data.lines.length === 0 ? <small>当日暂无费用事项</small>
-                : <div className="inpatient-daily-statement__lines">{dailyStatement.data.lines.map((line, index) =>
-                  <article key={`${line.sourceType}-${line.sourceId ?? index}`}>
-                    <span><strong>{line.itemName}</strong><small>{line.posted ? '已记账' : '预计'} · {line.itemCode}</small></span>
-                    <span>{line.quantity} {line.unitCode ?? ''}</span>
-                    <b>{money(line.totalAmount, line.currencyCode)}</b>
-                  </article>)}</div>}
+              <StatChips items={[
+                { label: '已记账', value: money(dailyStatement.data.postedAmount, account.currencyCode) },
+                { label: '预计', value: money(dailyStatement.data.estimatedAmount, account.currencyCode) },
+                ...dailyStatement.data.categorySummaries.map((item) => ({
+                  label: item.categoryName, value: money(item.amount, account.currencyCode) })),
+              ]} />
+              {dailyStatement.data.lines.length === 0 ? <EmptyState size="compact" title="当日暂无费用事项" />
+                : <CostLineTable label="日清单明细" lines={dailyStatement.data.lines.map((line, index) => ({
+                  key: `${line.sourceType}-${line.sourceId ?? index}`, name: line.itemName,
+                  detail: line.category === 'BED' ? (line.posted ? '已记账' : '预计')
+                    : `${line.posted ? '已记账' : '预计'} · ${line.itemCode}`, quantity: line.quantity,
+                  unit: line.unitCode, amount: line.totalAmount, currency: line.currencyCode }))} />}
             </>}
       </section>
-      {account.costLines.length > 0 && <details className="inpatient-cost-lines"><summary>查看费用明细（{account.costLines.length} 项）</summary>
-        <div>{account.costLines.map((line, index) => <article key={`${line.sourceType}-${line.sourceId ?? index}`}>
-          <span><strong>{line.itemName}</strong><small>{line.itemCode} · {line.status}</small></span>
-          <span>{line.quantity} {line.unitCode ?? ''}</span><b>{money(line.totalAmount, line.currencyCode)}</b>
-        </article>)}</div></details>}</>}
+      {account.costLines.length > 0 && <section aria-label="费用明细">
+        <PanelHead level="section" title="费用明细" meta={`${account.costLines.length} 项`}
+          actions={<Button size="sm" variant="text" onClick={() => setCostLinesOpen((value) => !value)}>
+            {costLinesOpen ? '收起费用明细' : `查看费用明细（${account.costLines.length} 项）`}</Button>} />
+        {costLinesOpen && <CostLineTable label="费用明细列表" lines={account.costLines.map((line, index) => ({
+          key: `${line.sourceType}-${line.sourceId ?? index}`, name: line.itemName,
+          detail: line.category === 'BED' ? line.statusText ?? line.status
+            : `${line.itemCode} · ${line.statusText ?? line.status}`, quantity: line.quantity, unit: line.unitCode,
+          amount: line.totalAmount, currency: line.currencyCode }))} />}
+      </section>}</>}
     </>}
-  </Panel>
+    </WorkspacePane>
+  </WorkspaceColumns>
+}
+
+function CostLineTable({ label, lines }: {
+  label: string
+  lines: Array<{ key: string; name: string; detail: string; quantity: number; unit?: string; amount: number; currency: string }>
+}) {
+  return <TableShell scrollLabel={label}>
+    <DataTable aria-label={label}>
+      <thead><tr><th>项目</th><th className={tableCellClass('numeric')}>数量</th>
+        <th className={tableCellClass('numeric')}>金额</th></tr></thead>
+      <tbody>{lines.map((line) => <tr key={line.key}>
+        <td><CellStack primary={line.name} secondary={line.detail} /></td>
+        <td className={tableCellClass('numeric')}>{line.quantity} {line.unit ?? ''}</td>
+        <td className={tableCellClass('numeric')}>{money(line.amount, line.currency)}</td>
+      </tr>)}</tbody>
+    </DataTable>
+  </TableShell>
 }
 
 function money(value: number, currency: string) {

@@ -34,7 +34,8 @@ public final class InpatientViews {
 
     public record WardPatientView(
             Long episodeId, Long encounterId, Long residentId, String residentName,
-            String episodeNo, String bedNo, String wardName, String nursingLevelCode,
+            String episodeNo, String bedNo, String wardName,
+            @DictionaryBinding("VIS_INPATIENT_NURSING_LEVEL") String nursingLevelCode,
             Instant admittedAt, int pendingVerificationCount,
             int pendingTaskCount, int overdueTaskCount,
             int medicationTaskCount, int serviceTaskCount, int nursingTaskCount,
@@ -54,7 +55,8 @@ public final class InpatientViews {
     }
 
     public record EpisodeView(
-            Long id, long revision, String episodeNo, String status,
+            Long id, long revision, String episodeNo,
+            @DictionaryBinding("VIS_INPATIENT_EPISODE_STATUS") String status,
             Long residentId, String residentName, String healthRecordNo,
             @DictionaryBinding("RESIDENT_GENDER") String gender,
             LocalDate birthDate,
@@ -62,13 +64,20 @@ public final class InpatientViews {
             Long admissionDepartmentId, String admissionDepartmentName,
             Long encounterId, String encounterNo,
             Long wardId, String wardName, Long roomId, String roomName, Long bedId, String bedNo,
-            String admissionTypeCode, String admissionSourceCode, String admissionReason,
-            String admissionMethodCode, String conditionCode, String paymentMethodCode,
+            @DictionaryBinding("VIS_INPATIENT_ADMISSION_TYPE") String admissionTypeCode,
+            @DictionaryBinding("VIS_INPATIENT_ADMISSION_SOURCE") String admissionSourceCode, String admissionReason,
+            @DictionaryBinding("VIS_INPATIENT_ADMISSION_METHOD") String admissionMethodCode,
+            // 取值为系统枚举 VIS_INPATIENT_CONDITION；属性名与随访候选的诊断编码 conditionCode 同名，
+            // 绑定后架构门禁会把后者误判为字典字段，故不带出 Text，前端经系统枚举接口取名称。
+            String conditionCode,
+            @DictionaryBinding("VIS_INPATIENT_PAYMENT_METHOD") String paymentMethodCode,
             String referralOrganizationName, String emergencyContactName,
             @DictionaryBinding("PI_RELATED_PERSON_RELATIONSHIP") String emergencyContactRelationship,
             String emergencyContactPhone, String admissionNote,
-            String nursingLevelCode, String dietCode, Long primaryPractitionerId,
-            Instant admittedAt, Instant dischargedAt, String dischargeDispositionCode, String dischargeNote,
+            @DictionaryBinding("VIS_INPATIENT_NURSING_LEVEL") String nursingLevelCode,
+            @DictionaryBinding("VIS_INPATIENT_DIET") String dietCode, Long primaryPractitionerId,
+            Instant admittedAt, Instant dischargedAt,
+            @DictionaryBinding("VIS_INPATIENT_DISCHARGE_DISPOSITION") String dischargeDispositionCode, String dischargeNote,
             InsuranceRegistrationView insuranceRegistration) {
     }
 

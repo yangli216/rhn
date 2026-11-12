@@ -1,5 +1,7 @@
 package com.rhn.inpatient.api;
 
+import com.rhn.platform.dictionary.api.DictionaryBinding;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -52,7 +54,8 @@ public final class InpatientOrderViews {
             String outcomeCode, String executionNote, Instant completedAt, Long completedBy,
             Instant cancelledAt, String cancelReason,
             boolean pharmacyFulfillmentRequired, boolean pharmacyFulfilled,
-            Long dispenseId, BigDecimal netDispensedQuantity, String pharmacyFulfillmentStatus,
+            Long dispenseId, BigDecimal netDispensedQuantity,
+            @DictionaryBinding("SUP_MEDICATION_FULFILLMENT_STATUS") String pharmacyFulfillmentStatus,
             List<MedicationConsumptionView> medicationConsumptions) {
         public TaskView {
             medicationConsumptions = List.copyOf(medicationConsumptions);

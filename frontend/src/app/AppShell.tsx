@@ -496,8 +496,8 @@ export function tabForPath(pathname: string): WorkspaceTab | null {
   if (pathname === '/inpatient/admission-query') return { id: pathname, path: pathname, title: '入院登记查询', icon: 'search', closeable: true }
   if (pathname === '/inpatient/nurse-station') return { id: pathname, path: pathname, title: '病区护士站', icon: 'bed', closeable: true }
   if (pathname === '/inpatient/doctor-station') return { id: pathname, path: pathname, title: '住院医生站', icon: 'stethoscope', closeable: true }
-  if (pathname === '/inpatient/deposits') return { id: pathname, path: pathname, title: '预交金管理', icon: 'billing', closeable: true }
-  if (pathname === '/inpatient/billing') return { id: pathname, path: pathname, title: '住院费用', icon: 'billing', closeable: true }
+  if (pathname === '/inpatient/deposits') return { id: pathname, path: pathname, title: '住院预交金', icon: 'billing', closeable: true }
+  if (pathname === '/inpatient/billing') return { id: pathname, path: pathname, title: '住院费用结算', icon: 'billing', closeable: true }
   if (pathname === '/settings/master-data') return { id: pathname, path: pathname, title: '基础数据中心', icon: 'database', closeable: true }
   if (pathname === '/settings/medications') return { id: pathname, path: pathname, title: '药品知识与目录', icon: 'pill', closeable: true }
   if (pathname === '/settings/services') return { id: pathname, path: pathname, title: '诊疗服务目录', icon: 'clinical', closeable: true }

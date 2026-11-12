@@ -7412,6 +7412,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clinical-documents/{documentId}/countersign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["countersign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clinical-documents/{documentId}/archive": {
         parameters: {
             query?: never;
@@ -12757,6 +12773,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clinical-documents/types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["types"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/billing/worklist": {
         parameters: {
             query?: never;
@@ -13904,22 +13936,22 @@ export interface components {
             sdOccupationType?: string;
             sdBloodType?: string;
             sdRhType?: string;
-            /** @description 字典 PI_EDUCATION_LEVEL 的显示文本 */
-            readonly sdEducationLevelText?: string;
-            /** @description 字典 PI_RH_TYPE 的显示文本 */
-            readonly sdRhTypeText?: string;
-            /** @description 字典 PI_RESIDENCY_TYPE 的显示文本 */
-            readonly sdResidencyTypeText?: string;
-            /** @description 字典 PI_BLOOD_TYPE 的显示文本 */
-            readonly sdBloodTypeText?: string;
-            /** @description 字典 PI_MARITAL_STATUS 的显示文本 */
-            readonly sdMaritalStatusText?: string;
-            /** @description 字典 PI_OCCUPATION_TYPE 的显示文本 */
-            readonly sdOccupationTypeText?: string;
             /** @description 字典 PI_NATIONALITY 的显示文本 */
             readonly nationalityCodeText?: string;
             /** @description 字典 PI_ETHNICITY 的显示文本 */
             readonly ethnicityCodeText?: string;
+            /** @description 字典 PI_RESIDENCY_TYPE 的显示文本 */
+            readonly sdResidencyTypeText?: string;
+            /** @description 字典 PI_MARITAL_STATUS 的显示文本 */
+            readonly sdMaritalStatusText?: string;
+            /** @description 字典 PI_EDUCATION_LEVEL 的显示文本 */
+            readonly sdEducationLevelText?: string;
+            /** @description 字典 PI_OCCUPATION_TYPE 的显示文本 */
+            readonly sdOccupationTypeText?: string;
+            /** @description 字典 PI_BLOOD_TYPE 的显示文本 */
+            readonly sdBloodTypeText?: string;
+            /** @description 字典 PI_RH_TYPE 的显示文本 */
+            readonly sdRhTypeText?: string;
         };
         EmploymentView: {
             /** @example 824633720832983041 */
@@ -14102,12 +14134,12 @@ export interface components {
             replacementConceptId?: string;
             aliases?: components["schemas"]["ConceptAliasView"][];
             managementPrograms?: components["schemas"]["DiseaseManagementTagView"][];
-            /** @description 字典 BD_MASTER_STATUS 的显示文本 */
-            readonly sdStatusText?: string;
             /** @description 字典 BD_DIAGNOSIS_DOMAIN 的显示文本 */
             readonly sdDiagnosisDomainText?: string;
             /** @description 字典 BD_CONCEPT_TYPE 的显示文本 */
             readonly sdConceptTypeText?: string;
+            /** @description 字典 BD_MASTER_STATUS 的显示文本 */
+            readonly sdStatusText?: string;
         };
         DiseaseManagementTagView: {
             /** @example 824633720832983041 */
@@ -14165,12 +14197,12 @@ export interface components {
             exceptionCount?: number;
             rules?: components["schemas"]["RuleView"][];
             members?: components["schemas"]["MemberView"][];
+            /** @description 字典 BD_DISEASE_MANAGEMENT_TYPE 的显示文本 */
+            readonly sdManagementTypeText?: string;
             /** @description 字典 BD_DISEASE_TRIGGER_ACTION 的显示文本 */
             readonly sdTriggerActionText?: string;
             /** @description 字典 BD_MASTER_STATUS 的显示文本 */
             readonly sdStatusText?: string;
-            /** @description 字典 BD_DISEASE_MANAGEMENT_TYPE 的显示文本 */
-            readonly sdManagementTypeText?: string;
         };
         MemberView: {
             /** @example 824633720832983041 */
@@ -14390,12 +14422,12 @@ export interface components {
             sdAntimicrobialLevel?: string;
             /** Format: date-time */
             updatedAt?: string;
-            /** @description 字典 BD_ANTIMICROBIAL_LEVEL 的显示文本 */
-            readonly sdAntimicrobialLevelText?: string;
             /** @description 字典 PRACT_PROF_TITLE 的显示文本 */
             readonly sdProfessionalTitleText?: string;
             /** @description 字典 PRACT_CATEGORY 的显示文本 */
             readonly sdPracticeCategoryText?: string;
+            /** @description 字典 BD_ANTIMICROBIAL_LEVEL 的显示文本 */
+            readonly sdAntimicrobialLevelText?: string;
         };
         PositionUpdate: {
             /** Format: int64 */
@@ -14492,18 +14524,18 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
-            /** @description 字典 ORG_PROPERTY 的显示文本 */
-            readonly sdOrgPropertyText?: string;
-            /** @description 字典 ORG_STATUS 的显示文本 */
-            readonly sdOrgStatusText?: string;
             /** @description 字典 ORG_KIND 的显示文本 */
             readonly sdOrgKindText?: string;
-            /** @description 字典 DEPT_PROPERTY 的显示文本 */
-            readonly sdDepartmentPropertyText?: string;
             /** @description 字典 ORG_TYPE 的显示文本 */
             readonly sdOrgTypeText?: string;
+            /** @description 字典 ORG_STATUS 的显示文本 */
+            readonly sdOrgStatusText?: string;
+            /** @description 字典 ORG_PROPERTY 的显示文本 */
+            readonly sdOrgPropertyText?: string;
             /** @description 字典 DEPT_TYPE 的显示文本 */
             readonly sdDepartmentTypeText?: string;
+            /** @description 字典 DEPT_PROPERTY 的显示文本 */
+            readonly sdDepartmentPropertyText?: string;
         };
         ProfileItemUpdate: {
             /** Format: int64 */
@@ -14565,10 +14597,10 @@ export interface components {
             /** Format: date */
             validTo?: string;
             sdDetailStatus?: string;
-            /** @description 字典 ORG_DETAIL_STATUS 的显示文本 */
-            readonly sdDetailStatusText?: string;
             /** @description 字典 ORG_ADDRESS_TYPE 的显示文本 */
             readonly sdAddressTypeText?: string;
+            /** @description 字典 ORG_DETAIL_STATUS 的显示文本 */
+            readonly sdDetailStatusText?: string;
         };
         Contact: {
             /** @example 824633720832983041 */
@@ -14584,12 +14616,12 @@ export interface components {
             /** Format: date */
             validTo?: string;
             sdDetailStatus?: string;
+            /** @description 字典 ORG_CONTACT_TYPE 的显示文本 */
+            readonly sdContactTypeText?: string;
             /** @description 字典 ORG_CONTACT_USE 的显示文本 */
             readonly sdContactUseText?: string;
             /** @description 字典 ORG_DETAIL_STATUS 的显示文本 */
             readonly sdDetailStatusText?: string;
-            /** @description 字典 ORG_CONTACT_TYPE 的显示文本 */
-            readonly sdContactTypeText?: string;
         };
         Identifier: {
             /** @example 824633720832983041 */
@@ -14610,12 +14642,12 @@ export interface components {
             /** @example 824633720832983041 */
             verifiedBy?: string;
             sdDetailStatus?: string;
+            /** @description 字典 ORG_IDENTIFIER_TYPE 的显示文本 */
+            readonly sdIdentifierTypeText?: string;
             /** @description 字典 ORG_VERIFY_STATUS 的显示文本 */
             readonly sdVerifyStatusText?: string;
             /** @description 字典 ORG_DETAIL_STATUS 的显示文本 */
             readonly sdDetailStatusText?: string;
-            /** @description 字典 ORG_IDENTIFIER_TYPE 的显示文本 */
-            readonly sdIdentifierTypeText?: string;
         };
         OrganizationCapability: {
             /** @example 824633720832983041 */
@@ -14671,10 +14703,10 @@ export interface components {
             /** Format: date */
             validTo?: string;
             sdDetailStatus?: string;
-            /** @description 字典 ORG_DETAIL_STATUS 的显示文本 */
-            readonly sdDetailStatusText?: string;
             /** @description 字典 ORG_RESPONSIBILITY_TYPE 的显示文本 */
             readonly sdResponsibilityTypeText?: string;
+            /** @description 字典 ORG_DETAIL_STATUS 的显示文本 */
+            readonly sdDetailStatusText?: string;
         };
         OrganizationMaintenanceCommand: {
             /** Format: int64 */
@@ -14901,24 +14933,24 @@ export interface components {
             organizationAdoption?: components["schemas"]["OrganizationAdoptionView"];
             prices?: components["schemas"]["PriceView"][];
             defaultExecutionDepartment?: components["schemas"]["DefaultDepartment"];
-            /** @description 字典 BD_SERVICE_DUPLICATE_RULE 的显示文本 */
-            readonly sdDuplicateRuleText?: string;
-            /** @description 字典 BD_ACCOUNTING_CATEGORY 的显示文本 */
-            readonly accountingCategoryText?: string;
             /** @description 字典 BD_SERVICE_TYPE 的显示文本 */
-            readonly sdServiceTypeText?: string;
+            readonly serviceTypeText?: string;
+            /** @description 字典 BD_PRICE_TYPE 的显示文本 */
+            readonly priceTypeText?: string;
             /** @description 字典 BD_MASTER_STATUS 的显示文本 */
             readonly sdStatusText?: string;
+            /** @description 字典 BD_SERVICE_TYPE 的显示文本 */
+            readonly sdServiceTypeText?: string;
             /** @description 字典 BD_SERVICE_SUBTYPE 的显示文本 */
             readonly serviceSubtypeText?: string;
             /** @description 字典 BD_SERVICE_USE 的显示文本 */
             readonly sdUsageTypeText?: string;
             /** @description 字典 BD_EXAM_TYPE 的显示文本 */
             readonly examinationTypeText?: string;
-            /** @description 字典 BD_SERVICE_TYPE 的显示文本 */
-            readonly serviceTypeText?: string;
-            /** @description 字典 BD_PRICE_TYPE 的显示文本 */
-            readonly priceTypeText?: string;
+            /** @description 字典 BD_ACCOUNTING_CATEGORY 的显示文本 */
+            readonly accountingCategoryText?: string;
+            /** @description 字典 BD_SERVICE_DUPLICATE_RULE 的显示文本 */
+            readonly sdDuplicateRuleText?: string;
         };
         ItemAliasCommand: {
             aliasType: string;
@@ -15017,12 +15049,12 @@ export interface components {
             status?: string;
             reason?: string;
             explanation?: string;
+            /** @description 字典 ORG_CAPABILITY_TYPE 的显示文本 */
+            readonly sdCapabilityTypeText?: string;
             /** @description 字典 ORG_VERIFY_STATUS 的显示文本 */
             readonly sdVerifyStatusText?: string;
             /** @description 字典 ORG_DETAIL_STATUS 的显示文本 */
             readonly sdDetailStatusText?: string;
-            /** @description 字典 ORG_CAPABILITY_TYPE 的显示文本 */
-            readonly sdCapabilityTypeText?: string;
         };
         ConfigurationView: {
             /** @example 824633720832983041 */
@@ -15255,10 +15287,10 @@ export interface components {
             structureDescription?: string;
             scopeDescription?: string;
             instruction?: string;
-            /** @description 字典 BD_DEVICE_CLASS 的显示文本 */
-            readonly deviceClassText?: string;
             /** @description 字典 BD_SUPPLY_MATERIAL 的显示文本 */
             readonly materialTypeText?: string;
+            /** @description 字典 BD_DEVICE_CLASS 的显示文本 */
+            readonly deviceClassText?: string;
         };
         UpdateSpecimenRequest: {
             expectedRevision: number;
@@ -15642,6 +15674,11 @@ export interface components {
             empty?: boolean;
             null?: boolean;
             float?: boolean;
+            number?: boolean;
+            valueNode?: boolean;
+            container?: boolean;
+            missingNode?: boolean;
+            object?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             string?: boolean;
@@ -15658,11 +15695,6 @@ export interface components {
             textual?: boolean;
             boolean?: boolean;
             binary?: boolean;
-            number?: boolean;
-            valueNode?: boolean;
-            container?: boolean;
-            missingNode?: boolean;
-            object?: boolean;
             embeddedValue?: boolean;
         };
         MedicationClassification: {
@@ -15729,14 +15761,14 @@ export interface components {
             packages?: components["schemas"]["PackageView"][];
             organizationAdoption?: components["schemas"]["OrganizationAdoptionView"];
             prices?: components["schemas"]["PriceView"][];
+            /** @description 字典 BD_PRODUCT_MARKET_STATUS 的显示文本 */
+            readonly sdMarketStatusText?: string;
+            /** @description 字典 BD_PRODUCTION_PLACE 的显示文本 */
+            readonly sdProductionPlaceText?: string;
             /** @description 字典 BD_SHELF_LIFE_UNIT 的显示文本 */
             readonly sdShelfLifeUnitText?: string;
             /** @description 字典 BD_MASTER_STATUS 的显示文本 */
             readonly sdStatusText?: string;
-            /** @description 字典 BD_PRODUCTION_PLACE 的显示文本 */
-            readonly sdProductionPlaceText?: string;
-            /** @description 字典 BD_PRODUCT_MARKET_STATUS 的显示文本 */
-            readonly sdMarketStatusText?: string;
         };
         MedicationStandardReference: {
             status?: string;
@@ -15809,16 +15841,16 @@ export interface components {
             standardReference?: components["schemas"]["MedicationStandardReference"];
             /** @description 字典 BD_PRICE_TYPE 的显示文本 */
             readonly priceTypeText?: string;
-            /** @description 字典 BD_STORAGE_TYPE 的显示文本 */
-            readonly sdStorageTypeText?: string;
-            /** @description 字典 BD_MASTER_STATUS 的显示文本 */
-            readonly sdStatusText?: string;
             /** @description 字典 BD_MEDICATION_TYPE 的显示文本 */
             readonly sdMedicationTypeText?: string;
-            /** @description 字典 BD_ANTIMICROBIAL_LEVEL 的显示文本 */
-            readonly sdAntimicrobialLevelText?: string;
             /** @description 字典 BD_DOSE_FORM 的显示文本 */
             readonly sdDoseFormText?: string;
+            /** @description 字典 BD_STORAGE_TYPE 的显示文本 */
+            readonly sdStorageTypeText?: string;
+            /** @description 字典 BD_ANTIMICROBIAL_LEVEL 的显示文本 */
+            readonly sdAntimicrobialLevelText?: string;
+            /** @description 字典 BD_MASTER_STATUS 的显示文本 */
+            readonly sdStatusText?: string;
         };
         Component: {
             ingredientId?: string;
@@ -15893,10 +15925,10 @@ export interface components {
             countryCode?: string;
             address?: string;
             sdStatus?: string;
-            /** @description 字典 BD_PRODUCTION_PLACE 的显示文本 */
-            readonly sdProductionPlaceText?: string;
             /** @description 字典 BD_MANUFACTURER_TYPE 的显示文本 */
             readonly sdManufacturerTypeText?: string;
+            /** @description 字典 BD_PRODUCTION_PLACE 的显示文本 */
+            readonly sdProductionPlaceText?: string;
             /** @description 字典 BD_MASTER_STATUS 的显示文本 */
             readonly sdStatusText?: string;
         };
@@ -15996,10 +16028,10 @@ export interface components {
             requiredCondition?: components["schemas"]["JsonNode"];
             searchable?: boolean;
             listDisplay?: boolean;
-            /** @description 字典 MASTER_DATA_ATTR_OVERRIDE_POLICY 的显示文本 */
-            readonly overridePolicyText?: string;
             /** @description 字典 MASTER_DATA_ATTR_DATA_TYPE 的显示文本 */
             readonly dataTypeText?: string;
+            /** @description 字典 MASTER_DATA_ATTR_OVERRIDE_POLICY 的显示文本 */
+            readonly overridePolicyText?: string;
         };
         AttributeValueView: {
             /** @example 824633720832983041 */
@@ -16081,10 +16113,10 @@ export interface components {
             sensitivity?: string;
             status?: string;
             editable?: boolean;
-            /** @description 字典 MASTER_DATA_ATTR_OVERRIDE_POLICY 的显示文本 */
-            readonly overridePolicyText?: string;
             /** @description 字典 MASTER_DATA_ATTR_DATA_TYPE 的显示文本 */
             readonly dataTypeText?: string;
+            /** @description 字典 MASTER_DATA_ATTR_OVERRIDE_POLICY 的显示文本 */
+            readonly overridePolicyText?: string;
         };
         UpdateAssignmentRequest: {
             /** @example 824633720832983041 */
@@ -16343,12 +16375,12 @@ export interface components {
             validTo?: string;
             /** @description 字典 PRACT_GENDER 的显示文本 */
             readonly sdPractGenderText?: string;
+            /** @description 字典 POSITION_TYPE 的显示文本 */
+            readonly sdPositionTypeText?: string;
             /** @description 字典 ASSIGNMENT_TYPE 的显示文本 */
             readonly sdAssignmentTypeText?: string;
             /** @description 字典 PERSONNEL_STATUS 的显示文本 */
             readonly sdPersonnelStatusText?: string;
-            /** @description 字典 POSITION_TYPE 的显示文本 */
-            readonly sdPositionTypeText?: string;
         };
         StaffDetailView: {
             practitioner?: components["schemas"]["StaffView"];
@@ -16497,14 +16529,14 @@ export interface components {
             /** @example 824633720832983041 */
             updatedBy?: string;
             referenceOptions?: components["schemas"]["ReferenceOptionView"][];
-            /** @description 字典 DICT_ATTR_OVERRIDE_POLICY 的显示文本 */
-            readonly overridePolicyText?: string;
             /** @description 字典 DICT_ATTR_DATA_TYPE 的显示文本 */
             readonly dataTypeText?: string;
             /** @description 字典 DICT_ATTR_CARDINALITY 的显示文本 */
             readonly cardinalityText?: string;
             /** @description 字典 DICT_ATTR_SCOPE_TYPE 的显示文本 */
             readonly minimumScopeText?: string;
+            /** @description 字典 DICT_ATTR_OVERRIDE_POLICY 的显示文本 */
+            readonly overridePolicyText?: string;
         };
         ItemAttributeConfigurationView: {
             /** @example 824633720832983041 */
@@ -16610,12 +16642,12 @@ export interface components {
             validTo?: string;
             sdVerifyStatus?: string;
             sdDetailStatus?: string;
+            /** @description 字典 ORG_CAPABILITY_TYPE 的显示文本 */
+            readonly sdCapabilityTypeText?: string;
             /** @description 字典 ORG_VERIFY_STATUS 的显示文本 */
             readonly sdVerifyStatusText?: string;
             /** @description 字典 ORG_DETAIL_STATUS 的显示文本 */
             readonly sdDetailStatusText?: string;
-            /** @description 字典 ORG_CAPABILITY_TYPE 的显示文本 */
-            readonly sdCapabilityTypeText?: string;
         };
         DepartmentContact: {
             /** @example 824633720832983041 */
@@ -16631,12 +16663,12 @@ export interface components {
             /** Format: date */
             validTo?: string;
             sdDetailStatus?: string;
+            /** @description 字典 ORG_CONTACT_TYPE 的显示文本 */
+            readonly sdContactTypeText?: string;
             /** @description 字典 ORG_CONTACT_USE 的显示文本 */
             readonly sdContactUseText?: string;
             /** @description 字典 ORG_DETAIL_STATUS 的显示文本 */
             readonly sdDetailStatusText?: string;
-            /** @description 字典 ORG_CONTACT_TYPE 的显示文本 */
-            readonly sdContactTypeText?: string;
         };
         DepartmentProfileView: {
             department?: components["schemas"]["DepartmentView"];
@@ -16677,10 +16709,10 @@ export interface components {
             /** Format: date */
             validTo?: string;
             sdDetailStatus?: string;
-            /** @description 字典 ORG_DETAIL_STATUS 的显示文本 */
-            readonly sdDetailStatusText?: string;
             /** @description 字典 DEPT_RESPONSIBILITY_TYPE 的显示文本 */
             readonly sdResponsibilityTypeText?: string;
+            /** @description 字典 ORG_DETAIL_STATUS 的显示文本 */
+            readonly sdDetailStatusText?: string;
         };
         DepartmentView: {
             /** @example 824633720832983041 */
@@ -16712,10 +16744,10 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
-            /** @description 字典 DEPT_PROPERTY 的显示文本 */
-            readonly sdDepartmentPropertyText?: string;
             /** @description 字典 DEPT_TYPE 的显示文本 */
             readonly sdDepartmentTypeText?: string;
+            /** @description 字典 DEPT_PROPERTY 的显示文本 */
+            readonly sdDepartmentPropertyText?: string;
             /** @description 字典 ORG_TYPE 的显示文本 */
             readonly sdOrgTypeText?: string;
             /** @description 字典 ORG_STATUS 的显示文本 */
@@ -16805,14 +16837,14 @@ export interface components {
             dependencySatisfied?: boolean;
             /** @description 字典 PARAM_VALUE_TYPE 的显示文本 */
             readonly sdParamValueTypeText?: string;
-            /** @description 字典 PARAM_SENSITIVITY 的显示文本 */
-            readonly sdParamSensitivityText?: string;
             /** @description 字典 PARAM_CONTROL_TYPE 的显示文本 */
             readonly sdParamControlTypeText?: string;
-            /** @description 字典 PARAM_DISPLAY_POLICY 的显示文本 */
-            readonly sdParamDisplayPolicyText?: string;
             /** @description 字典 PARAM_CONFIG_TYPE 的显示文本 */
             readonly sdParamConfigTypeText?: string;
+            /** @description 字典 PARAM_SENSITIVITY 的显示文本 */
+            readonly sdParamSensitivityText?: string;
+            /** @description 字典 PARAM_DISPLAY_POLICY 的显示文本 */
+            readonly sdParamDisplayPolicyText?: string;
             /** @description 字典 PARAM_STATUS 的显示文本 */
             readonly sdParamStatusText?: string;
         };
@@ -16843,10 +16875,10 @@ export interface components {
             updatedAt?: string;
             /** @example 824633720832983041 */
             updatedBy?: string;
-            /** @description 字典 PARAM_VALUE_MODE 的显示文本 */
-            readonly sdParamValueModeText?: string;
             /** @description 字典 PARAM_SCOPE_TYPE 的显示文本 */
             readonly sdParamScopeTypeText?: string;
+            /** @description 字典 PARAM_VALUE_MODE 的显示文本 */
+            readonly sdParamValueModeText?: string;
             /** @description 字典 PARAM_STATUS 的显示文本 */
             readonly sdParamStatusText?: string;
         };
@@ -17170,20 +17202,20 @@ export interface components {
             feeConfigured?: boolean;
             feePriceDocumentCode?: string;
             sdClinicLevel?: string;
+            /** @description 字典 SC_SCHEDULE_DAY_PART 的显示文本 */
+            readonly sdDayPartText?: string;
+            /** @description 字典 SC_REGISTRATION_SCOPE 的显示文本 */
+            readonly sdRegistrationScopeText?: string;
+            /** @description 字典 SC_SCHEDULE_STATUS 的显示文本 */
+            readonly sdStatusText?: string;
+            /** @description 字典 SC_SCHEDULE_MANAGEMENT_MODE 的显示文本 */
+            readonly sdManagementModeText?: string;
+            /** @description 字典 SC_BOOKING_POLICY 的显示文本 */
+            readonly sdBookingPolicyText?: string;
             /** @description 字典 SC_SLOT_MODE 的显示文本 */
             readonly sdSlotModeText?: string;
             /** @description 字典 SC_CLINIC_LEVEL 的显示文本 */
             readonly sdClinicLevelText?: string;
-            /** @description 字典 SC_SCHEDULE_MANAGEMENT_MODE 的显示文本 */
-            readonly sdManagementModeText?: string;
-            /** @description 字典 SC_SCHEDULE_DAY_PART 的显示文本 */
-            readonly sdDayPartText?: string;
-            /** @description 字典 SC_SCHEDULE_STATUS 的显示文本 */
-            readonly sdStatusText?: string;
-            /** @description 字典 SC_REGISTRATION_SCOPE 的显示文本 */
-            readonly sdRegistrationScopeText?: string;
-            /** @description 字典 SC_BOOKING_POLICY 的显示文本 */
-            readonly sdBookingPolicyText?: string;
         };
         OutpatientPlanTemplateDiagnosisInput: {
             codeSystem?: string;
@@ -17588,10 +17620,10 @@ export interface components {
             documentNo?: string;
             bodySites?: components["schemas"]["RequestBodySite"][];
             deletable?: boolean;
-            /** @description 字典 BD_SERVICE_TYPE 的显示文本 */
-            readonly serviceTypeText?: string;
             /** @description 字典 BD_PRICE_TYPE 的显示文本 */
             readonly priceTypeText?: string;
+            /** @description 字典 BD_SERVICE_TYPE 的显示文本 */
+            readonly serviceTypeText?: string;
             /** @description 字典 BD_EXAM_TYPE 的显示文本 */
             readonly examinationTypeText?: string;
         };
@@ -17631,10 +17663,10 @@ export interface components {
             /** @enum {string} */
             overridePolicy?: "NOT_ALLOWED" | "ACKNOWLEDGE" | "REASON_REQUIRED";
             suggestedAction?: string;
-            /** @description 字典 MED_SAFETY_OVERRIDE_POLICY 的显示文本 */
-            readonly overridePolicyText?: string;
             /** @description 字典 MED_SAFETY_DECISION 的显示文本 */
             readonly decisionText?: string;
+            /** @description 字典 MED_SAFETY_OVERRIDE_POLICY 的显示文本 */
+            readonly overridePolicyText?: string;
         };
         MedicationRequestResponse: {
             /** @example 824633720832983041 */
@@ -17742,14 +17774,14 @@ export interface components {
             cancelBlockedReason?: string;
             editBlockedReason?: string;
             deletable?: boolean;
-            /** @description 字典 BD_ANTIMICROBIAL_LEVEL 的显示文本 */
-            readonly antimicrobialLevelText?: string;
+            /** @description 字典 BD_PRICE_TYPE 的显示文本 */
+            readonly priceTypeText?: string;
             /** @description 字典 BD_MEDICATION_TYPE 的显示文本 */
             readonly medicationTypeText?: string;
             /** @description 字典 BD_DOSE_FORM 的显示文本 */
             readonly doseFormText?: string;
-            /** @description 字典 BD_PRICE_TYPE 的显示文本 */
-            readonly priceTypeText?: string;
+            /** @description 字典 BD_ANTIMICROBIAL_LEVEL 的显示文本 */
+            readonly antimicrobialLevelText?: string;
         };
         MedicationSafetyDecision: {
             /** @example 824633720832983041 */
@@ -17929,10 +17961,10 @@ export interface components {
             reportCardType?: string;
             /** Format: int32 */
             reportDeadlineHours?: number;
-            /** @description 字典 BD_DISEASE_TRIGGER_ACTION 的显示文本 */
-            readonly triggerActionText?: string;
             /** @description 字典 BD_DISEASE_MANAGEMENT_TYPE 的显示文本 */
             readonly managementTypeText?: string;
+            /** @description 字典 BD_DISEASE_TRIGGER_ACTION 的显示文本 */
+            readonly triggerActionText?: string;
         };
         VersionRequest: {
             /** Format: int32 */
@@ -17966,6 +17998,25 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
             history?: components["schemas"]["VersionView"][];
+            signatures?: components["schemas"]["DocumentSignatureView"][];
+            review?: components["schemas"]["DocumentReviewView"];
+        };
+        DocumentReviewView: {
+            requiredLevel?: string;
+            state?: string;
+        };
+        DocumentSignatureView: {
+            /** Format: int32 */
+            version?: number;
+            meaning?: string;
+            signedBy?: string;
+            sdProfessionalTitle?: string;
+            /** Format: date-time */
+            signedAt?: string;
+            /** @example 824633720832983041 */
+            signatureEvidenceId?: string;
+            /** @description 字典 PRACT_PROF_TITLE 的显示文本 */
+            readonly sdProfessionalTitleText?: string;
         };
         VersionView: {
             /** Format: int32 */
@@ -18018,10 +18069,10 @@ export interface components {
             statusReason?: string;
             /** Format: date-time */
             updatedAt?: string;
-            /** @description 字典 BIL_RELIEF_ROSTER_STATUS 的显示文本 */
-            readonly statusText?: string;
             /** @description 字典 BIL_RELIEF_QUALIF_TYPE 的显示文本 */
             readonly qualificationTypeText?: string;
+            /** @description 字典 BIL_RELIEF_ROSTER_STATUS 的显示文本 */
+            readonly statusText?: string;
         };
         ReliefApplicableScope: {
             organizationIds?: string[];
@@ -18129,10 +18180,10 @@ export interface components {
             conditions?: components["schemas"]["ReliefAttributeConditions"];
             providerCode?: string;
             failurePolicy?: string;
-            /** @description 字典 BIL_RELIEF_QUALIF_TYPE 的显示文本 */
-            readonly qualificationTypeText?: string;
             /** @description 字典 BIL_RELIEF_QUALIFICATION_SOURCE 的显示文本 */
             readonly sourceText?: string;
+            /** @description 字典 BIL_RELIEF_QUALIF_TYPE 的显示文本 */
+            readonly qualificationTypeText?: string;
             /** @description 字典 BIL_RELIEF_FAILURE_POLICY 的显示文本 */
             readonly failurePolicyText?: string;
         };
@@ -18212,14 +18263,14 @@ export interface components {
             /** Format: date-time */
             publishedAt?: string;
             manualApprovalAmount?: number;
+            /** @description 字典 BIL_RELIEF_VERSION_STATUS 的显示文本 */
+            readonly statusText?: string;
             /** @description 字典 BIL_RELIEF_TIMING 的显示文本 */
             readonly timingText?: string;
             /** @description 字典 BIL_RELIEF_SPONSOR 的显示文本 */
             readonly sponsorText?: string;
             /** @description 字典 BIL_RELIEF_QUALIFICATION_MODE 的显示文本 */
             readonly qualificationModeText?: string;
-            /** @description 字典 BIL_RELIEF_VERSION_STATUS 的显示文本 */
-            readonly statusText?: string;
             /** @description 字典 BIL_RELIEF_QUOTA_PERIOD 的显示文本 */
             readonly quotaPeriodText?: string;
         };
@@ -19427,14 +19478,14 @@ export interface components {
             chronicDiseaseDrug?: boolean;
             singleOrder?: boolean;
             status?: string;
-            /** @description 字典 BD_ANTIMICROBIAL_LEVEL 的显示文本 */
-            readonly antimicrobialLevelText?: string;
             /** @description 字典 BD_MEDICATION_TYPE 的显示文本 */
             readonly medicationTypeText?: string;
             /** @description 字典 BD_DOSE_FORM 的显示文本 */
             readonly doseFormText?: string;
             /** @description 字典 BD_STORAGE_TYPE 的显示文本 */
             readonly storageTypeText?: string;
+            /** @description 字典 BD_ANTIMICROBIAL_LEVEL 的显示文本 */
+            readonly antimicrobialLevelText?: string;
             /** @description 字典 BD_PRICE_TYPE 的显示文本 */
             readonly priceTypeText?: string;
         };
@@ -21981,9 +22032,9 @@ export interface components {
             /** @description 字典 SUP_WARD_DELIVERY_EVENT_TYPE 的显示文本 */
             readonly eventTypeText?: string;
             /** @description 字典 SUP_WARD_DELIVERY_STATUS 的显示文本 */
-            readonly toStatusText?: string;
-            /** @description 字典 SUP_WARD_DELIVERY_STATUS 的显示文本 */
             readonly fromStatusText?: string;
+            /** @description 字典 SUP_WARD_DELIVERY_STATUS 的显示文本 */
+            readonly toStatusText?: string;
         };
         WardDeliveryLineView: {
             /** @example 824633720832983041 */
@@ -22002,6 +22053,8 @@ export interface components {
             status?: string;
             discrepancyCode?: string;
             discrepancyNote?: string;
+            /** @description 字典 SUP_WARD_DELIVERY_DISCREPANCY 的显示文本 */
+            readonly discrepancyCodeText?: string;
         };
         WardDeliveryView: {
             /** @example 824633720832983041 */
@@ -22071,9 +22124,9 @@ export interface components {
             /** @description 字典 SUP_WARD_RETURN_EVENT_TYPE 的显示文本 */
             readonly eventTypeText?: string;
             /** @description 字典 SUP_WARD_RETURN_STATUS 的显示文本 */
-            readonly toStatusText?: string;
-            /** @description 字典 SUP_WARD_RETURN_STATUS 的显示文本 */
             readonly fromStatusText?: string;
+            /** @description 字典 SUP_WARD_RETURN_STATUS 的显示文本 */
+            readonly toStatusText?: string;
         };
         WardMedicationReturnLineView: {
             /** @example 824633720832983041 */
@@ -22096,6 +22149,10 @@ export interface components {
             stockReturnId?: string;
             /** @example 824633720832983041 */
             returnDispenseId?: string;
+            deliveryNo?: string;
+            /** Format: date-time */
+            dispensedAt?: string;
+            stockSiteName?: string;
             /** @description 字典 SUP_RETURN_DISPOSITION 的显示文本 */
             readonly dispositionText?: string;
         };
@@ -22448,10 +22505,10 @@ export interface components {
             /** Format: int32 */
             sortOrder?: number;
             active?: boolean;
-            /** @description 字典 SUP_STOCK_STATUS 的显示文本 */
-            readonly stockDefaultText?: string;
             /** @description 字典 SUP_BIN_TYPE 的显示文本 */
             readonly binTypeText?: string;
+            /** @description 字典 SUP_STOCK_STATUS 的显示文本 */
+            readonly stockDefaultText?: string;
         };
         RequisitionAllocationView: {
             /** @example 824633720832983041 */
@@ -22818,14 +22875,14 @@ export interface components {
             differenceAmount?: number;
             severity?: string;
             description?: string;
-            /** @description 字典 BIL_RECONCILIATION_LINE_STATUS 的显示文本 */
-            readonly statusText?: string;
-            /** @description 字典 BIL_CHARGE_SOURCE_TYPE 的显示文本 */
-            readonly sourceTypeText?: string;
-            /** @description 字典 SUP_RECONCILIATION_ISSUE_TYPE 的显示文本 */
-            readonly issueTypeText?: string;
             /** @description 字典 SUP_STOCK_STATUS 的显示文本 */
             readonly stockStatusText?: string;
+            /** @description 字典 SUP_RECONCILIATION_ISSUE_TYPE 的显示文本 */
+            readonly issueTypeText?: string;
+            /** @description 字典 BIL_CHARGE_SOURCE_TYPE 的显示文本 */
+            readonly sourceTypeText?: string;
+            /** @description 字典 BIL_RECONCILIATION_LINE_STATUS 的显示文本 */
+            readonly statusText?: string;
         };
         ReconciliationRunView: {
             /** @example 824633720832983041 */
@@ -24040,12 +24097,12 @@ export interface components {
             updatedAt?: string;
             /** @description 字典 RESIDENT_GENDER 的显示文本 */
             readonly genderText?: string;
+            /** @description 字典 SC_SCHEDULE_DAY_PART 的显示文本 */
+            readonly sdDayPartText?: string;
             /** @description 字典 SC_APPOINTMENT_STATUS 的显示文本 */
             readonly sdStatusText?: string;
             /** @description 字典 SC_APPOINTMENT_SOURCE 的显示文本 */
             readonly sdBookingSourceText?: string;
-            /** @description 字典 SC_SCHEDULE_DAY_PART 的显示文本 */
-            readonly sdDayPartText?: string;
         };
         RescheduleAppointmentRequest: {
             /** @example 824633720832983041 */
@@ -24309,6 +24366,8 @@ export interface components {
             riskFlags?: string[];
             /** Format: int32 */
             sortOrder?: number;
+            /** @description 字典 NURSING_RISK_FLAG 的显示文本 */
+            readonly riskFlagsText?: string[];
         };
         HandoffSignatureView: {
             /** @example 824633720832983041 */
@@ -24513,6 +24572,8 @@ export interface components {
             netDispensedQuantity?: number;
             pharmacyFulfillmentStatus?: string;
             medicationConsumptions?: components["schemas"]["MedicationConsumptionView"][];
+            /** @description 字典 SUP_MEDICATION_FULFILLMENT_STATUS 的显示文本 */
+            readonly pharmacyFulfillmentStatusText?: string;
         };
         StopRequest: {
             /** @example 824633720832983041 */
@@ -24649,10 +24710,26 @@ export interface components {
             dischargeDispositionCode?: string;
             dischargeNote?: string;
             insuranceRegistration?: components["schemas"]["InsuranceRegistrationView"];
-            /** @description 字典 PI_RELATED_PERSON_RELATIONSHIP 的显示文本 */
-            readonly emergencyContactRelationshipText?: string;
+            /** @description 字典 VIS_INPATIENT_EPISODE_STATUS 的显示文本 */
+            readonly statusText?: string;
             /** @description 字典 RESIDENT_GENDER 的显示文本 */
             readonly genderText?: string;
+            /** @description 字典 VIS_INPATIENT_ADMISSION_TYPE 的显示文本 */
+            readonly admissionTypeCodeText?: string;
+            /** @description 字典 VIS_INPATIENT_ADMISSION_SOURCE 的显示文本 */
+            readonly admissionSourceCodeText?: string;
+            /** @description 字典 VIS_INPATIENT_ADMISSION_METHOD 的显示文本 */
+            readonly admissionMethodCodeText?: string;
+            /** @description 字典 VIS_INPATIENT_PAYMENT_METHOD 的显示文本 */
+            readonly paymentMethodCodeText?: string;
+            /** @description 字典 PI_RELATED_PERSON_RELATIONSHIP 的显示文本 */
+            readonly emergencyContactRelationshipText?: string;
+            /** @description 字典 VIS_INPATIENT_NURSING_LEVEL 的显示文本 */
+            readonly nursingLevelCodeText?: string;
+            /** @description 字典 VIS_INPATIENT_DIET 的显示文本 */
+            readonly dietCodeText?: string;
+            /** @description 字典 VIS_INPATIENT_DISCHARGE_DISPOSITION 的显示文本 */
+            readonly dischargeDispositionCodeText?: string;
         };
         InsuranceRegistrationView: {
             status?: string;
@@ -24676,6 +24753,8 @@ export interface components {
             riskFlags?: string[];
             conclusion?: string;
             immediateActions?: string[];
+            /** @description 字典 NURSING_RISK_FLAG 的显示文本 */
+            readonly riskFlagsText?: string[];
         };
         NursingContent: {
             focus?: string;
@@ -24707,6 +24786,8 @@ export interface components {
             painScore?: number;
             consciousnessCode?: string;
             riskFlags?: string[];
+            /** @description 字典 NURSING_RISK_FLAG 的显示文本 */
+            readonly riskFlagsText?: string[];
         };
         NursingRecordView: {
             /** @example 824633720832983041 */
@@ -24811,6 +24892,8 @@ export interface components {
             /** Format: date-time */
             occurredAt?: string;
             posted?: boolean;
+            /** @description 字典 BIL_INPATIENT_COST_LINE_STATUS 的显示文本 */
+            readonly statusText?: string;
         };
         DepositRecordView: {
             /** @example 824633720832983041 */
@@ -25570,6 +25653,10 @@ export interface components {
             /** Format: int32 */
             copies?: number;
         };
+        CountersignRequest: {
+            /** Format: int32 */
+            expectedCurrentVersion?: number;
+        };
         ConfirmReliefRequest: {
             manual?: components["schemas"]["ManualReliefRequest"][];
         };
@@ -25664,12 +25751,12 @@ export interface components {
             errorMessage?: string;
             /** Format: date-time */
             occurredAt?: string;
-            /** @description 字典 BIL_RECEIPT_STATUS 的显示文本 */
-            readonly statusToText?: string;
-            /** @description 字典 BIL_RECEIPT_STATUS 的显示文本 */
-            readonly statusFromText?: string;
             /** @description 字典 BIL_RECEIPT_EVENT_TYPE 的显示文本 */
             readonly eventTypeText?: string;
+            /** @description 字典 BIL_RECEIPT_STATUS 的显示文本 */
+            readonly statusFromText?: string;
+            /** @description 字典 BIL_RECEIPT_STATUS 的显示文本 */
+            readonly statusToText?: string;
         };
         ReceiptView: {
             /** @example 824633720832983041 */
@@ -25707,10 +25794,10 @@ export interface components {
             errorMessage?: string;
             duplicate?: boolean;
             events?: components["schemas"]["ReceiptEventView"][];
-            /** @description 字典 BIL_RECEIPT_STATUS 的显示文本 */
-            readonly statusText?: string;
             /** @description 字典 BIL_RECEIPT_TYPE 的显示文本 */
             readonly receiptTypeText?: string;
+            /** @description 字典 BIL_RECEIPT_STATUS 的显示文本 */
+            readonly statusText?: string;
             /** @description 字典 PAY_USE_SCENE 的显示文本 */
             readonly issueChannelText?: string;
         };
@@ -25743,12 +25830,12 @@ export interface components {
             errorMessage?: string;
             /** Format: date-time */
             occurredAt?: string;
-            /** @description 字典 BIL_PAYMENT_ORDER_STATUS 的显示文本 */
-            readonly statusToText?: string;
-            /** @description 字典 BIL_PAYMENT_ORDER_STATUS 的显示文本 */
-            readonly statusFromText?: string;
             /** @description 字典 BIL_PAYMENT_EVENT_TYPE 的显示文本 */
             readonly eventTypeText?: string;
+            /** @description 字典 BIL_PAYMENT_ORDER_STATUS 的显示文本 */
+            readonly statusFromText?: string;
+            /** @description 字典 BIL_PAYMENT_ORDER_STATUS 的显示文本 */
+            readonly statusToText?: string;
         };
         PaymentOrderView: {
             /** @example 824633720832983041 */
@@ -25788,10 +25875,10 @@ export interface components {
             events?: components["schemas"]["PaymentEventView"][];
             /** @description 字典 PAY_USE_SCENE 的显示文本 */
             readonly paymentSceneCodeText?: string;
-            /** @description 字典 BIL_PAYMENT_ORDER_STATUS 的显示文本 */
-            readonly statusText?: string;
             /** @description 字典 PAY_METHOD 的显示文本 */
             readonly paymentMethodCodeText?: string;
+            /** @description 字典 BIL_PAYMENT_ORDER_STATUS 的显示文本 */
+            readonly statusText?: string;
         };
         QuickPreSettleRequest: {
             /** @example 824633720832983041 */
@@ -26136,10 +26223,10 @@ export interface components {
             completedAt?: string;
             merchantAllocationComplete?: boolean;
             latestBatch?: components["schemas"]["PaymentReconciliationBatchView"];
-            /** @description 字典 BIL_RECON_TASK_STATUS 的显示文本 */
-            readonly statusText?: string;
             /** @description 字典 PAY_METHOD 的显示文本 */
             readonly paymentMethodCodeText?: string;
+            /** @description 字典 BIL_RECON_TASK_STATUS 的显示文本 */
+            readonly statusText?: string;
         };
         PaymentReconciliationVersionCommand: {
             /** Format: int64 */
@@ -26228,12 +26315,12 @@ export interface components {
             /** @example 824633720832983041 */
             enteredBy?: string;
             description?: string;
-            /** @description 字典 PAY_USE_SCENE 的显示文本 */
-            readonly paymentSceneCodeText?: string;
             /** @description 字典 BIL_PAYMENT_TYPE 的显示文本 */
             readonly paymentTypeText?: string;
             /** @description 字典 PAY_METHOD 的显示文本 */
             readonly paymentMethodCodeText?: string;
+            /** @description 字典 PAY_USE_SCENE 的显示文本 */
+            readonly paymentSceneCodeText?: string;
         };
         RefundOrderRequest: {
             idempotencyKey: string;
@@ -26566,12 +26653,12 @@ export interface components {
             errorMessage?: string;
             /** Format: date-time */
             occurredAt?: string;
-            /** @description 字典 BIL_SETTLEMENT_STATUS 的显示文本 */
-            readonly statusToText?: string;
-            /** @description 字典 BIL_SETTLEMENT_STATUS 的显示文本 */
-            readonly statusFromText?: string;
             /** @description 字典 BIL_SETTLEMENT_EVENT_TYPE 的显示文本 */
             readonly eventTypeText?: string;
+            /** @description 字典 BIL_SETTLEMENT_STATUS 的显示文本 */
+            readonly statusFromText?: string;
+            /** @description 字典 BIL_SETTLEMENT_STATUS 的显示文本 */
+            readonly statusToText?: string;
         };
         SettlementLineView: {
             /** @example 824633720832983041 */
@@ -26648,16 +26735,16 @@ export interface components {
             lines?: components["schemas"]["SettlementLineView"][];
             tenders?: components["schemas"]["SettlementTenderView"][];
             events?: components["schemas"]["SettlementEventView"][];
-            /** @description 字典 BIL_SETTLEMENT_SCENE 的显示文本 */
-            readonly settlementSceneText?: string;
-            /** @description 字典 BIL_SETTLEMENT_STATUS 的显示文本 */
-            readonly statusText?: string;
             /** @description 字典 BIL_SETTLEMENT_TYPE 的显示文本 */
             readonly settlementTypeText?: string;
-            /** @description 字典 PAY_USE_SCENE 的显示文本 */
-            readonly terminalSceneText?: string;
             /** @description 字典 BIL_SETTLEMENT_MODE 的显示文本 */
             readonly settlementModeText?: string;
+            /** @description 字典 BIL_SETTLEMENT_SCENE 的显示文本 */
+            readonly settlementSceneText?: string;
+            /** @description 字典 PAY_USE_SCENE 的显示文本 */
+            readonly terminalSceneText?: string;
+            /** @description 字典 BIL_SETTLEMENT_STATUS 的显示文本 */
+            readonly statusText?: string;
         };
         ActualAmountRequest: {
             paymentMethodCode: string;
@@ -28328,10 +28415,10 @@ export interface components {
             /** Format: date */
             effectiveTo?: string;
             publisher?: string;
-            /** @description 字典 BD_MASTER_STATUS 的显示文本 */
-            readonly sdStatusText?: string;
             /** @description 字典 BD_DIAGNOSIS_DOMAIN 的显示文本 */
             readonly sdDiagnosisDomainText?: string;
+            /** @description 字典 BD_MASTER_STATUS 的显示文本 */
+            readonly sdStatusText?: string;
         };
         PrintTemplateView: {
             /** @example 824633720832983041 */
@@ -28536,16 +28623,16 @@ export interface components {
             prescribing?: boolean;
             narcoticPrescribing?: boolean;
             sdAntimicrobialLevel?: string;
-            /** @description 字典 PRACT_PROF_TITLE 的显示文本 */
-            readonly sdProfessionalTitleText?: string;
             /** @description 字典 PRACT_GENDER 的显示文本 */
             readonly sdPractGenderText?: string;
             /** @description 字典 PERSONNEL_STATUS 的显示文本 */
             readonly sdPersonnelStatusText?: string;
-            /** @description 字典 BD_ANTIMICROBIAL_LEVEL 的显示文本 */
-            readonly sdAntimicrobialLevelText?: string;
+            /** @description 字典 PRACT_PROF_TITLE 的显示文本 */
+            readonly sdProfessionalTitleText?: string;
             /** @description 字典 PRACT_CATEGORY 的显示文本 */
             readonly sdPracticeCategoryText?: string;
+            /** @description 字典 BD_ANTIMICROBIAL_LEVEL 的显示文本 */
+            readonly sdAntimicrobialLevelText?: string;
         };
         PrimaryAssignment: {
             /** @example 824633720832983041 */
@@ -29107,10 +29194,10 @@ export interface components {
             changedAt?: string;
             /** @example 824633720832983041 */
             changedBy?: string;
-            /** @description 字典 DICT_CHANGE_TARGET_TYPE 的显示文本 */
-            readonly sdDictChangeTargetTypeText?: string;
             /** @description 字典 DICT_CHANGE_TYPE 的显示文本 */
             readonly sdDictChangeTypeText?: string;
+            /** @description 字典 DICT_CHANGE_TARGET_TYPE 的显示文本 */
+            readonly sdDictChangeTargetTypeText?: string;
         };
         SystemEnumDefinition: {
             code?: string;
@@ -29211,14 +29298,14 @@ export interface components {
             dependsOnValue?: string;
             /** @enum {string} */
             dependencyBehavior?: "DISABLE_AND_SUPPRESS" | "HIDE";
-            /** @description 字典 PARAM_CONFIG_TYPE 的显示文本 */
-            readonly sdParamConfigTypeText?: string;
-            /** @description 字典 PARAM_CONTROL_TYPE 的显示文本 */
-            readonly sdParamControlTypeText?: string;
-            /** @description 字典 PARAM_STATUS 的显示文本 */
-            readonly sdParamStatusText?: string;
             /** @description 字典 PARAM_VALUE_TYPE 的显示文本 */
             readonly sdParamValueTypeText?: string;
+            /** @description 字典 PARAM_CONTROL_TYPE 的显示文本 */
+            readonly sdParamControlTypeText?: string;
+            /** @description 字典 PARAM_CONFIG_TYPE 的显示文本 */
+            readonly sdParamConfigTypeText?: string;
+            /** @description 字典 PARAM_STATUS 的显示文本 */
+            readonly sdParamStatusText?: string;
         };
         ParameterChangeResponse: {
             /** @example 824633720832983041 */
@@ -29239,10 +29326,10 @@ export interface components {
             changedAt?: string;
             /** @example 824633720832983041 */
             changedBy?: string;
-            /** @description 字典 PARAM_CHANGE_TYPE 的显示文本 */
-            readonly sdParamChangeTypeText?: string;
             /** @description 字典 PARAM_CHANGE_TARGET_TYPE 的显示文本 */
             readonly sdParamChangeTargetTypeText?: string;
+            /** @description 字典 PARAM_CHANGE_TYPE 的显示文本 */
+            readonly sdParamChangeTypeText?: string;
         };
         BusinessNumberRule: {
             prefix?: string;
@@ -29297,6 +29384,10 @@ export interface components {
             unitCode?: string;
             baseQuantityFactor?: number;
             baseUnitCode?: string;
+            deliveryNo?: string;
+            /** Format: date-time */
+            dispensedAt?: string;
+            stockSiteName?: string;
         };
         ProcurementCatalogOption: {
             /** @example 824633720832983041 */
@@ -29396,9 +29487,9 @@ export interface components {
             /** @description 字典 SUP_TRACE_EVENT_TYPE 的显示文本 */
             readonly eventTypeText?: string;
             /** @description 字典 SUP_TRACE_CODE_STATUS 的显示文本 */
-            readonly toStatusText?: string;
-            /** @description 字典 SUP_TRACE_CODE_STATUS 的显示文本 */
             readonly fromStatusText?: string;
+            /** @description 字典 SUP_TRACE_CODE_STATUS 的显示文本 */
+            readonly toStatusText?: string;
         };
         TraceCodeLedgerRowView: {
             code?: components["schemas"]["TraceCodeView"];
@@ -29657,10 +29748,10 @@ export interface components {
             manufacturerName?: string;
             packageUnitName?: string;
             prescriptionNo?: string;
-            /** @description 字典 BD_PRICE_TYPE 的显示文本 */
-            readonly priceTypeText?: string;
             /** @description 字典 BD_MEDICATION_TYPE 的显示文本 */
             readonly medicationTypeText?: string;
+            /** @description 字典 BD_PRICE_TYPE 的显示文本 */
+            readonly priceTypeText?: string;
         };
         PharmacyClinicalContextView: {
             /** @example 824633720832983041 */
@@ -29905,16 +29996,16 @@ export interface components {
             departmentId?: string;
             phone?: string;
             clinicLevel?: string;
+            /** @description 字典 RESIDENT_GENDER 的显示文本 */
+            readonly genderText?: string;
             /** @description 字典 SC_REGISTRATION_SOURCE 的显示文本 */
             readonly registrationSourceText?: string;
             /** @description 字典 SC_VISIT_TYPE 的显示文本 */
             readonly visitTypeText?: string;
-            /** @description 字典 SC_CLINIC_LEVEL 的显示文本 */
-            readonly clinicLevelText?: string;
             /** @description 字典 SC_RECEPTION_STATUS 的显示文本 */
             readonly statusText?: string;
-            /** @description 字典 RESIDENT_GENDER 的显示文本 */
-            readonly genderText?: string;
+            /** @description 字典 SC_CLINIC_LEVEL 的显示文本 */
+            readonly clinicLevelText?: string;
         };
         RegistrationPageView: {
             content?: components["schemas"]["ReceptionQueueItem"][];
@@ -30075,6 +30166,8 @@ export interface components {
             deliveryDiscrepancyCount?: number;
             attentionLevel?: string;
             handoverSummary?: string;
+            /** @description 字典 VIS_INPATIENT_NURSING_LEVEL 的显示文本 */
+            readonly nursingLevelCodeText?: string;
         };
         DoctorWorklistView: {
             orders?: components["schemas"]["OrderView"][];
@@ -30289,16 +30382,16 @@ export interface components {
             packageUnitName?: string;
             packageFactor?: number;
             products?: components["schemas"]["MedicationProductView"][];
-            /** @description 字典 BD_STORAGE_TYPE 的显示文本 */
-            readonly sdStorageTypeText?: string;
-            /** @description 字典 BD_MASTER_STATUS 的显示文本 */
-            readonly sdStatusText?: string;
             /** @description 字典 BD_MEDICATION_TYPE 的显示文本 */
             readonly sdMedicationTypeText?: string;
-            /** @description 字典 BD_ANTIMICROBIAL_LEVEL 的显示文本 */
-            readonly sdAntimicrobialLevelText?: string;
             /** @description 字典 BD_DOSE_FORM 的显示文本 */
             readonly sdDoseFormText?: string;
+            /** @description 字典 BD_STORAGE_TYPE 的显示文本 */
+            readonly sdStorageTypeText?: string;
+            /** @description 字典 BD_ANTIMICROBIAL_LEVEL 的显示文本 */
+            readonly sdAntimicrobialLevelText?: string;
+            /** @description 字典 BD_MASTER_STATUS 的显示文本 */
+            readonly sdStatusText?: string;
         };
         Requirement: {
             required?: boolean;
@@ -30363,10 +30456,10 @@ export interface components {
             startedAt?: string;
             /** Format: date-time */
             completedAt?: string;
-            /** @description 字典 SC_REGISTRATION_SOURCE 的显示文本 */
-            readonly registrationSourceText?: string;
             /** @description 字典 RESIDENT_GENDER 的显示文本 */
             readonly genderText?: string;
+            /** @description 字典 SC_REGISTRATION_SOURCE 的显示文本 */
+            readonly registrationSourceText?: string;
             /** @description 字典 SC_VISIT_TYPE 的显示文本 */
             readonly visitTypeText?: string;
         };
@@ -30482,6 +30575,32 @@ export interface components {
             contentSchema?: string;
             content?: components["schemas"]["JsonNode"];
         };
+        ClinicalDocumentType: {
+            code?: string;
+            name?: string;
+            careSetting?: string;
+            category?: string;
+            multiInstance?: boolean;
+            /** @enum {string} */
+            reviewLevel?: "NONE" | "ATTENDING" | "CHIEF";
+            requiredForDischarge?: boolean;
+            templateId?: string;
+            templateVersion?: string;
+            sections?: components["schemas"]["ClinicalDocumentTypeSection"][];
+        };
+        ClinicalDocumentTypeField: {
+            id?: string;
+            label?: string;
+            type?: string;
+            placeholder?: string;
+            required?: boolean;
+            binding?: string;
+            readonly?: boolean;
+        };
+        ClinicalDocumentTypeSection: {
+            title?: string;
+            fields?: components["schemas"]["ClinicalDocumentTypeField"][];
+        };
         BillingWorkItemView: {
             /** @example 824633720832983041 */
             encounterId?: string;
@@ -30509,10 +30628,10 @@ export interface components {
             departmentName?: string;
             /** Format: date-time */
             registeredAt?: string;
-            /** @description 字典 BIL_WORK_STATUS 的显示文本 */
-            readonly statusText?: string;
             /** @description 字典 RESIDENT_GENDER 的显示文本 */
             readonly genderText?: string;
+            /** @description 字典 BIL_WORK_STATUS 的显示文本 */
+            readonly statusText?: string;
         };
         SettlementRecordView: {
             /** @example 824633720832983041 */
@@ -30555,18 +30674,18 @@ export interface components {
             finalizedBy?: string;
             cashierName?: string;
             cashierUsername?: string;
-            /** @description 字典 BIL_SETTLEMENT_MODE 的显示文本 */
-            readonly settlementModeText?: string;
-            /** @description 字典 BIL_SETTLEMENT_STATUS 的显示文本 */
-            readonly statusText?: string;
-            /** @description 字典 BIL_SETTLEMENT_TYPE 的显示文本 */
-            readonly settlementTypeText?: string;
-            /** @description 字典 PAY_USE_SCENE 的显示文本 */
-            readonly terminalSceneText?: string;
-            /** @description 字典 BIL_SETTLEMENT_SCENE 的显示文本 */
-            readonly settlementSceneText?: string;
             /** @description 字典 RESIDENT_GENDER 的显示文本 */
             readonly genderText?: string;
+            /** @description 字典 BIL_SETTLEMENT_TYPE 的显示文本 */
+            readonly settlementTypeText?: string;
+            /** @description 字典 BIL_SETTLEMENT_MODE 的显示文本 */
+            readonly settlementModeText?: string;
+            /** @description 字典 BIL_SETTLEMENT_SCENE 的显示文本 */
+            readonly settlementSceneText?: string;
+            /** @description 字典 PAY_USE_SCENE 的显示文本 */
+            readonly terminalSceneText?: string;
+            /** @description 字典 BIL_SETTLEMENT_STATUS 的显示文本 */
+            readonly statusText?: string;
         };
         SettlementExceptionView: {
             settlement?: components["schemas"]["SettlementRecordView"];
@@ -30684,16 +30803,16 @@ export interface components {
             qualificationText?: string;
             /** @description 字典 BIL_SETTLEMENT_STATUS 的显示文本 */
             readonly settlementStatusText?: string;
+            /** @description 字典 BIL_SETTLEMENT_SCENE 的显示文本 */
+            readonly settlementSceneText?: string;
+            /** @description 字典 RESIDENT_GENDER 的显示文本 */
+            readonly genderText?: string;
             /** @description 字典 BIL_RELIEF_TIMING 的显示文本 */
             readonly timingText?: string;
             /** @description 字典 BIL_RELIEF_SPONSOR 的显示文本 */
             readonly sponsorText?: string;
             /** @description 字典 BIL_RELIEF_APPLICATION_STATUS 的显示文本 */
             readonly statusText?: string;
-            /** @description 字典 BIL_SETTLEMENT_SCENE 的显示文本 */
-            readonly settlementSceneText?: string;
-            /** @description 字典 RESIDENT_GENDER 的显示文本 */
-            readonly genderText?: string;
         };
         ReliefPolicySummaryView: {
             /** @example 824633720832983041 */
@@ -30798,10 +30917,10 @@ export interface components {
             reason?: string;
             /** @example 824633720832983041 */
             proposedBy?: string;
-            /** @description 字典 BIL_RECON_CHANNEL_STATUS 的显示文本 */
-            readonly channelStatusText?: string;
             /** @description 字典 BIL_RECON_TXN_TYPE 的显示文本 */
             readonly transactionTypeText?: string;
+            /** @description 字典 BIL_RECON_CHANNEL_STATUS 的显示文本 */
+            readonly channelStatusText?: string;
             /** @description 字典 BIL_RECON_DISPOSITION 的显示文本 */
             readonly statusText?: string;
         };
@@ -30902,12 +31021,12 @@ export interface components {
             externalRefundNo?: string;
             /** @description 字典 BIL_RECON_TXN_TYPE 的显示文本 */
             readonly transactionTypeText?: string;
-            /** @description 字典 BIL_RECON_DISPOSITION 的显示文本 */
-            readonly statusText?: string;
             /** @description 字典 BIL_RECON_CHANNEL_STATUS 的显示文本 */
             readonly channelStatusText?: string;
             /** @description 字典 BIL_RECON_MATCH_TYPE 的显示文本 */
             readonly comparisonResultText?: string;
+            /** @description 字典 BIL_RECON_DISPOSITION 的显示文本 */
+            readonly statusText?: string;
         };
         PaymentAuthorizationCodeRule: {
             pattern?: string;
@@ -50846,6 +50965,41 @@ export interface operations {
             };
         };
     };
+    countersign: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountersignRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClinicalDocumentResponse"];
+                };
+            };
+        };
+    };
     archive: {
         parameters: {
             query?: never;
@@ -62099,6 +62253,37 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["VersionContentView"];
+                };
+            };
+        };
+    };
+    types: {
+        parameters: {
+            query: {
+                careSetting: string;
+            };
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClinicalDocumentType"][];
                 };
             };
         };

@@ -16,14 +16,18 @@ public final class WardMedicationReturnViews {
             String medicationName, BigDecimal issuedQuantity, BigDecimal returnedQuantity,
             BigDecimal consumedQuantity, BigDecimal pendingReturnQuantity,
             BigDecimal returnableQuantity, String unitCode, BigDecimal baseQuantityFactor,
-            String baseUnitCode) {
+            String baseUnitCode,
+            // 发药操作没有面向用户的业务编号（见 docs/ai/business-numbering.md），核对依据为病区签收的
+            // 配送交接单号、发药时间和发药药房名称。
+            String deliveryNo, Instant dispensedAt, String stockSiteName) {
     }
 
     public record WardMedicationReturnLineView(
             Long id, Long requestId, Long originalDispenseId, Long originalDispenseLineId,
             Long dispenseTaskLineId, String medicationName, BigDecimal requestedQuantity,
             String unitCode, BigDecimal requestedBaseQuantity, String baseUnitCode,
-            @DictionaryBinding("SUP_RETURN_DISPOSITION") String disposition, Long stockReturnId, Long returnDispenseId) {
+            @DictionaryBinding("SUP_RETURN_DISPOSITION") String disposition, Long stockReturnId, Long returnDispenseId,
+            String deliveryNo, Instant dispensedAt, String stockSiteName) {
     }
 
     public record WardMedicationReturnEventView(

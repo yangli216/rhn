@@ -16,6 +16,11 @@ const episode: InpatientEpisode = {
   bedId: 'bed-1', bedNo: '01床', admittedAt: '2026-08-31T08:00:00+08:00',
 }
 
+const riskFlagDictionary = { resolve: vi.fn().mockResolvedValue([
+  { code: 'FALL', name: '跌倒/坠床', sortOrder: 10 }, { code: 'PRESSURE_INJURY', name: '压力性损伤', sortOrder: 20 },
+  { code: 'DVT', name: '深静脉血栓', sortOrder: 80 },
+]) }
+
 function renderWithQuery(children: React.ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   const result = render(<QueryClientProvider client={client}>{children}</QueryClientProvider>)
@@ -28,6 +33,7 @@ describe('InpatientNursingWorkspace', () => {
     const appendNursingRecord = vi.fn().mockResolvedValue({ id: 'record-1' })
     const api = {
       clinicalSafety: { vitalSignRules: vi.fn().mockResolvedValue({ rules: [] }) },
+      dictionaries: riskFlagDictionary,
       inpatient: {
         nursingRecords: vi.fn().mockResolvedValue([]), appendNursingRecord,
       },
@@ -37,10 +43,16 @@ describe('InpatientNursingWorkspace', () => {
     await userEvent.click(await screen.findByRole('button', { name: '新增护理记录' }))
     await userEvent.type(screen.getByLabelText('病情观察'), '患者神志清，主诉轻微咳嗽')
     await userEvent.type(screen.getByLabelText('护理记录体温'), '37.8')
+    expect(screen.queryByText(/逗号分隔/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('护理记录时间')).not.toHaveAttribute('type', 'datetime-local')
+    await userEvent.click(screen.getByLabelText('护理风险标记'))
+    await userEvent.click(await screen.findByRole('option', { name: /跌倒\/坠床/ }))
+    await userEvent.click(screen.getByRole('option', { name: /深静脉血栓/ }))
     await userEvent.click(screen.getByRole('button', { name: '保存护理事实' }))
     await waitFor(() => expect(appendNursingRecord).toHaveBeenCalledWith(episode.id, expect.objectContaining({
       recordType: 'CONDITION', content: expect.objectContaining({ observation: '患者神志清，主诉轻微咳嗽' }),
-      observationSummary: expect.objectContaining({ temperatureCelsius: 37.8 }), commandCode: 'IP-NURSING-command-1',
+      observationSummary: expect.objectContaining({ temperatureCelsius: 37.8, riskFlags: ['FALL', 'DVT'] }),
+      commandCode: 'IP-NURSING-command-1',
     })))
 
     await userEvent.click(screen.getByRole('tab', { name: /入院评估/ }))
@@ -56,17 +68,44 @@ describe('InpatientNursingWorkspace', () => {
       await userEvent.click(screen.getByRole('option', { name: option }))
     }
     await userEvent.type(screen.getByLabelText('护理评估结论'), '步态不稳，活动时需陪同')
+    await userEvent.click(screen.getByLabelText('护理评估风险标记'))
+    await userEvent.click(await screen.findByRole('option', { name: /压力性损伤/ }))
+    await userEvent.keyboard('{Escape}')
+    await userEvent.type(screen.getByLabelText('护理评估即时措施'), '床旁放置防跌倒提示{Enter}活动时由家属陪同')
     await userEvent.click(screen.getByRole('button', { name: '保存评估事实' }))
     await waitFor(() => expect(appendNursingRecord).toHaveBeenCalledWith(episode.id, expect.objectContaining({
       recordType: 'ASSESSMENT', assessment: expect.objectContaining({
         assessmentType: 'ADMISSION', admissionMethod: 'WHEELCHAIR', communicationStatus: 'IMPAIRED',
         selfCareLevel: 'PARTIAL_ASSISTANCE', fallRiskLevel: 'HIGH', painScore: undefined,
         conclusion: '步态不稳，活动时需陪同',
+        riskFlags: ['PRESSURE_INJURY'], immediateActions: ['床旁放置防跌倒提示', '活动时由家属陪同'],
       }), commandCode: 'IP-NURSING-ASSESSMENT-command-1',
     })))
     await userEvent.click(await screen.findByRole('button', { name: '新增护理评估' }))
     expect(screen.getByLabelText('自理能力')).toHaveTextContent('未评估')
     expect(screen.getByRole('button', { name: '保存评估事实' })).toBeDisabled()
+  })
+
+  it('shows dictionary text for coded risk flags and keeps historical free text as recorded', async () => {
+    const api = {
+      clinicalSafety: { vitalSignRules: vi.fn().mockResolvedValue({ rules: [] }) },
+      dictionaries: riskFlagDictionary,
+      inpatient: { nursingRecords: vi.fn().mockResolvedValue([
+        { id: 'record-1', occurredAt: '2026-08-31T09:00:00+08:00', recordType: 'CONDITION', recorderName: '护士甲',
+          content: { focus: '发热观察' },
+          observationSummary: { riskFlags: ['FALL', '夜间躁动'], riskFlagsText: ['跌倒/坠床', '夜间躁动'] } },
+        { id: 'record-2', occurredAt: '2026-08-30T09:00:00+08:00', recordType: 'ROUTINE', recorderName: '护士乙',
+          content: { focus: '历史记录' }, observationSummary: { riskFlags: ['压力损伤'] } },
+      ]) },
+    } as unknown as RhnApi
+    renderWithQuery(<InpatientNursingWorkspace api={api} episode={episode} />)
+
+    const flags = await screen.findAllByRole('group', { name: '风险标记' })
+    expect(flags).toHaveLength(2)
+    expect(flags[0]).toHaveTextContent('压力损伤')
+    expect(flags[1]).toHaveTextContent('跌倒/坠床')
+    expect(flags[1]).toHaveTextContent('夜间躁动')
+    expect(flags[1]).not.toHaveTextContent('FALL')
   })
 
   it.each([new Error('网络不可用'), null])('does not present a failed or malformed query as no nursing facts: %s', async (response) => {
@@ -98,7 +137,8 @@ describe('InpatientNursingWorkspace', () => {
 describe('InpatientShiftHandoffWorkspace', () => {
   it('requires actual ward and patient facts and clears them after saving', async () => {
     const createShiftHandoff = vi.fn().mockResolvedValue({ id: 'handoff-2' })
-    const api = { inpatient: { shiftHandoffs: vi.fn().mockResolvedValue([]), createShiftHandoff } } as unknown as RhnApi
+    const api = { dictionaries: riskFlagDictionary,
+      inpatient: { shiftHandoffs: vi.fn().mockResolvedValue([]), createShiftHandoff } } as unknown as RhnApi
     renderWithQuery(<InpatientShiftHandoffWorkspace api={api} episodes={[episode,
       { ...episode, id: 'episode-2', residentName: '李四' }]} />)
     await userEvent.click(await screen.findByRole('button', { name: '新建本班交班' }))
@@ -109,11 +149,19 @@ describe('InpatientShiftHandoffWorkspace', () => {
     await userEvent.type(screen.getAllByLabelText('患者情况')[0], '张三发热待复测')
     expect(screen.getByRole('button', { name: '保存交班草稿' })).toBeDisabled()
     await userEvent.type(screen.getAllByLabelText('患者情况')[1], '李四术后需观察伤口')
+    expect(screen.queryByText(/逗号分隔/)).not.toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('病区公共待办'), '夜班重点巡查{Enter}抢救车清点{Enter}')
+    await userEvent.type(screen.getByLabelText('待办事项 张三'), '22:00复测体温')
+    await userEvent.click(screen.getByLabelText('风险标记 李四'))
+    await userEvent.click(await screen.findByRole('option', { name: /跌倒\/坠床/ }))
+    await userEvent.keyboard('{Escape}')
     await userEvent.click(screen.getByRole('button', { name: '保存交班草稿' }))
     await waitFor(() => expect(createShiftHandoff).toHaveBeenCalledWith(expect.objectContaining({
-      wardSummary: '本班收治两位患者', patients: [
-        expect.objectContaining({ episodeId: 'episode-1', situation: '张三发热待复测' }),
-        expect.objectContaining({ episodeId: 'episode-2', situation: '李四术后需观察伤口' }),
+      wardSummary: '本班收治两位患者', generalItems: ['夜班重点巡查', '抢救车清点'], patients: [
+        expect.objectContaining({ episodeId: 'episode-1', situation: '张三发热待复测',
+          pendingActions: ['22:00复测体温'], riskFlags: [] }),
+        expect.objectContaining({ episodeId: 'episode-2', situation: '李四术后需观察伤口',
+          pendingActions: [], riskFlags: ['FALL'] }),
       ],
     })))
     await userEvent.click(await screen.findByRole('button', { name: '新建本班交班' }))

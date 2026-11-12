@@ -1,36 +1,75 @@
-.inpatient-record-amendment,
-.inpatient-record-picker {
-  padding: var(--space-2) var(--space-4);
-  display: flex;
-  align-items: end;
+/* 住院病历工作区：左文书目录 + 右文书详情。栏内各自滚动，编辑器视口是详情栏唯一的纵向滚动区。 */
+.inpatient-record-workspace {
+  --record-catalog-width: 14rem;
+  --record-catalog-collapsed-width: 3rem;
+  flex: 1 1 0%;
+}
+
+.inpatient-record-workspace.is-catalog-collapsed {
+  --record-catalog-width: var(--record-catalog-collapsed-width);
+}
+
+/* 目录栏只保留面板正文一个纵向滚动区，不出现横向溢出。 */
+.inpatient-record-workspace__catalog .ui-page-template__pane-body {
+  overflow-x: hidden;
+}
+
+/* 目录条目：紧凑列表行，去掉卡片边框，仅选中态高亮；未创建的文书只占一行。 */
+.inpatient-record-workspace__catalog .ui-selectable-list {
+  gap: 0;
+}
+
+/* 目录分组头：一行紧凑，不用 section 级 3rem 高度 */
+.inpatient-record-workspace__catalog .ui-panel__head--section {
+  min-height: var(--control-height-sm);
+  padding: var(--space-1) var(--space-2);
+}
+
+/* 详情栏标题栏：标题、状态徽标、操作按钮同一行，不换行不截断 */
+.inpatient-record-workspace__detail .ui-page-template__pane-header .ui-panel__head {
+  flex-wrap: nowrap;
   gap: var(--space-2);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface-subtle);
 }
 
-.inpatient-record-amendment .ui-field,
-.inpatient-record-picker .ui-field {
-  min-width: 0;
-  margin: 0;
-  flex: 1;
+.inpatient-record-workspace__detail .ui-page-template__pane-header .ui-panel__head h2 {
+  flex: none;
+  overflow: visible;
 }
 
-.inpatient-record-versions {
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
+.inpatient-record-workspace__detail .ui-page-template__pane-header .ui-panel__meta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
 }
 
-.inpatient-record-versions summary {
-  padding: var(--space-2) var(--space-4);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-small);
-  cursor: pointer;
+.inpatient-record-workspace__detail .ui-page-template__pane-header .ui-panel__head > .ui-button {
+  flex: none;
+  white-space: nowrap;
 }
 
-.inpatient-record-versions > div {
-  padding: 0 var(--space-4) var(--space-3);
+/* 详情栏：提示区固定在编辑器上方，编辑器占满剩余高度。 */
+.inpatient-record-workspace__notices {
+  flex: none;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-1);
+  padding-bottom: var(--space-2);
+}
+
+.inpatient-record-workspace__notices > .ui-alert {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+}
+
+.inpatient-record-workspace__detail .inpatient-record-editor {
+  min-height: 0;
+  flex: 1 1 0%;
+}
+
+/* 版本记录抽屉 */
+.inpatient-record-versions {
+  display: grid;
   gap: var(--space-2);
 }
 
@@ -49,14 +88,43 @@
   font-size: var(--font-size-small);
 }
 
-.inpatient-record-editor > .ui-alert .ui-button {
-  margin-left: var(--space-3);
+.inpatient-record-versions article .ui-button {
+  justify-self: start;
 }
 
-@media (max-width: 47.5rem) {
-  .inpatient-record-amendment,
-  .inpatient-record-picker {
-    align-items: stretch;
-    flex-direction: column;
-  }
+.inpatient-record-comparison {
+  padding: var(--space-2) var(--space-3);
+  /* ui-allow: 版本差异对比的增删着色与排版 */
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  /* ui-allow: 版本差异对比的增删着色与排版 */
+  background: var(--color-surface);
+}
+
+.inpatient-record-comparison p {
+  margin: 0;
+  white-space: pre-wrap;
+  /* ui-allow: 版本差异对比的增删着色与排版 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 版本差异对比的增删着色与排版 */
+  line-height: var(--line-height-body);
+}
+
+.inpatient-record-comparison ins {
+  /* ui-allow: 版本差异对比的增删着色与排版 */
+  color: var(--color-success-strong);
+  /* ui-allow: 版本差异对比的增删着色与排版 */
+  background: var(--color-success-soft);
+  text-decoration: none;
+}
+
+.inpatient-record-comparison del {
+  /* ui-allow: 版本差异对比的增删着色与排版 */
+  color: var(--color-danger-strong);
+  /* ui-allow: 版本差异对比的增删着色与排版 */
+  background: var(--color-danger-soft);
+}
+
+.inpatient-record-editor > .ui-alert .ui-button {
+  margin-left: var(--space-3);
 }

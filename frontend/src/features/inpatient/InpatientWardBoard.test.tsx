@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { InpatientWardBoard as WardBoardValue } from '../../shared/api/inpatientApi'
-import { currentWardShiftWindow, InpatientWardBoard } from './InpatientWardBoard'
+import { currentWardShiftWindow, InpatientWardBoard, WardMetricStrip } from './InpatientWardBoard'
 
 const board: WardBoardValue = {
   generatedAt: '2026-08-31T08:00:00+08:00',
@@ -40,13 +40,23 @@ describe('InpatientWardBoard', () => {
     expect(screen.queryByText('平稳')).not.toBeInTheDocument()
   })
 
-  it('renders compact handover metrics and selects a patient row', async () => {
+  it('renders one metric strip with bed counts and warns on overdue and exception items', () => {
+    render(<WardMetricStrip value={board} availableBeds={3} cleaningBeds={2} />)
+
+    const metrics = screen.getByRole('group', { name: '病区运行摘要' })
+    for (const label of ['在院', '重点护理', '可用床位', '待清洁', '待核对医嘱', '逾期执行', '待签收批次', '需重点交接']) {
+      expect(within(metrics).getByText(label)).toBeInTheDocument()
+    }
+    expect(within(metrics).getByText('可用床位').parentElement).toHaveTextContent('3')
+    expect(within(metrics).getByText('逾期执行').parentElement).toHaveClass('is-warning')
+    expect(within(metrics).getByText('需重点交接').parentElement).toHaveClass('is-warning')
+    expect(within(metrics).getByText('待核对医嘱').parentElement).not.toHaveClass('is-warning')
+  })
+
+  it('renders the shift window and selects a patient row', async () => {
     const onSelect = vi.fn()
     render(<InpatientWardBoard value={board} loading={false} onSelect={onSelect} />)
 
-    const metrics = screen.getByRole('region', { name: '病区交接摘要' })
-    expect(within(metrics).getByText('待核对医嘱')).toBeInTheDocument()
-    expect(within(metrics).getByText('待签收批次')).toBeInTheDocument()
     expect(screen.getByText(/本班.*08:00.*16:00/)).toBeInTheDocument()
     expect(screen.getByText(/逾期 1 项/)).toBeInTheDocument()
     expect(screen.getByText('执行逾期')).toBeInTheDocument()
@@ -64,9 +74,8 @@ describe('InpatientWardBoard', () => {
     expect(new Date(shift.to).getTime() - new Date(shift.from).getTime()).toBe(8 * 60 * 60 * 1000)
   })
 
-  it('does not render an empty board', () => {
-    const { container } = render(<InpatientWardBoard value={{ ...board, patients: [] }} loading={false}
-      onSelect={() => undefined} />)
-    expect(container).toBeEmptyDOMElement()
+  it('shows an empty state instead of an empty board', () => {
+    render(<InpatientWardBoard value={{ ...board, patients: [] }} loading={false} onSelect={() => undefined} />)
+    expect(screen.getByText('当前没有在院患者')).toBeInTheDocument()
   })
 })

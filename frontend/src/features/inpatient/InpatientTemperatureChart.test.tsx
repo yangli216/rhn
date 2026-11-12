@@ -126,9 +126,20 @@ describe('InpatientTemperatureChartPanel', () => {
       <InpatientTemperatureChartPanel api={api} episode={episode} />
     </QueryClientProvider>)
 
-    expect(await screen.findByText('历史只读')).toBeInTheDocument()
+    expect(await screen.findByText('已锁定')).toBeInTheDocument()
+    expect(screen.queryByText('出院只读')).not.toBeInTheDocument()
     expect(screen.getByText('该住院记录已结束或体温单已锁定，历史事实仅供查看。')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '保存体征' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '记录事件' })).not.toBeInTheDocument()
+  })
+  it('labels a discharged episode as discharge read-only', async () => {
+    const api = { inpatient: { temperatureChart: vi.fn().mockResolvedValue(chart) } } as unknown as RhnApi
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    render(<QueryClientProvider client={queryClient}>
+      <InpatientTemperatureChartPanel api={api} episode={{ ...episode, status: 'DISCHARGED' }} />
+    </QueryClientProvider>)
+
+    expect(await screen.findByText('出院只读')).toBeInTheDocument()
+    expect(screen.queryByText('已锁定')).not.toBeInTheDocument()
   })
 })

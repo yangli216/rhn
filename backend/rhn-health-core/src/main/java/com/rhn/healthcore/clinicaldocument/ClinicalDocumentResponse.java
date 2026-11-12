@@ -1,5 +1,6 @@
 package com.rhn.healthcore.clinicaldocument;
 
+import com.rhn.platform.dictionary.api.DictionaryBinding;
 import tools.jackson.databind.JsonNode;
 
 import java.time.Instant;
@@ -21,8 +22,21 @@ public record ClinicalDocumentResponse(
         String createdBy,
         Instant createdAt,
         Instant updatedAt,
-        List<VersionView> history
+        List<VersionView> history,
+        List<DocumentSignatureView> signatures,
+        DocumentReviewView review
 ) {
+    /** One signature on one version: the author's, or a senior physician's countersignature. */
+    public record DocumentSignatureView(int version, String meaning, String signedBy,
+                                        @DictionaryBinding("PRACT_PROF_TITLE") String sdProfessionalTitle,
+                                Instant signedAt, Long signatureEvidenceId) {}
+
+    /**
+     * Senior review expected for this document type and where the current version stands:
+     * NOT_REQUIRED, AWAITING_SIGNATURE, PENDING or SATISFIED.
+     */
+    public record DocumentReviewView(String requiredLevel, String state) {}
+
     public record VersionView(int version, String changeType, String changeReason,
                               String createdBy, Instant createdAt,
                               String signedBy, Instant signedAt, String signatureMeaning,

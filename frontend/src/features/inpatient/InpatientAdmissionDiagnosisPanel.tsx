@@ -4,7 +4,7 @@ import type { DiseaseConcept } from '../../shared/api/masterDataApi'
 import type { InpatientAdmissionDiagnosis, InpatientEpisode } from '../../shared/api/inpatientApi'
 import { diagnosisDomainLabel, inpatientDiagnosisVerificationPresentation } from '../../shared/presentation'
 import { errorMessage, type RhnApi } from '../../shared/rhnApi'
-import { Alert, Button, ClinicalResourceSearch, EmptyState, LoadingState, Panel, Select, StatusBadge,
+import { Alert, Button, ClinicalResourceSearch, EmptyState, LoadingState, Panel, PanelHead, Select, StatusBadge,
   type ClinicalResourceOption } from '../../shared/ui'
 import './inpatient-diagnoses.css'
 
@@ -57,20 +57,23 @@ export function InpatientAdmissionDiagnosisPanel({ api, episode, variant = 'edit
     }])
     setSelected(undefined)
   }
-  return <Panel className={`inpatient-admission-diagnoses ${variant === 'summary' ? 'is-summary' : ''}`}
-    aria-labelledby="inpatient-admission-diagnoses-heading">
-    <header className="inpatient-section-head"><div><h2 id="inpatient-admission-diagnoses-heading">入院诊断</h2>
-      <span>{variant === 'summary' ? '概览主要诊断与确认状态' : '结构化记录入院主要问题，供病历、医嘱安全和出院对照复用'}</span></div>
-      <div><StatusBadge tone={primary ? 'success' : 'warning'}>{primary ? '已记录主要诊断' : '待补主要诊断'}</StatusBadge>
-        {variant === 'summary' && onManage && <Button size="sm" variant="secondary" onClick={onManage}>维护诊断</Button>}
+  const summary = variant === 'summary'
+  return <Panel className={`inpatient-station-panel inpatient-admission-diagnoses ${summary ? 'is-summary' : ''}`}
+    aria-label="入院诊断">
+    <PanelHead title="入院诊断" meta={summary ? '主要诊断与确认状态' : undefined}
+      actions={<>
+        <StatusBadge tone={primary ? 'success' : 'warning'}>{primary ? '已记录主要诊断' : '待补主要诊断'}</StatusBadge>
+        {summary && onManage && <Button size="sm" variant="secondary" onClick={onManage}>维护诊断</Button>}
         {canEdit && <Button size="sm" busy={save.isPending} disabled={!primary || diagnoses.length === 0}
-          onClick={() => save.mutate()}>保存诊断</Button>}</div></header>
+          onClick={() => save.mutate()}>保存诊断</Button>}
+      </>} />
+    <div className="inpatient-station-panel__body">
     {(query.error || save.error) && <Alert>{errorMessage(query.error || save.error)}</Alert>}
     {query.isPending ? <LoadingState label="正在读取入院诊断…" /> : <>
       {canEdit && <div className="inpatient-admission-diagnoses__add">
         <ClinicalResourceSearch<DiseaseConcept> api={api} resource="diagnosis" value={selected}
           onChange={setSelected} aria-label="搜索入院诊断" placeholder="疾病名称、ICD 编码或拼音码" />
-        <Button variant="secondary" disabled={!selected} onClick={addSelected}>添加诊断</Button>
+        <Button variant="secondary" aria-label="添加诊断" disabled={!selected} onClick={addSelected}>添加</Button>
       </div>}
       {diagnoses.length === 0 ? <EmptyState icon="clinical" title="尚未记录入院诊断"
         copy={readOnly ? '本次住院未留下结构化入院诊断。' : '先检索疾病，首条诊断会自动设为主要诊断。'} />
@@ -95,5 +98,6 @@ export function InpatientAdmissionDiagnosisPanel({ api, episode, variant = 'edit
               current.filter((value) => value.code !== diagnosis.code))}>移除</Button></>}</div>
         </article>)}</div>}
     </>}
+    </div>
   </Panel>
 }
