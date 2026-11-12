@@ -576,6 +576,11 @@ export function ClinicalAiAssistantPanel({ encounter, currentContext, allergies,
       <Icon name="mic" />
       {recording.state === 'recording' ? '停止录音并转写' : recording.state === 'transcribing' ? '正在转写…' : '录音转写'}
     </Button>
+    {recording.canRetry && recording.state === 'idle' && <Button size="sm" variant="secondary"
+      disabled={disabled || inputBusy || realtimeListening || bailian.state !== 'idle'}
+      onClick={() => recording.retry()} title="使用刚才的录音重新上传转写，无需重录">
+      <Icon name="mic" />重试转写
+    </Button>}
     </>
   )
   const planReview = !historicalView && selectedPlan && <AiPlanReviewDialog recommendation={selectedPlan} api={api} encounterId={encounter.id} contextForPreflight={currentContext}
