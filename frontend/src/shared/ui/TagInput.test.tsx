@@ -73,8 +73,7 @@ describe('TagInput', () => {
     expect(onChange).toHaveBeenLastCalledWith(['乙'])
   })
 
-  it('enforces maxItems and maxLength', async () => {
-    const user = userEvent.setup()
+  it('enforces maxItems and maxLength', () => {
     const onChange = vi.fn()
     render(<Harness initial={['甲']} maxItems={2} maxLength={4} onChange={onChange} />)
 

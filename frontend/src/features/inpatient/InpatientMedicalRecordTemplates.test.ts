@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import documentTypesRaw from '../../../../backend/rhn-health-core/src/main/resources/clinical-documents/document-types.json?raw'
 import { describe, expect, it } from 'vitest'
 import { compileTemplate } from '@yangl/canvas-editor/dist/canvas-editor.es.js'
 import type { ClinicalDocumentType } from '../../shared/api/clinicalDocumentsApi'
@@ -7,8 +6,7 @@ import type { InpatientEpisode } from '../../shared/api/inpatientApi'
 import { createInpatientDocumentTemplate, inpatientDocumentCategories } from './InpatientMedicalRecordTemplates'
 
 /** The catalog the backend serves; every type in it must compile in the editor. */
-const documentTypes = (JSON.parse(readFileSync(resolve(process.cwd(),
-  '../backend/rhn-health-core/src/main/resources/clinical-documents/document-types.json'), 'utf8')) as {
+const documentTypes = (JSON.parse(documentTypesRaw) as {
   types: ClinicalDocumentType[]
 }).types
 const typeOf = (code: string) => documentTypes.find((item) => item.code === code)!

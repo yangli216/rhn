@@ -8,6 +8,8 @@ process.env.TZ = 'Asia/Shanghai'
 
 export default defineConfig({
   plugins: [react()],
+  // Tests import the backend's clinical-document catalog as ?raw, so no Node typings are needed in tsc.
+  server: { fs: { allow: ['..'] } },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],

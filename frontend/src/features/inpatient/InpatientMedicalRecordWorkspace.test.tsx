@@ -2,8 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import documentTypesRaw from '../../../../backend/rhn-health-core/src/main/resources/clinical-documents/document-types.json?raw'
 import type { ClinicalDocument, ClinicalDocumentType } from '../../shared/api/clinicalDocumentsApi'
 import type { InpatientEpisode } from '../../shared/api/inpatientApi'
 import type { RhnApi } from '../../shared/rhnApi'
@@ -30,8 +29,7 @@ vi.mock('./CanvasMedicalRecordEditor', async () => {
 })
 
 /** The catalog the backend serves, so the workspace is exercised against the real document types. */
-const documentTypes = (JSON.parse(readFileSync(resolve(process.cwd(),
-  '../backend/rhn-health-core/src/main/resources/clinical-documents/document-types.json'), 'utf8')) as {
+const documentTypes = (JSON.parse(documentTypesRaw) as {
   types: ClinicalDocumentType[]
 }).types
 
