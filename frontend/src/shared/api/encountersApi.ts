@@ -138,6 +138,8 @@ export interface OrderDocumentInfo {
 }
 
 export interface ServiceRequest {
+  /** 服务端判定可物理删除（草稿，或简单模式下未接收/未执行/未进结算单的已生效医嘱）；否则只能撤销。 */
+  deletable?: boolean
   performerOrganizationId?: string
   performerDepartmentId?: string
   documentInfoEditable?: boolean
@@ -232,6 +234,8 @@ export interface CreateServiceRequestInput {
 }
 
 export interface MedicationRequest {
+  /** 服务端判定可物理删除（草稿，或简单模式下未接收/未执行/未进结算单的已生效医嘱）；否则只能撤销。 */
+  deletable?: boolean
   /** Set by the server when the drug has been dispensed or executed and the request can no longer be cancelled. */
   cancelBlockedReason?: string | null
   /** 不能修改或取消签署的原因（已撤销、药房已接收或已进结算单）；为空时可在原医嘱上修改。 */
@@ -479,6 +483,14 @@ export function createEncountersApi(client: ApiClient) {
     cancelServiceRequest: (encounterId: string, requestId: string, expectedRevision: number, reason: string) =>
       client.request<ServiceRequest>(`/api/encounters/${encounterId}/service-requests/${requestId}/cancel`, {
         method: 'POST', body: JSON.stringify({ expectedRevision, reason }),
+      }),
+    deleteServiceRequest: (encounterId: string, requestId: string, expectedRevision: number) =>
+      client.request<void>(`/api/encounters/${encounterId}/service-requests/${requestId}?expectedRevision=${expectedRevision}`, {
+        method: 'DELETE',
+      }),
+    deleteMedicationRequest: (encounterId: string, requestId: string, expectedRevision: number) =>
+      client.request<void>(`/api/encounters/${encounterId}/medication-requests/${requestId}?expectedRevision=${expectedRevision}`, {
+        method: 'DELETE',
       }),
     medicationRequests: (encounterId: string) => client.request<MedicationRequest[]>(
       `/api/encounters/${encounterId}/medication-requests`,

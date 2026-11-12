@@ -136,12 +136,16 @@ export function OrdersPanel({ encounter: savedEncounter, draftDiagnoses, onSaveC
     queryClient.invalidateQueries({ queryKey: ['doctor-billing-statement', encounter.id] }),
   ])
   const cancelService = useMutation({
-    mutationFn: (value: import('../../../shared/api/encountersApi').ServiceRequest) =>
-      api.encounters.cancelServiceRequest(encounter.id, value.id, value.revision, '医生站撤销'), onSuccess: refresh,
+    mutationFn: async (value: import('../../../shared/api/encountersApi').ServiceRequest) => {
+      if (value.deletable) await api.encounters.deleteServiceRequest(encounter.id, value.id, value.revision)
+      else await api.encounters.cancelServiceRequest(encounter.id, value.id, value.revision, '医生站撤销')
+    }, onSuccess: refresh,
   })
   const cancelMedication = useMutation({
-    mutationFn: (value: MedicationRequest) =>
-      api.encounters.cancelMedicationRequest(encounter.id, value.id, value.revision, '医生站撤销'), onSuccess: refresh,
+    mutationFn: async (value: MedicationRequest) => {
+      if (value.deletable) await api.encounters.deleteMedicationRequest(encounter.id, value.id, value.revision)
+      else await api.encounters.cancelMedicationRequest(encounter.id, value.id, value.revision, '医生站撤销')
+    }, onSuccess: refresh,
   })
   // 签署模式的取消签署：药品以整张处方为单位退回未签署，诊疗项目逐项退回；未进结算单的记账同时作废，
   // 只进了未付款结算单的先取消该结算单。

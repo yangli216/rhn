@@ -17,13 +17,14 @@ export interface SavedOrderEditAction {
   mode: OrderWorkflowMode
 }
 
-function SavedOrderActions({ name, status, editBlockedReason, cancelBlockedReason, editAction, busy, onCancel }: {
-  name: string; status: MedicationRequest['status']; cancelBlockedReason?: string | null; editBlockedReason?: string | null
+function SavedOrderActions({ name, status, deletable, cancelBlockedReason, editAction, busy, onCancel }: {
+  name: string; status: MedicationRequest['status']; cancelBlockedReason?: string | null; deletable?: boolean
   editAction?: SavedOrderEditAction; busy: boolean; onCancel: () => void
 }) {
   if (status === 'CANCELLED') return null
-  // 未签署或未进结算单的撤销不产生退费，对医生就是删除；已进结算单的仍称撤销，由收费处按冲销退费。
-  const label = status === 'DRAFT' || (editAction?.mode === 'SIMPLE' && !editBlockedReason) ? '删除' : '撤销'
+  // 是否物理删除由服务端 deletable 判定（草稿，或简单模式下未接收/未执行/未进结算单）；
+  // 其余仍称撤销，保留“已撤销”记录并由收费处按冲销退费。
+  const label = deletable ? '删除' : '撤销'
   return <>
     {editAction?.onEdit && <Button size="sm" variant="text" disabled={busy}
       title="在原医嘱上修改，保存后生效" onClick={editAction.onEdit}>修改</Button>}
@@ -125,7 +126,7 @@ export function MedicationReadRow({ value, skinTest, busy, readOnly, isHead, isT
     </span>
     {!readOnly && <span className="doctor-unified-order-actions">
       <SavedOrderActions name={value.itemName || value.medicationName} status={value.status}
-        cancelBlockedReason={value.cancelBlockedReason} editBlockedReason={value.editBlockedReason}
+        cancelBlockedReason={value.cancelBlockedReason} deletable={value.deletable}
         editAction={editAction} busy={busy} onCancel={onCancel} />
     </span>}
   </div>
@@ -184,7 +185,7 @@ export function ServiceReadRow({ value, busy, readOnly, onCancel, editAction, cu
     </span>
     {!readOnly && <span className="doctor-unified-order-actions">
       <SavedOrderActions name={value.itemName} status={value.status}
-        cancelBlockedReason={value.cancelBlockedReason} editBlockedReason={value.editBlockedReason}
+        cancelBlockedReason={value.cancelBlockedReason} deletable={value.deletable}
         editAction={editAction} busy={busy} onCancel={onCancel} />
     </span>}
   </div>
