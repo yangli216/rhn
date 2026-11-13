@@ -13574,6 +13574,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai/statistics/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/statistics/monitor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["monitor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ai/clinical-assistant/wiki/doc": {
         parameters: {
             query?: never;
@@ -13966,12 +13998,12 @@ export interface components {
             validFrom?: string;
             /** Format: date */
             validTo?: string;
+            /** @description 字典 PI_OCCUPATION_TYPE 的显示文本 */
+            readonly sdOccupationTypeText?: string;
             /** @description 字典 EMPLOYMENT_TYPE 的显示文本 */
             readonly sdEmploymentTypeText?: string;
             /** @description 字典 PERSONNEL_STATUS 的显示文本 */
             readonly sdPersonnelStatusText?: string;
-            /** @description 字典 PI_OCCUPATION_TYPE 的显示文本 */
-            readonly sdOccupationTypeText?: string;
         };
         IdentifierView: {
             /** @example 824633720832983041 */
@@ -15670,21 +15702,14 @@ export interface components {
             standardSpecificationId?: string | null;
         };
         JsonNode: {
-            array?: boolean;
-            empty?: boolean;
-            null?: boolean;
-            float?: boolean;
-            number?: boolean;
-            valueNode?: boolean;
-            container?: boolean;
-            missingNode?: boolean;
-            object?: boolean;
             /** @enum {string} */
             nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
             string?: boolean;
             integralNumber?: boolean;
+            missingNode?: boolean;
+            valueNode?: boolean;
+            container?: boolean;
             pojo?: boolean;
-            floatingPointNumber?: boolean;
             short?: boolean;
             int?: boolean;
             long?: boolean;
@@ -15695,6 +15720,13 @@ export interface components {
             textual?: boolean;
             boolean?: boolean;
             binary?: boolean;
+            floatingPointNumber?: boolean;
+            number?: boolean;
+            empty?: boolean;
+            array?: boolean;
+            null?: boolean;
+            object?: boolean;
+            float?: boolean;
             embeddedValue?: boolean;
         };
         MedicationClassification: {
@@ -15839,8 +15871,6 @@ export interface components {
             allergenConceptIds?: string[];
             products?: components["schemas"]["MedicationProductView"][];
             standardReference?: components["schemas"]["MedicationStandardReference"];
-            /** @description 字典 BD_PRICE_TYPE 的显示文本 */
-            readonly priceTypeText?: string;
             /** @description 字典 BD_MEDICATION_TYPE 的显示文本 */
             readonly sdMedicationTypeText?: string;
             /** @description 字典 BD_DOSE_FORM 的显示文本 */
@@ -15851,6 +15881,8 @@ export interface components {
             readonly sdAntimicrobialLevelText?: string;
             /** @description 字典 BD_MASTER_STATUS 的显示文本 */
             readonly sdStatusText?: string;
+            /** @description 字典 BD_PRICE_TYPE 的显示文本 */
+            readonly priceTypeText?: string;
         };
         Component: {
             ingredientId?: string;
@@ -29833,20 +29865,20 @@ export interface components {
             empty?: boolean;
         };
         PageableObject: {
-            /** Format: int64 */
-            offset?: number;
-            sort?: components["schemas"]["SortObject"];
             paged?: boolean;
             /** Format: int32 */
             pageNumber?: number;
             /** Format: int32 */
             pageSize?: number;
+            sort?: components["schemas"]["SortObject"];
             unpaged?: boolean;
+            /** Format: int64 */
+            offset?: number;
         };
         SortObject: {
-            empty?: boolean;
             sorted?: boolean;
             unsorted?: boolean;
+            empty?: boolean;
         };
         TriageStatisticsResponse: {
             /** Format: int64 */
@@ -31309,6 +31341,91 @@ export interface components {
             queryExecutionEnabled?: boolean;
             contractVersion?: string;
             pilotEnabled?: boolean;
+        };
+        ModelStatisticsContext: {
+            /** Format: date-time */
+            from?: string;
+            /** Format: date-time */
+            to?: string;
+            timezone?: string;
+            scope?: string;
+            /** @example 824633720832983041 */
+            organizationId?: string | null;
+            canViewTenant?: boolean;
+            /** Format: date-time */
+            collectionStartedAt?: string | null;
+            historyStatus?: string;
+            /** Format: int64 */
+            gapCount?: number;
+        };
+        ModelUsageBucket: {
+            bucket?: string;
+            totals?: components["schemas"]["ModelUsageTotals"];
+        };
+        ModelUsageGroup: {
+            key?: string | null;
+            displayName?: string | null;
+            totals?: components["schemas"]["ModelUsageTotals"];
+        };
+        ModelUsageResponse: {
+            context?: components["schemas"]["ModelStatisticsContext"];
+            granularity?: string;
+            summary?: components["schemas"]["ModelUsageTotals"];
+            unassigned?: components["schemas"]["ModelUsageTotals"];
+            trend?: components["schemas"]["ModelUsageBucket"][];
+            byModel?: components["schemas"]["ModelUsageGroup"][];
+            byFeature?: components["schemas"]["ModelUsageGroup"][];
+        };
+        ModelUsageTotals: {
+            /** Format: int64 */
+            calls?: number;
+            inputTokens?: number | null;
+            outputTokens?: number | null;
+            totalTokens?: number | null;
+            /** Format: int64 */
+            inputSamples?: number;
+            /** Format: int64 */
+            outputSamples?: number;
+            /** Format: int64 */
+            totalSamples?: number;
+        };
+        ModelMonitorMinute: {
+            minute?: string;
+            totals?: components["schemas"]["ModelMonitorTotals"];
+        };
+        ModelMonitorResponse: {
+            context?: components["schemas"]["ModelStatisticsContext"];
+            summary?: components["schemas"]["ModelMonitorTotals"];
+            unassigned?: components["schemas"]["ModelMonitorTotals"];
+            trend?: components["schemas"]["ModelMonitorMinute"][];
+        };
+        ModelMonitorTotals: {
+            /** Format: int64 */
+            requests?: number;
+            /** Format: int64 */
+            completed?: number;
+            /** Format: int64 */
+            success?: number;
+            /** Format: int64 */
+            failed?: number;
+            /** Format: int64 */
+            timeouts?: number;
+            /** Format: int64 */
+            cancelled?: number;
+            /** Format: int64 */
+            totalSamples?: number;
+            /** Format: int64 */
+            firstVisibleSamples?: number;
+            /** Format: int64 */
+            outputSpeedSamples?: number;
+            totalTokens?: number | null;
+            /** Format: double */
+            averageLatencyMs?: number | null;
+            p95LatencyMs?: number | null;
+            /** Format: double */
+            averageFirstVisibleMs?: number | null;
+            /** Format: double */
+            averageOutputTokensPerSecond?: number | null;
         };
         DosageFormInfo: {
             formName?: string;
@@ -63828,6 +63945,78 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AllergenTerm"][];
+                };
+            };
+        };
+    };
+    usage: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                model?: string;
+                feature?: string;
+                scope?: string;
+                organizationId?: string;
+            };
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ModelUsageResponse"];
+                };
+            };
+        };
+    };
+    monitor: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                model?: string;
+                feature?: string;
+                scope?: string;
+                organizationId?: string;
+            };
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ModelMonitorResponse"];
                 };
             };
         };

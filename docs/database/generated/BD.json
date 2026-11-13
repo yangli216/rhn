@@ -1,5 +1,5 @@
 {
-  "fingerprint": "2ac44c59c09d47ce55feecb682bbf03adca39e330143972ee177665e32405279",
+  "fingerprint": "5b207668e34623db4722d957544f71dbf8c23873d72b8c5e09124b571c81150b",
   "tables": [
     {
       "logical": "bd.catalog_change_batch_row",
@@ -1160,7 +1160,7 @@
       "codeReferences": [
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/masterdata/application/MasterDataApplicationService.java",
-          "line": 758
+          "line": 759
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/masterdata/application/OrganizationCatalogInitializationParticipant.java",
@@ -3414,7 +3414,7 @@
           "unique": false
         },
         {
-          "name": "PRIMARY_KEY_28",
+          "name": "PRIMARY_KEY_2",
           "columns": [
             {
               "position": 1,
@@ -7981,7 +7981,7 @@
           "unique": false
         },
         {
-          "name": "PRIMARY_KEY_B",
+          "name": "PRIMARY_KEY_B49",
           "columns": [
             {
               "position": 1,
@@ -13691,7 +13691,7 @@
           "unique": false
         },
         {
-          "name": "PRIMARY_KEY_7B",
+          "name": "PRIMARY_KEY_7BE",
           "columns": [
             {
               "position": 1,
@@ -14004,7 +14004,7 @@
           "ordinal": 23,
           "comment": "是否单列医嘱（一药一方）",
           "logical": "single_order",
-          "catalogComment": "是否single医嘱"
+          "catalogComment": "是否单列医嘱（一药一方）"
         },
         {
           "physical": "SD_STATUS",
@@ -14719,6 +14719,10 @@
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/masterdata/domain/MedicationAlias.java",
           "line": 11
+        },
+        {
+          "path": "backend/rhn-quality/src/main/java/com/rhn/quality/medication/infrastructure/MedicationSafetyCategoryStore.java",
+          "line": 288
         }
       ]
     },

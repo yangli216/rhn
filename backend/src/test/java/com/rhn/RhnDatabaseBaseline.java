@@ -13,10 +13,12 @@ import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
@@ -44,6 +46,9 @@ final class RhnDatabaseBaseline {
             "SELECT TRIGGER_SCHEMA, TRIGGER_NAME FROM INFORMATION_SCHEMA.TRIGGERS ORDER BY 1, 2",
     };
 
+    // Inline ordinary template CLOBs. H2 streams larger values through script-wide helper tables and aliases.
+    private static final int INLINE_LOB_LIMIT = 65_536;
+    private final Set<String> streamedLobTables = new HashSet<>();
     private final DataSource dataSource;
     private byte[] compressedScript;
     /** Seed INSERT statements per quoted table name; tables without rows have no entry. */
@@ -78,6 +83,10 @@ final class RhnDatabaseBaseline {
             lastRestoreFull = false;
             lastRestoredTables = dirty.size();
             if (dirty.isEmpty()) return;
+            if (dirty.stream().anyMatch(streamedLobTables::contains)) {
+                restoreAll(connection);
+                return;
+            }
             restoreTables(connection, dirty);
             cleanMarks = marks(connection);
             if (verify) verifyCounts(connection, dirty);
@@ -117,7 +126,7 @@ final class RhnDatabaseBaseline {
         var script = new ByteArrayOutputStream();
         var perTable = new LinkedHashMap<String, ByteArrayOutputStream>();
         var writers = new LinkedHashMap<String, Writer>();
-        try (var statement = connection.createStatement(); var rows = statement.executeQuery("SCRIPT");
+        try (var statement = connection.createStatement(); var rows = statement.executeQuery("SCRIPT BLOCKSIZE " + INLINE_LOB_LIMIT);
              var writer = new OutputStreamWriter(new GZIPOutputStream(script), StandardCharsets.UTF_8)) {
             while (rows.next()) {
                 String line = rows.getString(1);
@@ -125,7 +134,11 @@ final class RhnDatabaseBaseline {
                 writer.write('\n');
                 var target = INSERT_TARGET.matcher(line);
                 if (target.find()) {
-                    Writer tableWriter = writers.computeIfAbsent(target.group(1), table -> {
+                    String name = target.group(1);
+                    if (line.contains("SYSTEM_COMBINE_CLOB(") || line.contains("SYSTEM_COMBINE_BLOB(")) {
+                        streamedLobTables.add(name);
+                    }
+                    Writer tableWriter = writers.computeIfAbsent(name, table -> {
                         var bytes = new ByteArrayOutputStream();
                         perTable.put(table, bytes);
                         try {

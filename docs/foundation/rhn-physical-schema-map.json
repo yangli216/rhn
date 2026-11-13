@@ -2273,6 +2273,7 @@
   },
   {
     "logical": "vis.clinical_document_signature",
+    "legacy": "clinical_document_signature",
     "physical": "RHN_VIS_CLIN_DOC_SIGN",
     "domain": "VIS",
     "comment": "临床文书签名；一行代表一名签署人对一个文书版本的一次签名",
@@ -2300,7 +2301,7 @@
       {
         "logical": "meaning",
         "physical": "SD_SIGN_MEANING",
-        "comment": "签名含义"
+        "comment": "签名含义：AUTHOR 书写者签名，ATTENDING_REVIEW 主治医师审签，CHIEF_REVIEW 主任（副主任）医师审签"
       },
       {
         "logical": "signed_by",
@@ -2315,7 +2316,7 @@
       {
         "logical": "professional_title",
         "physical": "SD_PROF_TITLE",
-        "comment": "签名时的职称快照"
+        "comment": "签名时的职称快照，字典 PRACT_PROF_TITLE"
       },
       {
         "logical": "signed_at",
@@ -33024,6 +33025,153 @@
         "logical": "updated_by",
         "physical": "ID_USER_UPDATED",
         "comment": "更新人标识"
+      }
+    ]
+  },
+  {
+    "logical": "aud.ai_model_call",
+    "legacy": "ai_model_call",
+    "physical": "RHN_AUD_AI_CALL",
+    "domain": "AUD",
+    "comment": "大模型调用事实；一行代表一次已发送的业务请求，保留数值和受控维度",
+    "columns": [
+      {
+        "logical": "id",
+        "physical": "ID_CALL",
+        "comment": "模型请求尝试标识，同一次真实发送只记录一次"
+      },
+      {
+        "logical": "tenant_id",
+        "physical": "ID_TNT",
+        "comment": "发起请求时已确认的租户标识"
+      },
+      {
+        "logical": "organization_id",
+        "physical": "ID_ORG",
+        "comment": "发起时服务端工作机构，缺少可信机构时为空"
+      },
+      {
+        "logical": "feature",
+        "physical": "SD_FEATURE",
+        "comment": "请求所属业务功能编码"
+      },
+      {
+        "logical": "provider",
+        "physical": "CD_PROV",
+        "comment": "模型供应商编码，未提供时为空"
+      },
+      {
+        "logical": "model",
+        "physical": "CD_MODEL",
+        "comment": "本次调用的模型标识，未提供时为空"
+      },
+      {
+        "logical": "started_at",
+        "physical": "DT_START",
+        "comment": "本次请求发起时间，请求频率按此时间归属"
+      },
+      {
+        "logical": "ended_at",
+        "physical": "DT_END",
+        "comment": "本次请求完成时间，Token 吞吐按此时间归属"
+      },
+      {
+        "logical": "duration_ms",
+        "physical": "NO_LATENCY",
+        "comment": "整次请求耗时（毫秒）"
+      },
+      {
+        "logical": "first_visible_ms",
+        "physical": "NO_FIRST",
+        "comment": "首个非空可见内容的等待时长（毫秒），未采集时为空"
+      },
+      {
+        "logical": "input_tokens",
+        "physical": "NO_INPUT",
+        "comment": "供应商上报的输入 Token 数，未上报时为空"
+      },
+      {
+        "logical": "output_tokens",
+        "physical": "NO_OUTPUT",
+        "comment": "供应商上报的输出 Token 数，未上报时为空"
+      },
+      {
+        "logical": "total_tokens",
+        "physical": "NO_TOTAL",
+        "comment": "供应商上报的总 Token 数，未上报时为空"
+      },
+      {
+        "logical": "outcome",
+        "physical": "SD_OUTCOME",
+        "comment": "已发送调用的结局：成功、失败、超时或取消"
+      }
+    ]
+  },
+  {
+    "logical": "aud.ai_model_collection",
+    "legacy": "ai_model_collection",
+    "physical": "RHN_AUD_AI_COLLECT",
+    "domain": "AUD",
+    "comment": "大模型调用采集启用记录；一行代表全库共享的采集起点，由服务启用时确定",
+    "columns": [
+      {
+        "logical": "id",
+        "physical": "ID_COLLECT",
+        "comment": "固定值 1 对应本数据库的唯一采集启用记录"
+      },
+      {
+        "logical": "started_at",
+        "physical": "DT_START",
+        "comment": "应用首次启用采集的时间，启用前为空"
+      }
+    ]
+  },
+  {
+    "logical": "aud.ai_model_call_gap",
+    "legacy": "ai_model_call_gap",
+    "physical": "RHN_AUD_AI_CALL_GAP",
+    "domain": "AUD",
+    "comment": "调用事实写入缺口；一行代表一次未能持久化的调用，保留统计筛选维度和时刻",
+    "columns": [
+      {
+        "logical": "id",
+        "physical": "ID_CALL",
+        "comment": "模型请求尝试标识，同一次真实发送只记录一次"
+      },
+      {
+        "logical": "tenant_id",
+        "physical": "ID_TNT",
+        "comment": "发起请求时已确认的租户标识"
+      },
+      {
+        "logical": "organization_id",
+        "physical": "ID_ORG",
+        "comment": "发起时服务端工作机构，缺少可信机构时为空"
+      },
+      {
+        "logical": "feature",
+        "physical": "SD_FEATURE",
+        "comment": "请求所属业务功能编码"
+      },
+      {
+        "logical": "provider",
+        "physical": "CD_PROV",
+        "comment": "模型供应商编码，未提供时为空"
+      },
+      {
+        "logical": "model",
+        "physical": "CD_MODEL",
+        "comment": "本次调用的模型标识，未提供时为空"
+      },
+      {
+        "logical": "started_at",
+        "physical": "DT_START",
+        "comment": "本次请求发起时间，请求频率按此时间归属"
+      },
+      {
+        "logical": "ended_at",
+        "physical": "DT_END",
+        "comment": "本次请求完成时间，Token 吞吐按此时间归属"
       }
     ]
   }

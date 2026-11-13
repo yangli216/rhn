@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "fingerprint": "2ac44c59c09d47ce55feecb682bbf03adca39e330143972ee177665e32405279",
+  "fingerprint": "5b207668e34623db4722d957544f71dbf8c23873d72b8c5e09124b571c81150b",
   "semanticAsset": "backend/rhn-analytics/src/main/resources/semantic/outpatient-ontology.v1.yaml",
   "domains": [
     {
@@ -21,7 +21,7 @@
     {
       "code": "AUD",
       "name": "审计与质量",
-      "count": 30
+      "count": 34
     },
     {
       "code": "BD",
@@ -46,7 +46,7 @@
     {
       "code": "INS",
       "name": "医保",
-      "count": 4
+      "count": 6
     },
     {
       "code": "INT",
@@ -86,7 +86,7 @@
     {
       "code": "VIS",
       "name": "就诊与临床",
-      "count": 30
+      "count": 32
     }
   ],
   "tables": [
@@ -250,6 +250,13 @@
       "domain": "BIL",
       "comment": "收费项目；一行代表一条收费项目记录",
       "columns": 30
+    },
+    {
+      "physical": "RHN_VIS_CLIN_DOC_SIGN",
+      "logical": "vis.clinical_document_signature",
+      "domain": "VIS",
+      "comment": "临床文书签名；一行代表一名签署人对一个文书版本的一次签名",
+      "columns": 10
     },
     {
       "physical": "RHN_VIS_CLIN_DOC_VER",
@@ -662,7 +669,7 @@
       "logical": "vis.inpatient_episode_detail",
       "domain": "VIS",
       "comment": "住院周期明细；一行代表一条住院周期明细记录",
-      "columns": 21
+      "columns": 23
     },
     {
       "physical": "RHN_VIS_INP_EVT",
@@ -1719,7 +1726,7 @@
       "logical": "sc.schedule_template",
       "domain": "SC",
       "comment": "排班模板；一行代表一条排班模板记录",
-      "columns": 16
+      "columns": 17
     },
     {
       "physical": "RHN_BD_SVC_ITEM",
@@ -1782,7 +1789,7 @@
       "logical": "sc.service_schedule",
       "domain": "SC",
       "comment": "服务排班；一行代表一条服务排班记录",
-      "columns": 32
+      "columns": 33
     },
     {
       "physical": "RHN_BD_SVC_VAR",
@@ -2187,7 +2194,7 @@
       "physical": "RHN_SYS_PRINT_DELIVERY",
       "logical": "sys.print_delivery",
       "domain": "SYS",
-      "comment": "打印投递；一行代表批次输出向浏览器或本地桥的一次投递",
+      "comment": "打印投递；一行代表一份输出向浏览器、本地桥或 RHN Link 工作站的一次投递",
       "columns": 18
     },
     {
@@ -2279,7 +2286,7 @@
       "logical": "aud.quality_rule_version",
       "domain": "AUD",
       "comment": "合理用药规则版本；一行代表一条不可变规则版本及证据",
-      "columns": 12
+      "columns": 13
     },
     {
       "physical": "RHN_AUD_MED_EVAL",
@@ -2699,6 +2706,55 @@
       "logical": "aud.ai_record_feedback",
       "domain": "AUD",
       "comment": "病历决策医生反馈；一行代表一条提示的一次追加操作或保存核实结果，不代表问题已经解决",
+      "columns": 8
+    },
+    {
+      "physical": "RHN_AUD_AI_SCORE_FB",
+      "logical": "aud.ai_clinical_score_feedback",
+      "domain": "AUD",
+      "comment": "门诊临床评分医生反馈；一行代表医生对一次评分运行中一个量表的一次确认提交",
+      "columns": 12
+    },
+    {
+      "physical": "RHN_INS_DBG_CFG",
+      "logical": "ins.insurance_debug_setting",
+      "domain": "INS",
+      "comment": "医保调试控制台配置；一行代表一个租户的调试开关与记录范围",
+      "columns": 11
+    },
+    {
+      "physical": "RHN_INS_EXCH_LOG",
+      "logical": "ins.insurance_exchange_log",
+      "domain": "INS",
+      "comment": "医保网关往返记录；一行代表一次与医保网关的报文往返",
+      "columns": 19
+    },
+    {
+      "physical": "RHN_VIS_INP_INS_REG",
+      "logical": "vis.inpatient_insurance_registration",
+      "domain": "VIS",
+      "comment": "住院医保登记结果；一行代表一次住院周期在医保平台的住院登记（2401）结果",
+      "columns": 22
+    },
+    {
+      "physical": "RHN_AUD_AI_CALL",
+      "logical": "aud.ai_model_call",
+      "domain": "AUD",
+      "comment": "大模型调用事实；一行代表一次已发送的业务请求，保留数值和受控维度",
+      "columns": 14
+    },
+    {
+      "physical": "RHN_AUD_AI_COLLECT",
+      "logical": "aud.ai_model_collection",
+      "domain": "AUD",
+      "comment": "大模型调用采集启用记录；一行代表全库共享的采集起点，由服务启用时确定",
+      "columns": 2
+    },
+    {
+      "physical": "RHN_AUD_AI_CALL_GAP",
+      "logical": "aud.ai_model_call_gap",
+      "domain": "AUD",
+      "comment": "调用事实写入缺口；一行代表一次未能持久化的调用，保留统计筛选维度和时刻",
       "columns": 8
     }
   ]

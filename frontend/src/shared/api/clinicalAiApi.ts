@@ -356,6 +356,10 @@ export interface RecordClinicalAiSuggestionEventInput {
 
 export function createClinicalAiApi(client: ApiClient) {
   return {
+    modelUsage: (params: URLSearchParams, signal?: AbortSignal) =>
+      client.request<components['schemas']['ModelUsageResponse']>(`/api/ai/statistics/usage?${params}`, { signal }),
+    modelMonitor: (params: URLSearchParams, signal?: AbortSignal) =>
+      client.request<components['schemas']['ModelMonitorResponse']>(`/api/ai/statistics/monitor?${params}`, { signal }),
     administrationConfiguration: (scope: ClinicalAiConfigurationScope) =>
       client.request<ClinicalAiConfigurationView>(`/api/ai/administration/configuration?scope=${scope}`),
     updateAdministrationConfiguration: (scope: ClinicalAiConfigurationScope,

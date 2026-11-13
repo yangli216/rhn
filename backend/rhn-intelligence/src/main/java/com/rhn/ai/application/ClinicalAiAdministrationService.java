@@ -232,7 +232,7 @@ public class ClinicalAiAdministrationService {
             var question = new com.rhn.ai.application.DecisionModelGateway.ChoiceQuestion("catalog_probe",
                     "Select the catalog item equivalent to state.intent. If none matches, choose NONE.",
                     Map.of("MATCH", "Complete blood count (CBC)", "NONE", "No equivalent catalog item"));
-            var result = decisionGateway.decide(new com.rhn.ai.application.DecisionModelGateway.Request("RHN-CATALOG-PROBE-V1",
+            var result = decisionGateway.decide(new DecisionModelGateway.Request(DecisionModelGateway.Request.CONFIGURATION_PROBE_VERSION,
                     jsonCodec.readTree("{\"intent\":\"Complete blood count (CBC)\"}"), List.of(question)), settings);
             boolean matched = "MATCH".equals(result.answers().get("catalog_probe").choice());
             return new ConfigurationTestResult("DECISION", matched, 200, result.latencyMs(),

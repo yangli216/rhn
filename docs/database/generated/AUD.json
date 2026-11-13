@@ -1,5 +1,5 @@
 {
-  "fingerprint": "2ac44c59c09d47ce55feecb682bbf03adca39e330143972ee177665e32405279",
+  "fingerprint": "5b207668e34623db4722d957544f71dbf8c23873d72b8c5e09124b571c81150b",
   "tables": [
     {
       "logical": "aud.audit_log",
@@ -743,7 +743,7 @@
           "unique": false
         },
         {
-          "name": "PRIMARY_KEY_9",
+          "name": "PRIMARY_KEY_99",
           "columns": [
             {
               "position": 1,
@@ -1298,6 +1298,18 @@
           "comment": "不可变来源证据快照",
           "logical": "evidence",
           "catalogComment": "不可变来源证据快照"
+        },
+        {
+          "physical": "JSON_PARAM",
+          "type": "CHARACTER VARYING",
+          "size": 1000000000,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 13,
+          "comment": "规则可配置参数（JSON）；为空表示使用程序内置默认值",
+          "logical": "params",
+          "catalogComment": "规则可配置参数（JSON）；为空表示使用程序内置默认值"
         }
       ],
       "kind": "BASE TABLE",
@@ -1322,7 +1334,7 @@
       ],
       "indexes": [
         {
-          "name": "FK_QMED_VER_RULE_INDEX_4",
+          "name": "FK_QMED_VER_RULE_INDEX_D",
           "columns": [
             {
               "position": 1,
@@ -1333,7 +1345,7 @@
           "unique": false
         },
         {
-          "name": "PRIMARY_KEY_44A8",
+          "name": "PRIMARY_KEY_D4DA",
           "columns": [
             {
               "position": 1,
@@ -1344,7 +1356,7 @@
           "unique": true
         },
         {
-          "name": "UQ_QMED_RULE_VERSION_INDEX_4",
+          "name": "UQ_QMED_RULE_VERSION_INDEX_D",
           "columns": [
             {
               "position": 1,
@@ -1360,7 +1372,7 @@
           "unique": true
         },
         {
-          "name": "UQ_QMED_SET_RULE_INDEX_4",
+          "name": "UQ_QMED_SET_RULE_INDEX_D",
           "columns": [
             {
               "position": 1,
@@ -5155,11 +5167,11 @@
         },
         {
           "path": "backend/rhn-quality/src/main/java/com/rhn/quality/medication/infrastructure/MedicationSafetyCategoryStore.java",
-          "line": 327
+          "line": 328
         },
         {
           "path": "backend/rhn-quality/src/main/java/com/rhn/quality/medication/infrastructure/MedicationSafetyCategoryStore.java",
-          "line": 354
+          "line": 355
         }
       ]
     },
@@ -5422,11 +5434,11 @@
         },
         {
           "path": "backend/rhn-quality/src/main/java/com/rhn/quality/medication/infrastructure/MedicationSafetyCategoryStore.java",
-          "line": 326
+          "line": 327
         },
         {
           "path": "backend/rhn-quality/src/main/java/com/rhn/quality/medication/infrastructure/MedicationSafetyCategoryStore.java",
-          "line": 353
+          "line": 354
         }
       ]
     },
@@ -5782,7 +5794,7 @@
         },
         {
           "path": "backend/rhn-intelligence/src/main/java/com/rhn/ai/infrastructure/DecisionObservationStore.java",
-          "line": 59
+          "line": 60
         },
         {
           "path": "backend/rhn-intelligence/src/main/java/com/rhn/ai/infrastructure/RecordQualityStore.java",
@@ -5946,15 +5958,19 @@
         },
         {
           "path": "backend/rhn-intelligence/src/main/java/com/rhn/ai/infrastructure/DecisionObservationStore.java",
-          "line": 67
+          "line": 59
         },
         {
           "path": "backend/rhn-intelligence/src/main/java/com/rhn/ai/infrastructure/DecisionObservationStore.java",
-          "line": 71
+          "line": 68
         },
         {
           "path": "backend/rhn-intelligence/src/main/java/com/rhn/ai/infrastructure/DecisionObservationStore.java",
-          "line": 76
+          "line": 72
+        },
+        {
+          "path": "backend/rhn-intelligence/src/main/java/com/rhn/ai/infrastructure/DecisionObservationStore.java",
+          "line": 77
         }
       ]
     },
@@ -6124,7 +6140,7 @@
           "unique": false
         },
         {
-          "name": "PRIMARY_KEY_BB0",
+          "name": "PRIMARY_KEY_B",
           "columns": [
             {
               "position": 1,
@@ -7223,9 +7239,1017 @@
           "line": 83
         }
       ]
+    },
+    {
+      "logical": "aud.ai_clinical_score_feedback",
+      "legacy": "ai_clinical_score_feedback",
+      "physical": "RHN_AUD_AI_SCORE_FB",
+      "domain": "AUD",
+      "comment": "门诊临床评分医生反馈；一行代表医生对一次评分运行中一个量表的一次确认提交",
+      "columns": [
+        {
+          "physical": "ID_FB",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 1,
+          "comment": "反馈记录主键",
+          "logical": "id",
+          "catalogComment": "反馈记录主键"
+        },
+        {
+          "physical": "ID_TNT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 2,
+          "comment": "租户标识",
+          "logical": "tenant_id",
+          "catalogComment": "租户标识"
+        },
+        {
+          "physical": "ID_ORG",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 3,
+          "comment": "机构标识",
+          "logical": "organization_id",
+          "catalogComment": "机构标识"
+        },
+        {
+          "physical": "ID_DEPT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 4,
+          "comment": "科室标识",
+          "logical": "department_id",
+          "catalogComment": "科室标识"
+        },
+        {
+          "physical": "ID_ENC",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 5,
+          "comment": "就诊标识",
+          "logical": "encounter_id",
+          "catalogComment": "就诊标识"
+        },
+        {
+          "physical": "ID_RUN",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 6,
+          "comment": "关联临床评分决策运行",
+          "logical": "run_id",
+          "catalogComment": "关联临床评分决策运行"
+        },
+        {
+          "physical": "CD_CALC",
+          "type": "CHARACTER VARYING",
+          "size": 32,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 7,
+          "comment": "量表编码",
+          "logical": "calculator_code",
+          "catalogComment": "量表编码"
+        },
+        {
+          "physical": "CD_COMMAND",
+          "type": "CHARACTER VARYING",
+          "size": 100,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 8,
+          "comment": "客户端幂等命令编码",
+          "logical": "command_code",
+          "catalogComment": "客户端幂等命令编码"
+        },
+        {
+          "physical": "CD_REQUEST_HASH",
+          "type": "CHARACTER VARYING",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 9,
+          "comment": "反馈请求内容指纹，拒绝相同命令不同内容",
+          "logical": "request_hash",
+          "catalogComment": "反馈请求内容指纹，拒绝相同命令不同内容"
+        },
+        {
+          "physical": "ID_USER_ACTOR",
+          "type": "CHARACTER VARYING",
+          "size": 100,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 10,
+          "comment": "确认医生身份",
+          "logical": "actor_id",
+          "catalogComment": "确认医生身份"
+        },
+        {
+          "physical": "DT_CREATED",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 11,
+          "comment": "提交时间",
+          "logical": "created_at",
+          "catalogComment": "提交时间"
+        },
+        {
+          "physical": "JSON_FB",
+          "type": "CHARACTER LARGE OBJECT",
+          "size": 2147483647,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 12,
+          "comment": "最终条目取值、医生修改项、最终分值、是否写入病历及未抗凝原因",
+          "logical": "feedback_json",
+          "catalogComment": "最终条目取值、医生修改项、最终分值、是否写入病历及未抗凝原因"
+        }
+      ],
+      "kind": "BASE TABLE",
+      "primaryKey": [
+        "ID_FB"
+      ],
+      "uniqueKeys": [
+        {
+          "name": "UK_AI_SCORE_FB_CMD",
+          "columns": [
+            "ID_TNT",
+            "CD_COMMAND"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "FK_AI_SCORE_FB_RUN_INDEX_A",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_RUN",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_TNT",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "IX_AI_SCORE_FB_ENC",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_ENC",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "IX_AI_SCORE_FB_RUN",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_ORG",
+              "direction": "A"
+            },
+            {
+              "position": 3,
+              "name": "ID_DEPT",
+              "direction": "A"
+            },
+            {
+              "position": 4,
+              "name": "ID_RUN",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "PRIMARY_KEY_A1",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_FB",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        },
+        {
+          "name": "UK_AI_SCORE_FB_CMD_INDEX_A",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "CD_COMMAND",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        }
+      ],
+      "checks": [],
+      "catalogComment": "门诊临床评分医生反馈；一行代表医生对一次评分运行中一个量表的一次确认提交",
+      "catalogAvailable": true,
+      "structureAvailable": true,
+      "catalogMissingColumns": [],
+      "annotation": {
+        "revision": 0,
+        "owner": "",
+        "purpose": "",
+        "grain": "",
+        "lifecycle": "",
+        "writeEntry": "",
+        "notes": "",
+        "reviewState": "draft",
+        "reviewer": "",
+        "reviewedAt": null,
+        "relations": [],
+        "fieldNotes": []
+      },
+      "codeReferences": [
+        {
+          "path": "backend/rhn-intelligence/src/main/java/com/rhn/ai/application/AiMaintenanceTables.java",
+          "line": 13
+        },
+        {
+          "path": "backend/rhn-intelligence/src/main/java/com/rhn/ai/infrastructure/ClinicalScoreStore.java",
+          "line": 21
+        },
+        {
+          "path": "backend/rhn-intelligence/src/main/java/com/rhn/ai/infrastructure/ClinicalScoreStore.java",
+          "line": 27
+        },
+        {
+          "path": "backend/rhn-intelligence/src/main/java/com/rhn/ai/infrastructure/ClinicalScoreStore.java",
+          "line": 36
+        }
+      ]
+    },
+    {
+      "logical": "aud.ai_model_call",
+      "legacy": "ai_model_call",
+      "physical": "RHN_AUD_AI_CALL",
+      "domain": "AUD",
+      "comment": "大模型调用事实；一行代表一次已发送的业务请求，保留数值和受控维度",
+      "columns": [
+        {
+          "physical": "ID_CALL",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 1,
+          "comment": "模型请求尝试标识，同一次真实发送只记录一次",
+          "logical": "id",
+          "catalogComment": "模型请求尝试标识，同一次真实发送只记录一次"
+        },
+        {
+          "physical": "ID_TNT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 2,
+          "comment": "发起请求时已确认的租户标识",
+          "logical": "tenant_id",
+          "catalogComment": "发起请求时已确认的租户标识"
+        },
+        {
+          "physical": "ID_ORG",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 3,
+          "comment": "发起时服务端工作机构，缺少可信机构时为空",
+          "logical": "organization_id",
+          "catalogComment": "发起时服务端工作机构，缺少可信机构时为空"
+        },
+        {
+          "physical": "SD_FEATURE",
+          "type": "CHARACTER VARYING",
+          "size": 100,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 4,
+          "comment": "请求所属业务功能编码",
+          "logical": "feature",
+          "catalogComment": "请求所属业务功能编码"
+        },
+        {
+          "physical": "CD_PROV",
+          "type": "CHARACTER VARYING",
+          "size": 100,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 5,
+          "comment": "模型供应商编码，未提供时为空",
+          "logical": "provider",
+          "catalogComment": "模型供应商编码，未提供时为空"
+        },
+        {
+          "physical": "CD_MODEL",
+          "type": "CHARACTER VARYING",
+          "size": 256,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 6,
+          "comment": "本次调用的模型标识，未提供时为空",
+          "logical": "model",
+          "catalogComment": "本次调用的模型标识，未提供时为空"
+        },
+        {
+          "physical": "DT_START",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 7,
+          "comment": "本次请求发起时间，请求频率按此时间归属",
+          "logical": "started_at",
+          "catalogComment": "本次请求发起时间，请求频率按此时间归属"
+        },
+        {
+          "physical": "DT_END",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 8,
+          "comment": "本次请求完成时间，Token 吞吐按此时间归属",
+          "logical": "ended_at",
+          "catalogComment": "本次请求完成时间，Token 吞吐按此时间归属"
+        },
+        {
+          "physical": "NO_LATENCY",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 9,
+          "comment": "整次请求耗时（毫秒）",
+          "logical": "duration_ms",
+          "catalogComment": "整次请求耗时（毫秒）"
+        },
+        {
+          "physical": "NO_FIRST",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 10,
+          "comment": "首个非空可见内容的等待时长（毫秒），未采集时为空",
+          "logical": "first_visible_ms",
+          "catalogComment": "首个非空可见内容的等待时长（毫秒），未采集时为空"
+        },
+        {
+          "physical": "NO_INPUT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 11,
+          "comment": "供应商上报的输入 Token 数，未上报时为空",
+          "logical": "input_tokens",
+          "catalogComment": "供应商上报的输入 Token 数，未上报时为空"
+        },
+        {
+          "physical": "NO_OUTPUT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 12,
+          "comment": "供应商上报的输出 Token 数，未上报时为空",
+          "logical": "output_tokens",
+          "catalogComment": "供应商上报的输出 Token 数，未上报时为空"
+        },
+        {
+          "physical": "NO_TOTAL",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 13,
+          "comment": "供应商上报的总 Token 数，未上报时为空",
+          "logical": "total_tokens",
+          "catalogComment": "供应商上报的总 Token 数，未上报时为空"
+        },
+        {
+          "physical": "SD_OUTCOME",
+          "type": "CHARACTER VARYING",
+          "size": 16,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 14,
+          "comment": "已发送调用的结局：成功、失败、超时或取消",
+          "logical": "outcome",
+          "catalogComment": "已发送调用的结局：成功、失败、超时或取消"
+        }
+      ],
+      "kind": "BASE TABLE",
+      "primaryKey": [
+        "ID_CALL"
+      ],
+      "uniqueKeys": [],
+      "indexes": [
+        {
+          "name": "FK_AI_CALL_ORG_INDEX_6",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_ORG",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "FK_AI_CALL_TNT_INDEX_6",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "IX_AI_CALL_ORG_END",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_ORG",
+              "direction": "A"
+            },
+            {
+              "position": 3,
+              "name": "DT_END",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "IX_AI_CALL_ORG_START",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_ORG",
+              "direction": "A"
+            },
+            {
+              "position": 3,
+              "name": "DT_START",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "IX_AI_CALL_TNT_END",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "DT_END",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "IX_AI_CALL_TNT_START",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "DT_START",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "PRIMARY_KEY_685",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_CALL",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "CK_AI_CALL_DURATION",
+          "expression": "(\"no_latency\" >= CAST(0 AS BIGINT))\n    AND (\"no_first\" >= CAST(0 AS BIGINT))"
+        },
+        {
+          "name": "CK_AI_CALL_RESULT",
+          "expression": "\"sd_outcome\" IN('SUCCESS', 'FAILED', 'TIMEOUT', 'CANCELLED')"
+        },
+        {
+          "name": "CK_AI_CALL_TOKENS",
+          "expression": "(\"no_input\" >= CAST(0 AS BIGINT))\n    AND (\"no_output\" >= CAST(0 AS BIGINT))\n    AND (\"no_total\" >= CAST(0 AS BIGINT))"
+        }
+      ],
+      "catalogComment": "大模型调用事实；一行代表一次已发送的业务请求，保留数值和受控维度",
+      "catalogAvailable": true,
+      "structureAvailable": true,
+      "catalogMissingColumns": [],
+      "annotation": {
+        "revision": 0,
+        "owner": "",
+        "purpose": "",
+        "grain": "",
+        "lifecycle": "",
+        "writeEntry": "",
+        "notes": "",
+        "reviewState": "draft",
+        "reviewer": "",
+        "reviewedAt": null,
+        "relations": [],
+        "fieldNotes": []
+      },
+      "codeReferences": [
+        {
+          "path": "backend/rhn-intelligence/src/main/java/com/rhn/ai/infrastructure/ModelCallStore.java",
+          "line": 71
+        },
+        {
+          "path": "backend/rhn-intelligence/src/main/java/com/rhn/ai/infrastructure/ModelCallStore.java",
+          "line": 83
+        },
+        {
+          "path": "backend/rhn-intelligence/src/main/java/com/rhn/ai/infrastructure/ModelStatisticsStore.java",
+          "line": 34
+        },
+        {
+          "path": "backend/rhn-intelligence/src/main/java/com/rhn/ai/infrastructure/ModelStatisticsStore.java",
+          "line": 58
+        }
+      ]
+    },
+    {
+      "logical": "aud.ai_model_collection",
+      "legacy": "ai_model_collection",
+      "physical": "RHN_AUD_AI_COLLECT",
+      "domain": "AUD",
+      "comment": "大模型调用采集启用记录；一行代表全库共享的采集起点，由服务启用时确定",
+      "columns": [
+        {
+          "physical": "ID_COLLECT",
+          "type": "INTEGER",
+          "size": 32,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 1,
+          "comment": "固定值 1 对应本数据库的唯一采集启用记录",
+          "logical": "id",
+          "catalogComment": "固定值 1 对应本数据库的唯一采集启用记录"
+        },
+        {
+          "physical": "DT_START",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 2,
+          "comment": "应用首次启用采集的时间，启用前为空",
+          "logical": "started_at",
+          "catalogComment": "应用首次启用采集的时间，启用前为空"
+        }
+      ],
+      "kind": "BASE TABLE",
+      "primaryKey": [
+        "ID_COLLECT"
+      ],
+      "uniqueKeys": [],
+      "indexes": [
+        {
+          "name": "PRIMARY_KEY_9",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_COLLECT",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "CK_AI_COLLECT_SINGLE",
+          "expression": "\"id_collect\" = 1"
+        }
+      ],
+      "catalogComment": "大模型调用采集启用记录；一行代表全库共享的采集起点，由服务启用时确定",
+      "catalogAvailable": true,
+      "structureAvailable": true,
+      "catalogMissingColumns": [],
+      "annotation": {
+        "revision": 0,
+        "owner": "",
+        "purpose": "",
+        "grain": "",
+        "lifecycle": "",
+        "writeEntry": "",
+        "notes": "",
+        "reviewState": "draft",
+        "reviewer": "",
+        "reviewedAt": null,
+        "relations": [],
+        "fieldNotes": []
+      },
+      "codeReferences": [
+        {
+          "path": "backend/rhn-intelligence/src/main/java/com/rhn/ai/infrastructure/ModelCallStore.java",
+          "line": 49
+        },
+        {
+          "path": "backend/rhn-intelligence/src/main/java/com/rhn/ai/infrastructure/ModelCallStore.java",
+          "line": 57
+        }
+      ]
+    },
+    {
+      "logical": "aud.ai_model_call_gap",
+      "legacy": "ai_model_call_gap",
+      "physical": "RHN_AUD_AI_CALL_GAP",
+      "domain": "AUD",
+      "comment": "调用事实写入缺口；一行代表一次未能持久化的调用，保留统计筛选维度和时刻",
+      "columns": [
+        {
+          "physical": "ID_CALL",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 1,
+          "comment": "模型请求尝试标识，同一次真实发送只记录一次",
+          "logical": "id",
+          "catalogComment": "模型请求尝试标识，同一次真实发送只记录一次"
+        },
+        {
+          "physical": "ID_TNT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 2,
+          "comment": "发起请求时已确认的租户标识",
+          "logical": "tenant_id",
+          "catalogComment": "发起请求时已确认的租户标识"
+        },
+        {
+          "physical": "ID_ORG",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 3,
+          "comment": "发起时服务端工作机构，缺少可信机构时为空",
+          "logical": "organization_id",
+          "catalogComment": "发起时服务端工作机构，缺少可信机构时为空"
+        },
+        {
+          "physical": "SD_FEATURE",
+          "type": "CHARACTER VARYING",
+          "size": 100,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 4,
+          "comment": "请求所属业务功能编码",
+          "logical": "feature",
+          "catalogComment": "请求所属业务功能编码"
+        },
+        {
+          "physical": "CD_PROV",
+          "type": "CHARACTER VARYING",
+          "size": 100,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 5,
+          "comment": "模型供应商编码，未提供时为空",
+          "logical": "provider",
+          "catalogComment": "模型供应商编码，未提供时为空"
+        },
+        {
+          "physical": "CD_MODEL",
+          "type": "CHARACTER VARYING",
+          "size": 256,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 6,
+          "comment": "本次调用的模型标识，未提供时为空",
+          "logical": "model",
+          "catalogComment": "本次调用的模型标识，未提供时为空"
+        },
+        {
+          "physical": "DT_START",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 7,
+          "comment": "本次请求发起时间，请求频率按此时间归属",
+          "logical": "started_at",
+          "catalogComment": "本次请求发起时间，请求频率按此时间归属"
+        },
+        {
+          "physical": "DT_END",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 8,
+          "comment": "本次请求完成时间，Token 吞吐按此时间归属",
+          "logical": "ended_at",
+          "catalogComment": "本次请求完成时间，Token 吞吐按此时间归属"
+        }
+      ],
+      "kind": "BASE TABLE",
+      "primaryKey": [
+        "ID_CALL"
+      ],
+      "uniqueKeys": [],
+      "indexes": [
+        {
+          "name": "FK_AI_GAP_ORG_INDEX_B",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_ORG",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "FK_AI_GAP_TNT_INDEX_B",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "IX_AI_GAP_TNT_END",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "DT_END",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "IX_AI_GAP_TNT_START",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "DT_START",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "PRIMARY_KEY_B3C",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_CALL",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        }
+      ],
+      "checks": [],
+      "catalogComment": "调用事实写入缺口；一行代表一次未能持久化的调用，保留统计筛选维度和时刻",
+      "catalogAvailable": true,
+      "structureAvailable": true,
+      "catalogMissingColumns": [],
+      "annotation": {
+        "revision": 0,
+        "owner": "",
+        "purpose": "",
+        "grain": "",
+        "lifecycle": "",
+        "writeEntry": "",
+        "notes": "",
+        "reviewState": "draft",
+        "reviewer": "",
+        "reviewedAt": null,
+        "relations": [],
+        "fieldNotes": []
+      },
+      "codeReferences": [
+        {
+          "path": "backend/rhn-intelligence/src/main/java/com/rhn/ai/infrastructure/ModelCallStore.java",
+          "line": 93
+        },
+        {
+          "path": "backend/rhn-intelligence/src/main/java/com/rhn/ai/infrastructure/ModelCallStore.java",
+          "line": 101
+        },
+        {
+          "path": "backend/rhn-intelligence/src/main/java/com/rhn/ai/infrastructure/ModelStatisticsStore.java",
+          "line": 57
+        }
+      ]
     }
   ],
   "relations": [
+    {
+      "id": "FK_AI_CALL_ORG",
+      "sourceTable": "RHN_AUD_AI_CALL",
+      "sourceColumns": [
+        "ID_TNT",
+        "ID_ORG"
+      ],
+      "targetColumns": [
+        "ID_TNT",
+        "ID_ORG"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_SYS_ORG",
+      "deleteRule": "NO ACTION",
+      "cardinality": "MANY_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
+    {
+      "id": "FK_AI_CALL_TNT",
+      "sourceTable": "RHN_AUD_AI_CALL",
+      "sourceColumns": [
+        "ID_TNT"
+      ],
+      "targetColumns": [
+        "ID_TNT"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_SYS_TNT",
+      "deleteRule": "NO ACTION",
+      "cardinality": "MANY_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
+    {
+      "id": "FK_AI_GAP_ORG",
+      "sourceTable": "RHN_AUD_AI_CALL_GAP",
+      "sourceColumns": [
+        "ID_TNT",
+        "ID_ORG"
+      ],
+      "targetColumns": [
+        "ID_TNT",
+        "ID_ORG"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_SYS_ORG",
+      "deleteRule": "NO ACTION",
+      "cardinality": "MANY_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
+    {
+      "id": "FK_AI_GAP_TNT",
+      "sourceTable": "RHN_AUD_AI_CALL_GAP",
+      "sourceColumns": [
+        "ID_TNT"
+      ],
+      "targetColumns": [
+        "ID_TNT"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_SYS_TNT",
+      "deleteRule": "NO ACTION",
+      "cardinality": "MANY_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
     {
       "id": "FK_AI_DCSN_REVIEW_RUN",
       "sourceTable": "RHN_AUD_AI_DCSN_REVIEW",
@@ -7277,6 +8301,25 @@
       ],
       "kind": "foreign-key",
       "targetTable": "RHN_AUD_AI_REC_DCSN",
+      "deleteRule": "NO ACTION",
+      "cardinality": "MANY_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
+    {
+      "id": "FK_AI_SCORE_FB_RUN",
+      "sourceTable": "RHN_AUD_AI_SCORE_FB",
+      "sourceColumns": [
+        "ID_RUN",
+        "ID_TNT"
+      ],
+      "targetColumns": [
+        "ID_RUN",
+        "ID_TNT"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_AUD_AI_DCSN_RUN",
       "deleteRule": "NO ACTION",
       "cardinality": "MANY_TO_ONE",
       "reviewState": "database",

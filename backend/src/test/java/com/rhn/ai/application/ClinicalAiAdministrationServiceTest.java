@@ -135,7 +135,8 @@ class ClinicalAiAdministrationServiceTest {
         var result = service.test(request("DECISION", scope, seconds));
         assertTrue(result.success());
         var settings = ArgumentCaptor.forClass(DecisionModelSettings.class);
-        verify(decisionGateway).decide(any(), settings.capture());
+        verify(decisionGateway).decide(argThat(request ->
+                DecisionModelGateway.Request.CONFIGURATION_PROBE_VERSION.equals(request.version())), settings.capture());
         assertEquals(Duration.ofSeconds(expected), settings.getValue().timeout());
         assertEquals("test-key", settings.getValue().apiKey());
     }

@@ -1,5 +1,5 @@
 {
-  "fingerprint": "2ac44c59c09d47ce55feecb682bbf03adca39e330143972ee177665e32405279",
+  "fingerprint": "5b207668e34623db4722d957544f71dbf8c23873d72b8c5e09124b571c81150b",
   "tables": [
     {
       "logical": "bil.cashier_close_event",
@@ -2253,7 +2253,7 @@
       "codeReferences": [
         {
           "path": "backend/rhn-analytics/src/main/java/com/rhn/analytics/semantic/plan/QueryPlanner.java",
-          "line": 436
+          "line": 437
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/billing/application/BillingMaintenanceTables.java",
@@ -10723,7 +10723,7 @@
           "ordinal": 31,
           "comment": "结算方式，自费结算或医保结算；医保申请结算成功时置为医保结算，与基金金额是否为零无关",
           "logical": "settlement_mode",
-          "catalogComment": "结算方式"
+          "catalogComment": "结算方式，自费结算或医保结算；医保申请结算成功时置为医保结算，与基金金额是否为零无关"
         }
       ],
       "kind": "BASE TABLE",
@@ -11411,7 +11411,7 @@
           "unique": false
         },
         {
-          "name": "PRIMARY_KEY_DB",
+          "name": "PRIMARY_KEY_DBA",
           "columns": [
             {
               "position": 1,
@@ -11639,7 +11639,7 @@
           "unique": false
         },
         {
-          "name": "PRIMARY_KEY_7C",
+          "name": "PRIMARY_KEY_7C6",
           "columns": [
             {
               "position": 1,
@@ -12347,7 +12347,7 @@
           "unique": false
         },
         {
-          "name": "PRIMARY_KEY_29",
+          "name": "PRIMARY_KEY_299",
           "columns": [
             {
               "position": 1,

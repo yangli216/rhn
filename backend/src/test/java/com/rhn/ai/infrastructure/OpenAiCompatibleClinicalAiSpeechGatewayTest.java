@@ -3,6 +3,7 @@ package com.rhn.ai.infrastructure;
 import com.rhn.ai.application.ClinicalAiModelException;
 import com.rhn.ai.application.ClinicalAiSpeechGateway.SpeechRequest;
 import com.rhn.ai.application.ClinicalAssistantSettings;
+import com.rhn.ai.application.ModelCallRecorder;
 import com.rhn.shared.json.JsonCodec;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -76,6 +77,98 @@ class OpenAiCompatibleClinicalAiSpeechGatewayTest {
         assertTrue(body.contains("Content-Type: audio/webm"));
         assertTrue(body.contains("audio-payload"));
         assertTrue(body.endsWith("--\r\n"));
+    }
+
+    @Test
+    void recordsOnlySubmittedRequestsAndKnownTokenCounts() throws Exception {
+        var recorder = mock(ModelCallRecorder.class);
+        var attempt = mock(ModelCallRecorder.Attempt.class);
+        when(recorder.begin("SPEECH_TRANSCRIPTION", "test", "test-asr")).thenReturn(attempt);
+        var client = mock(HttpClient.class);
+        var settings = new ClinicalAssistantSettings("MODEL", "test", "model", Duration.ofMinutes(30),
+                "https://model.example/chat", "test-key", Duration.ofSeconds(5), 1200,
+                "https://speech.example/v1/audio/transcriptions", "test-asr", 1024, "", "", 5);
+        var gateway = new OpenAiCompatibleClinicalAiSpeechGateway(settings, jsonCodec, client, System::nanoTime, recorder);
+        ClinicalAssistantSettings unavailable = mock(ClinicalAssistantSettings.class);
+        var input = new SpeechRequest("audio/wav", "a.wav", new byte[]{1, 2}, "zh");
+        assertThrows(ClinicalAiModelException.class, () -> gateway.transcribe(input, unavailable));
+        verifyNoInteractions(recorder, client);
+
+        var result = response("""
+                {"text":"示例", "usage":{"input_tokens":0,"output_tokens":-1,"total_tokens":"10","seconds":10}}
+                """);
+        when(client.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(result);
+        assertEquals("示例", gateway.transcribe(input));
+        var order = inOrder(recorder, client, attempt);
+        order.verify(recorder).begin("SPEECH_TRANSCRIPTION", "test", "test-asr");
+        order.verify(client).send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class));
+        order.verify(attempt).usage(0L, null, null);
+        order.verify(attempt).firstVisible();
+        order.verify(attempt).finish("SUCCESS");
+        verifyNoMoreInteractions(recorder, client, attempt);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "test-asr,/v1/audio/transcriptions,PROVIDER_REJECTED",
+            "qwen3-asr-flash,/v1/chat/completions,QUOTA_EXHAUSTED",
+            "qwen-audio-3.0-asr-flash,/services/aigc/multimodal-generation/generation,QUOTA_EXHAUSTED",
+            "qwen3-asr-flash,/services/audio/asr/transcription,PROVIDER_REJECTED"
+    })
+    void preservesReportedSpeechUsageOnHttpRejection(String model, String path, ClinicalAiModelException.Reason reason) throws Exception {
+        var client = mock(HttpClient.class);
+        var result = response("""
+                {"error":{"code":"insufficient_quota","message":"synthetic detail"},"usage":{"input_tokens":0,"completion_tokens":2,"total_tokens":"2","seconds":7}}
+                """);
+        when(result.statusCode()).thenReturn(403);
+        when(client.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(result);
+        var settings = new ClinicalAssistantSettings("MODEL", "test", "model", Duration.ofMinutes(30),
+                "https://model.example/chat", "test-key", Duration.ofSeconds(5), 1200,
+                "https://speech.example" + path, model, 1024, "", "", 5);
+        var recorder = mock(ModelCallRecorder.class);
+        var attempt = mock(ModelCallRecorder.Attempt.class);
+        when(recorder.begin(anyString(), anyString(), anyString())).thenReturn(attempt);
+        var gateway = new OpenAiCompatibleClinicalAiSpeechGateway(settings, jsonCodec, client, System::nanoTime, recorder);
+        var error = assertThrows(ClinicalAiModelException.class, () -> gateway.transcribe(
+                new SpeechRequest("audio/wav", "sample.wav", new byte[]{1}, "zh")));
+        assertEquals(reason, error.reason());
+        assertEquals(403, error.providerStatus());
+        assertFalse(error.getMessage().contains("synthetic detail"));
+        var order = inOrder(attempt);
+        order.verify(attempt).usage(0L, 2L, null);
+        order.verify(attempt).finish("FAILED");
+        verifyNoMoreInteractions(attempt);
+    }
+
+    @Test
+    void retainsUsageFromRejectedDashScopePollWhileRetryingNonJsonFailures() throws Exception {
+        var client = mock(HttpClient.class);
+        var quota = response("""
+                {"usage":{"total_tokens":3}}
+                """);
+        when(quota.statusCode()).thenReturn(429);
+        var busy = response("unavailable");
+        when(busy.statusCode()).thenReturn(503);
+        var submitted = response("""
+                {"output":{"task_id":"example"}}
+                """);
+        var failed = response("""
+                {"output":{"task_status":"FAILED"}}
+                """);
+        when(client.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class)))
+                .thenReturn(submitted, quota, busy, failed);
+        var recorder = mock(ModelCallRecorder.class);
+        var attempt = mock(ModelCallRecorder.Attempt.class);
+        when(recorder.begin(anyString(), anyString(), anyString())).thenReturn(attempt);
+        var gateway = new OpenAiCompatibleClinicalAiSpeechGateway(dashScopeSettings(Duration.ofSeconds(5)),
+                jsonCodec, client, () -> 0L, recorder);
+        var error = assertThrows(ClinicalAiModelException.class, () -> gateway.transcribe(
+                new SpeechRequest("audio/wav", "sample.wav", new byte[]{1}, "zh")));
+        assertEquals("DashScope 语音识别任务失败", error.getMessage());
+        var order = inOrder(attempt);
+        order.verify(attempt).usage(null, null, 3L);
+        order.verify(attempt).finish("FAILED");
+        verifyNoMoreInteractions(attempt);
     }
 
     @Test
@@ -242,13 +335,20 @@ class OpenAiCompatibleClinicalAiSpeechGatewayTest {
                 default -> "{\"transcripts\":[{\"text\":\"患者咳嗽三天。\"}]}";
             });
         });
+        var recorder = mock(ModelCallRecorder.class);
+        var attempt = mock(ModelCallRecorder.Attempt.class);
+        when(recorder.begin("SPEECH_TRANSCRIPTION", "test-provider", "qwen3-asr-flash-filetrans")).thenReturn(attempt);
         var gateway = new OpenAiCompatibleClinicalAiSpeechGateway(
-                dashScopeSettings(Duration.ofSeconds(45)), jsonCodec, client, clock::get);
+                dashScopeSettings(Duration.ofSeconds(45)), jsonCodec, client, clock::get, recorder);
 
         String result = gateway.transcribe(new SpeechRequest("audio/wav", "test.wav", new byte[]{1}, "zh"),
                 dashScopeSettings(Duration.ofSeconds(seconds)));
 
         assertEquals("患者咳嗽三天。", result);
+        verify(recorder).begin("SPEECH_TRANSCRIPTION", "test-provider", "qwen3-asr-flash-filetrans");
+        verify(attempt).firstVisible();
+        verify(attempt).finish("SUCCESS");
+        verifyNoMoreInteractions(recorder, attempt);
         var sent = ArgumentCaptor.forClass(HttpRequest.class);
         verify(client, times(4)).send(sent.capture(), any(HttpResponse.BodyHandler.class));
         for (int index = 0; index < 4; index++) {
@@ -275,13 +375,18 @@ class OpenAiCompatibleClinicalAiSpeechGatewayTest {
                 default -> "{\"transcripts\":[{\"text\":\"迟到的转写结果\"}]}";
             });
         });
+        var recorder = mock(ModelCallRecorder.class);
+        var attempt = mock(ModelCallRecorder.Attempt.class);
+        when(recorder.begin(anyString(), anyString(), anyString())).thenReturn(attempt);
         var gateway = new OpenAiCompatibleClinicalAiSpeechGateway(
-                dashScopeSettings(Duration.ofSeconds(45)), jsonCodec, client, clock::get);
+                dashScopeSettings(Duration.ofSeconds(45)), jsonCodec, client, clock::get, recorder);
 
         var error = assertThrows(ClinicalAiModelException.class, () -> gateway.transcribe(
                 new SpeechRequest("audio/wav", "test.wav", new byte[]{1}, "zh"), dashScopeSettings(Duration.ofSeconds(5))));
 
         assertTrue(error.getMessage().contains("转写超时 (5 秒)"));
+        verify(attempt).finish("TIMEOUT");
+        verifyNoMoreInteractions(attempt);
         verify(client, times(exhaustedAfter)).send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class));
         verifyNoMoreInteractions(client);
     }

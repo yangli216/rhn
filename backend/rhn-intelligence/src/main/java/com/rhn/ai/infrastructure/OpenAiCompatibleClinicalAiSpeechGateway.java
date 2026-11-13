@@ -4,6 +4,8 @@ import com.rhn.ai.application.ClinicalAiModelException;
 import com.rhn.ai.application.ClinicalAiRequestOptions;
 import com.rhn.ai.application.ClinicalAiSpeechGateway;
 import com.rhn.ai.application.ClinicalAssistantSettings;
+import com.rhn.ai.application.ModelCallRecorder;
+import com.rhn.ai.application.SpeechCallMetadata;
 import com.rhn.shared.id.GlobalIds;
 import com.rhn.shared.json.JsonCodec;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,9 +29,15 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
     private final HttpClient httpClient;
     private final LongSupplier nanoTime;
 
+    private final ModelCallRecorder recorder;
+
     @Autowired
+    OpenAiCompatibleClinicalAiSpeechGateway(ClinicalAssistantSettings settings, JsonCodec jsonCodec, ModelCallRecorder recorder) {
+        this(settings, jsonCodec, HttpClient.newBuilder().connectTimeout(settings.requestTimeout()).build(), System::nanoTime, recorder);
+    }
+
     OpenAiCompatibleClinicalAiSpeechGateway(ClinicalAssistantSettings settings, JsonCodec jsonCodec) {
-        this(settings, jsonCodec, HttpClient.newBuilder().connectTimeout(settings.requestTimeout()).build());
+        this(settings, jsonCodec, ModelCallRecorder.noop());
     }
 
     OpenAiCompatibleClinicalAiSpeechGateway(ClinicalAssistantSettings settings, JsonCodec jsonCodec,
@@ -39,6 +47,12 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
 
     OpenAiCompatibleClinicalAiSpeechGateway(ClinicalAssistantSettings settings, JsonCodec jsonCodec,
                                              HttpClient httpClient, LongSupplier nanoTime) {
+        this(settings, jsonCodec, httpClient, nanoTime, ModelCallRecorder.noop());
+    }
+
+    OpenAiCompatibleClinicalAiSpeechGateway(ClinicalAssistantSettings settings, JsonCodec jsonCodec,
+                                             HttpClient httpClient, LongSupplier nanoTime, ModelCallRecorder recorder) {
+        this.recorder = recorder;
         this.settings = settings;
         this.jsonCodec = jsonCodec;
         this.httpClient = httpClient;
@@ -75,19 +89,7 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
                 .timeout(active.requestTimeout()).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
         if (active.apiKey() != null) builder.header("Authorization", "Bearer " + active.apiKey());
-        try {
-            HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-            requireQwenSuccess(response);
-            JsonNode root = jsonCodec.readTree(response.body());
-            String text = root.path("choices").path(0).path("message").path("content").asString("");
-            if (text.isBlank()) throw new ClinicalAiModelException(ClinicalAiModelException.Reason.INVALID_RESPONSE, null, "语音转写服务未返回文本", null);
-            return text.trim();
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw new ClinicalAiModelException(ClinicalAiModelException.Reason.INTERRUPTED, null, "语音转写请求被中断", exception);
-        } catch (IOException exception) {
-            throw new ClinicalAiModelException(ClinicalAiModelException.Reason.CONNECTION, null, "语音转写服务调用失败", exception);
-        }
+        return readQwen(builder.build(), active, false);
     }
 
     private String transcribeQwenAudio(SpeechRequest request, ClinicalAssistantSettings active) {
@@ -108,14 +110,21 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
                 .timeout(active.requestTimeout()).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
         if (active.apiKey() != null) builder.header("Authorization", "Bearer " + active.apiKey());
+        return readQwen(builder.build(), active, true);
+    }
+
+    private String readQwen(HttpRequest request, ClinicalAssistantSettings active, boolean nativeFormat) {
         try {
-            HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-            requireQwenSuccess(response);
-            JsonNode root = jsonCodec.readTree(response.body());
-            String text = root.path("output").path("text").asString("");
-            if (text.isBlank()) text = root.path("text").asString("");
-            if (text.isBlank()) throw new ClinicalAiModelException(ClinicalAiModelException.Reason.INVALID_RESPONSE, null, "语音转写服务未返回文本", null);
-            return text.trim();
+            return sendTranscription(request, active, active.speechModel(), (response, attempt) -> {
+                requireQwenSuccess(response, attempt);
+                JsonNode root = jsonCodec.readTree(response.body());
+                SpeechCallMetadata.recordUsage(attempt, root.path("usage"));
+                String text = nativeFormat ? root.path("output").path("text").asString("")
+                        : root.path("choices").path(0).path("message").path("content").asString("");
+                if (nativeFormat && text.isBlank()) text = root.path("text").asString("");
+                if (text.isBlank()) throw new ClinicalAiModelException(ClinicalAiModelException.Reason.INVALID_RESPONSE, null, "语音转写服务未返回文本", null);
+                return text.trim();
+            });
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new ClinicalAiModelException(ClinicalAiModelException.Reason.INTERRUPTED, null, "语音转写请求被中断", exception);
@@ -124,17 +133,22 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
         }
     }
 
-    private void requireQwenSuccess(HttpResponse<String> response) {
+    private JsonNode readErrorUsage(HttpResponse<String> response, ModelCallRecorder.Attempt attempt) {
+        JsonNode root = ModelProviderCall.readErrorBody(jsonCodec, response.body());
+        if (root != null) SpeechCallMetadata.recordUsage(attempt, root.path("usage"));
+        return root;
+    }
+
+    private void requireQwenSuccess(HttpResponse<String> response, ModelCallRecorder.Attempt attempt) {
         if (response.statusCode() >= 200 && response.statusCode() < 300) return;
-        try {
-            JsonNode root = jsonCodec.readTree(response.body());
+        JsonNode root = readErrorUsage(response, attempt);
+        if (root != null) {
             String code = root.path("error").path("code").asString(root.path("code").asString(""));
             if ("insufficient_quota".equalsIgnoreCase(code)) {
                 throw new ClinicalAiModelException(ClinicalAiModelException.Reason.QUOTA_EXHAUSTED,
                         response.statusCode(), "语音服务额度已用尽", null);
             }
-        } catch (ClinicalAiModelException exception) { throw exception; }
-        catch (RuntimeException ignored) { /* Do not expose provider response. */ }
+        }
         throw new ClinicalAiModelException(ClinicalAiModelException.Reason.PROVIDER_REJECTED, response.statusCode(), "语音转写服务返回非成功状态：" + response.statusCode(), null);
     }
 
@@ -168,33 +182,36 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
         }
 
         try {
-            String taskId = submitDashScopeTask(submitBuilder);
-            return awaitDashScopeTranscription(endpoint, taskId, active, started);
+            return sendTranscription(submitBuilder.build(), active, model, (response, attempt) -> {
+                String taskId = readDashScopeTaskId(response, attempt);
+                return awaitDashScopeTranscription(endpoint, taskId, active, started, attempt);
+            });
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new ClinicalAiModelException(ClinicalAiModelException.Reason.INTERRUPTED, null, "DashScope 语音转写请求被中断", exception);
         } catch (IOException | RuntimeException exception) {
             if (exception instanceof ClinicalAiModelException modelException) throw modelException;
-            throw new ClinicalAiModelException("DashScope 语音转写服务调用或结果解析失败: " + exception.getMessage(), exception);
+            throw new ClinicalAiModelException("DashScope 语音转写服务调用或结果解析失败", exception);
         }
     }
 
-    private String submitDashScopeTask(HttpRequest.Builder submitBuilder) throws IOException, InterruptedException {
-        HttpResponse<String> submitResponse = httpClient.send(submitBuilder.build(), HttpResponse.BodyHandlers.ofString());
+    private String readDashScopeTaskId(HttpResponse<String> submitResponse, ModelCallRecorder.Attempt attempt) {
         if (submitResponse.statusCode() < 200 || submitResponse.statusCode() >= 300) {
+            readErrorUsage(submitResponse, attempt);
             throw new ClinicalAiModelException(ClinicalAiModelException.Reason.PROVIDER_REJECTED, submitResponse.statusCode(), "DashScope 语音服务提交失败 (HTTP " + submitResponse.statusCode() + ")", null);
         }
         JsonNode submitNode = jsonCodec.readTree(submitResponse.body());
+        if (submitNode != null) SpeechCallMetadata.recordUsage(attempt, submitNode.path("usage"));
         JsonNode outputNode = submitNode == null ? null : submitNode.get("output");
         String taskId = outputNode == null || outputNode.get("task_id") == null ? null : outputNode.get("task_id").asString();
         if (taskId == null || taskId.isBlank()) {
-            throw new ClinicalAiModelException("DashScope 语音服务未返回 task_id: " + submitResponse.body());
+            throw new ClinicalAiModelException("DashScope 语音服务未返回 task_id");
         }
         return taskId;
     }
 
     private String awaitDashScopeTranscription(java.net.URI endpoint, String taskId,
-                                               ClinicalAssistantSettings active, long started) throws IOException, InterruptedException {
+                                               ClinicalAssistantSettings active, long started, ModelCallRecorder.Attempt attempt) throws IOException, InterruptedException {
         // 2. 轮询任务状态
         String taskBase = endpoint.getScheme() + "://" + endpoint.getAuthority();
         if (endpoint.getPath() != null && endpoint.getPath().contains("/api/v1")) {
@@ -216,14 +233,16 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
             remainingTimeout(active, started);
             if (taskResponse.statusCode() >= 200 && taskResponse.statusCode() < 300) {
                 JsonNode taskNode = jsonCodec.readTree(taskResponse.body());
+                if (taskNode != null) SpeechCallMetadata.recordUsage(attempt, taskNode.path("usage"));
                 JsonNode taskOutput = taskNode == null ? null : taskNode.get("output");
                 String status = taskOutput == null || taskOutput.get("task_status") == null ? "" : taskOutput.get("task_status").asString();
                 if ("SUCCEEDED".equalsIgnoreCase(status)) {
-                    return readDashScopeTranscription(taskOutput, active, started);
+                    return readDashScopeTranscription(taskOutput, active, started, attempt);
                 } else if ("FAILED".equalsIgnoreCase(status)) {
-                    String errMsg = taskOutput.path("message").asString("任务执行失败");
-                    throw new ClinicalAiModelException("DashScope 语音识别任务失败: " + errMsg);
+                    throw new ClinicalAiModelException("DashScope 语音识别任务失败");
                 }
+            } else {
+                readErrorUsage(taskResponse, attempt);
             }
         }
     }
@@ -237,7 +256,7 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
     }
 
     private String readDashScopeTranscription(JsonNode taskOutput, ClinicalAssistantSettings active,
-                                              long started) throws IOException, InterruptedException {
+                                              long started, ModelCallRecorder.Attempt attempt) throws IOException, InterruptedException {
         // 提取 transcription_url 并下载结果
         String transUrl = null;
         if (taskOutput.get("results") != null && taskOutput.get("results").isArray() && taskOutput.get("results").size() > 0) {
@@ -253,6 +272,7 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
             HttpResponse<String> fileResp = httpClient.send(fetchReq, HttpResponse.BodyHandlers.ofString());
             remainingTimeout(active, started);
             JsonNode fileNode = jsonCodec.readTree(fileResp.body());
+            if (fileNode != null) SpeechCallMetadata.recordUsage(attempt, fileNode.path("usage"));
             if (fileNode != null && fileNode.get("transcripts") != null && fileNode.get("transcripts").isArray() && fileNode.get("transcripts").size() > 0) {
                 String text = fileNode.get("transcripts").get(0).path("text").asString("");
                 if (!text.isBlank()) return text.trim();
@@ -281,20 +301,43 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
                 .POST(HttpRequest.BodyPublishers.ofByteArrays(List.of(prefix, request.audio(), suffix)));
         if (active.apiKey() != null) builder.header("Authorization", "Bearer " + active.apiKey());
         try {
-            HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new ClinicalAiModelException(ClinicalAiModelException.Reason.PROVIDER_REJECTED, response.statusCode(), "语音转写服务返回非成功状态：" + response.statusCode(), null);
-            }
-            JsonNode root = jsonCodec.readTree(response.body());
-            String text = root == null || root.get("text") == null ? null : root.get("text").asString();
-            if (text == null || text.isBlank()) throw new ClinicalAiModelException(ClinicalAiModelException.Reason.INVALID_RESPONSE, null, "语音转写服务未返回文本", null);
-            return text.trim();
+            return sendTranscription(builder.build(), active, active.speechModel(), (response, attempt) -> {
+                if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                    readErrorUsage(response, attempt);
+                    throw new ClinicalAiModelException(ClinicalAiModelException.Reason.PROVIDER_REJECTED, response.statusCode(), "语音转写服务返回非成功状态：" + response.statusCode(), null);
+                }
+                JsonNode root = jsonCodec.readTree(response.body());
+                if (root != null) SpeechCallMetadata.recordUsage(attempt, root.path("usage"));
+                String text = root == null || root.get("text") == null ? null : root.get("text").asString();
+                if (text == null || text.isBlank()) throw new ClinicalAiModelException(ClinicalAiModelException.Reason.INVALID_RESPONSE, null, "语音转写服务未返回文本", null);
+                return text.trim();
+            });
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new ClinicalAiModelException(ClinicalAiModelException.Reason.INTERRUPTED, null, "语音转写请求被中断", exception);
         } catch (IOException | RuntimeException exception) {
             if (exception instanceof ClinicalAiModelException modelException) throw modelException;
             throw new ClinicalAiModelException("语音转写服务调用或结果解析失败", exception);
+        }
+    }
+
+    @FunctionalInterface
+    private interface TranscriptionReader {
+        String read(HttpResponse<String> response, ModelCallRecorder.Attempt attempt) throws IOException, InterruptedException;
+    }
+
+    private String sendTranscription(HttpRequest request, ClinicalAssistantSettings active, String model,
+                                     TranscriptionReader reader) throws IOException, InterruptedException {
+        ModelCallRecorder.Attempt attempt = recorder.begin("SPEECH_TRANSCRIPTION", active.provider(), model);
+        try {
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            String text = reader.read(response, attempt);
+            attempt.firstVisible();
+            attempt.finish("SUCCESS");
+            return text;
+        } catch (IOException | InterruptedException | RuntimeException failure) {
+            attempt.finish(SpeechCallMetadata.failureOutcome(failure));
+            throw failure;
         }
     }
 

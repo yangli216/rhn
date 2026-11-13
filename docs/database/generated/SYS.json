@@ -1,5 +1,5 @@
 {
-  "fingerprint": "2ac44c59c09d47ce55feecb682bbf03adca39e330143972ee177665e32405279",
+  "fingerprint": "5b207668e34623db4722d957544f71dbf8c23873d72b8c5e09124b571c81150b",
   "tables": [
     {
       "logical": "sys.access_permission",
@@ -269,7 +269,7 @@
       "codeReferences": [
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/DepartmentDefaultRoleService.java",
-          "line": 88
+          "line": 89
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/IdentityAccessAdministrationService.java",
@@ -285,7 +285,7 @@
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/ManagementScopes.java",
-          "line": 105
+          "line": 104
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/infrastructure/AuthorityProjectionRepository.java",
@@ -511,15 +511,15 @@
       "codeReferences": [
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/DepartmentDefaultRoleService.java",
-          "line": 80
+          "line": 81
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/DepartmentDefaultRoleService.java",
-          "line": 213
+          "line": 214
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/DepartmentDefaultRoleService.java",
-          "line": 229
+          "line": 230
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/IdentityAccessAdministrationService.java",
@@ -547,7 +547,7 @@
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/ManagementScopes.java",
-          "line": 101
+          "line": 100
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/RoleGrantStore.java",
@@ -3109,19 +3109,19 @@
       "codeReferences": [
         {
           "path": "backend/rhn-analytics/src/main/java/com/rhn/analytics/semantic/plan/QueryPlanner.java",
-          "line": 440
+          "line": 441
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/pharmacy/application/WardDeliveryApplicationService.java",
-          "line": 290
+          "line": 289
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/DepartmentDefaultRoleService.java",
-          "line": 68
+          "line": 69
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/DepartmentDefaultRoleService.java",
-          "line": 240
+          "line": 241
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/IdentityAccessAdministrationService.java",
@@ -3129,11 +3129,11 @@
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/ManagementScopes.java",
-          "line": 129
+          "line": 128
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/ManagementScopes.java",
-          "line": 162
+          "line": 161
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/RoleGrantStore.java",
@@ -3532,11 +3532,11 @@
       "codeReferences": [
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/DepartmentDefaultRoleService.java",
-          "line": 142
+          "line": 143
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/ManagementScopes.java",
-          "line": 78
+          "line": 77
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/organization/domain/Employment.java",
@@ -6055,7 +6055,7 @@
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/ManagementScopes.java",
-          "line": 126
+          "line": 125
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/RoleGrantStore.java",
@@ -8595,7 +8595,7 @@
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/ManagementScopes.java",
-          "line": 138
+          "line": 137
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/RoleGrantStore.java",
@@ -9087,19 +9087,19 @@
       "codeReferences": [
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/DepartmentDefaultRoleService.java",
-          "line": 100
+          "line": 101
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/DepartmentDefaultRoleService.java",
-          "line": 105
+          "line": 106
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/DepartmentDefaultRoleService.java",
-          "line": 212
+          "line": 213
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/DepartmentDefaultRoleService.java",
-          "line": 228
+          "line": 229
         }
       ]
     },
@@ -10269,7 +10269,7 @@
       "codeReferences": [
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/DepartmentDefaultRoleService.java",
-          "line": 87
+          "line": 88
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/IdentityAccessAdministrationService.java",
@@ -10289,7 +10289,7 @@
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/ManagementScopes.java",
-          "line": 103
+          "line": 102
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/infrastructure/AuthorityProjectionRepository.java",
@@ -11331,11 +11331,11 @@
       "codeReferences": [
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/DepartmentDefaultRoleService.java",
-          "line": 143
+          "line": 144
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/ManagementScopes.java",
-          "line": 79
+          "line": 78
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/organization/domain/PersonnelAssignment.java",
@@ -12044,7 +12044,7 @@
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/organization/domain/Tenant.java",
-          "line": 15
+          "line": 16
         }
       ]
     },
@@ -12302,7 +12302,7 @@
       "codeReferences": [
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/DepartmentDefaultRoleService.java",
-          "line": 135
+          "line": 136
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/IdentityAccessAdministrationService.java",
@@ -12334,7 +12334,7 @@
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/ManagementScopes.java",
-          "line": 149
+          "line": 148
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/RoleGrantStore.java",
@@ -12754,11 +12754,11 @@
       "codeReferences": [
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/DepartmentDefaultRoleService.java",
-          "line": 163
+          "line": 164
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/ManagementScopes.java",
-          "line": 100
+          "line": 99
         },
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/identityaccess/application/RoleGrantStore.java",
@@ -14587,7 +14587,7 @@
       "legacy": "print_deliveries",
       "physical": "RHN_SYS_PRINT_DELIVERY",
       "domain": "SYS",
-      "comment": "打印投递；一行代表批次输出向浏览器或本地桥的一次投递",
+      "comment": "打印投递；一行代表一份输出向浏览器、本地桥或 RHN Link 工作站的一次投递",
       "columns": [
         {
           "physical": "ID_PRINT_DELIV",
@@ -17170,7 +17170,7 @@
           "unique": false
         },
         {
-          "name": "PRIMARY_KEY_6C",
+          "name": "PRIMARY_KEY_6CB",
           "columns": [
             {
               "position": 1,
@@ -17392,6 +17392,78 @@
     {
       "id": "FK_ANL_PRES_METRI_SYS_TNT_PRES",
       "sourceTable": "RHN_ANL_PRES_METRIC_SAMPLE",
+      "sourceColumns": [
+        "ID_TNT"
+      ],
+      "targetColumns": [
+        "ID_TNT"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_SYS_TNT",
+      "deleteRule": "NO ACTION",
+      "cardinality": "MANY_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
+    {
+      "id": "FK_AI_CALL_ORG",
+      "sourceTable": "RHN_AUD_AI_CALL",
+      "sourceColumns": [
+        "ID_TNT",
+        "ID_ORG"
+      ],
+      "targetColumns": [
+        "ID_TNT",
+        "ID_ORG"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_SYS_ORG",
+      "deleteRule": "NO ACTION",
+      "cardinality": "MANY_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
+    {
+      "id": "FK_AI_CALL_TNT",
+      "sourceTable": "RHN_AUD_AI_CALL",
+      "sourceColumns": [
+        "ID_TNT"
+      ],
+      "targetColumns": [
+        "ID_TNT"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_SYS_TNT",
+      "deleteRule": "NO ACTION",
+      "cardinality": "MANY_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
+    {
+      "id": "FK_AI_GAP_ORG",
+      "sourceTable": "RHN_AUD_AI_CALL_GAP",
+      "sourceColumns": [
+        "ID_TNT",
+        "ID_ORG"
+      ],
+      "targetColumns": [
+        "ID_TNT",
+        "ID_ORG"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_SYS_ORG",
+      "deleteRule": "NO ACTION",
+      "cardinality": "MANY_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
+    {
+      "id": "FK_AI_GAP_TNT",
+      "sourceTable": "RHN_AUD_AI_CALL_GAP",
       "sourceColumns": [
         "ID_TNT"
       ],

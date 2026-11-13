@@ -1,5 +1,5 @@
 {
-  "fingerprint": "2ac44c59c09d47ce55feecb682bbf03adca39e330143972ee177665e32405279",
+  "fingerprint": "5b207668e34623db4722d957544f71dbf8c23873d72b8c5e09124b571c81150b",
   "tables": [
     {
       "logical": "sc.appointment_event",
@@ -3570,7 +3570,7 @@
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/outpatient/scheduling/SchedulingEntities.java",
-          "line": 203
+          "line": 208
         }
       ]
     },
@@ -3930,7 +3930,7 @@
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/outpatient/scheduling/SchedulingEntities.java",
-          "line": 249
+          "line": 254
         }
       ]
     },
@@ -4703,7 +4703,7 @@
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/outpatient/scheduling/SchedulingEntities.java",
-          "line": 436
+          "line": 446
         }
       ]
     },
@@ -5028,7 +5028,7 @@
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/outpatient/scheduling/SchedulingEntities.java",
-          "line": 153
+          "line": 158
         }
       ]
     },
@@ -5230,6 +5230,18 @@
           "comment": "业务单据所属机构标识；与业务编码共同确定机构内唯一性",
           "logical": "organization_id",
           "catalogComment": "业务单据所属机构标识；与业务编码共同确定机构内唯一性"
+        },
+        {
+          "physical": "SD_CLINIC_LEVEL",
+          "type": "CHARACTER VARYING",
+          "size": 32,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": "'GENERAL'",
+          "ordinal": 17,
+          "comment": "号别（字典 SC_CLINIC_LEVEL：普通/副高专家/专家/名医）",
+          "logical": "clinic_level",
+          "catalogComment": "号别（字典 SC_CLINIC_LEVEL：普通/副高专家/专家/名医）"
         }
       ],
       "kind": "BASE TABLE",
@@ -5255,7 +5267,7 @@
       ],
       "indexes": [
         {
-          "name": "FK_SC_SCHED_TMPL_ORG_INDEX_3",
+          "name": "FK_SC_SCHED_TMPL_ORG_INDEX_A",
           "columns": [
             {
               "position": 1,
@@ -5324,7 +5336,7 @@
           "unique": false
         },
         {
-          "name": "PRIMARY_KEY_AB",
+          "name": "PRIMARY_KEY_AB4",
           "columns": [
             {
               "position": 1,
@@ -5335,7 +5347,7 @@
           "unique": true
         },
         {
-          "name": "UK_SC_SCHED_TMPL_ORG_NO_INDEX_3",
+          "name": "UK_SC_SCHED_TMPL_ORG_NO_INDEX_A",
           "columns": [
             {
               "position": 1,
@@ -5373,6 +5385,10 @@
         }
       ],
       "checks": [
+        {
+          "name": "CK_SC_SCHED_TMPL_CLINIC_LEVEL",
+          "expression": "\"sd_clinic_level\" IN('GENERAL', 'ASSOCIATE_EXPERT', 'EXPERT', 'FAMOUS')"
+        },
         {
           "name": "CK_SC_SCHED_TMPL_SCHED_TEMPL_1",
           "expression": "\"sd_status\" IN('DRAFT', 'ACTIVE', 'INACTIVE')"
@@ -5681,7 +5697,7 @@
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/outpatient/scheduling/SchedulingEntities.java",
-          "line": 551
+          "line": 561
         }
       ]
     },
@@ -6075,6 +6091,18 @@
           "comment": "挂号范围",
           "logical": "registration_scope",
           "catalogComment": "挂号范围"
+        },
+        {
+          "physical": "SD_CLINIC_LEVEL",
+          "type": "CHARACTER VARYING",
+          "size": 32,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": "'GENERAL'",
+          "ordinal": 33,
+          "comment": "号别（字典 SC_CLINIC_LEVEL：普通/副高专家/专家/名医）",
+          "logical": "clinic_level",
+          "catalogComment": "号别（字典 SC_CLINIC_LEVEL：普通/副高专家/专家/名医）"
         }
       ],
       "kind": "BASE TABLE",
@@ -6357,7 +6385,7 @@
           "unique": false
         },
         {
-          "name": "PRIMARY_KEY_CEB",
+          "name": "PRIMARY_KEY_CE7",
           "columns": [
             {
               "position": 1,
@@ -6433,6 +6461,10 @@
       ],
       "checks": [
         {
+          "name": "CK_SC_SVC_SCHED_CLINIC_LEVEL",
+          "expression": "\"sd_clinic_level\" IN('GENERAL', 'ASSOCIATE_EXPERT', 'EXPERT', 'FAMOUS')"
+        },
+        {
           "name": "CK_SC_SVC_SCHED_SERVICE_SCHE_1",
           "expression": "\"sd_sched_type\" IN('OUTPATIENT', 'HOME_VISIT', 'REMOTE')"
         },
@@ -6494,7 +6526,7 @@
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/outpatient/scheduling/SchedulingEntities.java",
-          "line": 305
+          "line": 310
         }
       ]
     },
@@ -6862,7 +6894,7 @@
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/outpatient/scheduling/SchedulingEntities.java",
-          "line": 594
+          "line": 604
         }
       ]
     }

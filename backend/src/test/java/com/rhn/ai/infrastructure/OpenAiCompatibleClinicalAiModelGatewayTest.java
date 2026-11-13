@@ -9,6 +9,8 @@ import com.rhn.ai.application.ClinicalAiModelGateway.PlanInput;
 import com.rhn.ai.application.ClinicalAiModelGateway.PlanIntent;
 import com.rhn.ai.application.ClinicalAiModelGateway.PlanIntentItem;
 import com.rhn.ai.application.ClinicalAiMetrics;
+import com.rhn.ai.application.ModelCallRecorder;
+import com.rhn.ai.application.ClinicalTriageAiGateway;
 import com.rhn.ai.application.ClinicalAssistantSettings;
 import com.rhn.diagnostics.api.DiagnosticReportResponse;
 import com.rhn.healthcore.api.ResidentDirectory;
@@ -43,11 +45,20 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
 
 class OpenAiCompatibleClinicalAiModelGatewayTest {
     private HttpServer server;
+
+    private OpenAiCompatibleClinicalAiModelGateway observedGateway(ClinicalAssistantSettings config,
+            ClinicalAiMetrics metrics, ModelCallRecorder recorder) {
+        return new OpenAiCompatibleClinicalAiModelGateway(config, jsonCodec, java.net.http.HttpClient.newHttpClient(),
+                metrics, null, recorder);
+    }
+
     private final JsonCodec jsonCodec = new TestJsonCodec();
     private ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> timingLogs;
     private void captureTimingLogs() {
@@ -310,10 +321,17 @@ class OpenAiCompatibleClinicalAiModelGatewayTest {
             exchange.close();
         });
 
-        PlanIntent result = new OpenAiCompatibleClinicalAiModelGateway(settings(null), jsonCodec)
+        var recorder = mock(ModelCallRecorder.class);
+        var first = mock(ModelCallRecorder.Attempt.class);
+        var second = mock(ModelCallRecorder.Attempt.class);
+        when(recorder.begin("PLAN", "test-provider", "test-model")).thenReturn(first, second);
+        PlanIntent result = observedGateway(settings(null), null, recorder)
                 .compilePlan(new PlanInput("RHN-PLAN-COMPILER-V2", "INPUT", "成人感冒常用方案"), settings(null));
 
         assertEquals(2, calls.get());
+        verify(recorder, times(2)).begin("PLAN", "test-provider", "test-model");
+        verify(first).finish("SUCCESS");
+        verify(second).finish("SUCCESS");
         assertEquals("SUGGESTED", result.items().getFirst().origin());
         assertTrue(jsonCodec.readTree(secondRequest.get()).get("messages").get(2).get("content").asString()
                 .contains("无法逐字核对的原文依据"));
@@ -454,13 +472,24 @@ class OpenAiCompatibleClinicalAiModelGatewayTest {
 
     @Test
     void identifiesProviderQuotaFailureInNonStreamingAndStreamingCalls() throws Exception {
-        stubResponse(403, "{\"error\":{\"code\":\"insufficient_quota\",\"message\":\"private detail\"}}");
-        var gateway = new OpenAiCompatibleClinicalAiModelGateway(settings(null), jsonCodec);
+        stubResponse(403, """
+                {"error":{"code":"insufficient_quota","message":"private detail"},
+                 "usage":{"prompt_tokens":7,"completion_tokens":0,"total_tokens":"unknown"}}
+                """);
+        var recorder = mock(ModelCallRecorder.class);
+        var attempt = mock(ModelCallRecorder.Attempt.class);
+        when(recorder.begin(any(), any(), any())).thenReturn(attempt);
+        var gateway = observedGateway(settings(null), null, recorder);
         var ordinary = assertThrows(ClinicalAiModelException.class, () -> gateway.analyze(request()));
         assertEquals(ClinicalAiModelException.Reason.QUOTA_EXHAUSTED, ordinary.reason());
         var streaming = assertThrows(ClinicalAiModelException.class, () -> gateway.analyzeStreaming(request(), null, ignored -> {}));
         assertEquals(ClinicalAiModelException.Reason.QUOTA_EXHAUSTED, streaming.reason());
         assertFalse(streaming.getMessage().contains("private detail"));
+        var plan = assertThrows(ClinicalAiModelException.class, () -> gateway.compilePlan(
+                new PlanInput("RHN-PLAN-COMPILER-V1", "INPUT", "测试"), settings(null)));
+        assertEquals(ClinicalAiModelException.Reason.QUOTA_EXHAUSTED, plan.reason());
+        verify(attempt, times(3)).usage(7L, 0L, null);
+        verify(attempt, times(3)).finish("FAILED");
     }
 
     @ParameterizedTest
@@ -531,23 +560,33 @@ class OpenAiCompatibleClinicalAiModelGatewayTest {
                 if (!firstDelta.await(2, java.util.concurrent.TimeUnit.SECONDS)) throw new IOException("Delta was buffered");
             } catch (InterruptedException exception) { Thread.currentThread().interrupt(); }
             output.write((deltaFrame(json.substring(16))
+                    + usageFrame(Map.of("prompt_tokens", 120, "completion_tokens", 15))
                     + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n"
-                    + "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":120,\"completion_tokens\":45,\"total_tokens\":165}}\n\n"
+                    + usageFrame(Map.of("completion_tokens", 45, "total_tokens", 165))
+                    + usageFrame(Map.of("completion_tokens", 45, "total_tokens", 165))
                     + "data: [DONE]\n\n")
                     .getBytes(StandardCharsets.UTF_8));
             exchange.close();
         });
         var chunks = new StringBuilder();
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
-        var result = new OpenAiCompatibleClinicalAiModelGateway(settings(null), jsonCodec,
-                java.net.http.HttpClient.newHttpClient(), new ClinicalAiMetrics(registry))
+        var recorder = mock(ModelCallRecorder.class);
+        var attempt = mock(ModelCallRecorder.Attempt.class);
+        when(recorder.begin("SUGGESTION", "test-provider", "test-model")).thenReturn(attempt);
+        var result = observedGateway(settings(null), new ClinicalAiMetrics(registry), recorder)
                 .analyzeStreaming(request(), settings(null), delta -> { chunks.append(delta); firstDelta.countDown(); });
         assertEquals("合成测试摘要", result.summary());
         assertEquals(json, chunks.toString());
+        verify(attempt).usage(120L, 45L, 165L);
+        verify(attempt).firstVisible();
+        verify(attempt).finish("SUCCESS");
         assertTrue(jsonCodec.readTree(body.get()).path("stream").asBoolean());
         assertTrue(jsonCodec.readTree(body.get()).path("stream_options").path("include_usage").asBoolean());
         assertEquals(1, registry.get("rhn.ai.clinical.provider.first.visible").timer().count());
         assertEquals(1, registry.get("rhn.ai.clinical.provider.request").tag("outcome", "SUCCESS").timer().count());
+        assertTokenSample(registry, "prompt", 120);
+        assertTokenSample(registry, "completion", 45);
+        assertTokenSample(registry, "total", 165);
         String timing = timingLogs.list.stream().map(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage)
                 .filter(value -> value.startsWith("clinical_ai_model_timing")).findFirst().orElseThrow();
         assertTrue(timing.contains("promptTokens=120 completionTokens=45 totalTokens=165"));
@@ -580,7 +619,9 @@ class OpenAiCompatibleClinicalAiModelGatewayTest {
             exchange.close();
         });
         var chunks = new StringBuilder();
-        var result = new OpenAiCompatibleClinicalAiModelGateway(settings(null), jsonCodec)
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        var result = new OpenAiCompatibleClinicalAiModelGateway(settings(null), jsonCodec,
+                java.net.http.HttpClient.newHttpClient(), new ClinicalAiMetrics(registry))
                 .compilePlanStreaming(new PlanInput("RHN-PLAN-COMPILER-V2", "INPUT", "成人上感"),
                         settings(null), delta -> { chunks.append(delta); firstDelta.countDown(); });
         assertEquals("成人上感方案", result.name());
@@ -594,15 +635,78 @@ class OpenAiCompatibleClinicalAiModelGatewayTest {
         assertTrue(timing.contains("usageReported=false"));
         assertTrue(timing.contains("promptTokens=-1 completionTokens=-1 totalTokens=-1"));
         assertTrue(timing.contains("completionTokensPerSecond=-1.0"));
+        assertTrue(registry.find("rhn.ai.clinical.tokens").meters().isEmpty());
     }
 
     @Test
     void doesNotAcceptAnInterruptedStreamAsACompleteSuggestion() throws Exception {
-        stubResponse(200, deltaFrame("{\"summary\":\"半成品\"}"));
+        stubResponse(200, deltaFrame("{\"summary\":\"半成品\"}")
+                + usageFrame(Map.of("prompt_tokens", 3, "completion_tokens", 0))
+                + usageFrame(Map.of("prompt_tokens", 7, "total_tokens", -1))
+                + usageFrame(Map.of("prompt_tokens", -1, "total_tokens", "unknown")));
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        var recorder = mock(ModelCallRecorder.class);
+        var attempt = mock(ModelCallRecorder.Attempt.class);
+        when(recorder.begin("SUGGESTION", "test-provider", "test-model")).thenReturn(attempt);
         var error = assertThrows(ClinicalAiModelException.class, () ->
-                new OpenAiCompatibleClinicalAiModelGateway(settings(null), jsonCodec)
+                observedGateway(settings(null), new ClinicalAiMetrics(registry), recorder)
                         .analyzeStreaming(request(), settings(null), delta -> { }));
         assertEquals(ClinicalAiModelException.Reason.INVALID_RESPONSE, error.reason());
+        verify(attempt).usage(7L, 0L, null);
+        verify(attempt).finish("FAILED");
+        assertTokenSample(registry, "prompt", 7);
+        assertTokenSample(registry, "completion", 0);
+        assertNull(registry.find("rhn.ai.clinical.tokens").tag("kind", "total").summary());
+    }
+
+    @Test
+    void retainsReportedUsageFromTerminalErrorFrame() throws Exception {
+        String finalFrame = jsonCodec.write(Map.of("error", Map.of("code", "stream_failed"),
+                "usage", Map.of("prompt_tokens", 7, "completion_tokens", 0)));
+        stubResponse(200, usageFrame(Map.of("prompt_tokens", 3)) + "data: " + finalFrame + "\n\n");
+        var registry = new SimpleMeterRegistry();
+        var recorder = mock(ModelCallRecorder.class);
+        var attempt = mock(ModelCallRecorder.Attempt.class);
+        when(recorder.begin("SUGGESTION", "test-provider", "test-model")).thenReturn(attempt);
+
+        var error = assertThrows(ClinicalAiModelException.class, () ->
+                observedGateway(settings(null), new ClinicalAiMetrics(registry), recorder)
+                        .analyzeStreaming(request(), settings(null), delta -> { }));
+
+        assertEquals(ClinicalAiModelException.Reason.INVALID_RESPONSE, error.reason());
+        verify(attempt).usage(7L, 0L, null);
+        verify(attempt).finish("FAILED");
+        assertTokenSample(registry, "prompt", 7);
+        assertTokenSample(registry, "completion", 0);
+        assertNull(registry.find("rhn.ai.clinical.tokens").tag("kind", "total").summary());
+    }
+
+    @Test
+    void countsClientDisconnectDuringStreamingAsCancellation() throws Exception {
+        stubResponse(200, deltaFrame("partial"));
+        var recorder = mock(ModelCallRecorder.class);
+        var attempt = mock(ModelCallRecorder.Attempt.class);
+        when(recorder.begin("SUGGESTION", "test-provider", "test-model")).thenReturn(attempt);
+        assertThrows(ClinicalAiModelException.class, () -> observedGateway(settings(null), null, recorder)
+                .analyzeStreaming(request(), null, delta -> { throw new java.io.UncheckedIOException(new IOException()); }));
+        verify(attempt).finish("CANCELLED");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"200,INVALID_RESPONSE", "429,RATE_LIMIT"})
+    void capturesTriageUsageOnFailure(int status, ClinicalAiModelException.Reason reason) throws Exception {
+        stubResponse(status, jsonCodec.write(Map.of("choices", List.of(), "usage", Map.of("prompt_tokens", 10,
+                "completion_tokens", 0))));
+        var recorder = mock(ModelCallRecorder.class);
+        var attempt = mock(ModelCallRecorder.Attempt.class);
+        when(recorder.begin("OUTPATIENT_TRIAGE", "test-provider", "test-model")).thenReturn(attempt);
+        var gateway = new OpenAiCompatibleClinicalTriageAiGateway(settings(null), jsonCodec, recorder);
+        var input = new ClinicalTriageAiGateway.Request("test", "", 30, null, null, null, null, null, null,
+                null, null, null, null, "LEVEL_4_NON_URGENT", List.of(), List.of());
+        var error = assertThrows(ClinicalAiModelException.class, () -> gateway.assess(input, settings(null)));
+        assertEquals(reason, error.reason());
+        verify(attempt).usage(10L, 0L, null);
+        verify(attempt).finish("FAILED");
     }
 
     @Test
@@ -621,6 +725,16 @@ class OpenAiCompatibleClinicalAiModelGatewayTest {
         return "data: " + jsonCodec.write(Map.of("choices", List.of(Map.of("delta", Map.of("content", delta))))) + "\n\n";
     }
 
+    private String usageFrame(Map<String, ?> usage) {
+        return "data: " + jsonCodec.write(Map.of("choices", List.of(), "usage", usage)) + "\n\n";
+    }
+
+    private void assertTokenSample(SimpleMeterRegistry registry, String kind, long expected) {
+        var summary = registry.get("rhn.ai.clinical.tokens").tag("kind", kind).summary();
+        assertEquals(1, summary.count(), kind);
+        assertEquals((double) expected, summary.totalAmount(), kind);
+    }
+
     @Test
     void enforcesFirstVisibleDeadlineWhenProviderStallsAfterSendingHeaders() throws Exception {
         var release = new java.util.concurrent.CountDownLatch(1);
@@ -637,12 +751,16 @@ class OpenAiCompatibleClinicalAiModelGatewayTest {
                 settings(null).endpoint().toString(), null, Duration.ofMillis(100), Duration.ofMillis(150),
                 Duration.ofMillis(600), 1200, "", "gpt-transcribe", 1024, "", "", 5,
                 "", "", 100);
+        var recorder = mock(ModelCallRecorder.class);
+        var attempt = mock(ModelCallRecorder.Attempt.class);
+        when(recorder.begin("SUGGESTION", "test", "test-model")).thenReturn(attempt);
         try {
             var error = org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(Duration.ofSeconds(2), () ->
                     assertThrows(ClinicalAiModelException.class, () ->
-                            new OpenAiCompatibleClinicalAiModelGateway(active, jsonCodec)
+                            observedGateway(active, null, recorder)
                                     .analyzeStreaming(request(), active, delta -> { })));
             assertEquals(ClinicalAiModelException.Reason.FIRST_VISIBLE_TIMEOUT, error.reason());
+            verify(attempt).finish("TIMEOUT");
         } finally { release.countDown(); }
     }
 
