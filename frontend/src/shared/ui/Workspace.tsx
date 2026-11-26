@@ -5,7 +5,9 @@ import {
   type HTMLAttributes,
   type InputHTMLAttributes,
   type KeyboardEvent,
+  type KeyboardEventHandler,
   type ReactNode,
+  type Ref,
   type RefObject,
   type TableHTMLAttributes,
 } from 'react'
@@ -200,9 +202,9 @@ export function DescriptionList({ items, columns = 2, variant = 'bordered', clas
 }
 
 /** 可选中列表（单据、期间、规则目录等）：上下方向键在条目间移动焦点，条目用 ListItemButton。 */
-export function SelectableList({ label, className = '', children }: { label: string; className?: string; children: ReactNode }) {
+export function SelectableList({ ref, label, className = '', children }: { ref?: Ref<HTMLDivElement>; label: string; className?: string; children: ReactNode }) {
   function move(event: KeyboardEvent<HTMLDivElement>) {
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+    if (event.defaultPrevented || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
     const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('.ui-list-item:not(:disabled)')]
     const index = items.indexOf(document.activeElement as HTMLButtonElement)
     if (index < 0) return
@@ -210,11 +212,14 @@ export function SelectableList({ label, className = '', children }: { label: str
     const target = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : Math.min(items.length - 1, Math.max(0, index + (event.key === 'ArrowDown' ? 1 : -1)))
     items[target]?.focus()
   }
-  return <div className={`ui-selectable-list ${className}`.trim()} role="group" aria-label={label} onKeyDown={move}>{children}</div>
+  return <div ref={ref} className={`ui-selectable-list ${className}`.trim()} role="group" aria-label={label} onKeyDown={move}>{children}</div>
 }
 
 /** 两行目录条目：第一行标题（可省略）+ 右侧徽标，第二行次要信息 + 右侧补充（如金额）。选中为品牌描边 + 左侧标记。 */
-export function ListItemButton({ title, hint, badge, meta, aside, selected = false, onSelect, disabled, plain = false }: {
+export function ListItemButton({
+  title, hint, badge, meta, aside, selected = false, highlighted = false, onSelect, onDoubleClick, onKeyDown,
+  disabled, plain = false, className = '', 'aria-label': ariaLabel, 'aria-selected': ariaSelected,
+}: {
   title: ReactNode
   /** 悬浮说明（完整名称、补充属性等）。 */
   hint?: string
@@ -222,12 +227,30 @@ export function ListItemButton({ title, hint, badge, meta, aside, selected = fal
   meta?: ReactNode
   aside?: ReactNode
   selected?: boolean
+  /** 预高亮状态（与正式选中态区分，用于单击预选、双击载入列表）。 */
+  highlighted?: boolean
   onSelect: () => void
+  onDoubleClick?: () => void
+  onKeyDown?: KeyboardEventHandler<HTMLButtonElement>
   disabled?: boolean
   /** 紧凑列表行：无卡片边框与底色、不设最小高度，仅选中/悬浮时高亮；用于窄目录栏的密集条目。 */
   plain?: boolean
+  className?: string
+  'aria-label'?: string
+  'aria-selected'?: boolean
 }) {
-  return <button type="button" className={`ui-list-item ${plain ? 'ui-list-item--plain' : ''} ${selected ? 'is-selected' : ''}`.replace(/\s+/g, ' ').trim()} aria-current={selected ? 'true' : undefined} disabled={disabled} title={hint} onClick={onSelect}>
+  return <button
+    type="button"
+    className={`ui-list-item ${plain ? 'ui-list-item--plain' : ''} ${selected ? 'is-selected' : ''} ${highlighted ? 'is-highlighted' : ''} ${className}`.replace(/\s+/g, ' ').trim()}
+    aria-label={ariaLabel}
+    aria-selected={ariaSelected}
+    aria-current={selected ? 'true' : undefined}
+    disabled={disabled}
+    title={hint}
+    onClick={onSelect}
+    onDoubleClick={onDoubleClick}
+    onKeyDown={onKeyDown}
+  >
     <span className="ui-list-item__row"><strong className="ui-list-item__title">{title}</strong>{badge}</span>
     {(meta || aside) && <span className="ui-list-item__row ui-list-item__row--meta"><small>{meta}</small>{aside}</span>}
   </button>

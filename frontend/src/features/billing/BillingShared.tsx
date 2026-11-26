@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { BillingWorkItem, Invoice, Payment, ReceiptView } from '../../shared/api/billingApi'
 import { formatTime } from '../../shared/format'
-import { EmptyState, Panel, PanelHead, SearchField, StatusBadge } from '../../shared/ui'
+import { EmptyState, ListItemButton, Panel, PanelHead, SearchField, SelectableList, StatusBadge } from '../../shared/ui'
 import { formatAmount } from '../../shared/utils/precision'
 import { businessToday, isoToBusinessWallTime } from '../../shared/businessTime'
 
@@ -178,24 +178,29 @@ export function BillingQueue({
     ) : (
       <>
       {openOnDoubleClick && <p className="billing-queue-hint">双击患者行调入</p>}
-      <div className="billing-queue-list" ref={listRef}>
-        {filteredItems.map((item, index) => <button key={item.encounterId} type="button"
-          aria-label={`${item.residentName || '患者'}，${item.statusText ?? item.status}`}
-          aria-selected={openOnDoubleClick ? item.encounterId === effectiveHighlightId : undefined}
-          aria-current={openOnDoubleClick && item.encounterId === selectedId ? 'true' : undefined}
-          className={[item.encounterId === selectedId ? 'is-active' : '',
-            item.encounterId === effectiveHighlightId && item.encounterId !== selectedId ? 'is-highlighted' : '']
-            .filter(Boolean).join(' ')}
-          onClick={() => (openOnDoubleClick ? setHighlightedId(item.encounterId) : onSelect(item.encounterId))}
-          onDoubleClick={openOnDoubleClick ? () => onSelect(item.encounterId) : undefined}
-          onKeyDown={(event) => handleRowKeyDown(event, index)}>
-          <div className="billing-queue-item__row">
-            <strong>{item.residentName || '姓名未提供'}</strong>
-            <StatusBadge tone={billingTone(item.status)}>{item.statusText ?? item.status}</StatusBadge>
-          </div>
-          <small className="billing-queue-item__meta">{formatBillingQueueSubtitle(item) || '暂无就诊信息'}</small>
-        </button>)}
-      </div>
+      <SelectableList ref={listRef} label={title || '收费队列'} className="billing-queue-list">
+        {filteredItems.map((item, index) => {
+          const isSelected = item.encounterId === selectedId
+          const isHighlighted = openOnDoubleClick && item.encounterId === effectiveHighlightId && !isSelected
+          return (
+            <ListItemButton
+              key={item.encounterId}
+              plain
+              title={item.residentName || '姓名未提供'}
+              badge={<StatusBadge tone={billingTone(item.status)}>{item.statusText ?? item.status}</StatusBadge>}
+              meta={formatBillingQueueSubtitle(item) || '暂无就诊信息'}
+              selected={isSelected}
+              highlighted={isHighlighted}
+              className={isSelected ? 'is-active' : undefined}
+              aria-label={`${item.residentName || '患者'}，${item.statusText ?? item.status}`}
+              aria-selected={openOnDoubleClick ? item.encounterId === effectiveHighlightId : undefined}
+              onSelect={() => (openOnDoubleClick ? setHighlightedId(item.encounterId) : onSelect(item.encounterId))}
+              onDoubleClick={openOnDoubleClick ? () => onSelect(item.encounterId) : undefined}
+              onKeyDown={(event) => handleRowKeyDown(event, index)}
+            />
+          )
+        })}
+      </SelectableList>
       </>
     )}
     {footer}

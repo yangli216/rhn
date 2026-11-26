@@ -153,8 +153,8 @@ describe('BillingQueue 两行卡片渲染与交互规格', () => {
     // 验证每个 button 内部只有 2 个直接子元素：第 1 行与第 2 行
     buttons.forEach((btn) => {
       expect(btn.children).toHaveLength(2)
-      expect(btn.children[0]).toHaveClass('billing-queue-item__row')
-      expect(btn.children[1]).toHaveClass('billing-queue-item__meta')
+      expect(btn.children[0]).toHaveClass('ui-list-item__row')
+      expect(btn.children[1]).toHaveClass('ui-list-item__row--meta')
     })
 
     // 绝无第 3 行 registration 元素
@@ -166,12 +166,12 @@ describe('BillingQueue 两行卡片渲染与交互规格', () => {
     expect(firstCard.querySelector('.ui-badge')?.textContent).toBe('待结算')
 
     // 第 2 行字段智能拼接
-    expect(firstCard.querySelector('.billing-queue-item__meta')?.textContent).toContain('全科门诊')
+    expect(firstCard.querySelector('.ui-list-item__row--meta')?.textContent).toContain('全科门诊')
 
     // 第 2 个卡片信息缺失时显示兜底
     const secondCard = buttons[1]
     expect(secondCard.querySelector('strong')?.textContent).toBe('超长患者姓名测试超长字符截断显示')
-    expect(secondCard.querySelector('.billing-queue-item__meta')?.textContent).toBe('暂无就诊信息')
+    expect(secondCard.querySelector('.ui-list-item__row--meta')?.textContent).toBe('暂无就诊信息')
   })
 
   it('支持双击与回车载入患者，且键盘切换高亮', async () => {
