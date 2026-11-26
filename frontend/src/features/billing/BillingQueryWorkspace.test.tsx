@@ -72,6 +72,82 @@ describe('BillingQueryWorkspace', () => {
     expect(within(reversalRow.querySelector('td') as HTMLElement).getByText('冲正结算')).toBeInTheDocument()
     expect(normalRow).not.toHaveTextContent('正常结算')
   })
+  it('shows only primary filters by default and toggles advanced filters on click', async () => {
+    renderWorkspace()
+    await screen.findByRole('button', { name: '结算记录 STL-20260908-001' })
+    expect(screen.getByRole('textbox', { name: '姓名/门诊号' })).toBeInTheDocument()
+    expect(screen.getByLabelText('开始日期')).toBeInTheDocument()
+    expect(screen.getByLabelText('业务场景')).toBeInTheDocument()
+    expect(screen.getByLabelText('业务状态')).toBeInTheDocument()
+    expect(screen.queryByLabelText('结算类型')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('结算状态')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('费用类别')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('收费入口')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('办理人')).not.toBeInTheDocument()
+
+    const toggleBtn = screen.getByRole('button', { name: /高级筛选/ })
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(toggleBtn)
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByLabelText('费用类别')).toBeInTheDocument()
+    expect(screen.getByLabelText('收费入口')).toBeInTheDocument()
+    expect(screen.getByLabelText('办理人')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByLabelText('费用类别'))
+    await userEvent.click(await screen.findByRole('option', { name: '医保' }))
+    await userEvent.click(toggleBtn)
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false')
+    expect(toggleBtn).toHaveTextContent('高级筛选 (1)')
+
+    await userEvent.click(screen.getByRole('button', { name: '重置' }))
+    expect(toggleBtn).toHaveTextContent('高级筛选')
+  })
+  it('filters by converged business status and keeps financial summary aligned', async () => {
+    const recordsList: SettlementRecord[] = [
+      { ...record, id: 'stl-normal', settlementNo: 'STL-NORMAL-01', settlementType: 'NORMAL', status: 'SETTLED', netAmount: 100, insuranceAmount: 60, patientAmount: 40 },
+      { ...record, id: 'stl-orig-rev', settlementNo: 'STL-ORIG-REV', settlementType: 'NORMAL', status: 'REVERSED', statusText: '已冲正', netAmount: 50, insuranceAmount: 30, patientAmount: 20 },
+      { ...record, id: 'stl-red', settlementNo: 'STL-RED-01', settlementType: 'REVERSAL', settlementTypeText: '冲正结算', status: 'SETTLED', netAmount: -50, insuranceAmount: -30, patientAmount: -20 },
+      { ...record, id: 'stl-supp', settlementNo: 'STL-SUPP-01', settlementType: 'SUPPLEMENT', settlementTypeText: '补充结算', status: 'SETTLED', netAmount: 20, insuranceAmount: 0, patientAmount: 20 },
+      { ...record, id: 'stl-open', settlementNo: 'STL-OPEN-01', settlementType: 'NORMAL', status: 'PAYMENT_PENDING', statusText: '待收款', netAmount: 30, insuranceAmount: 0, patientAmount: 30 },
+    ]
+    renderWorkspace(recordsList)
+    await screen.findByRole('button', { name: '结算记录 STL-NORMAL-01' })
+
+    const summaryStrip = screen.getByRole('region', { name: '财务核算指标' })
+    expect(within(summaryStrip).getByText('5')).toBeInTheDocument()
+    expect(within(summaryStrip).getByText('¥120.00')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByLabelText('业务状态'))
+    await userEvent.click(await screen.findByRole('option', { name: '正常结算' }))
+    await userEvent.click(screen.getByRole('button', { name: '查询' }))
+    expect(screen.getByRole('button', { name: '结算记录 STL-NORMAL-01' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '结算记录 STL-ORIG-REV' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '结算记录 STL-RED-01' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '结算记录 STL-SUPP-01' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '结算记录 STL-OPEN-01' })).not.toBeInTheDocument()
+    expect(within(summaryStrip).getByText('1')).toBeInTheDocument()
+    expect(within(summaryStrip).getByText('¥100.00')).toBeInTheDocument()
+    expect(within(summaryStrip).getByText('¥40.00')).toBeInTheDocument()
+    expect(within(summaryStrip).getByText('¥60.00')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByLabelText('业务状态'))
+    await userEvent.click(await screen.findByRole('option', { name: '退费冲正' }))
+    await userEvent.click(screen.getByRole('button', { name: '查询' }))
+    expect(screen.getByRole('button', { name: '结算记录 STL-ORIG-REV' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '结算记录 STL-RED-01' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '结算记录 STL-NORMAL-01' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '结算记录 STL-OPEN-01' })).not.toBeInTheDocument()
+    expect(within(summaryStrip).getByText('2')).toBeInTheDocument()
+    expect(within(summaryStrip).getByText(/冲正/)).toHaveTextContent('冲正 1 笔 (¥50.00)')
+
+    await userEvent.click(screen.getByLabelText('业务状态'))
+    await userEvent.click(await screen.findByRole('option', { name: '未收款完成' }))
+    await userEvent.click(screen.getByRole('button', { name: '查询' }))
+    expect(screen.getByRole('button', { name: '结算记录 STL-OPEN-01' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '结算记录 STL-NORMAL-01' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '结算记录 STL-RED-01' })).not.toBeInTheDocument()
+    expect(within(summaryStrip).getByText(/未收款完成/)).toHaveTextContent('未收款完成 1 笔')
+  })
   it('starts today, preserves required dates, and submits cashier selection to the server', async () => {
     const api = renderWorkspace([{ ...record, cashierName: '张收费', cashierUsername: 'cashier.zhang', finalizedBy: '123' }])
     const row = await screen.findByRole('button', { name: '结算记录 STL-20260908-001' })
@@ -83,6 +159,7 @@ describe('BillingQueryWorkspace', () => {
     fireEvent.change(screen.getByLabelText('结束日期'), { target: { value: '' } })
     expect(screen.getByLabelText('开始日期')).toHaveValue('2026-09-08')
     expect(screen.getByLabelText('结束日期')).toHaveValue('2026-09-08')
+    await userEvent.click(screen.getByRole('button', { name: /高级筛选/ }))
     await userEvent.click(screen.getByLabelText('办理人'))
     expect(await screen.findByRole('option', { name: '李离岗（cashier.li） · 已离岗' })).toBeInTheDocument()
     await userEvent.click(await screen.findByRole('option', { name: '张收费（cashier.zhang）' }))
@@ -98,6 +175,7 @@ describe('BillingQueryWorkspace', () => {
     const selfPay = screen.getByRole('button', { name: '结算记录 STL-20260908-002' })
     expect(insured).toHaveTextContent('医保')
     expect(selfPay).toHaveTextContent('自费')
+    await userEvent.click(screen.getByRole('button', { name: /高级筛选/ }))
     await userEvent.click(screen.getByLabelText('费用类别'))
     await userEvent.click(await screen.findByRole('option', { name: '自费' }))
     expect(screen.queryByRole('button', { name: '结算记录 STL-20260908-001' })).not.toBeInTheDocument()
@@ -112,6 +190,7 @@ describe('BillingQueryWorkspace', () => {
     expect(zeroFund).toHaveTextContent('医保')
     expect(zeroFund).not.toHaveTextContent('自费')
     expect(selfPay).toHaveTextContent('自费')
+    await userEvent.click(screen.getByRole('button', { name: /高级筛选/ }))
     await userEvent.click(screen.getByLabelText('费用类别'))
     await userEvent.click(await screen.findByRole('option', { name: '医保' }))
     expect(screen.getByRole('button', { name: '结算记录 STL-ZERO-FUND' })).toBeInTheDocument()
@@ -133,6 +212,7 @@ describe('BillingQueryWorkspace', () => {
   it('filters by entry and disables the operator for entries without staff', async () => {
     const api = renderWorkspace()
     await screen.findByRole('button', { name: '结算记录 STL-20260908-001' })
+    await userEvent.click(screen.getByRole('button', { name: /高级筛选/ }))
     await userEvent.click(screen.getByLabelText('收费入口'))
     await userEvent.click(await screen.findByRole('option', { name: '自助机' }))
     expect(screen.getByLabelText('办理人')).toBeDisabled()

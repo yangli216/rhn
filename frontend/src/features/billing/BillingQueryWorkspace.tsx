@@ -28,18 +28,32 @@ const TERMINAL_SCENE_OPTIONS = [
   { value: 'ONLINE', label: '线上缴费' },
 ]
 /** 这些入口由患者或设备、系统完成，没有员工办理人。 */
-/** 结算状态：已完成之外的状态都是尚未收款完成的单子，需要收费员跟进。 */
-const STATUS_OPTIONS = [
-  { value: 'ALL', label: '全部结算状态' },
-  { value: 'SETTLED', label: '已完成' },
+type BusinessStatus = 'ALL' | 'NORMAL_SETTLED' | 'REVERSAL' | 'OPEN'
+
+/** 收敛原“结算类型”与“结算状态”为统一的业务状态筛选项。 */
+const BUSINESS_STATUS_OPTIONS: Array<{ value: BusinessStatus; label: string }> = [
+  { value: 'ALL', label: '全部业务状态' },
+  { value: 'NORMAL_SETTLED', label: '正常结算' },
+  { value: 'REVERSAL', label: '退费冲正' },
   { value: 'OPEN', label: '未收款完成' },
-  { value: 'REVERSED', label: '已冲正' },
 ]
 const OPEN_STATUSES = new Set(['PRICED', 'PAYMENT_PENDING', 'PARTIAL'])
 const STATUS_TONE: Record<string, 'success' | 'warning' | 'info' | 'neutral'> = {
   SETTLED: 'success', PRICED: 'warning', PAYMENT_PENDING: 'info', PARTIAL: 'warning', REVERSED: 'neutral',
 }
 const NON_STAFF_SCENES = new Set(['SELF_SERVICE', 'MOBILE', 'ONLINE'])
+
+function matchesBusinessStatus(
+  record: Pick<SettlementRecord, 'settlementType' | 'status'>,
+  businessStatus: BusinessStatus,
+) {
+  switch (businessStatus) {
+    case 'ALL': return true
+    case 'NORMAL_SETTLED': return record.settlementType === 'NORMAL' && record.status === 'SETTLED'
+    case 'REVERSAL': return record.settlementType === 'REVERSAL' || record.status === 'REVERSED'
+    case 'OPEN': return OPEN_STATUSES.has(record.status)
+  }
+}
 /** 费用类别：按结算单持久化的结算方式判断；医保结算基金支付为 0 元（全部自付）时仍是医保，冲正单继承原结算方式。 */
 function feeCategory(record: Pick<SettlementRecord, 'settlementMode'>) {
   return record.settlementMode === 'MEDICAL_INSURANCE' ? 'INSURANCE' : 'SELF'
@@ -62,9 +76,7 @@ export function BillingQueryWorkspace({ api, clinicalContext }: {
 }) {
   const queryClient = useQueryClient()
   const scenes = useSystemEnum(api.dictionaries, 'BIL_SETTLEMENT_SCENE')
-  const settlementTypes = useSystemEnum(api.dictionaries, 'BIL_SETTLEMENT_TYPE')
   const sceneOptions = [{ value: 'ALL', label: '全部业务场景' }, ...scenes.options]
-  const typeOptions = [{ value: 'ALL', label: '全部结算类型' }, ...settlementTypes.options]
   const [keyword, setKeyword] = useState('')
   const [submittedKeyword, setSubmittedKeyword] = useState('')
   const [dateRange, setDateRange] = useState<DateRange>(getTodayRange)
@@ -74,10 +86,10 @@ export function BillingQueryWorkspace({ api, clinicalContext }: {
   const [terminalScene, setTerminalScene] = useState('ALL')
   const [submittedTerminalScene, setSubmittedTerminalScene] = useState('ALL')
   const [scene, setScene] = useState('ALL')
-  const [settlementType, setSettlementType] = useState('ALL')
+  const [businessStatus, setBusinessStatus] = useState<BusinessStatus>('ALL')
   const navigate = useNavigate()
   const [feeType, setFeeType] = useState('ALL')
-  const [statusFilter, setStatusFilter] = useState('ALL')
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
   const [selectedId, setSelectedId] = useState('')
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -121,15 +133,14 @@ export function BillingQueryWorkspace({ api, clinicalContext }: {
       if (dateRange.from && occurredDate < dateRange.from) return false
       if (dateRange.to && occurredDate > dateRange.to) return false
       if (scene !== 'ALL' && record.settlementScene !== scene) return false
-      if (settlementType !== 'ALL' && record.settlementType !== settlementType) return false
+      if (!matchesBusinessStatus(record, businessStatus)) return false
       if (feeType !== 'ALL' && feeCategory(record) !== feeType) return false
-      if (statusFilter === 'OPEN' ? !OPEN_STATUSES.has(record.status) : statusFilter !== 'ALL' && record.status !== statusFilter) return false
       if (!normalized) return true
       return [record.settlementNo, record.id, record.residentName, record.healthRecordNo,
         record.encounterNo, record.residentId, record.encounterId]
         .some((value) => String(value ?? '').toLowerCase().includes(normalized))
     })
-  }, [dateRange.from, dateRange.to, feeType, records.data, scene, settlementType, statusFilter, submittedKeyword])
+  }, [businessStatus, dateRange.from, dateRange.to, feeType, records.data, scene, submittedKeyword])
 
   // 财务指标统计
   const summary = useMemo(() => {
@@ -172,7 +183,7 @@ export function BillingQueryWorkspace({ api, clinicalContext }: {
   // 过滤条件变动重置分页
   useEffect(() => {
     setPageIndex(0)
-  }, [dateRange.from, dateRange.to, scene, settlementType, submittedKeyword])
+  }, [businessStatus, dateRange.from, dateRange.to, feeType, scene, submittedCashier, submittedKeyword, submittedTerminalScene])
 
   // 抽屉与当前选中记录
   useEffect(() => {
@@ -235,7 +246,11 @@ export function BillingQueryWorkspace({ api, clinicalContext }: {
 
   const error = records.error || settlement.error || statement.error || receipts.error
   
-  const hasFilters = Boolean(submittedKeyword || keyword || cashier !== 'ALL' || submittedCashier !== 'ALL' || terminalScene !== 'ALL' || submittedTerminalScene !== 'ALL' || dateRange.from !== getTodayRange().from || dateRange.to !== getTodayRange().to || scene !== 'ALL' || settlementType !== 'ALL' || feeType !== 'ALL' || statusFilter !== 'ALL')
+  const activeAdvancedCount = (feeType !== 'ALL' ? 1 : 0)
+    + (terminalScene !== 'ALL' ? 1 : 0)
+    + (staffEntry && cashier !== 'ALL' ? 1 : 0)
+
+  const hasFilters = Boolean(submittedKeyword || keyword || cashier !== 'ALL' || submittedCashier !== 'ALL' || terminalScene !== 'ALL' || submittedTerminalScene !== 'ALL' || dateRange.from !== getTodayRange().from || dateRange.to !== getTodayRange().to || scene !== 'ALL' || businessStatus !== 'ALL' || feeType !== 'ALL')
 
   const refresh = () => Promise.all([
     queryClient.invalidateQueries({ queryKey: ['billing-settlement-records'] }),
@@ -261,9 +276,8 @@ export function BillingQueryWorkspace({ api, clinicalContext }: {
     setTerminalScene('ALL')
     setSubmittedTerminalScene('ALL')
     setScene('ALL')
-    setSettlementType('ALL')
+    setBusinessStatus('ALL')
     setFeeType('ALL')
-    setStatusFilter('ALL')
     setPageIndex(0)
   }
 
@@ -297,51 +311,64 @@ export function BillingQueryWorkspace({ api, clinicalContext }: {
     {error && <Alert>{errorMessage(error)}</Alert>}
     <SettlementExceptionBanner items={exceptionItems} onOpen={() => navigate('/billing/exceptions')} />
 
-    {/* 检索区：关键词有限伸缩，其他条件保持内容宽度，操作紧随条件 */}
+    {/* 检索区：首行常驻高频条件，辅助条件收纳于可折叠“高级筛选” */}
     <form className="billing-query-filters ui-query-filters" onSubmit={handleSearch} aria-label="收费查询条件">
-      <FormField label="姓名/门诊号" className="billing-filter-field--keyword ui-query-filter--keyword">
-        <input
-          value={keyword}
-          onChange={(e) => setKeyword(e.target.value)}
-          placeholder="姓名 / 门诊号 / 档案号 / 结算单号"
-        />
-      </FormField>
+      <div className="billing-query-filters__primary ui-query-filters__group">
+        <FormField label="姓名/门诊号" className="billing-filter-field--keyword ui-query-filter--keyword">
+          <input
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            placeholder="姓名 / 门诊号 / 档案号 / 结算单号"
+          />
+        </FormField>
 
-      <FormField required label="结算日期范围" className="billing-filter-field--date">
-        <DateRangePicker value={dateRange} onChange={range => setDateRange({ from: range.from || dateRange.from, to: range.to || dateRange.to })} />
-      </FormField>
+        <FormField required label="结算日期范围" className="billing-filter-field--date">
+          <DateRangePicker value={dateRange} onChange={range => setDateRange({ from: range.from || dateRange.from, to: range.to || dateRange.to })} />
+        </FormField>
 
-      <FormField label="业务场景" className="billing-filter-field--scene">
-        <Select value={scene} options={sceneOptions} onChange={setScene} />
-      </FormField>
-      <FormField label="结算类型" className="billing-filter-field--type">
-        <Select value={settlementType} options={typeOptions} onChange={setSettlementType} />
-      </FormField>
-      <FormField label="结算状态" className="billing-filter-field--type">
-        <Select value={statusFilter} options={STATUS_OPTIONS} aria-label="结算状态" onChange={setStatusFilter} />
-      </FormField>
-      <FormField label="费用类别" className="billing-filter-field--type">
-        <Select value={feeType} options={FEE_CATEGORY_OPTIONS} onChange={setFeeType} />
-      </FormField>
-
-      <FormField label="收费入口" className="billing-filter-field--scene">
-        <Select value={terminalScene} options={TERMINAL_SCENE_OPTIONS} aria-label="收费入口" onChange={(value) => {
-          setTerminalScene(value)
-          setCashier('ALL')
-        }} />
-      </FormField>
-      <FormField label="办理人" className="billing-filter-field--cashier">
-        <Select value={staffEntry ? cashier : 'ALL'} options={cashierOptions} aria-label="办理人" disabled={!staffEntry}
-          onChange={setCashier} />
-      </FormField>
-      <div className="ui-query-filters__actions">
-        <Button type="submit" busy={records.isFetching}>
-          <Icon name="search" />查询
-        </Button>
-        <Button variant="secondary" onClick={resetFilters}>
-          重置
-        </Button>
+        <FormField label="业务场景" className="billing-filter-field--scene">
+          <Select value={scene} options={sceneOptions} aria-label="业务场景" onChange={setScene} />
+        </FormField>
+        <FormField label="业务状态" className="billing-filter-field--type">
+          <Select value={businessStatus} options={BUSINESS_STATUS_OPTIONS} aria-label="业务状态" onChange={(value) => setBusinessStatus(value as BusinessStatus)} />
+        </FormField>
+        <div className="ui-query-filters__actions">
+          <Button type="submit" busy={records.isFetching}>
+            <Icon name="search" />查询
+          </Button>
+          <Button variant="secondary" onClick={resetFilters}>
+            重置
+          </Button>
+          <Button
+            variant="text"
+            aria-expanded={showAdvancedFilters}
+            aria-controls="billing-advanced-filters"
+            onClick={() => setShowAdvancedFilters((prev) => !prev)}
+          >
+            {activeAdvancedCount > 0 ? `高级筛选 (${activeAdvancedCount})` : '高级筛选'}
+            <Icon name={showAdvancedFilters ? 'chevron-up' : 'chevron-down'} />
+          </Button>
+        </div>
       </div>
+
+      {showAdvancedFilters && (
+        <div id="billing-advanced-filters" className="billing-query-filters__advanced ui-query-filters__group">
+          <FormField label="费用类别" className="billing-filter-field--type">
+            <Select value={feeType} options={FEE_CATEGORY_OPTIONS} onChange={setFeeType} />
+          </FormField>
+
+          <FormField label="收费入口" className="billing-filter-field--scene">
+            <Select value={terminalScene} options={TERMINAL_SCENE_OPTIONS} aria-label="收费入口" onChange={(value) => {
+              setTerminalScene(value)
+              setCashier('ALL')
+            }} />
+          </FormField>
+          <FormField label="办理人" className="billing-filter-field--cashier">
+            <Select value={staffEntry ? cashier : 'ALL'} options={cashierOptions} aria-label="办理人" disabled={!staffEntry}
+              onChange={setCashier} />
+          </FormField>
+        </div>
+      )}
     </form>
 
     {records.data && records.data.length >= 500 && <Alert>当前范围记录较多，仅展示最近 500 条；请缩小日期或按办理人、收费入口查询后核对金额。</Alert>}
