@@ -1,6 +1,7 @@
 package com.rhn.inpatient.application;
 
 import com.rhn.inpatient.domain.CareEpisodeStatus;
+import com.rhn.inpatient.domain.InpatientAppointmentStatus;
 import com.rhn.platform.dictionary.api.SystemEnumContribution;
 import com.rhn.platform.dictionary.api.SystemEnumDefinition;
 import org.springframework.stereotype.Component;
@@ -23,6 +24,12 @@ class InpatientSystemEnums implements SystemEnumContribution {
                             "PLANNED", "待入院", "已预约尚未入院", "PENDING_BED", "待分床", "已登记等待分配床位",
                             "ADMITTED", "在院", "患者在院", "ON_LEAVE", "请假外出", "在院期间请假外出",
                             "DISCHARGE_PENDING", "待出院", "已下达出院等待办理", "DISCHARGED", "已出院", "已办理出院")),
+            of("VIS_INPATIENT_APPOINTMENT_STATUS", "住院预约状态", "门诊医生开立住院预约后的流转状态",
+                    InpatientAppointmentStatus.class, items(
+                            "PENDING", "待入院", "已开立预约等待入院登记调入",
+                            "ADMITTED", "已入院", "已调入并成功办理入院登记",
+                            "CANCELLED", "已取消", "预约已取消",
+                            "EXPIRED", "已过期", "超过预计入院有效期仍未办理入院")),
             of("VIS_INPATIENT_ADMISSION_TYPE", "入院类型", "住院登记时的入院类型", items(
                     "GENERAL", "一般入院", "择期或普通入院", "EMERGENCY", "急诊入院", "经急诊收治入院",
                     "TRANSFER", "转院入院", "由其他医疗机构转入")),

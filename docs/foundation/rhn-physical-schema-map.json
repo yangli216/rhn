@@ -33026,5 +33026,159 @@
         "comment": "更新人标识"
       }
     ]
+  },
+  {
+    "logical": "vis.inpatient_appointment",
+    "legacy": "inpatient_appointments",
+    "physical": "RHN_VIS_INP_APPT",
+    "domain": "VIS",
+    "comment": "住院预约；一行代表门诊医生为患者开立的一次住院预约记录",
+    "columns": [
+      {
+        "logical": "id",
+        "physical": "ID_INP_APPT",
+        "comment": "主键"
+      },
+      {
+        "logical": "revision",
+        "physical": "REVISION",
+        "comment": "乐观锁版本"
+      },
+      {
+        "logical": "tenant_id",
+        "physical": "ID_TNT",
+        "comment": "租户标识"
+      },
+      {
+        "logical": "organization_id",
+        "physical": "ID_ORG",
+        "comment": "机构标识"
+      },
+      {
+        "logical": "resident_id",
+        "physical": "ID_PAT",
+        "comment": "患者标识"
+      },
+      {
+        "logical": "appointment_no",
+        "physical": "CD_APPT_NO",
+        "comment": "住院预约编号"
+      },
+      {
+        "logical": "source_encounter_id",
+        "physical": "ID_SRC_ENC",
+        "comment": "来源门诊就诊标识"
+      },
+      {
+        "logical": "ordering_practitioner_id",
+        "physical": "ID_ORD_PRAC",
+        "comment": "开单医生人员标识"
+      },
+      {
+        "logical": "ordering_department_id",
+        "physical": "ID_ORD_DEPT",
+        "comment": "开单科室标识"
+      },
+      {
+        "logical": "admission_department_id",
+        "physical": "ID_ADM_DEPT",
+        "comment": "拟入院科室标识"
+      },
+      {
+        "logical": "ward_id",
+        "physical": "ID_WARD",
+        "comment": "拟入院病区标识；可选，未指定时为空"
+      },
+      {
+        "logical": "expected_admission_date",
+        "physical": "DT_EXP_ADM",
+        "comment": "预计入院日期"
+      },
+      {
+        "logical": "diagnosis_code",
+        "physical": "CD_DIAG",
+        "comment": "入院主诊断编码；未选择编码时为空"
+      },
+      {
+        "logical": "diagnosis_display",
+        "physical": "NA_DIAG",
+        "comment": "入院主诊断名称"
+      },
+      {
+        "logical": "diagnosis_concept_id",
+        "physical": "ID_DIAG_CONCPT",
+        "comment": "入院主诊断疾病概念标识；未关联术语时为空"
+      },
+      {
+        "logical": "diagnosis_domain",
+        "physical": "CD_DIAG_DOM",
+        "comment": "入院主诊断领域编码；如 WESTERN 或 TCM"
+      },
+      {
+        "logical": "diagnosis_list_json",
+        "physical": "JSON_DIAG_LIST",
+        "comment": "入院诊断列表快照（JSON）；默认带入门诊诊断且可调整"
+      },
+      {
+        "logical": "admission_reason",
+        "physical": "DES_ADM_RSN",
+        "comment": "入院原因或备注说明"
+      },
+      {
+        "logical": "status",
+        "physical": "SD_STATUS",
+        "comment": "预约状态：PENDING 待入院，ADMITTED 已入院，CANCELLED 已取消，EXPIRED 已过期"
+      },
+      {
+        "logical": "active_lock_key",
+        "physical": "CD_ACT_LOCK",
+        "comment": "待入院患者唯一锁键（PENDING 时为租户与患者组合，其余状态为空）"
+      },
+      {
+        "logical": "cancel_reason",
+        "physical": "DES_CNCL_RSN",
+        "comment": "取消预约原因；未取消时为空"
+      },
+      {
+        "logical": "cancelled_by_user_id",
+        "physical": "ID_USER_CNCL",
+        "comment": "取消操作人用户标识；未取消时为空"
+      },
+      {
+        "logical": "cancelled_at",
+        "physical": "DT_CNCL",
+        "comment": "取消预约时间；未取消时为空"
+      },
+      {
+        "logical": "care_episode_id",
+        "physical": "ID_CARE_EPISODE",
+        "comment": "关联住院周期标识；未办理入院时为空"
+      },
+      {
+        "logical": "idempotency_key",
+        "physical": "CD_IDEM_KEY",
+        "comment": "开立命令幂等键"
+      },
+      {
+        "logical": "created_at",
+        "physical": "DT_CREATED",
+        "comment": "创建时间"
+      },
+      {
+        "logical": "created_by",
+        "physical": "ID_USER_CREATED",
+        "comment": "创建人标识"
+      },
+      {
+        "logical": "updated_at",
+        "physical": "DT_UPDATED",
+        "comment": "更新时间"
+      },
+      {
+        "logical": "updated_by",
+        "physical": "ID_USER_UPDATED",
+        "comment": "更新人标识"
+      }
+    ]
   }
 ]

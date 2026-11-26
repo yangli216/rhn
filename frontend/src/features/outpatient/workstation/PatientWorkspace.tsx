@@ -33,6 +33,7 @@ import { MedicalKnowledgePanel } from '../ai/MedicalKnowledgePanel'
 import { HistoryPanel } from '../history/HistoryPanel'
 import { AllergySafetyPanel } from '../record/AllergySafetyPanel'
 import { ReferralCoordinationPanel } from '../referrals/ReferralCoordination'
+import { InpatientAppointmentPanel } from './InpatientAppointmentPanel'
 import { EncounterPrintPanel, BatchPrintDialog } from '../printing/EncounterPrintPanel'
 import { EncounterCompletionDialog } from '../record/EncounterCompletionDialog'
 import { bloodPressureMissing, useBloodPressureRequirement } from '../bloodPressurePolicy'
@@ -521,6 +522,9 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
                 title={simpleOrdering && hasPendingSave ? '自动保存未保存内容后进入诊毕汇总' : '进入诊毕汇总，核对费用和转归信息'}
                 onClick={() => requestAction('complete')}>诊毕</Button>
               <ActionMenu label="更多" disabled={aiAdoptionBusy} items={[{
+                key: 'inpatient-appointment', label: '住院预约',
+                onSelect: () => setActiveTool('inpatient-appointment'),
+              }, {
                 key: 'coordination', label: '会诊 / 转科',
                 onSelect: () => setActiveTool('coordination'),
               }, {
@@ -606,6 +610,8 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
                 api={api} readOnly={!editing} />}
               {activeTool === 'coordination' && editing && <ReferralCoordinationPanel encounter={encounter}
                 clinicalContext={clinicalContext} api={api} hasUnsavedDraft={hasUnsavedDraft} onRefresh={refresh} />}
+              {activeTool === 'inpatient-appointment' && <InpatientAppointmentPanel encounter={encounter}
+                api={api} canEdit={canEdit && editing && encounter.status === 'IN_PROGRESS'} />}
               {activeTool === 'prints' && <EncounterPrintPanel encounter={encounter} resident={resident} api={api} />}
             </div>
           </aside>}
@@ -642,6 +648,10 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
       }}
       onSignNote={completionMode === 'SEPARATE_CONFIRMATIONS' && outpatientNote
         ? () => signNoteMutation.mutate() : undefined}
+      onOpenInpatientAppointment={() => {
+        setCompletionOpen(false)
+        setActiveTool('inpatient-appointment')
+      }}
       signing={signNoteMutation.isPending || completeWithSignature.isPending} />}
     {workstationBatchPrintOpen && encounter && (
       <BatchPrintDialog

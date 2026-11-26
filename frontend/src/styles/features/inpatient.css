@@ -606,3 +606,23 @@
 .billing-timeline__view-btn:hover {
   background: var(--color-brand-soft);
 }
+
+.inpatient-appointment-list {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  max-height: 24rem;
+  overflow-y: auto;
+}
+
+.inpatient-appointment-card__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.inpatient-appointment-cancel {
+  margin-top: var(--space-3);
+  display: grid;
+  gap: var(--space-2);
+}

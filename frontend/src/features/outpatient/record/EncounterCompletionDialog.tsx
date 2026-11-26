@@ -25,13 +25,13 @@ export const SettlementPaymentPanel = lazy(() => import('../../../shared/billing
 
 export function EncounterCompletionDialog({ encounter, api, signed, ready, busy, error, completionMode, canEdit, billingWriter,
   configurationError, configurationLoading, onReloadConfiguration,
-  onClose, onComplete, onSignNote, signing, simpleOrdering = false }: {
+  onClose, onComplete, onSignNote, onOpenInpatientAppointment, signing, simpleOrdering = false }: {
   encounter: Encounter; api: RhnApi; signed: boolean; ready: boolean; busy: boolean; error: unknown
   completionMode: OutpatientCompletionMode | undefined
   configurationError: unknown; configurationLoading: boolean; onReloadConfiguration: () => Promise<unknown>
   canEdit: boolean; billingWriter: ReturnType<typeof createCompletionBillingWriter>
   onClose: () => void; onComplete: (input: CompleteEncounterInput, batchPrint?: boolean) => void
-  onSignNote?: () => void; signing?: boolean
+  onSignNote?: () => void; onOpenInpatientAppointment?: () => void; signing?: boolean
   /** Simple ordering issues orders on save; the note is still signed on completion, but the action reads as completion. */
   simpleOrdering?: boolean
 }) {
@@ -82,6 +82,14 @@ export function EncounterCompletionDialog({ encounter, api, signed, ready, busy,
     await Promise.all([onReloadConfiguration(), statement.refetch(), services.refetch(), medications.refetch(),
       ...(confirmedStatement ? [orders.refetch()] : []), ...(billing?.payable.length ? [methods.refetch()] : [])])
   }
+  const inpatientAppointmentsQuery = useQuery({
+    queryKey: ['inpatient-appointments', encounter.residentId, 'PENDING'],
+    enabled: dispositionCode === 'ADMISSION' && Boolean(api.inpatient?.appointments),
+    retry: false,
+    queryFn: () => api.inpatient.appointments({ residentId: encounter.residentId, status: 'PENDING' }),
+  })
+  const activeInpatientAppointment = inpatientAppointmentsQuery.data?.[0]
+
   const captureBillingSession = useClinicalDocumentSession(api, JSON.stringify([encounter.id, encounter.residentId,
     encounter.organizationId, encounter.departmentId]), canEdit)
   const insurance = useCompletionInsurance({ api, encounter, sessionKey, captureSession: captureBillingSession })
@@ -351,6 +359,22 @@ export function EncounterCompletionDialog({ encounter, api, signed, ready, busy,
                 { value: 'ADMISSION', label: '收治住院' },
               ]} />
           </FormField>
+          {dispositionCode === 'ADMISSION' && inpatientAppointmentsQuery.isSuccess && (
+            activeInpatientAppointment ? (
+              <Alert tone="info" placement="inline">
+                已为患者开立待入院预约（{activeInpatientAppointment.admissionDepartmentName || '拟入院科室'}，预计入院 {activeInpatientAppointment.expectedAdmissionDate}）。
+              </Alert>
+            ) : (
+              <Alert tone="info" placement="inline">
+                当前患者尚无有效的“待入院”住院预约，不影响本次诊毕；如需入院登记处直接调入，建议先开立住院预约。
+                {onOpenInpatientAppointment && (
+                  <Button size="sm" variant="secondary" onClick={onOpenInpatientAppointment}>
+                    去开立住院预约
+                  </Button>
+                )}
+              </Alert>
+            )
+          )}
           <div className="doctor-completion-checklist__items" aria-label="诊毕准入核对">
             <span className={`doctor-checklist-chip ${hasChiefComplaint ? 'is-ready' : 'is-missing'}`}>
               <Icon name={hasChiefComplaint ? 'check' : 'warning'} className="ui-icon-inline" />

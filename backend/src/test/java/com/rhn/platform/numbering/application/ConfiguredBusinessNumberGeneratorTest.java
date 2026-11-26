@@ -54,7 +54,7 @@ class ConfiguredBusinessNumberGeneratorTest {
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     var configuration = context.getBean(BusinessNumberingProperties.class);
-                    assertThat(configuration.rules()).hasSize(37);
+                    assertThat(configuration.rules()).hasSize(38);
                     var rule = configuration.rules().get("outpatient-encounter");
                     assertThat(rule.scope()).isEqualTo(BusinessNumberScope.DEPARTMENT);
                     assertThat(rule.format(LocalDate.of(2026, 10, 11), 1)).isEqualTo("OP2026101100001-B");
@@ -68,9 +68,10 @@ class ConfiguredBusinessNumberGeneratorTest {
         new YamlPropertySourceLoader().load("numbering", new ClassPathResource("business-numbering.yml"))
                 .forEach(source -> environment.getPropertySources().addLast(source));
         var properties = Binder.get(environment).bind("rhn.business-numbering", Bindable.of(BusinessNumberingProperties.class)).get();
-        assertThat(properties.rules()).hasSize(37).containsKeys("outpatient-encounter", "invoice", "stock-purchase-order", "schedule", "pharmacy-return", "diagnostic-specimen");
+        assertThat(properties.rules()).hasSize(38).containsKeys("outpatient-encounter", "invoice", "stock-purchase-order", "schedule", "pharmacy-return", "diagnostic-specimen", "inpatient-appointment");
         assertThat(properties.rules().get("inpatient-episode").prefix()).isEqualTo("IP");
         assertThat(properties.rules().get("inpatient-encounter").prefix()).isEqualTo("IPE");
+        assertThat(properties.rules().get("inpatient-appointment").prefix()).isEqualTo("IPA");
         var counter = mock(BusinessNumberCounter.class);
         when(counter.next(anyString(), anyLong())).thenReturn(1L);
         var generator = generator(properties, counter, DAY);

@@ -20,6 +20,7 @@ import com.rhn.inpatient.domain.CareEpisode;
 import com.rhn.inpatient.domain.CareEpisodeStatus;
 import com.rhn.inpatient.domain.EncounterLocationHistory;
 import com.rhn.inpatient.domain.EncounterLocationHistoryStatus;
+import com.rhn.inpatient.domain.InpatientAppointment;
 import com.rhn.inpatient.domain.InpatientBedOccupancy;
 import com.rhn.inpatient.domain.InpatientBedProfile;
 import com.rhn.inpatient.domain.InpatientEncounter;
@@ -93,6 +94,7 @@ public class InpatientApplicationService {
     private final IdempotencyService idempotency;
     private final JsonCodec jsonCodec;
     private final InpatientInsuranceRegistrationService insuranceRegistrations;
+    private final InpatientAppointmentService appointmentService;
 
     public InpatientApplicationService(
             ExecutionContextProvider contextProvider,
@@ -112,8 +114,10 @@ public class InpatientApplicationService {
             EncounterDiagnosisDirectory encounterDiagnoses,
             IdempotencyService idempotency,
             JsonCodec jsonCodec, BusinessNumberGenerator numbers,
-            InpatientInsuranceRegistrationService insuranceRegistrations) {
+            InpatientInsuranceRegistrationService insuranceRegistrations,
+            InpatientAppointmentService appointmentService) {
         this.insuranceRegistrations = insuranceRegistrations;
+        this.appointmentService = appointmentService;
         this.numbers = numbers;
         this.contextProvider = contextProvider;
         this.residents = residents;
@@ -156,6 +160,12 @@ public class InpatientApplicationService {
 
         ResidentSnapshot resident = residents.requireSnapshotForUpdate(input.residentId());
         if (resident.deceased()) throw badRequest("INPATIENT_RESIDENT_DECEASED", "已死亡居民不能办理入院");
+        Long actorId = requireActor(context);
+        InpatientAppointment importedAppointment = null;
+        if (input.appointmentId() != null) {
+            importedAppointment = appointmentService.lockForAdmissionImport(
+                    context, input.appointmentId(), resident.id(), actorId);
+        }
         if (episodes.existsByTenantIdAndResidentIdAndEpisodeTypeAndStatusIn(
                 context.tenantId(), resident.id(), "INPATIENT", ACTIVE_EPISODE_STATUSES)) {
             throw conflict("INPATIENT_ALREADY_ADMITTED", "该居民已有在院记录");
@@ -176,7 +186,6 @@ public class InpatientApplicationService {
         }
         Long bedLocationId = bedLocation == null ? null : bedLocation.id();
 
-        Long actorId = requireActor(context);
         Instant admittedAt = input.admittedAt() == null ? Instant.now() : input.admittedAt();
         if (admittedAt.isAfter(Instant.now().plusSeconds(300))) {
             throw badRequest("INPATIENT_ADMISSION_TIME_FUTURE", "入院时间不能晚于当前时间");
@@ -210,7 +219,42 @@ public class InpatientApplicationService {
                 context.tenantId(), episode.id(), encounter.id(), "ADMISSION", episode.startAt(),
                 null, bedLocationId,
                 "入院", commandCode + ":CHART", actorId));
+        if (importedAppointment != null) {
+            appointmentService.completeAdmission(importedAppointment, episode.id(), actorId);
+            seedAdmissionDiagnosesFromAppointment(context, encounter.id(), importedAppointment, actorId);
+        } else {
+            appointmentService.closeActiveOnManualAdmission(context, resident.id(), actorId);
+        }
         return episodeView(context, episode);
+    }
+
+    private void seedAdmissionDiagnosesFromAppointment(
+            ExecutionContext context, Long inpatientEncounterId, InpatientAppointment appointment, Long actorId) {
+        List<DiagnosisInput> inputs = appointmentService.extractDiagnoses(appointment).stream()
+                .filter(diag -> Strings.trimToNull(diag.code()) != null && Strings.trimToNull(diag.display()) != null)
+                .map(diag -> new DiagnosisInput(
+                        diag.code().trim().toUpperCase(Locale.ROOT),
+                        diag.display().trim(),
+                        diag.diagnosisType(),
+                        diag.verificationStatus(),
+                        diag.conceptId(),
+                        diag.diagnosisDomain()))
+                .toList();
+        if (inputs.isEmpty()) return;
+        // 去重并保证最多一条主要诊断，避免来源门诊异常数据时阻断入院主流程。
+        Map<String, DiagnosisInput> deduped = new LinkedHashMap<>();
+        boolean primaryAssigned = false;
+        for (DiagnosisInput item : inputs) {
+            if (deduped.containsKey(item.code())) continue;
+            String type = "PRIMARY".equals(item.diagnosisType()) && !primaryAssigned ? "PRIMARY" : "SECONDARY";
+            if ("PRIMARY".equals(type)) primaryAssigned = true;
+            deduped.put(item.code(), new DiagnosisInput(
+                    item.code(), item.display(), type, item.verificationStatus(),
+                    item.conceptId(), item.diagnosisDomain()));
+        }
+        encounterDiagnoses.replaceActiveDiagnoses(new ReplaceDiagnosesCommand(
+                context.tenantId(), inpatientEncounterId, "ADMISSION",
+                List.copyOf(deduped.values()), context.practitionerId(), actorId, "由住院预约调入"));
     }
 
     @Transactional
@@ -900,7 +944,20 @@ public class InpatientApplicationService {
             Long responsibleNurseId, Instant admittedAt, String admissionMethodCode, String conditionCode,
             String paymentMethodCode, String referralOrganizationName, String emergencyContactName,
             String emergencyContactRelationship, String emergencyContactPhone, String admissionNote,
-            String commandCode) {
+            String commandCode, Long appointmentId) {
+        public AdmissionCommand(
+                Long residentId, Long admissionDepartmentId, Long wardId, Long bedId, String admissionTypeCode, String admissionSourceCode,
+                String admissionReason, String nursingLevelCode, String dietCode,
+                Long responsibleNurseId, Instant admittedAt, String admissionMethodCode, String conditionCode,
+                String paymentMethodCode, String referralOrganizationName, String emergencyContactName,
+                String emergencyContactRelationship, String emergencyContactPhone, String admissionNote,
+                String commandCode) {
+            this(residentId, admissionDepartmentId, wardId, bedId, admissionTypeCode, admissionSourceCode,
+                    admissionReason, nursingLevelCode, dietCode, responsibleNurseId, admittedAt,
+                    admissionMethodCode, conditionCode, paymentMethodCode, referralOrganizationName,
+                    emergencyContactName, emergencyContactRelationship, emergencyContactPhone, admissionNote,
+                    commandCode, null);
+        }
     }
 
     public record RecordDischargeDiagnosesCommand(

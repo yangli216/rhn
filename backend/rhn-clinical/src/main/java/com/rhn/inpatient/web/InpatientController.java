@@ -78,7 +78,7 @@ public class InpatientController {
                 input.responsibleNurseId(), input.admittedAt(), input.admissionMethodCode(), input.conditionCode(),
                 input.paymentMethodCode(), input.referralOrganizationName(), input.emergencyContactName(),
                 input.emergencyContactRelationship(), input.emergencyContactPhone(), input.admissionNote(),
-                input.commandCode()));
+                input.commandCode(), input.appointmentId()));
     }
 
     /** 重试医保住院登记（2401）；医保失败不影响临床入院，结果见返回的 insuranceRegistration。 */
@@ -166,7 +166,8 @@ public class InpatientController {
             @Size(max = 64) String emergencyContactRelationship,
             @Size(max = 32) String emergencyContactPhone,
             @Size(max = 1000) String admissionNote,
-            @NotBlank @Size(max = 128) String commandCode) {
+            @NotBlank @Size(max = 128) String commandCode,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Long appointmentId) {
     }
 
     public record MovementRequest(

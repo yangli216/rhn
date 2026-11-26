@@ -19,6 +19,7 @@ public class OutpatientBusinessNumberingPolicy {
                 "payment-order", "refund-order", "payment", "refund", "receipt", "insurance-claim",
                 "cashier-close", "cashier-reopen", "reconciliation-batch",
                 "resident-record", "inpatient-episode", "inpatient-encounter", "inpatient-deposit",
+                "inpatient-appointment",
                 "stock-purchase-order", "stock-goods-receipt", "stock-transfer", "stock-requisition",
                 "stock-count", "stock-price-adjustment", "stock-period-close", "stock-reconciliation",
                 "medication-supply-batch", "ward-delivery", "ward-medication-return");

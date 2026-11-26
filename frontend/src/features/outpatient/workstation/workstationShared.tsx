@@ -72,7 +72,7 @@ export function QueueRow({ item, busy, canEdit, onEnter, onView }: {
   </article>
 }
 
-export type WorkTool = 'assistant' | 'knowledge' | 'plans' | 'history' | 'results' | 'coordination' | 'allergy' | 'prints'
+export type WorkTool = 'assistant' | 'knowledge' | 'plans' | 'history' | 'results' | 'coordination' | 'inpatient-appointment' | 'allergy' | 'prints'
 
 export type GuardedPatientAction = 'queue' | 'switch' | 'suspend' | 'complete' | 'terminate'
 
@@ -117,7 +117,7 @@ export function toggleTool(current: WorkTool | null, next: WorkTool): WorkTool |
 
 export function toolLabel(value: WorkTool) {
   return ({ assistant: '诊疗伙伴', knowledge: '医学知识', plans: '临床模板', history: '就诊历史', results: '检验检查报告', coordination: '会诊 / 转科',
-    allergy: '过敏信息', prints: '就诊文书' } as const)[value]
+    'inpatient-appointment': '住院预约', allergy: '过敏信息', prints: '就诊文书' } as const)[value]
 }
 
 export function ToolButton({ icon, label, active, onClick }: {

@@ -60,6 +60,11 @@ rhn:
         date-format: "yyMMdd"
         sequence-width: 5
         scope: ORGANIZATION
+      inpatient-appointment:
+        prefix: IPA
+        date-format: "yyMMdd"
+        sequence-width: 5
+        scope: ORGANIZATION
       invoice:
         prefix: INV
         date-format: "yyMMdd"

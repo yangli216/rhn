@@ -391,6 +391,84 @@ export interface InpatientAdmissionInput {
   emergencyContactPhone?: string
   admissionNote?: string
   commandCode: string
+  appointmentId?: string
+}
+
+export type InpatientAppointmentStatus = 'PENDING' | 'ADMITTED' | 'CANCELLED' | 'EXPIRED'
+
+export interface InpatientAppointmentDiagnosis {
+  code?: string | null
+  display: string
+  diagnosisType: 'PRIMARY' | 'SECONDARY'
+  verificationStatus: 'CONFIRMED' | 'PROVISIONAL'
+  conceptId?: string | null
+  diagnosisDomain?: string | null
+  diagnosisDomainText?: string | null
+}
+
+export interface InpatientAppointment {
+  id: string
+  revision: number
+  appointmentNo: string
+  status: InpatientAppointmentStatus
+  statusText?: string | null
+  residentId: string
+  residentName: string
+  healthRecordNo: string
+  gender: '1' | '2' | '0' | '9'
+  genderText?: string | null
+  birthDate?: string | null
+  organizationId: string
+  sourceEncounterId: string
+  sourceEncounterNo?: string | null
+  orderingPractitionerId: string
+  orderingPractitionerName?: string | null
+  orderingDepartmentId: string
+  orderingDepartmentName?: string | null
+  admissionDepartmentId: string
+  admissionDepartmentName?: string | null
+  wardId?: string | null
+  wardName?: string | null
+  expectedAdmissionDate: string
+  expiresOnDate: string
+  diagnosisCode?: string | null
+  diagnosisDisplay?: string | null
+  diagnosisConceptId?: string | null
+  diagnosisDomain?: string | null
+  diagnosisDomainText?: string | null
+  diagnoses: InpatientAppointmentDiagnosis[]
+  admissionReason?: string | null
+  cancelReason?: string | null
+  cancelledByUserId?: string | null
+  cancelledAt?: string | null
+  careEpisodeId?: string | null
+  careEpisodeNo?: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface InpatientAppointmentOptions {
+  validityDays: number
+  departments: Array<{ id: string; code: string; name: string }>
+  wards: Array<{ id: string; name: string; departmentId: string }>
+}
+
+export interface CreateInpatientAppointmentInput {
+  sourceEncounterId: string
+  residentId?: string
+  admissionDepartmentId: string
+  wardId?: string
+  expectedAdmissionDate: string
+  diagnoses?: Array<{
+    code?: string
+    display: string
+    diagnosisType?: 'PRIMARY' | 'SECONDARY'
+    verificationStatus?: 'CONFIRMED' | 'PROVISIONAL'
+    conceptId?: string
+    diagnosisDomain?: string
+  }>
+  admissionReason?: string
+  commandCode: string
 }
 
 export interface InpatientDischargeDocument {
@@ -949,5 +1027,33 @@ export function createInpatientApi(client: ApiClient) {
         `/api/inpatient/order-tasks/${taskId}/skip`, {
           method: 'POST', body: JSON.stringify({ expectedRevision, outcomeCode, note, commandCode }),
         }),
+    appointmentOptions: () => client.request<InpatientAppointmentOptions>('/api/inpatient/appointments/options'),
+    appointments: (params?: {
+      status?: InpatientAppointmentStatus | 'ALL'
+      residentId?: string
+      sourceEncounterId?: string
+      keyword?: string
+    }) => {
+      const query = new URLSearchParams()
+      if (params?.status) query.set('status', params.status)
+      if (params?.residentId) query.set('residentId', params.residentId)
+      if (params?.sourceEncounterId) query.set('sourceEncounterId', params.sourceEncounterId)
+      if (params?.keyword?.trim()) query.set('keyword', params.keyword.trim())
+      const suffix = query.toString()
+      return client.request<InpatientAppointment[]>(
+        suffix ? `/api/inpatient/appointments?${suffix}` : '/api/inpatient/appointments',
+      )
+    },
+    appointment: (appointmentId: string) => client.request<InpatientAppointment>(
+      `/api/inpatient/appointments/${appointmentId}`,
+    ),
+    createAppointment: (input: CreateInpatientAppointmentInput) => client.request<InpatientAppointment>(
+      '/api/inpatient/appointments', { method: 'POST', body: JSON.stringify(input) },
+    ),
+    cancelAppointment: (appointmentId: string, reason: string) => client.request<InpatientAppointment>(
+      `/api/inpatient/appointments/${appointmentId}/cancel`, {
+        method: 'POST', body: JSON.stringify({ reason }),
+      },
+    ),
   }
 }

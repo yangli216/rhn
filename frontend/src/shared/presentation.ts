@@ -478,3 +478,18 @@ export function dictionaryTextList(codes: readonly string[] = [], texts?: readon
 export function inpatientNursingAssessmentTypeLabel(value?: string) {
   return value === 'ADMISSION' ? '入院护理评估' : '护理再评估'
 }
+
+const inpatientAppointmentStatusTones: Record<string, SemanticTone> = {
+  PENDING: 'warning',
+  ADMITTED: 'success',
+  CANCELLED: 'neutral',
+  EXPIRED: 'danger',
+}
+
+/** 住院预约状态：文案取服务端 `statusText`（系统枚举 VIS_INPATIENT_APPOINTMENT_STATUS），前端决定视觉语义。 */
+export function inpatientAppointmentStatusPresentation(status?: string | null, text?: string | null): StatusPresentation {
+  return {
+    label: dictionaryText(text, status, '—'),
+    tone: inpatientAppointmentStatusTones[status ?? ''] ?? 'neutral',
+  }
+}

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ClinicalContext } from '../../shared/clinical/workContext'
 import { age, formatTime, genderLabel } from '../../shared/format'
-import type { InpatientBed, InpatientDischargeDiagnosis, InpatientEpisode } from '../../shared/api/inpatientApi'
+import type { InpatientAppointment, InpatientBed, InpatientDischargeDiagnosis, InpatientEpisode } from '../../shared/api/inpatientApi'
 import { diagnosisDomainLabel, dictionaryText } from '../../shared/presentation'
 import type { DiseaseConcept } from '../../shared/api/masterDataApi'
 import type { Resident } from '../../shared/model'
@@ -70,6 +70,7 @@ export function InpatientAdmissionWorkspace({ api, clinicalContext, onNavigate }
     onSuccess={async (value) => {
       setCompleted(value)
       await queryClient.invalidateQueries({ queryKey: ['inpatient-bootstrap'] })
+      await queryClient.invalidateQueries({ queryKey: ['inpatient-appointments'] })
     }} />
 }
 
@@ -389,6 +390,8 @@ function AdmissionForm({ api, beds, organizationId, pageProps, onOpenQuery, onSu
   const diets = useSystemEnum(api.dictionaries, 'VIS_INPATIENT_DIET')
   const paymentMethods = useSystemEnum(api.dictionaries, 'VIS_INPATIENT_PAYMENT_METHOD')
   const [resident, setResident] = useState<Resident | null>(null)
+  const [importedAppointment, setImportedAppointment] = useState<InpatientAppointment | null>(null)
+  const [appointmentDialogOpen, setAppointmentDialogOpen] = useState(false)
   const [departmentId, setDepartmentId] = useState('')
   const [wardId, setWardId] = useState('')
   const [bedId, setBedId] = useState('')
@@ -434,6 +437,7 @@ function AdmissionForm({ api, beds, organizationId, pageProps, onOpenQuery, onSu
         emergencyContactRelationship: contactRelationshipCode || undefined,
         emergencyContactPhone: contactPhone.trim() || undefined,
         admissionNote: note.trim() || undefined, commandCode: `ADMIT-${crypto.randomUUID()}`,
+        appointmentId: importedAppointment?.id,
       })
       if (!depositRequested) return { episode }
       try {
@@ -458,16 +462,75 @@ function AdmissionForm({ api, beds, organizationId, pageProps, onOpenQuery, onSu
     <Select aria-label={label} placeholder="请选择" value={value} options={options} searchable={false} clearable={false}
       onChange={onChange} {...extra} />
 
+  const applyAppointment = (appointment: InpatientAppointment) => {
+    const baselineResident: Resident = {
+      id: appointment.residentId,
+      healthRecordNo: appointment.healthRecordNo,
+      fullName: appointment.residentName,
+      gender: appointment.gender,
+      genderText: appointment.genderText ?? undefined,
+      birthDate: appointment.birthDate ?? '',
+      deceased: false,
+      createdAt: '',
+      status: 'ACTIVE',
+      version: 0,
+      identifiers: [],
+    }
+    setResident(baselineResident)
+    setImportedAppointment(appointment)
+    setDepartmentId(appointment.admissionDepartmentId)
+    setWardId(appointment.wardId ?? '')
+    setBedId('')
+    setSource('OUTPATIENT')
+    const diagnosisText = appointment.diagnoses?.length
+      ? appointment.diagnoses.map((item) => item.display).join('、')
+      : (appointment.diagnosisDisplay ?? '')
+    const combinedReason = [
+      diagnosisText ? `门诊诊断：${diagnosisText}` : '',
+      appointment.admissionReason ?? '',
+    ].filter(Boolean).join('；').slice(0, 1000)
+    setReason(combinedReason)
+    setAppointmentDialogOpen(false)
+    if (typeof api.residents?.search === 'function') {
+      void api.residents.search(appointment.healthRecordNo).then((matches) => {
+        const matched = matches.find((item) => item.id === appointment.residentId)
+        if (matched) {
+          setResident((current) => (current?.id === appointment.residentId ? matched : current))
+        }
+      }).catch(() => undefined)
+    }
+  }
+
   return <FormPage {...pageProps}
     onSubmit={(event) => { event.preventDefault(); if (canSubmit) admit.mutate() }}
     feedback={<>
       {admit.error && <Alert>{errorMessage(admit.error)}</Alert>}
-      <AdmissionPatientBar api={api} resident={resident} onSelect={setResident} onClear={() => { setResident(null); setBedId('') }}
+      {importedAppointment && <Alert tone="info" placement="inline">
+        已调入住院预约 <strong>{importedAppointment.appointmentNo}</strong>
+        {importedAppointment.orderingDepartmentName || importedAppointment.orderingPractitionerName
+          ? `（${[importedAppointment.orderingDepartmentName, importedAppointment.orderingPractitionerName].filter(Boolean).join(' · ')}，预计 ${importedAppointment.expectedAdmissionDate}）`
+          : `（预计 ${importedAppointment.expectedAdmissionDate}）`}
+        ，办理入院成功后将自动转为“已入院”。
+        <Button type="button" size="sm" variant="text" onClick={() => setImportedAppointment(null)}>取消关联预约</Button>
+      </Alert>}
+      <AdmissionPatientBar api={api} resident={resident}
+        onSelect={(selected) => {
+          setResident(selected)
+          if (importedAppointment && selected.id !== importedAppointment.residentId) setImportedAppointment(null)
+        }}
+        onClear={() => { setResident(null); setBedId(''); setImportedAppointment(null) }}
         trailing={<>
           <StatusBadge tone={totalAvailable > 0 ? 'success' : 'warning'}>
             {totalAvailable > 0 ? `全院空床 ${totalAvailable}` : '暂无空床'}</StatusBadge>
-          <Button variant="secondary" onClick={onOpenQuery}>查询登记记录</Button>
+          <Button type="button" variant="secondary" onClick={() => setAppointmentDialogOpen(true)}>预约调入</Button>
+          <Button type="button" variant="secondary" onClick={onOpenQuery}>查询登记记录</Button>
         </>} />
+      {appointmentDialogOpen && <AppointmentImportDialog api={api} importedId={importedAppointment?.id}
+        onClose={() => setAppointmentDialogOpen(false)}
+        onImport={applyAppointment}
+        onCancelled={(cancelledId) => {
+          if (importedAppointment?.id === cancelledId) setImportedAppointment(null)
+        }} />}
     </>}
     footer={<>
       <span className="inpatient-admission-summary">
@@ -549,6 +612,123 @@ function AdmissionForm({ api, beds, organizationId, pageProps, onOpenQuery, onSu
       </div>
     </Panel>
   </FormPage>
+}
+
+export function AppointmentImportDialog({ api, importedId, onClose, onImport, onCancelled }: {
+  api: RhnApi
+  importedId?: string
+  onClose: () => void
+  onImport: (appointment: InpatientAppointment) => void
+  onCancelled: (appointmentId: string) => void
+}) {
+  const queryClient = useQueryClient()
+  const [keyword, setKeyword] = useState('')
+  const [searchKeyword, setSearchKeyword] = useState('')
+  const [cancellingId, setCancellingId] = useState<string | null>(null)
+  const [cancelReason, setCancelReason] = useState('')
+  const [cancelAttempted, setCancelAttempted] = useState(false)
+
+  const pendingQuery = useQuery({
+    queryKey: ['inpatient-appointments', 'PENDING', searchKeyword],
+    queryFn: () => api.inpatient.appointments({ status: 'PENDING', keyword: searchKeyword || undefined }),
+  })
+  const pendingItems = (pendingQuery.data ?? []).filter((item) => item.status === 'PENDING')
+
+  const cancelMutation = useMutation({
+    mutationFn: ({ appointmentId, reason }: { appointmentId: string; reason: string }) =>
+      api.inpatient.cancelAppointment(appointmentId, reason),
+    onSuccess: async (cancelled) => {
+      setCancellingId(null)
+      setCancelReason('')
+      setCancelAttempted(false)
+      onCancelled(cancelled.id)
+      await queryClient.invalidateQueries({ queryKey: ['inpatient-appointments'] })
+      await pendingQuery.refetch()
+    },
+  })
+
+  const startCancel = (item: InpatientAppointment) => {
+    setCancellingId(item.id)
+    setCancelReason('')
+    setCancelAttempted(false)
+    cancelMutation.reset()
+  }
+
+  const submitCancel = (appointmentId: string) => {
+    const trimmed = cancelReason.trim()
+    setCancelAttempted(true)
+    if (!trimmed) return
+    cancelMutation.mutate({ appointmentId, reason: trimmed })
+  }
+
+  return <Dialog title="预约调入" eyebrow="门诊住院预约" size="wide" onClose={onClose}
+    description="仅展示本机构“待入院”的门诊住院预约，调入后可修改科室、病区并补齐床位办理入院。"
+    footer={<Button type="button" variant="secondary" onClick={onClose}>关闭</Button>}>
+    <form className="ui-query-filters__group" onSubmit={(event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      setSearchKeyword(keyword.trim())
+    }}>
+      <SearchField label="检索待入院预约" value={keyword} onChange={setKeyword}
+        placeholder="输入患者姓名、健康档案号或预约单号" />
+      <Button type="submit" variant="secondary">查询</Button>
+      {searchKeyword && <Button type="button" variant="text" onClick={() => {
+        setKeyword('')
+        setSearchKeyword('')
+      }}>查看全部</Button>}
+    </form>
+
+    {(pendingQuery.error || cancelMutation.error) && <Alert>
+      {errorMessage(pendingQuery.error || cancelMutation.error)}
+    </Alert>}
+
+    {pendingQuery.isPending ? <LoadingState label="正在查询待入院预约…" /> :
+      pendingItems.length === 0 ? <EmptyState title="暂无待入院住院预约"
+        copy={searchKeyword ? '未找到匹配的待入院预约，请更换关键词后重试。' : '当前机构暂无可调入的待入院住院预约。'} /> :
+        <div className="inpatient-appointment-list">
+          {pendingItems.map((item) => {
+            const diagnosisSummary = item.diagnoses?.length
+              ? item.diagnoses.map((diag) => diag.display).join('、')
+              : (item.diagnosisDisplay || '未填写')
+            const cancellingThis = cancellingId === item.id
+            return <Panel key={item.id}>
+              <PanelHead
+                title={`${item.residentName} · ${item.healthRecordNo}`}
+                meta={<div className="inpatient-appointment-card__actions">
+                  <StatusBadge tone="info">{item.statusText || '待入院'}</StatusBadge>
+                  {importedId === item.id && <StatusBadge tone="success">已调入当前表单</StatusBadge>}
+                </div>}
+                actions={<div className="inpatient-appointment-card__actions">
+                  <Button type="button" size="sm" variant="secondary"
+                    onClick={() => startCancel(item)}>取消预约</Button>
+                  <Button type="button" size="sm" onClick={() => onImport(item)}>调入登记</Button>
+                </div>}
+              />
+              <DescriptionList columns={3} variant="plain" items={[
+                { label: '预约单号', value: item.appointmentNo },
+                { label: '拟入院科室', value: item.admissionDepartmentName || item.admissionDepartmentId },
+                { label: '拟入院病区', value: item.wardName || '未指定病区' },
+                { label: '预计入院日期', value: item.expectedAdmissionDate },
+                { label: '开单科室 · 医生', value: [item.orderingDepartmentName, item.orderingPractitionerName].filter(Boolean).join(' · ') || '—' },
+                { label: '入院诊断', value: diagnosisSummary },
+                ...(item.admissionReason ? [{ label: '入院原因', value: item.admissionReason, span: 3 as const }] : []),
+              ]} />
+              {cancellingThis && <div className="inpatient-appointment-cancel">
+                <FormField label="取消原因" required
+                  error={cancelAttempted && !cancelReason.trim() ? '请填写取消原因' : undefined}>
+                  <input aria-label="取消原因" value={cancelReason} maxLength={200} placeholder="请输入取消原因，如：患者暂缓住院"
+                    onChange={(event) => setCancelReason(event.target.value)} />
+                </FormField>
+                <div className="inpatient-appointment-card__actions">
+                  <Button type="button" size="sm" variant="secondary" onClick={() => setCancellingId(null)}>暂不取消</Button>
+                  <Button type="button" size="sm" busy={cancelMutation.isPending}
+                    onClick={() => submitCancel(item.id)}>确认取消预约</Button>
+                </div>
+              </div>}
+            </Panel>
+          })}
+        </div>}
+  </Dialog>
 }
 
 export function AssignBedDialog({ api, episode, beds, onClose, onSuccess }: {
