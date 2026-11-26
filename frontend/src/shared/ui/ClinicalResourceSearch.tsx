@@ -6,7 +6,7 @@ import { outpatientPlanTemplateScopeLabel, type OutpatientPlanTemplate } from '.
 import { errorMessage } from '../api/httpClient'
 import type { RhnApi } from '../rhnApi'
 import { RemoteSearchSelect, type RemoteSearchOption, type RemoteSearchSelectProps } from './RemoteSearchSelect'
-import { matchesPinyinOrText } from './pinyinInitials'
+import { leftMatchTier, matchesPinyinOrText, normalizeSearchText } from './pinyinInitials'
 
 export type ClinicalResourceType = 'diagnosis' | 'medication' | 'service' | 'mixed'
 /** OutpatientPlanTemplate 仅指医嘱组套（templateKind=ORDER_SET）：临床模板库里的新组套。 */
@@ -149,12 +149,14 @@ export function ClinicalResourceSearch<T extends ClinicalResource = ClinicalReso
     }
     if (resource === 'medication') {
       const values = await medicationSearch()
-      return values.filter(item => !filterResult || filterResult(item as T))
-        .map(item => mapResourceOption('medication', item, organizationId) as RemoteSearchOption<T>)
+      const options = values.filter(item => !filterResult || filterResult(item as T))
+        .map(item => mapResourceOption('medication', item, organizationId) as ClinicalResourceOption<T>)
+      return sortOptionsByLeftMatch(options, trimmed)
     }
     if (resource === 'service') {
       const options = await serviceOptions(trimmed)
-      return options.filter(item => !filterResult || filterResult(item.raw as T)) as ClinicalResourceOption<T>[]
+      const filtered = options.filter(item => !filterResult || filterResult(item.raw as T)) as ClinicalResourceOption<T>[]
+      return sortOptionsByLeftMatch(filtered, trimmed)
     }
 
     // --- resource === 'mixed' 混合检索 ---
@@ -213,8 +215,9 @@ export function ClinicalResourceSearch<T extends ClinicalResource = ClinicalReso
     const combined = settled.flat()
     if (new Set(combined.map(item => item.value)).size !== combined.length) throw new Error('混合检索返回了重复资源标识，请重新检索')
 
-    return combined
-      .filter((item) => !filterResult || filterResult(item.raw as T)) as RemoteSearchOption<T>[]
+    const filtered = combined
+      .filter((item) => !filterResult || filterResult(item.raw as T)) as ClinicalResourceOption<T>[]
+    return sortOptionsByLeftMatch(filtered, actualQuery)
   }, [api, encounterId, filterResult, includeExaminationSites, organizationId, resource, searchMode])
 
   const copy = resourceCopy[resource]
@@ -312,6 +315,55 @@ async function searchExaminationOptions(api: RhnApi, encounterId: string, query:
     if (new Set(options.map(value => value.value)).size !== options.length) throw new Error('返回检查组合包含重复记录')
     return options
   } catch (error) { throw new Error(`检查组合检索失败：${errorMessage(error)}`) }
+}
+
+/** 按左匹配层级稳定排序（Tier 1 主名称左匹配 > Tier 2 别名/商品名/本地名/编码左匹配 > Tier 3 非左匹配）。 */
+function sortOptionsByLeftMatch<T extends ClinicalResource>(
+  options: ClinicalResourceOption<T>[],
+  query: string,
+): ClinicalResourceOption<T>[] {
+  const normalized = normalizeSearchText(query)
+  if (!normalized || options.length <= 1) return options
+  return options
+    .map((option, index) => ({
+      option,
+      index,
+      tier: optionLeftMatchTier(option as ClinicalResourceOption<ClinicalResource>, normalized),
+    }))
+    .sort((a, b) => a.tier - b.tier || a.index - b.index)
+    .map(entry => entry.option)
+}
+
+function optionLeftMatchTier(option: ClinicalResourceOption<ClinicalResource>, query: string): 1 | 2 | 3 {
+  const raw = option.raw
+  if (!raw) return leftMatchTier(query, [option.label], [option.code])
+  if (option.examinationSite) {
+    const srv = raw as ServiceCatalogItem
+    const serviceName = srv.organizationAdoption?.localName || srv.name
+    const siteName = option.examinationSite.name
+    return leftMatchTier(
+      query,
+      [`${siteName}${serviceName}`, siteName, `${serviceName}${siteName}`],
+      [serviceName, option.examinationSite.code, srv.organizationAdoption?.localCode, srv.code],
+    )
+  }
+  if ('products' in raw || 'preparationSpec' in raw || 'sdMedicationType' in raw) {
+    const med = raw as MedicationKnowledge & Partial<OrderableMedicationKnowledge>
+    return leftMatchTier(query, [med.name], [
+      med.code,
+      med.aliasName,
+      ...(med.products ?? []).flatMap(p => [p.name, p.tradeName, p.code]),
+    ])
+  }
+  if ('sdServiceType' in raw || 'organizationAdoption' in raw) {
+    const srv = raw as ServiceCatalogItem
+    return leftMatchTier(
+      query,
+      [srv.organizationAdoption?.localName, srv.name],
+      [srv.organizationAdoption?.localCode, srv.code],
+    )
+  }
+  return leftMatchTier(query, ['name' in raw ? raw.name : raw.display], ['code' in raw ? raw.code : undefined])
 }
 
 function mapResourceOption(

@@ -18,6 +18,7 @@ import com.rhn.platform.masterdata.api.CatalogLifecycleDirectory.PackageSnapshot
 import com.rhn.platform.masterdata.api.MasterDataViews.MedicationProductView;
 import com.rhn.platform.masterdata.api.MasterDataViews.MedicationView;
 import com.rhn.platform.masterdata.api.MasterDataViews.PackageView;
+import com.rhn.platform.search.api.ClinicalTextSearchMatcher;
 import com.rhn.platform.search.api.MasterDataSearchDirectory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -139,8 +140,8 @@ public class OutpatientPrescriptionInventoryService implements OutpatientPrescri
                                                                 Long departmentId, String query, int limit,
                                                                 boolean requireWholeStockPackage) {
         LocalDate today = BusinessTime.today();
-        boolean searching = query != null && !query.isBlank();
-        String normalizedQuery = searching ? query.trim().toLowerCase(java.util.Locale.ROOT) : "";
+        String normalizedQuery = ClinicalTextSearchMatcher.normalizeText(query);
+        boolean searching = !normalizedQuery.isEmpty();
         Set<Long> matchingMedicationIds = searching
                 ? searchDirectory.findMatchingTargetIds("MEDICATION", tenantId, organizationId, departmentId,
                         query, scan.medicationIds())
@@ -152,13 +153,19 @@ public class OutpatientPrescriptionInventoryService implements OutpatientPrescri
         List<OrderableMedicationView> results = new ArrayList<>();
         for (OrderableCandidate candidate : scan.candidates()) {
             if (searching && !matchesSearch(candidate.medication(), candidate.product(),
-                    candidate.stockItem().catalogItemId(), matchingMedicationIds, matchingProductIds, normalizedQuery)) {
+                    candidate.stockItem().catalogItemId(), matchingMedicationIds, matchingProductIds,
+                    normalizedQuery, query)) {
                 continue;
             }
             OrderableMedicationView view = buildOrderableView(candidate, requireWholeStockPackage, today);
             if (view != null) results.add(view);
         }
-        results.sort(Comparator.comparing(OrderableMedicationView::name));
+        if (searching) {
+            results.sort(Comparator.<OrderableMedicationView>comparingInt(view -> medicationLeftMatchTier(query, view))
+                    .thenComparing(OrderableMedicationView::name));
+        } else {
+            results.sort(Comparator.comparing(OrderableMedicationView::name));
+        }
         return List.copyOf(results.size() > limit ? results.subList(0, limit) : results);
     }
 
@@ -317,7 +324,8 @@ public class OutpatientPrescriptionInventoryService implements OutpatientPrescri
     }
 
     private boolean matchesSearch(MedicationView medView, MedicationProductView matchedProduct, Long catalogItemId,
-                                  Set<Long> matchingMedicationIds, Set<Long> matchingProductIds, String normalizedQuery) {
+                                  Set<Long> matchingMedicationIds, Set<Long> matchingProductIds,
+                                  String normalizedQuery, String rawQuery) {
         boolean directoryMatch = matchingMedicationIds.contains(medView.id())
                 || matchingProductIds.contains(catalogItemId);
         boolean businessFieldMatch = startsWith(medView.code(), normalizedQuery)
@@ -325,12 +333,38 @@ public class OutpatientPrescriptionInventoryService implements OutpatientPrescri
                 || contains(medView.aliasName(), normalizedQuery)
                 || matchesCompoundForm(medView.name(), normalizedQuery)
                 || contains(medView.preparationSpec(), normalizedQuery)
+                || ClinicalTextSearchMatcher.matchesAny(rawQuery,
+                        medView.name(), medView.aliasName(),
+                        matchedProduct == null ? null : matchedProduct.name(),
+                        matchedProduct == null ? null : matchedProduct.tradeName())
                 || matchedProduct != null && (startsWith(matchedProduct.code(), normalizedQuery)
                         || contains(matchedProduct.name(), normalizedQuery)
                         || startsWith(matchedProduct.approvalCode(), normalizedQuery)
                         || startsWith(matchedProduct.registrationCode(), normalizedQuery)
                         || startsWith(matchedProduct.purchaseCode(), normalizedQuery));
         return directoryMatch || businessFieldMatch;
+    }
+
+    private int medicationLeftMatchTier(String query, OrderableMedicationView view) {
+        List<String> secondary = new ArrayList<>();
+        if (view.code() != null) secondary.add(view.code());
+        if (view.aliasName() != null) secondary.add(view.aliasName());
+        List<String> fallback = new ArrayList<>();
+        if (view.preparationSpec() != null) fallback.add(view.preparationSpec());
+        if (view.products() != null) {
+            for (MedicationProductView product : view.products()) {
+                if (product.name() != null) secondary.add(product.name());
+                if (product.tradeName() != null) secondary.add(product.tradeName());
+                if (product.code() != null) secondary.add(product.code());
+                if (product.manufacturerName() != null) fallback.add(product.manufacturerName());
+                if (product.approvalCode() != null) fallback.add(product.approvalCode());
+                if (product.registrationCode() != null) fallback.add(product.registrationCode());
+                if (product.purchaseCode() != null) fallback.add(product.purchaseCode());
+            }
+        }
+        return ClinicalTextSearchMatcher.leftMatchTier(query,
+                view.name() == null ? List.of() : List.of(view.name()),
+                secondary, fallback);
     }
 
     private static final java.util.regex.Pattern COMPOUND_FORM_PATTERN =

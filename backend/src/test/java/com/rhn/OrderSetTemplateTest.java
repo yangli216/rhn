@@ -200,4 +200,26 @@ class OrderSetTemplateTest extends RhnIntegrationTestSupport {
         mockMvc.perform(get("/api/outpatient/plan-templates").with(rhnWorkContext()).param("keyword", "血常规复查组套"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
     }
+
+    @Test
+    void order_set_search_supports_pinyin_initials_and_full_pinyin_with_left_match_first() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 6);
+        String middleName = "AAA胸腔引流组套-" + suffix;
+        String leftName = "引流护理组套-" + suffix;
+        createOrderSet(middleName, "", "");
+        createOrderSet(leftName, "", "");
+
+        for (String keyword : new String[]{"yl", "yinliu", "引流"}) {
+            JsonNode rows = json(mockMvc.perform(get("/api/outpatient/plan-templates").with(rhnWorkContext())
+                            .param("kind", "ORDER_SET").param("keyword", keyword))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            var names = new java.util.ArrayList<String>();
+            rows.forEach(node -> names.add(node.get("name").asString()));
+            assertEquals(true, names.contains(leftName));
+            if (names.contains(middleName)) {
+                assertEquals(true, names.indexOf(leftName) < names.indexOf(middleName),
+                        () -> "Expected left-match before middle-match for " + keyword + ": " + names);
+            }
+        }
+    }
 }

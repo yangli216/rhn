@@ -1,5 +1,6 @@
 package com.rhn.pharmacy.application;
 
+import com.rhn.outpatient.api.OutpatientPrescriptionInventoryDirectory.OrderableMedicationView;
 import com.rhn.outpatient.api.OutpatientPrescriptionInventoryDirectory.PrescriptionFreezeCommand;
 import com.rhn.outpatient.api.OutpatientPrescriptionInventoryDirectory.PrescriptionItemFreezeRequest;
 import com.rhn.pharmacy.domain.DispenseRoute;
@@ -333,6 +334,89 @@ class OutpatientInventoryRoutingTruthTest {
                 route("A", 3L, "WESTERN", left.id()), route("B", 3L, "WESTERN", right.id())));
         assertThatThrownBy(() -> service.inspectMedicationAvailability(1L, 2L, 3L, 101L, null)).hasMessageContaining("多条同优先级");
         verifyNoInteractions(items, availability, freezes);
+    }
+
+    @Test
+    void ranksLeftMatchMedicationsBeforeMiddleAndSpecMatchesEvenAcrossLimit() {
+        StockSite site = site(2L, "OUTPATIENT");
+        when(routes.findByTenantIdAndOrganizationIdOrderByCode(1L, 2L))
+                .thenReturn(List.of(route("WEST", 3L, null, site.id())));
+        when(sites.findAllById(any())).thenReturn(List.of(site));
+        when(search.resolvePreference(1L, 2L, 3L))
+                .thenReturn(new SearchPreference(SearchInputMode.PINYIN, SearchMatchMode.PREFIX, .75, 20));
+
+        var stockItems = new java.util.ArrayList<StockItem>();
+        var available = new java.util.HashMap<Long, BigDecimal>();
+        var medications = new java.util.ArrayList<MasterDataViews.MedicationView>();
+
+        // 先构造 21 个名称字典序靠前但仅规格或中间包含 m / 引流 的药品（若先按名称排序后截断 20 条会把后面的左匹配截掉）
+        for (int i = 0; i < 21; i++) {
+            long id = 200L + i;
+            stockItems.add(stockItem(site.id(), id));
+            available.put(stockItems.getLast().id(), BigDecimal.TEN);
+            String name = String.format("AAA非左匹配药品%02d", i);
+            medications.add(mockMedication(id + 1000, id, name, null, "250ml", "PROD-" + i, name));
+        }
+        // 别名左匹配（Tier 2）与主名称左匹配（Tier 1），名称字典序均在 AAA 之后
+        long aliasId = 301L;
+        stockItems.add(stockItem(site.id(), aliasId));
+        available.put(stockItems.getLast().id(), BigDecimal.TEN);
+        medications.add(mockMedication(1301L, aliasId, "ZZZ别名命中药", "米非司酮别名", "10mg", "PROD-A", "ZZZ别名命中药"));
+
+        long primaryId = 302L;
+        stockItems.add(stockItem(site.id(), primaryId));
+        available.put(stockItems.getLast().id(), BigDecimal.TEN);
+        medications.add(mockMedication(1302L, primaryId, "吗丁啉片", null, "10mg", "PROD-P", "吗丁啉片"));
+
+        when(availability.availableQuantitiesByStockItem(1L, site.id())).thenReturn(available);
+        when(items.findAllById(any())).thenReturn(stockItems);
+        when(catalogs.findMedicationsByProductCatalogItemIds(eq(1L), eq(2L), any())).thenReturn(medications);
+
+        // AC 4/5/6/7: 单字符 m / M 与带空格查询均将主名称左匹配排第一、别名左匹配第二、规格(250ml)排后，且不被截断丢失
+        var lower = service.findOrderableMedications(1L, 2L, 3L, "m");
+        var upper = service.findOrderableMedications(1L, 2L, 3L, "M");
+        var spaced = service.findOrderableMedications(1L, 2L, 3L, "  m  ");
+        assertThat(lower).hasSize(20);
+        assertThat(lower.get(0).name()).isEqualTo("吗丁啉片");
+        assertThat(lower.get(1).name()).isEqualTo("ZZZ别名命中药");
+        assertThat(lower.get(2).name()).isEqualTo("AAA非左匹配药品00");
+        assertThat(upper).extracting(OrderableMedicationView::name)
+                .containsExactlyElementsOf(lower.stream().map(OrderableMedicationView::name).toList());
+        assertThat(spaced).extracting(OrderableMedicationView::name)
+                .containsExactlyElementsOf(lower.stream().map(OrderableMedicationView::name).toList());
+
+        // AC 2: 支持全拼左匹配召回与排首（即使底层 SearchEntry 未返回全拼结果）
+        var fullPinyin = service.findOrderableMedications(1L, 2L, 3L, "madinglin");
+        assertThat(fullPinyin).extracting(OrderableMedicationView::name).containsExactly("吗丁啉片");
+
+        // AC 8: 全部为非左匹配时保持原有按名称升序的相对顺序
+        var nonLeftOnly = service.findOrderableMedications(1L, 2L, 3L, "250ml");
+        assertThat(nonLeftOnly).hasSize(20);
+        assertThat(nonLeftOnly.get(0).name()).isEqualTo("AAA非左匹配药品00");
+        assertThat(nonLeftOnly.get(19).name()).isEqualTo("AAA非左匹配药品19");
+    }
+
+    private StockItem stockItem(Long siteId, long catalogId) {
+        return new StockItem(1L, siteId, catalogId, null, "片", "FEFO", false,
+                false, false, true, false, false, null, false, 1L);
+    }
+
+    private MasterDataViews.MedicationView mockMedication(long medId, long productId, String name, String aliasName,
+                                                          String spec, String productCode, String productName) {
+        var product = mock(MasterDataViews.MedicationProductView.class);
+        when(product.id()).thenReturn(productId);
+        when(product.code()).thenReturn(productCode);
+        when(product.name()).thenReturn(productName);
+        when(product.unitCode()).thenReturn("片");
+        var medication = mock(MasterDataViews.MedicationView.class);
+        when(medication.id()).thenReturn(medId);
+        when(medication.code()).thenReturn("DRUG-" + medId);
+        when(medication.name()).thenReturn(name);
+        when(medication.aliasName()).thenReturn(aliasName);
+        when(medication.preparationSpec()).thenReturn(spec);
+        when(medication.sdMedicationType()).thenReturn("WESTERN");
+        when(medication.products()).thenReturn(List.of(product));
+        return medication;
     }
 
     private StockSite site(Long org, String scope) {

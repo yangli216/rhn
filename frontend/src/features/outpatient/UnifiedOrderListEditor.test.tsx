@@ -2655,4 +2655,90 @@ describe('UnifiedOrderListEditor', () => {
     expect(screen.getByText(/药品说明书 · 阿莫西林克拉维酸钾片/)).toBeInTheDocument()
   })
 
+  it('orders left-matched services and medications first in doctor workstation smart, prefix, and specific entry modes', async () => {
+    const user = userEvent.setup()
+    localStorage.clear()
+    vi.mocked(mockApi.masterData.itemGroups).mockResolvedValue([] as never)
+    vi.mocked(mockApi.outpatientPlanTemplates.list).mockResolvedValue([] as never)
+    vi.mocked(mockApi.encounters.orderableMedications).mockResolvedValue([
+      {
+        id: 'med-nacl',
+        code: 'MED-250',
+        name: '复方氯化钠注射液',
+        aliasName: '盐水yl',
+        preparationSpec: '250ml',
+        sdMedicationType: 'WESTERN',
+        sdDoseFormText: '注射剂',
+        products: [],
+      },
+    ] as never)
+    vi.mocked(mockApi.masterData.services).mockResolvedValue([
+      {
+        id: 'srv-mid',
+        code: 'TRT-MID',
+        name: '胸腔引流管拔除',
+        sdServiceType: 'TREATMENT',
+        sdServiceTypeText: '治疗',
+        unitCode: '次',
+        orderable: true,
+        chargeable: true,
+        sdStatus: 'ACTIVE',
+        sdUsageType: 'OUTPATIENT',
+        validFrom: '2020-01-01',
+        prices: [],
+      },
+      {
+        id: 'srv-left',
+        code: 'TRT-LEFT',
+        name: '引流管冲洗',
+        sdServiceType: 'TREATMENT',
+        sdServiceTypeText: '治疗',
+        unitCode: '次',
+        orderable: true,
+        chargeable: true,
+        sdStatus: 'ACTIVE',
+        sdUsageType: 'OUTPATIENT',
+        validFrom: '2020-01-01',
+        prices: [],
+      },
+    ] as never)
+
+    renderComponent()
+    await ensureComposerOpen(user)
+
+    // 1. 智能模式（ALL）下，左匹配的「引流管冲洗」排在「复方氯化钠注射液 (250ml)」及中间命中的「胸腔引流管拔除」之前
+    await user.click(screen.getByRole('combobox', { name: '搜索药品/项目名称或拼音' }))
+    const searchInput = screen.getByPlaceholderText('输入通用名、编码或别名')
+    await user.type(searchInput, 'yl')
+    const smartOptions = await screen.findAllByRole('option')
+    expect(smartOptions.map((el) => el.querySelector('strong')?.textContent)).toEqual([
+      '引流管冲洗',
+      '复方氯化钠注射液 (250ml) · 注射剂',
+      '胸腔引流管拔除',
+    ])
+
+    // 2. 前缀模式下输入 .yl 同样左匹配优先
+    await user.click(screen.getByRole('tab', { name: /前缀模式/ }))
+    await user.clear(searchInput)
+    await user.type(searchInput, '.yl')
+    const prefixOptions = await screen.findAllByRole('option')
+    expect(prefixOptions.map((el) => el.querySelector('strong')?.textContent)).toEqual([
+      '引流管冲洗',
+      '胸腔引流管拔除',
+    ])
+
+    // 3. 切换为具体医嘱类型「治疗」后检索，同样左匹配优先
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('combobox', { name: '医嘱类型' }))
+    await user.click(screen.getByRole('option', { name: '治疗' }))
+    await user.click(screen.getByRole('combobox', { name: '搜索治疗项目名称/拼音' }))
+    const trtInput = screen.getByPlaceholderText('输入项目名称、编码或项目类型')
+    await user.type(trtInput, 'yinliu')
+    const trtOptions = await screen.findAllByRole('option')
+    expect(trtOptions.map((el) => el.querySelector('strong')?.textContent)).toEqual([
+      '引流管冲洗',
+      '胸腔引流管拔除',
+    ])
+  })
+
 });

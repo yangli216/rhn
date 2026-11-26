@@ -6,6 +6,7 @@ import com.rhn.platform.masterdata.api.MedicationRouteDirectory;
 import com.rhn.outpatient.api.OutpatientPlanTemplateDirectory;
 import com.rhn.outpatient.api.PlanSearchProfile;
 import com.rhn.platform.organization.api.OrganizationDirectory;
+import com.rhn.platform.search.api.ClinicalTextSearchMatcher;
 import com.rhn.platform.terminology.api.TerminologyDirectory;
 import com.rhn.shared.api.BusinessException;
 import com.rhn.shared.context.ExecutionContext;
@@ -81,7 +82,13 @@ class OutpatientPlanTemplateService implements OutpatientPlanTemplateDirectory {
         if (term != null) {
             String normalized = term.toLowerCase(Locale.ROOT);
             values = values.stream().filter(value -> value.name().toLowerCase(Locale.ROOT).contains(normalized)
-                    || value.description() != null && value.description().toLowerCase(Locale.ROOT).contains(normalized))
+                    || value.description() != null && value.description().toLowerCase(Locale.ROOT).contains(normalized)
+                    || ClinicalTextSearchMatcher.matchesAny(term, value.name()))
+                    .sorted(java.util.Comparator.comparingInt(value -> ClinicalTextSearchMatcher.leftMatchTier(
+                            term,
+                            List.of(value.name()),
+                            List.of(),
+                            value.description() == null ? List.of() : List.of(value.description()))))
                     .toList();
         }
         return views(values, context.tenantId());

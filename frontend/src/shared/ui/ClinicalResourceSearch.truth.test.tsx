@@ -142,9 +142,9 @@ describe('clinical search failures never become business results', () => {
     api.masterData.itemGroups.mockResolvedValue([{ ...group, members: [{ itemName: '旧项目' }] }])
     setup('mixed', api); query('/组')
     const options = await screen.findAllByRole('option')
-    expect(options.map(option => option.textContent)).toEqual([expect.stringContaining('体检组套'), expect.stringContaining('组套a')])
-    expect(options[1]).toHaveTextContent('医嘱组套')
-    expect(options[1]).toHaveTextContent('我的')
+    expect(options.map(option => option.textContent)).toEqual([expect.stringContaining('组套a'), expect.stringContaining('体检组套')])
+    expect(options[0]).toHaveTextContent('医嘱组套')
+    expect(options[0]).toHaveTextContent('我的')
   })
   it.each([undefined, {}])('does not represent unknown group members as zero selectable items %#', async members => {
     const api = fixture(); api.masterData.itemGroups.mockResolvedValue([{ ...group, members }])

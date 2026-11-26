@@ -1,11 +1,6 @@
 package com.rhn.platform.search.application;
 
-import net.sourceforge.pinyin4j.PinyinHelper;
-import net.sourceforge.pinyin4j.format.HanyuPinyinCaseType;
-import net.sourceforge.pinyin4j.format.HanyuPinyinOutputFormat;
-import net.sourceforge.pinyin4j.format.HanyuPinyinToneType;
-import net.sourceforge.pinyin4j.format.HanyuPinyinVCharType;
-import net.sourceforge.pinyin4j.format.exception.BadHanyuPinyinOutputFormatCombination;
+import com.rhn.platform.search.api.ClinicalTextSearchMatcher;
 import org.springframework.stereotype.Component;
 
 import java.text.Normalizer;
@@ -16,19 +11,16 @@ public class SearchCodeGenerator {
     public static final String VERSION = "search-code-v1";
 
     private final WubiCodeProvider wubiCodes;
-    private final HanyuPinyinOutputFormat pinyinFormat;
 
     public SearchCodeGenerator(WubiCodeProvider wubiCodes) {
         this.wubiCodes = wubiCodes;
-        this.pinyinFormat = new HanyuPinyinOutputFormat();
-        this.pinyinFormat.setCaseType(HanyuPinyinCaseType.UPPERCASE);
-        this.pinyinFormat.setToneType(HanyuPinyinToneType.WITHOUT_TONE);
-        this.pinyinFormat.setVCharType(HanyuPinyinVCharType.WITH_V);
     }
 
     public GeneratedCodes generate(String value) {
         String name = normalizeName(value);
-        return new GeneratedCodes(name, pinyinInitials(name), wubiInitials(name),
+        return new GeneratedCodes(name,
+                limit(ClinicalTextSearchMatcher.pinyinInitials(name).toUpperCase(Locale.ROOT)),
+                wubiInitials(name),
                 VERSION + "+" + wubiCodes.version());
     }
 
@@ -43,24 +35,6 @@ public class SearchCodeGenerator {
         if (normalized.isBlank()) throw new IllegalArgumentException("检索名称不能为空");
         if (normalized.length() > 300) throw new IllegalArgumentException("检索名称不能超过300个字符");
         return normalized;
-    }
-
-    private String pinyinInitials(String value) {
-        StringBuilder result = new StringBuilder();
-        value.codePoints().forEach(codePoint -> {
-            if (Character.isLetterOrDigit(codePoint) && codePoint < 128) {
-                result.appendCodePoint(Character.toUpperCase(codePoint));
-                return;
-            }
-            if (!isHan(codePoint) || !Character.isBmpCodePoint(codePoint)) return;
-            try {
-                String[] values = PinyinHelper.toHanyuPinyinStringArray((char) codePoint, pinyinFormat);
-                if (values != null && values.length > 0 && !values[0].isEmpty()) result.append(values[0].charAt(0));
-            } catch (BadHanyuPinyinOutputFormatCombination exception) {
-                throw new IllegalStateException("拼音简码生成器配置错误", exception);
-            }
-        });
-        return limit(result.toString());
     }
 
     private String wubiInitials(String value) {

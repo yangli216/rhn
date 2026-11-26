@@ -13,6 +13,7 @@ import com.rhn.platform.masterdata.api.MedicalOperationsViews.*;
 import com.rhn.platform.masterdata.domain.*;
 import com.rhn.platform.masterdata.infrastructure.*;
 import com.rhn.platform.organization.api.OrganizationDirectory;
+import com.rhn.platform.search.api.ClinicalTextSearchMatcher;
 import com.rhn.platform.search.application.SearchEntryProjectionService;
 import com.rhn.shared.context.ExecutionContext;
 import com.rhn.shared.context.ExecutionContextProvider;
@@ -585,11 +586,20 @@ public class MedicalOperationsMasterDataService implements com.rhn.platform.mast
     @Transactional(readOnly = true)
     public List<ItemGroupView> groups(String query, String groupType, String status) {
         ExecutionContext context = current();
-        return groupRepository.findByTenantIdOrderByName(context.tenantId()).stream()
+        String trimmedQuery = text(query);
+        var stream = groupRepository.findByTenantIdOrderByName(context.tenantId()).stream()
                 .filter(v -> text(groupType) == null || groupType.equals(v.groupType()))
                 .filter(v -> text(status) == null || status.equals(v.status()))
-                .filter(v -> matches(query, v.code(), v.name(), v.usageType()))
-                .map(v -> groupView(context.tenantId(), v)).toList();
+                .filter(v -> matches(query, v.code(), v.name(), v.usageType())
+                        || ClinicalTextSearchMatcher.matchesAny(query, v.name(), v.code()));
+        if (trimmedQuery != null) {
+            stream = stream.sorted(Comparator.comparingInt(v -> ClinicalTextSearchMatcher.leftMatchTier(
+                    trimmedQuery,
+                    v.name() == null ? List.of() : List.of(v.name()),
+                    v.code() == null ? List.of() : List.of(v.code()),
+                    v.usageType() == null ? List.of() : List.of(v.usageType()))));
+        }
+        return stream.map(v -> groupView(context.tenantId(), v)).toList();
     }
 
     @Transactional

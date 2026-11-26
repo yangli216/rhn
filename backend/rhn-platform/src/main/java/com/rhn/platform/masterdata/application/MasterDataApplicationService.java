@@ -57,6 +57,7 @@ import com.rhn.platform.masterdata.infrastructure.OrganizationCatalogItemReposit
 import com.rhn.platform.masterdata.infrastructure.ServiceCatalogItemRepository;
 import com.rhn.platform.masterdata.infrastructure.SupplyItemRepository;
 import com.rhn.platform.organization.api.OrganizationDirectory;
+import com.rhn.platform.search.api.ClinicalTextSearchMatcher;
 import com.rhn.platform.search.api.MasterDataSearchDirectory;
 import com.rhn.platform.search.application.SearchEntryProjectionService;
 import com.rhn.shared.context.ExecutionContext;
@@ -192,15 +193,26 @@ public class MasterDataApplicationService implements ServiceCatalogDirectory {
                 .toList();
         int resultLimit = 500;
         List<ServiceView> matches = new java.util.ArrayList<>();
-        // Enrich bounded batches, but apply the response limit only after matching.
-        // A matching service may appear anywhere in the tenant's sorted catalog.
-        for (int offset = 0; offset < items.size() && matches.size() < resultLimit; offset += resultLimit) {
+        if (blank(query)) {
+            // Enrich bounded batches, but apply the response limit only after matching.
+            // A matching service may appear anywhere in the tenant's sorted catalog.
+            for (int offset = 0; offset < items.size() && matches.size() < resultLimit; offset += resultLimit) {
+                List<ServiceCatalogItem> batch = items.subList(offset, Math.min(offset + resultLimit, items.size()));
+                serviceViews(context.tenantId(), batch, organizationId).stream()
+                        .filter(value -> matchesServiceView(query, value) || searchIds.contains(value.id()))
+                        .limit(resultLimit - matches.size()).forEach(matches::add);
+            }
+            return List.copyOf(matches);
+        }
+        // 非空查询时先全量匹配、按左匹配分层稳定排序后再截断，避免左匹配条目因名称顺序靠后被提前丢弃。
+        for (int offset = 0; offset < items.size(); offset += resultLimit) {
             List<ServiceCatalogItem> batch = items.subList(offset, Math.min(offset + resultLimit, items.size()));
             serviceViews(context.tenantId(), batch, organizationId).stream()
                     .filter(value -> matchesServiceView(query, value) || searchIds.contains(value.id()))
-                    .limit(resultLimit - matches.size()).forEach(matches::add);
+                    .forEach(matches::add);
         }
-        return List.copyOf(matches);
+        matches.sort(java.util.Comparator.comparingInt(value -> serviceLeftMatchTier(query, value)));
+        return List.copyOf(matches.size() > resultLimit ? matches.subList(0, resultLimit) : matches);
     }
 
     /** 按编码批量读取服务项目，供模板一次请求完成目录核对。 */
@@ -410,12 +422,23 @@ public class MasterDataApplicationService implements ServiceCatalogDirectory {
         ExecutionContext context = current();
         Set<Long> searchIds = matchingIds("MEDICATION", query, organizationId, context);
         Map<Long, String> aliasByMedication = medicationAliasNames.joinedForTenant(context.tenantId());
-        List<Medication> items = medicationRepository.findByTenantIdOrderByName(context.tenantId()).stream()
+        var stream = medicationRepository.findByTenantIdOrderByName(context.tenantId()).stream()
                 .filter(value -> blank(medicationType) || medicationType.equals(value.medicationType()))
                 .filter(value -> blank(status) || status.equals(value.status()))
                 .filter(value -> matches(query, value.code(), value.name(), aliasByMedication.get(value.id()), value.doseForm(),
-                        value.preparationSpec()) || searchIds.contains(value.id()))
-                .limit(500).toList();
+                        value.preparationSpec())
+                        || ClinicalTextSearchMatcher.matchesAny(query, value.name(), aliasByMedication.get(value.id()), value.code())
+                        || searchIds.contains(value.id()));
+        if (!blank(query)) {
+            stream = stream.sorted(java.util.Comparator.comparingInt(value -> ClinicalTextSearchMatcher.leftMatchTier(
+                    query,
+                    value.name() == null ? List.of() : List.of(value.name()),
+                    java.util.stream.Stream.of(value.code(), aliasByMedication.get(value.id()))
+                            .filter(java.util.Objects::nonNull).toList(),
+                    java.util.stream.Stream.of(value.doseForm(), value.preparationSpec())
+                            .filter(java.util.Objects::nonNull).toList())));
+        }
+        List<Medication> items = stream.limit(500).toList();
         return medicationViews(context.tenantId(), items, organizationId);
     }
 
@@ -1094,7 +1117,24 @@ public class MasterDataApplicationService implements ServiceCatalogDirectory {
         OrganizationAdoptionView adoption = value.organizationAdoption();
         return matches(query, value.code(), value.name(), value.serviceSubtype(), value.specimenType(),
                 value.examinationType(), value.accountingCategory(),
-                adoption == null ? null : adoption.localCode(), adoption == null ? null : adoption.localName());
+                adoption == null ? null : adoption.localCode(), adoption == null ? null : adoption.localName())
+                || ClinicalTextSearchMatcher.matchesAny(query, value.name(),
+                        adoption == null ? null : adoption.localName(),
+                        value.code(), adoption == null ? null : adoption.localCode());
+    }
+
+    private int serviceLeftMatchTier(String query, ServiceView value) {
+        OrganizationAdoptionView adoption = value.organizationAdoption();
+        List<String> primary = new java.util.ArrayList<>();
+        if (adoption != null && !blank(adoption.localName())) primary.add(adoption.localName());
+        if (!blank(value.name())) primary.add(value.name());
+        List<String> secondary = new java.util.ArrayList<>();
+        if (adoption != null && !blank(adoption.localCode())) secondary.add(adoption.localCode());
+        if (!blank(value.code())) secondary.add(value.code());
+        List<String> fallback = java.util.stream.Stream.of(
+                value.serviceSubtype(), value.specimenType(), value.examinationType(), value.accountingCategory())
+                .filter(item -> !blank(item)).toList();
+        return ClinicalTextSearchMatcher.leftMatchTier(query, primary, secondary, fallback);
     }
 
     private Set<Long> matchingIds(String targetType, String query, Long organizationId, ExecutionContext context) {

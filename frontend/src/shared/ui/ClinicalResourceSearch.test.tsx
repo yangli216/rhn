@@ -272,4 +272,189 @@ describe('ClinicalResourceSearch', () => {
     const option = await screen.findByRole('option', { name: /血常规五分类/ })
     expect(option).toBeInTheDocument()
   })
+
+  it('ranks left-matched items ahead of middle, alias and spec matches in mixed smart mode (AC 1, 2, 4, 7, 10)', async () => {
+    const user = userEvent.setup()
+    const nonLeftMed = {
+      id: 'med-nacl',
+      code: 'MED-999',
+      name: '复方氯化钠注射液',
+      aliasName: '盐水yl',
+      preparationSpec: '250ml',
+      sdMedicationType: 'WESTERN',
+      sdDoseFormText: '注射剂',
+      products: [{ id: 'p-nacl', code: 'P-999', name: '复方氯化钠注射液', manufacturerName: '示范制药有限公司', unitCode: '瓶', packages: [], prices: [] }],
+    }
+    const leftMed = {
+      id: 'med-yl',
+      code: 'MED-001',
+      name: '依替米星氯化钠注射液',
+      preparationSpec: '100ml',
+      sdMedicationType: 'WESTERN',
+      sdDoseFormText: '注射剂',
+      products: [],
+    }
+    const leftService = {
+      id: 'srv-yl',
+      code: 'SRV-001',
+      name: '引流管冲洗',
+      unitCode: '次',
+      sdServiceType: 'TREATMENT',
+      sdServiceTypeText: '治疗',
+      prices: [],
+    }
+    const middleService = {
+      id: 'srv-mid',
+      code: 'SRV-002',
+      name: '胸腔引流管拔除',
+      unitCode: '次',
+      sdServiceType: 'TREATMENT',
+      sdServiceTypeText: '治疗',
+      prices: [],
+    }
+    const leftTemplate = {
+      id: 'tpl-yl',
+      revision: 1,
+      templateKind: 'ORDER_SET',
+      scopeType: 'PERSONAL',
+      name: '引流护理组套',
+      status: 'ACTIVE',
+      medications: [],
+      services: [],
+    }
+
+    vi.mocked(mockApi.encounters.orderableMedications).mockResolvedValue([nonLeftMed, leftMed] as never)
+    vi.mocked(mockApi.masterData.services).mockResolvedValue([middleService, leftService] as never)
+    vi.mocked(mockApi.masterData.itemGroups).mockResolvedValue([] as never)
+    vi.mocked(mockApi.outpatientPlanTemplates.list).mockResolvedValue([leftTemplate] as never)
+
+    render(
+      <ClinicalResourceSearch
+        id="test-mixed-left-match"
+        api={mockApi}
+        resource="mixed"
+        encounterId="enc-left-1"
+        defaultOpen
+        onChange={vi.fn()}
+      />
+    )
+
+    const searchInput = screen.getByPlaceholderText('输入通用名、编码或别名')
+    await user.type(searchInput, '  yl  ')
+
+    const options = await screen.findAllByRole('option')
+    // 总数保持一致，不丢失条目（AC 7）
+    expect(options).toHaveLength(5)
+    // 第一层：主名称拼音首字母以 yl 开头（引流管冲洗、引流护理组套）；第二层：别名左匹配（复方氯化钠注射液 alias=盐水yl？不，盐水yl 为中间包含->第三层！）；第三层：非左匹配保持各自顺序
+    expect(options.map((el) => el.querySelector('strong')?.textContent)).toEqual([
+      '引流管冲洗',
+      '引流护理组套',
+      '复方氯化钠注射液 (250ml) · 注射剂',
+      '依替米星氯化钠注射液 (100ml) · 注射剂',
+      '胸腔引流管拔除',
+    ])
+  })
+
+  it('supports full pinyin left-match, Chinese prefix, single char m vs 250ml spec, case/space invariance, and empty state (AC 2-6, 8, 9)', async () => {
+    const user = userEvent.setup()
+    const medSpecOnly = {
+      id: 'med-spec-m',
+      code: 'MED-250',
+      name: '复方氯化钠注射液',
+      preparationSpec: '250ml',
+      sdMedicationType: 'WESTERN',
+      products: [],
+    }
+    const medLeftM = {
+      id: 'med-left-m',
+      code: 'MED-M',
+      name: '吗丁啉',
+      preparationSpec: '10mg',
+      sdMedicationType: 'WESTERN',
+      products: [],
+    }
+    const srvMiddleYinliu = { id: 'srv-mid-yl', code: 'S-2', name: '中心引流管冲洗', unitCode: '次', prices: [] }
+    const srvLeftYinliu = { id: 'srv-left-yl', code: 'S-1', name: '引流管冲洗', unitCode: '次', prices: [] }
+
+    vi.mocked(mockApi.encounters.orderableMedications).mockImplementation(async (_enc, q) => {
+      if (q === 'm' || q === 'M') return [medSpecOnly, medLeftM] as never
+      return [] as never
+    })
+    vi.mocked(mockApi.masterData.services).mockImplementation(async (q) => {
+      if (q === 'yinliu') return [] as never
+      if (q === '引流') return [srvMiddleYinliu, srvLeftYinliu] as never
+      if (q === '') return [srvMiddleYinliu, srvLeftYinliu] as never
+      return [] as never
+    })
+    vi.mocked(mockApi.masterData.itemGroups).mockResolvedValue([] as never)
+    vi.mocked(mockApi.outpatientPlanTemplates.list).mockResolvedValue([] as never)
+
+    render(
+      <ClinicalResourceSearch
+        id="test-ac-matrix"
+        api={mockApi}
+        resource="mixed"
+        encounterId="enc-left-2"
+        defaultOpen
+        onChange={vi.fn()}
+      />
+    )
+
+    const searchInput = screen.getByPlaceholderText('输入通用名、编码或别名')
+
+    // AC 4 & 5: 单字符 m 与 M 均把 吗丁啉 排在 250ml 之前且顺序一致
+    await user.type(searchInput, 'm')
+    const lowerOptions = (await screen.findAllByRole('option')).map((el) => el.querySelector('strong')?.textContent)
+    expect(lowerOptions).toEqual(['吗丁啉 (10mg)', '复方氯化钠注射液 (250ml)'])
+
+    await user.clear(searchInput)
+    await user.type(searchInput, 'M')
+    const upperOptions = (await screen.findAllByRole('option')).map((el) => el.querySelector('strong')?.textContent)
+    expect(upperOptions).toEqual(lowerOptions)
+
+    // AC 2: 全拼 yinliu 通过兜底检索同样左匹配优先
+    await user.clear(searchInput)
+    await user.type(searchInput, 'yinliu')
+    const fullPinyinOptions = (await screen.findAllByRole('option')).map((el) => el.querySelector('strong')?.textContent)
+    expect(fullPinyinOptions).toEqual(['引流管冲洗', '中心引流管冲洗'])
+
+    // AC 3: 中文前缀 引流
+    await user.clear(searchInput)
+    await user.type(searchInput, '引流')
+    const zhOptions = (await screen.findAllByRole('option')).map((el) => el.querySelector('strong')?.textContent)
+    expect(zhOptions).toEqual(['引流管冲洗', '中心引流管冲洗'])
+
+    // AC 9: 无匹配项时显示空状态，不残留上次结果
+    await user.clear(searchInput)
+    await user.type(searchInput, 'zzzznotfound')
+    expect(await screen.findByText('未找到匹配结果')).toBeInTheDocument()
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+  })
+
+  it('preserves diagnosis search ordering without client-side left-match reordering (AC 11)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(mockApi.masterData.diseases).mockResolvedValue([
+      { id: 'd-1', code: 'J00', display: '急性鼻咽炎（普通感冒）' },
+      { id: 'd-2', code: 'A00', display: '感冒伴发热' },
+    ] as never)
+
+    render(
+      <ClinicalResourceSearch
+        id="test-diag-search"
+        api={mockApi}
+        resource="diagnosis"
+        defaultOpen
+        onChange={vi.fn()}
+      />
+    )
+
+    const searchInput = screen.getByPlaceholderText('输入诊断名称、编码或拼音码')
+    await user.type(searchInput, '感冒')
+
+    const options = await screen.findAllByRole('option')
+    expect(options.map((el) => el.querySelector('strong')?.textContent)).toEqual([
+      '急性鼻咽炎（普通感冒）',
+      '感冒伴发热',
+    ])
+  })
 })

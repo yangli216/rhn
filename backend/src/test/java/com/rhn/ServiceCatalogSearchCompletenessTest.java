@@ -37,6 +37,28 @@ class ServiceCatalogSearchCompletenessTest extends RhnIntegrationTestSupport {
         assertThat(capped.size()).isEqualTo(500);
         for (var row : capped) assertThat(row.get("code").asString()).startsWith("TEST-EARLY-");
     }
+
+    @Test
+    void ranks_left_matched_services_before_middle_matches_for_initials_full_pinyin_and_chinese() throws Exception {
+        ServiceCatalogItem seed = repository.findById(362387869795101L).orElseThrow();
+        Long actor = (Long) ReflectionTestUtils.getField(seed, "createdBy");
+        String tag = Long.toString(System.nanoTime());
+        ServiceCatalogItem middle = item(seed, actor, "SVC-MID-" + tag, "AAA中心引流管冲洗" + tag, "ACTIVE");
+        ServiceCatalogItem left = item(seed, actor, "SVC-LEFT-" + tag, "引流管冲洗" + tag, "ACTIVE");
+        repository.saveAllAndFlush(java.util.List.of(middle, left));
+
+        for (String query : new String[]{"ylgcx", "  YLGCX  ", "yinliuguanchongxi", "引流管冲洗"}) {
+            var result = json(mockMvc.perform(get("/api/platform/master-data/services").with(rhnWorkContext())
+                            .param("query", query).param("status", "ACTIVE"))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            var ids = new ArrayList<String>();
+            result.forEach(node -> ids.add(node.get("id").asString()));
+            assertThat(ids).contains(left.id().toString());
+            if (ids.contains(middle.id().toString())) {
+                assertThat(ids.indexOf(left.id().toString())).isLessThan(ids.indexOf(middle.id().toString()));
+            }
+        }
+    }
     private ServiceCatalogItem item(ServiceCatalogItem seed, Long actor, String code, String name, String status) {
         return new ServiceCatalogItem(Long.valueOf(TENANT), actor, seed.itemTypeId(), code, name, "次", true, true,
                 status, LocalDate.of(2020, 1, 1), null, "TREATMENT", null, "COMMON", false, false, true,
