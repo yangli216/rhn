@@ -5962,6 +5962,36 @@
         "logical": "changed_by",
         "physical": "ID_USER_CHANGED",
         "comment": "变更人标识"
+      },
+      {
+        "logical": "ward_location_id",
+        "physical": "ID_SVC_LOC_WARD",
+        "comment": "病区位置标识快照"
+      },
+      {
+        "logical": "ward_name_snapshot",
+        "physical": "NA_WARD_SNAP",
+        "comment": "病区名称快照"
+      },
+      {
+        "logical": "room_location_id",
+        "physical": "ID_SVC_LOC_ROOM",
+        "comment": "病房位置标识快照"
+      },
+      {
+        "logical": "room_name_snapshot",
+        "physical": "NA_ROOM_SNAP",
+        "comment": "病房名称快照"
+      },
+      {
+        "logical": "bed_code_snapshot",
+        "physical": "CD_BED_SNAP",
+        "comment": "床位编码快照"
+      },
+      {
+        "logical": "bed_name_snapshot",
+        "physical": "NA_BED_SNAP",
+        "comment": "床号名称快照"
       }
     ]
   },
@@ -7418,12 +7448,6 @@
         "comment": "responsiblenurse标识"
       },
       {
-        "logical": "daily_bed_rate",
-        "physical": "PRICE_BED_DAY",
-        "comment": "daily床位rate",
-        "previousPhysical": "DAILY_BED_RATE"
-      },
-      {
         "logical": "updated_at",
         "physical": "DT_UPDATED",
         "comment": "更新时间"
@@ -7437,6 +7461,94 @@
         "logical": "charge_catalog_item_id",
         "physical": "ID_CATALOG_ITEM_CHARGE",
         "comment": "收费目录项目标识"
+      }
+    ]
+  },
+  {
+    "logical": "vis.inpatient_room_profile",
+    "legacy": "inpatient_room_profiles",
+    "physical": "RHN_VIS_INP_ROOM_PROF",
+    "domain": "VIS",
+    "comment": "住院病房档案；一行代表一个住院病房的业务属性配置",
+    "columns": [
+      {
+        "logical": "room_location_id",
+        "physical": "ID_SVC_LOC_ROOM",
+        "comment": "病房位置标识"
+      },
+      {
+        "logical": "revision",
+        "physical": "REVISION",
+        "comment": "乐观锁修订号"
+      },
+      {
+        "logical": "tenant_id",
+        "physical": "ID_TNT",
+        "comment": "租户标识"
+      },
+      {
+        "logical": "room_type",
+        "physical": "SD_ROOM_TYPE",
+        "comment": "病房类型"
+      },
+      {
+        "logical": "gender_restriction",
+        "physical": "SD_GENDER_RSTRCT",
+        "comment": "性别限制"
+      },
+      {
+        "logical": "updated_at",
+        "physical": "DT_UPDATED",
+        "comment": "更新时间"
+      },
+      {
+        "logical": "updated_by",
+        "physical": "ID_USER_UPDATED",
+        "comment": "更新人标识"
+      }
+    ]
+  },
+  {
+    "logical": "vis.ward_department",
+    "legacy": "ward_departments",
+    "physical": "RHN_VIS_WARD_DEPT",
+    "domain": "VIS",
+    "comment": "病区关联科室；一行代表一个病区与一个临床科室的收治关联关系",
+    "columns": [
+      {
+        "logical": "id",
+        "physical": "ID_WARD_DEPT",
+        "comment": "主键"
+      },
+      {
+        "logical": "tenant_id",
+        "physical": "ID_TNT",
+        "comment": "租户标识"
+      },
+      {
+        "logical": "organization_id",
+        "physical": "ID_ORG",
+        "comment": "机构标识"
+      },
+      {
+        "logical": "ward_id",
+        "physical": "ID_WARD",
+        "comment": "病区服务位置标识"
+      },
+      {
+        "logical": "department_id",
+        "physical": "ID_DEPT",
+        "comment": "关联临床科室标识"
+      },
+      {
+        "logical": "created_at",
+        "physical": "DT_CREATED",
+        "comment": "创建时间"
+      },
+      {
+        "logical": "created_by",
+        "physical": "ID_USER_CREATED",
+        "comment": "创建人标识"
       }
     ]
   },

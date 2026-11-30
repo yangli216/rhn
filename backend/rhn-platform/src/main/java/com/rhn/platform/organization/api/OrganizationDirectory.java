@@ -1,6 +1,7 @@
 package com.rhn.platform.organization.api;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
 /** Public organization contract available to business modules. */
@@ -18,4 +19,8 @@ public interface OrganizationDirectory {
     List<PositionStaffRef> activeStaffByPositionType(Long tenantId, Long organizationId, String positionType, LocalDate onDate);
     List<OrganizationView> organizationLineage(Long tenantId, Long organizationId);
     List<DepartmentView> departmentLineage(Long tenantId, Long organizationId, Long departmentId);
+    default List<Long> activeRelatedDepartmentIds(Long tenantId, Long departmentId,
+                                                    Collection<String> relationTypes, LocalDate onDate) {
+        return List.of();
+    }
 }

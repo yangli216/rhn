@@ -14,7 +14,7 @@ import { InpatientDiagnosticResults } from './InpatientDiagnosticResults'
 import { InpatientMedicalRecordWorkspace } from './InpatientMedicalRecordWorkspace'
 import { InpatientOrderWorkspace } from './InpatientOrderWorkspace'
 import { INPATIENT_CONDITION_ENUM, InpatientPatientPool, InpatientStationPatientWorkspace, InpatientStationTabPanel,
-  useInpatientPatientSelection } from './InpatientStationShared'
+  useInpatientPatientSelection, useInpatientWardScope } from './InpatientStationShared'
 import { DischargeDialog } from './InpatientWorkspace'
 
 type DoctorArea = 'OVERVIEW' | 'DIAGNOSES' | 'ORDERS' | 'RESULTS' | 'RECORDS'
@@ -24,6 +24,8 @@ export function InpatientDoctorStation({ api, clinicalContext }: {
   clinicalContext: ClinicalContext
 }) {
   const patient = useInpatientPatientSelection(api, clinicalContext, 'ACTIVE', false)
+  const wardScope = useInpatientWardScope(api, clinicalContext, patient.beds, patient.episodes)
+  const scopedEpisodes = wardScope.filterEpisodes(patient.episodes)
   const [area, setArea] = useState<DoctorArea>('OVERVIEW')
   const [dischargeOpen, setDischargeOpen] = useState(false)
 
@@ -37,12 +39,13 @@ export function InpatientDoctorStation({ api, clinicalContext }: {
   return <>
     {!patient.selected ? <InpatientPatientPool title="住院医生站" eyebrow="住院医疗 · 临床工作区"
       description="从病区患者池定位患者，点击进入诊疗工作区；危重和重点护理患者优先显示。" feedback={feedback}
-      episodes={patient.episodes} keyword={patient.keyword} loading={patient.bootstrap.isPending}
+      wardControl={wardScope.wardControl}
+      episodes={scopedEpisodes} keyword={patient.keyword} loading={patient.bootstrap.isPending}
       onKeywordChange={patient.setKeyword} onSearch={patient.search} onSelect={(id) => {
         patient.setSelectedId(id)
         setArea('ORDERS')
       }} /> : <InpatientStationPatientWorkspace title="住院医生站" eyebrow="住院医疗 · 临床工作区"
-        feedback={feedback} episodes={patient.episodes}
+        feedback={feedback} episodes={scopedEpisodes}
         selected={patient.selected} selectedId={patient.selectedId} keyword={patient.keyword}
         loading={patient.bootstrap.isPending} onKeywordChange={patient.setKeyword} onSearch={patient.search}
         onSelect={patient.setSelectedId} onBack={() => {

@@ -6,6 +6,7 @@ package com.rhn.platform.identityaccess.api;
  */
 public enum WorkContextType {
     CLINICAL,
+    NURSING,
     PHARMACY,
     INVENTORY,
     MEDTECH,

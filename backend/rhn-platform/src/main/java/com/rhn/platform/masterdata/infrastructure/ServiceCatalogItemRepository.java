@@ -64,6 +64,24 @@ public interface ServiceCatalogItemRepository extends JpaRepository<ServiceCatal
 
     @Query("""
             select s from ServiceCatalogItem s
+            where s.tenantId = :tenantId and s.itemType = 'SERVICE' and s.status = 'ACTIVE'
+              and s.chargeable = true
+              and (s.serviceSubtype = 'BED_DAY' or s.accountingCategory = 'BED')
+              and (:query is null or :query = '' or lower(s.code) like lower(concat(:query, '%'))
+                   or lower(s.name) like lower(concat('%', :query, '%'))
+                   or s.id in :searchIds
+                   or exists (select local.id from OrganizationCatalogItem local
+                       where local.tenantId = s.tenantId and local.catalogItemId = s.id
+                         and local.organizationId = :organizationId
+                         and (lower(local.localCode) like lower(concat(:query, '%'))
+                              or lower(local.localName) like lower(concat('%', :query, '%')))))
+            order by s.name, s.id
+            """)
+    List<ServiceCatalogItem> searchBedChargeCandidates(@Param("tenantId") Long tenantId, @Param("query") String query,
+            @Param("searchIds") java.util.Collection<Long> searchIds, @Param("organizationId") Long organizationId);
+
+    @Query("""
+            select s from ServiceCatalogItem s
             where s.tenantId = :tenantId and s.itemType = 'SERVICE'
               and (:serviceType is null or :serviceType = '' or s.serviceType = :serviceType)
               and (:status is null or :status = '' or s.status = :status)

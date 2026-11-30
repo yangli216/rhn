@@ -82,7 +82,11 @@ class SystemEnumConsistencyTest extends RhnIntegrationTestSupport {
             new Column("SUP_WARD_RETURN_STATUS", "RHN_SUP_WARD_MED_RETURN_REQ", "SD_STATUS", false),
             new Column("SC_RECEPTION_STATUS", "RHN_SC_QUEUE_TICKET", "SD_STATUS", true),
             new Column("MASTER_DATA_ATTR_DATA_TYPE", "RHN_BD_ITEM_ATTR_DEF", "SD_DATA_TYPE", true),
-            new Column("MASTER_DATA_ATTR_OVERRIDE_POLICY", "RHN_BD_ITEM_ATTR_DEF", "SD_OVRD_POLICY", true));
+            new Column("MASTER_DATA_ATTR_OVERRIDE_POLICY", "RHN_BD_ITEM_ATTR_DEF", "SD_OVRD_POLICY", true),
+            new Column("VIS_INPATIENT_BED_TYPE", "RHN_VIS_INP_BED_PROF", "SD_BED_TYPE", true),
+            new Column("VIS_INPATIENT_ROOM_TYPE", "RHN_VIS_INP_ROOM_PROF", "SD_ROOM_TYPE", true),
+            new Column("VIS_INPATIENT_GENDER_RESTRICTION", "RHN_VIS_INP_ROOM_PROF", "SD_GENDER_RSTRCT", true),
+            new Column("VIS_INPATIENT_GENDER_RESTRICTION", "RHN_VIS_INP_BED_PROF", "SD_GENDER_RSTRCT", true));
     /** Receipts are not issued at the doctor station, so that constraint is a subset of the dictionary. */
     private static final List<Column> DICTIONARY_COLUMNS = List.of(
             new Column("PAY_USE_SCENE", "RHN_BIL_STL", "SD_TRMNL_SCENE", true),

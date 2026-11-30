@@ -20,6 +20,16 @@ const definitions: Array<[code: string, name: string, items: Array<[code: string
   ['VIS_INPATIENT_DISCHARGE_DISPOSITION', '离院方式', [['HOME', '回家'], ['TRANSFER', '转院'], ['DEATH', '死亡'], ['OTHER', '其他']]],
   ['SUP_WARD_DELIVERY_DISCREPANCY', '病区配送差异类型',
     [['SHORTAGE', '数量短少'], ['DAMAGED', '包装破损'], ['WRONG_ITEM', '品项不符'], ['OTHER', '其他']]],
+  ['VIS_INPATIENT_ROOM_TYPE', '病房类型',
+    [['ORDINARY', '普通'], ['SINGLE', '单人'], ['ISOLATION', '隔离'], ['RESCUE', '抢救']]],
+  ['VIS_INPATIENT_BED_TYPE', '床位类型',
+    [['PHYSICAL', '普通床位'], ['EXTRA', '加床'], ['VIRTUAL', '观察床'], ['HOME', '家庭病床']]],
+  ['VIS_INPATIENT_GENDER_RESTRICTION', '性别限制',
+    [['ANY', '不限'], ['1', '男'], ['2', '女']]],
+  ['VIS_INPATIENT_BED_OPERATIONAL_STATUS', '床位运行状态',
+    [['AVAILABLE', '可用'], ['CLEANING', '待清洁'], ['BLOCKED', '已封床'], ['MAINTENANCE', '维修中']]],
+  ['VIS_LOCATION_STATUS', '位置档案状态',
+    [['ACTIVE', '启用'], ['INACTIVE', '停用']]],
 ]
 
 export function inpatientSystemEnumSample(code: string): SystemEnumDefinition | undefined {

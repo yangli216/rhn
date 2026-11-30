@@ -31,6 +31,7 @@ import com.rhn.platform.organization.domain.Practitioner;
 import com.rhn.platform.organization.domain.PractitionerGender;
 import com.rhn.platform.organization.domain.Tenant;
 import com.rhn.platform.organization.infrastructure.EmploymentRepository;
+import com.rhn.platform.organization.infrastructure.DepartmentProfileStore;
 import com.rhn.platform.organization.infrastructure.DepartmentRepository;
 import com.rhn.platform.organization.infrastructure.OrganizationRepository;
 import com.rhn.platform.organization.infrastructure.OrganizationProfileStore;
@@ -58,6 +59,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -86,6 +88,7 @@ public class OrganizationApplicationService implements OrganizationDirectory {
     private final PersonnelAssignmentRepository assignmentRepository;
     private final DepartmentRepository departmentRepository;
     private final OrganizationProfileStore profileStore;
+    private final DepartmentProfileStore departmentProfileStore;
     private final DictionaryDirectory dictionaryDirectory;
     private final ExecutionContextProvider contextProvider;
     private final List<com.rhn.platform.organization.api.StaffAssignmentSynchronizer> assignmentSynchronizers;
@@ -98,6 +101,7 @@ public class OrganizationApplicationService implements OrganizationDirectory {
                                           PersonnelAssignmentRepository assignmentRepository,
                                           DepartmentRepository departmentRepository,
                                           OrganizationProfileStore profileStore,
+                                          DepartmentProfileStore departmentProfileStore,
                                           DictionaryDirectory dictionaryDirectory,
                                           ExecutionContextProvider contextProvider, OrganizationImpactService impacts, ResponsibilityAssignmentPolicy responsibilityPolicy,
                                           com.rhn.platform.organization.infrastructure.OrganizationChangeStore changes,
@@ -112,6 +116,7 @@ public class OrganizationApplicationService implements OrganizationDirectory {
         this.assignmentRepository = assignmentRepository;
         this.departmentRepository = departmentRepository;
         this.profileStore = profileStore;
+        this.departmentProfileStore = departmentProfileStore;
         this.dictionaryDirectory = dictionaryDirectory;
         this.contextProvider = contextProvider;
     }
@@ -688,6 +693,14 @@ public class OrganizationApplicationService implements OrganizationDirectory {
                     : requireDepartmentEntity(tenantId, organizationId, value.parentId());
         }
         return List.copyOf(lineage);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Long> activeRelatedDepartmentIds(Long tenantId, Long departmentId,
+                                                   Collection<String> relationTypes, LocalDate onDate) {
+        requireTenant(tenantId);
+        return departmentProfileStore.activeRelatedDepartmentIds(tenantId, departmentId, relationTypes, onDate);
     }
 
     private void validateOrganizationType(OrganizationKind kind, OrganizationType type) {

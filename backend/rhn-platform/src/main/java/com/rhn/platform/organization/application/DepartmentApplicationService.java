@@ -2,6 +2,7 @@ package com.rhn.platform.organization.application;
 
 import cn.hutool.core.util.StrUtil;
 import com.rhn.platform.dictionary.api.DictionaryDirectory;
+import com.rhn.platform.organization.api.DepartmentDeactivationGuard;
 import com.rhn.platform.organization.api.DepartmentProfileView;
 import com.rhn.platform.organization.api.DepartmentExtensionSynchronizer;
 import com.rhn.platform.organization.api.DepartmentView;
@@ -42,13 +43,16 @@ public class DepartmentApplicationService {
     private final ExecutionContextProvider contextProvider;
     private final OrganizationRepository organizationRepository;
     private final List<DepartmentExtensionSynchronizer> extensionSynchronizers;
+    private final List<DepartmentDeactivationGuard> deactivationGuards;
 
     public DepartmentApplicationService(DepartmentRepository repository, DepartmentProfileStore profileStore,
                                         PersonnelAssignmentRepository assignmentRepository,
                                         DictionaryDirectory dictionaryDirectory,
                                         ExecutionContextProvider contextProvider,
                                         OrganizationRepository organizationRepository,
-                                        List<DepartmentExtensionSynchronizer> extensionSynchronizers, OrganizationImpactService impacts, ResponsibilityAssignmentPolicy responsibilityPolicy,
+                                        List<DepartmentExtensionSynchronizer> extensionSynchronizers,
+                                        List<DepartmentDeactivationGuard> deactivationGuards,
+                                        OrganizationImpactService impacts, ResponsibilityAssignmentPolicy responsibilityPolicy,
                                         com.rhn.platform.organization.infrastructure.OrganizationChangeStore changes) {
         this.responsibilityPolicy=responsibilityPolicy; this.impacts=impacts; this.changes=changes;
         this.repository = repository;
@@ -57,7 +61,8 @@ public class DepartmentApplicationService {
         this.dictionaryDirectory = dictionaryDirectory;
         this.contextProvider = contextProvider;
         this.organizationRepository = organizationRepository;
-        this.extensionSynchronizers = extensionSynchronizers;
+        this.extensionSynchronizers = extensionSynchronizers == null ? List.of() : List.copyOf(extensionSynchronizers);
+        this.deactivationGuards = deactivationGuards == null ? List.of() : List.copyOf(deactivationGuards);
     }
 
     @Transactional
@@ -112,7 +117,10 @@ public class DepartmentApplicationService {
     public DepartmentView changeStatus(Long id, long expectedRevision, OrganizationStatus status) {
         Department department = requireEntity(currentTenant(), id);
         var before=department.toView();
-        if(status!=OrganizationStatus.ACTIVE) impacts.requireDeactivationReady(id,true);
+        if (status != OrganizationStatus.ACTIVE) {
+            impacts.requireDeactivationReady(id, true);
+            deactivationGuards.forEach(guard -> guard.requireDeactivationReady(department.tenantId(), before));
+        }
         if (status == OrganizationStatus.MERGED) {
             throw badRequest("DEPARTMENT_MERGE_TARGET_REQUIRED", "科室合并需要指定目标科室");
         }

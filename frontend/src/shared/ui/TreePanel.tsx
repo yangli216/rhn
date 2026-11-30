@@ -66,6 +66,7 @@ export function TreePanel({
 }: TreePanelProps) {
   const rowRefs = useRef(new Map<string, HTMLDivElement>())
   const [query, setQuery] = useState('')
+  const [rootExpanded, setRootExpanded] = useState(true)
   const [expanded, setExpanded] = useState<Set<string>>(() => parentNodeIds(nodes))
   const [sortMode, setSortMode] = useState(false)
   const [focusedId, setFocusedId] = useState(selectedId ?? ROOT_ID)
@@ -79,7 +80,11 @@ export function TreePanel({
     query ? parentNodeIds(nodes) : expanded,
     matchingIds,
   ), [childrenByParent, expanded, matchingIds, nodes, query])
-  const navigableIds = [ROOT_ID, ...visibleRows.map((row) => row.node.id)]
+  const isRootExpanded = Boolean(query.trim()) || rootExpanded
+  const hasResults = visibleRows.length > 0
+  const navigableIds = isRootExpanded && hasResults
+    ? [ROOT_ID, ...visibleRows.map((row) => row.node.id)]
+    : [ROOT_ID]
 
   useEffect(() => {
     setExpanded((current) => new Set([...current, ...parentNodeIds(nodes)]))
@@ -146,11 +151,26 @@ export function TreePanel({
     const children = id === ROOT_ID ? childrenByParent.get('') ?? [] : childrenByParent.get(id) ?? []
     if (event.key === 'ArrowRight' && children.length) {
       event.preventDefault()
-      if (id !== ROOT_ID && !expanded.has(id)) toggle(id)
+      if (id === ROOT_ID) {
+        if (!isRootExpanded) setRootExpanded(true)
+        else {
+          const firstVisible = visibleRows[0]?.node.id
+          if (firstVisible) focusRow(firstVisible)
+        }
+        return
+      }
+      if (!expanded.has(id)) toggle(id)
       else focusRow(children[0].id)
       return
     }
-    if (event.key === 'ArrowLeft' && id !== ROOT_ID) {
+    if (event.key === 'ArrowLeft') {
+      if (id === ROOT_ID) {
+        if (isRootExpanded && children.length) {
+          event.preventDefault()
+          setRootExpanded(false)
+        }
+        return
+      }
       event.preventDefault()
       if (children.length && expanded.has(id)) toggle(id)
       else focusRow(nodeById.get(id)?.parentId ?? ROOT_ID)
@@ -180,7 +200,6 @@ export function TreePanel({
     setDraggingId(undefined); setDropTarget(undefined)
   }
 
-  const hasResults = visibleRows.length > 0
   const hasActions = Boolean(onAdd || onEdit || onDelete || onMove)
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
   return <section className={`ui-tree-panel ${sortMode ? 'is-sorting' : ''} ${hideTitle ? 'is-embedded' : ''}`.trim()} aria-label={title}>
@@ -202,16 +221,29 @@ export function TreePanel({
     {sortMode && <p className="ui-tree-panel__sort-hint">拖动节点调整层级和顺序；键盘可使用 Alt + 方向键。</p>}
     <div className="ui-tree-panel__tree" role="tree" aria-label={`${title}树`} aria-busy={busy || undefined}>
       <div ref={(node) => setRowRef(rowRefs.current, ROOT_ID, node)} role="treeitem" aria-level={1}
-        aria-expanded="true" aria-selected={!selectedId} tabIndex={focusedId === ROOT_ID ? 0 : -1}
+        aria-expanded={hasResults ? isRootExpanded : undefined} aria-selected={!selectedId} tabIndex={focusedId === ROOT_ID ? 0 : -1}
         className={`ui-tree-panel__row is-root ${!selectedId ? 'is-selected' : ''} ${dropClass(dropTarget, ROOT_ID)}`}
         onFocus={() => setFocusedId(ROOT_ID)} onKeyDown={(event) => handleKeyDown(event, ROOT_ID)}
         onClick={() => onSelect?.(undefined)} onDragOver={(event) => dragOver(event, ROOT_ID)} onDrop={(event) => drop(event, ROOT_ID)}>
         <span className="ui-tree-panel__indent" aria-hidden="true" />
-        <span className="ui-tree-panel__chevron is-open"><IconChevronRight /></span>
-        <IconFolderOpen className="ui-tree-panel__node-icon" aria-hidden="true" />
+        {hasResults ? (
+          <button
+            type="button"
+            className={`ui-tree-panel__chevron ${isRootExpanded ? 'is-open' : ''}`}
+            aria-label={isRootExpanded ? `收起${rootLabel}` : `展开${rootLabel}`}
+            onClick={(event) => { event.stopPropagation(); setRootExpanded((current) => !current) }}
+          >
+            <IconChevronRight />
+          </button>
+        ) : (
+          <span className="ui-tree-panel__chevron" aria-hidden="true" />
+        )}
+        {hasResults && isRootExpanded
+          ? <IconFolderOpen className="ui-tree-panel__node-icon" aria-hidden="true" />
+          : <IconFolder className="ui-tree-panel__node-icon" aria-hidden="true" />}
         <span className="ui-tree-panel__label"><strong title={rootLabel}>{rootLabel}</strong><small>{rootMeta ?? `${nodes.length} 项`}</small></span>
       </div>
-      {hasResults && visibleRows.map(({ node, depth }) => {
+      {isRootExpanded && hasResults && visibleRows.map(({ node, depth }) => {
         const children = childrenByParent.get(node.id) ?? []
         const isExpanded = query ? true : expanded.has(node.id)
         const selected = node.id === selectedId
@@ -220,7 +252,7 @@ export function TreePanel({
           aria-selected={selected} aria-disabled={node.disabled || undefined} tabIndex={focusedId === node.id ? 0 : -1}
           data-tree-node-id={node.id} draggable={sortMode && !busy && !node.disabled}
           className={`ui-tree-panel__row ${selected ? 'is-selected' : ''} ${node.inactive ? 'is-inactive' : ''} ${draggingId === node.id ? 'is-dragging' : ''} ${dropClass(dropTarget, node.id)}`}
-          style={{ '--tree-depth': depth } as React.CSSProperties}
+          style={{ '--tree-depth': depth + 1 } as React.CSSProperties}
           onFocus={() => setFocusedId(node.id)} onKeyDown={(event) => handleKeyDown(event, node.id)}
           onClick={() => !node.disabled && onSelect?.(node.id)}
           onDragStart={(event) => { setDraggingId(node.id); event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', node.id) }}

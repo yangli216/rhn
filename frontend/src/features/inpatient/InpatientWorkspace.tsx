@@ -210,7 +210,9 @@ export function BedBoard({ beds, selectedId, onSelectEpisode, onRelease, onBlock
             <em className="visually-hidden">{bedAriaLabel(bed)}</em>
             <span aria-hidden="true"><strong>{bed.bedNo}</strong><StatusBadge tone={bedTone[bed.displayStatus]}>{bed.displayStatusText || bed.displayStatus}</StatusBadge></span>
             <b aria-hidden="true">{bed.residentName ?? (bed.bedType === 'EXTRA' ? '加床' : '待分配')}</b>
-            <small aria-hidden="true">{bed.dailyBedRate === undefined ? bed.code : `床位费 ${money(bed.dailyBedRate)}/日`}</small>
+            <small aria-hidden="true">{bed.chargeCatalogItemName
+              ? (bed.chargeUnitPrice === undefined ? bed.chargeCatalogItemName : `${bed.chargeCatalogItemName} ${money(bed.chargeUnitPrice)}/日`)
+              : bed.code}</small>
           </button>
           {bed.displayStatus === 'CLEANING' && onRelease && <Button size="sm" variant="text" onClick={() => onRelease(bed)}>清洁完成</Button>}
           {['AVAILABLE', 'BLOCKED'].includes(bed.displayStatus) && onBlock && <Button size="sm" variant="text" onClick={() => onBlock(bed)}>
@@ -295,37 +297,75 @@ const NO_BED = '__NO_BED__'
 
 interface UnitOption { value: string; label: string }
 
-/** 入院科室(临床科室)与入院病区(护理单元):优先取机构科室目录,取不到时由床位数据去重推导。 */
+/** 入院科室(临床科室)与入院病区(实际ServiceLocation病区)双向关联过滤；仅兼容无新接口的轻量测试桩。 */
 function useAdmissionUnits(api: RhnApi, organizationId: string, beds: InpatientBed[]) {
-  const directory = useQuery({
-    queryKey: ['inpatient-admission-units', organizationId],
+  const optionsQuery = useQuery({
+    queryKey: ['inpatient-admission-options', organizationId],
     queryFn: async () => {
+      if (typeof api.inpatient.admissionOptions === 'function') {
+        const res = await api.inpatient.admissionOptions()
+        if (res && Array.isArray(res.clinicalDepartments) && Array.isArray(res.wards)) {
+          return res
+        }
+      }
       try {
         const list = await api.organization.departments(organizationId)
         const active = list.filter((value) => value.sdOrgStatus === 'ACTIVE' && !value.virtual)
-        const options = (type: string): UnitOption[] => active.filter((value) => value.sdOrgType === type)
-          .map((value) => ({ value: value.id, label: value.name }))
-        return { departments: options('CLINICAL_DEPARTMENT'), wards: options('NURSING_UNIT') }
+        const clinical = active.filter((value) => value.sdOrgType === 'CLINICAL_DEPARTMENT')
+        const nursingWards = active.filter((value) => value.sdOrgType === 'NURSING_UNIT')
+        const wardMap = new Map<string, string>()
+        beds.forEach((bed) => {
+          if (bed.wardId && !wardMap.has(bed.wardId)) wardMap.set(bed.wardId, bed.wardName || bed.wardId)
+        })
+        const wards = wardMap.size > 0
+          ? [...wardMap.entries()].map(([id, name], index) => ({
+            id, code: id, name, nursingDepartmentId: id, nursingDepartmentName: name,
+            clinicalDepartmentIds: clinical.map((dept) => dept.id), sortOrder: (index + 1) * 10,
+          }))
+          : nursingWards.map((dept, index) => ({
+            id: dept.id, code: dept.code, name: dept.name, nursingDepartmentId: dept.id,
+            nursingDepartmentName: dept.name, clinicalDepartmentIds: clinical.map((c) => c.id),
+            sortOrder: (index + 1) * 10,
+          }))
+        const allWardIds = wards.map((ward) => ward.id)
+        return {
+          clinicalDepartments: clinical.map((dept) => ({
+            id: dept.id, code: dept.code, name: dept.name, wardIds: allWardIds,
+          })),
+          wards,
+        }
       } catch {
         return null
       }
     },
-    staleTime: 5 * 60_000,
+    staleTime: 60_000,
   })
   return useMemo(() => {
-    const fromBeds = (id: (bed: InpatientBed) => string | undefined, name: (bed: InpatientBed) => string | undefined) => {
-      const seen = new Map<string, string>()
-      beds.forEach((bed) => { const key = id(bed); if (key && !seen.has(key)) seen.set(key, name(bed) || key) })
-      return [...seen].map(([value, label]) => ({ value, label }))
+    const data = optionsQuery.data
+    if (data) {
+      return {
+        loading: optionsQuery.isPending,
+        clinicalDepartments: data.clinicalDepartments,
+        wards: data.wards,
+      }
     }
-    const wardFromBeds = fromBeds((bed) => bed.wardId, (bed) => bed.wardName)
+    const seenDepts = new Map<string, string>()
+    const seenWards = new Map<string, string>()
+    beds.forEach((bed) => {
+      if (bed.departmentId && !seenDepts.has(bed.departmentId)) seenDepts.set(bed.departmentId, bed.departmentName || bed.departmentId)
+      if (bed.wardId && !seenWards.has(bed.wardId)) seenWards.set(bed.wardId, bed.wardName || bed.wardId)
+    })
+    const wardIds = [...seenWards.keys()]
+    const deptIds = [...seenDepts.keys()]
     return {
-      loading: directory.isPending,
-      departments: directory.data?.departments.length ? directory.data.departments
-        : fromBeds((bed) => bed.departmentId, (bed) => bed.departmentName),
-      wards: wardFromBeds.length ? wardFromBeds : (directory.data?.wards ?? []),
+      loading: optionsQuery.isPending,
+      clinicalDepartments: [...seenDepts.entries()].map(([id, name]) => ({ id, code: id, name, wardIds })),
+      wards: [...seenWards.entries()].map(([id, name], idx) => ({
+        id, code: id, name, nursingDepartmentId: id, nursingDepartmentName: name,
+        clinicalDepartmentIds: deptIds, sortOrder: (idx + 1) * 10,
+      })),
     }
-  }, [beds, directory.data, directory.isPending])
+  }, [beds, optionsQuery.data, optionsQuery.isPending])
 }
 
 const naturalCompare = (left = '', right = '') => left.localeCompare(right, 'zh-CN', { numeric: true })
@@ -336,10 +376,11 @@ function sortBeds(beds: InpatientBed[]) {
     || naturalCompare(left.roomName, right.roomName) || naturalCompare(left.bedNo, right.bedNo))
 }
 
-/** 病区内可分配的空床;性别限制与患者性别不符的床位不列出。 */
+/** 病区内可分配的空床;床位及所属病房的性别限制须同时满足患者性别。 */
 function assignableBeds(beds: InpatientBed[], wardId: string, gender?: string, excludeBedId?: string) {
   return sortBeds(beds.filter((bed) => bed.wardId === wardId && bed.displayStatus === 'AVAILABLE' && bed.id !== excludeBedId
-    && (bed.genderRestriction === 'ANY' || !gender || bed.genderRestriction === gender)))
+    && (bed.genderRestriction === 'ANY' || !gender || bed.genderRestriction === gender)
+    && (!bed.roomGenderRestriction || bed.roomGenderRestriction === 'ANY' || !gender || bed.roomGenderRestriction === gender)))
 }
 
 const bedOptionLabel = (bed: InpatientBed) => [bed.roomName, bed.bedNo].filter(Boolean).join(' · ')
@@ -422,6 +463,45 @@ function AdmissionForm({ api, beds, organizationId, pageProps, onOpenQuery, onSu
   const bedOptions = [{ value: NO_BED, label: '暂不分床' },
     ...wardBeds.map((bed) => ({ value: bed.id, label: bedOptionLabel(bed) }))]
   const selectedBed = wardBeds.find((value) => value.id === bedId)
+  const visibleDepartmentOptions = useMemo<UnitOption[]>(() => {
+    const selectedWard = wardId ? units.wards.find((item) => item.id === wardId) : undefined
+    const filtered = selectedWard
+      ? units.clinicalDepartments.filter((dept) => selectedWard.clinicalDepartmentIds.includes(dept.id))
+      : units.clinicalDepartments
+    return filtered.map((dept) => ({ value: dept.id, label: dept.name }))
+  }, [units.clinicalDepartments, units.wards, wardId])
+  const visibleWardOptions = useMemo<UnitOption[]>(() => {
+    const selectedDept = departmentId ? units.clinicalDepartments.find((item) => item.id === departmentId) : undefined
+    const filtered = selectedDept
+      ? units.wards.filter((ward) => selectedDept.wardIds.includes(ward.id))
+      : units.wards
+    return filtered.map((ward) => ({ value: ward.id, label: ward.name }))
+  }, [departmentId, units.clinicalDepartments, units.wards])
+  useEffect(() => {
+    if (bedId && !wardBeds.some((item) => item.id === bedId)) {
+      setBedId('')
+    }
+  }, [bedId, wardBeds])
+  const handleDepartmentChange = (nextDeptId: string) => {
+    setDepartmentId(nextDeptId)
+    if (nextDeptId && wardId) {
+      const dept = units.clinicalDepartments.find((item) => item.id === nextDeptId)
+      if (dept && !dept.wardIds.includes(wardId)) {
+        setWardId('')
+        setBedId('')
+      }
+    }
+  }
+  const handleWardChange = (nextWardId: string) => {
+    setWardId(nextWardId)
+    setBedId('')
+    if (nextWardId && departmentId) {
+      const ward = units.wards.find((item) => item.id === nextWardId)
+      if (ward && !ward.clinicalDepartmentIds.includes(departmentId)) {
+        setDepartmentId('')
+      }
+    }
+  }
   const admit = useMutation({
     mutationFn: async () => {
       if (!admissionType || !source || !method || !condition || !level || !payment) {
@@ -563,11 +643,11 @@ function AdmissionForm({ api, beds, organizationId, pageProps, onOpenQuery, onSu
     <Panel>
       <PanelHead title="科室与护理" />
       <div className="inpatient-admission-fields">
-        <FormField label="入院科室" required>{select('入院科室', departmentId, units.departments, setDepartmentId,
-          { searchable: true, loading: units.loading, emptyText: '暂无可选科室' })}</FormField>
-        <FormField label="入院病区" required>{select('入院病区', wardId, units.wards,
-          (value) => { setWardId(value); setBedId('') },
-          { searchable: true, loading: units.loading, emptyText: '暂无可选病区' })}</FormField>
+        <FormField label="入院科室" required>{select('入院科室', departmentId, visibleDepartmentOptions, handleDepartmentChange,
+          { searchable: true, clearable: true, loading: units.loading, emptyText: wardId ? '所选病区暂无关联临床科室' : '暂无可选科室' })}</FormField>
+        <FormField label="入院病区" required>{select('入院病区', wardId, visibleWardOptions,
+          handleWardChange,
+          { searchable: true, clearable: true, loading: units.loading, emptyText: departmentId ? '所选科室暂无关联病区' : '暂无可选病区' })}</FormField>
         <FormField label="床位" hint="仅列所选病区的可用床位，可暂不分床，登记后再分配。">
           <Select aria-label="床位" value={bedId || NO_BED} options={bedOptions} disabled={!wardId}
             placeholder={wardId ? '暂不分床' : '请先选择病区'} clearable={false} searchable={false}
@@ -761,7 +841,9 @@ export function TransferDialog({ api, episode, beds, onClose, onSuccess }: {
   onClose: () => void
   onSuccess: (value: InpatientEpisode) => void | Promise<void>
 }) {
-  const targets = sortBeds(beds.filter((value) => value.displayStatus === 'AVAILABLE' && value.id !== episode.bedId))
+  const targets = sortBeds(beds.filter((value) => value.displayStatus === 'AVAILABLE' && value.id !== episode.bedId
+    && (value.genderRestriction === 'ANY' || !episode.gender || value.genderRestriction === episode.gender)
+    && (!value.roomGenderRestriction || value.roomGenderRestriction === 'ANY' || !episode.gender || value.roomGenderRestriction === episode.gender)))
   const [bedId, setBedId] = useState(targets[0]?.id ?? '')
   const [reason, setReason] = useState('病情及护理需要')
   const transfer = useMutation({ mutationFn: () => api.inpatient.transfer(episode.id, {

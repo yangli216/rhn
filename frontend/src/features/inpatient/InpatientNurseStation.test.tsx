@@ -146,4 +146,53 @@ describe('InpatientNurseStation', () => {
     await waitFor(() => expect(changeBedStatus).toHaveBeenCalledWith('bed-3', expect.objectContaining({
       expectedRevision: 5, status: 'AVAILABLE', reason: '恢复床位使用' })))
   })
+
+  it('switches physical wards inside the station when a nursing unit manages multiple wards', async () => {
+    const multiEpisodes = [
+      { ...makeEpisode(1, '张三', '01床'), wardId: 'w-1', wardName: '综合一病区' },
+      { ...makeEpisode(2, '李四', '02床'), wardId: 'w-2', wardName: '综合二病区' },
+    ]
+    const multiBeds = [
+      { ...beds[0], wardId: 'w-1', wardName: '综合一病区' },
+      { ...beds[1], wardId: 'w-2', wardName: '综合二病区' },
+    ] as InpatientBed[]
+    const api = {
+      inpatient: {
+        bootstrap: vi.fn().mockResolvedValue({ episodes: multiEpisodes, beds: multiBeds }),
+        wardBoard: vi.fn().mockResolvedValue({
+          ...board,
+          patients: [
+            { ...board.patients[0], wardName: '综合一病区' },
+            { ...board.patients[1], wardName: '综合二病区' },
+          ],
+        }),
+        admissionOptions: vi.fn().mockResolvedValue({
+          clinicalDepartments: [],
+          wards: [
+            { id: 'w-1', code: 'W1', name: '综合一病区', nursingDepartmentId: 'ward-1', nursingDepartmentName: '综合病区', clinicalDepartmentIds: [], sortOrder: 10 },
+            { id: 'w-2', code: 'W2', name: '综合二病区', nursingDepartmentId: 'ward-1', nursingDepartmentName: '综合病区', clinicalDepartmentIds: [], sortOrder: 20 },
+          ],
+        }),
+        changeBedStatus,
+      },
+    } as unknown as RhnApi
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    render(<QueryClientProvider client={client}><MemoryRouter>
+      <InpatientNurseStation api={api} clinicalContext={{
+        organization: { id: 'org-1', name: '县医院' },
+        department: { id: 'ward-1', name: '综合病区', sdDepartmentProperty: 'NURSING' },
+      } as ClinicalContext} />
+    </MemoryRouter></QueryClientProvider>)
+
+    expect(await screen.findByText('张三')).toBeInTheDocument()
+    expect(screen.getByText('李四')).toBeInTheDocument()
+
+    await userEvent.click(await screen.findByRole('combobox', { name: '切换病区' }))
+    await userEvent.click(await screen.findByRole('option', { name: '综合二病区' }))
+
+    await waitFor(() => {
+      expect(screen.queryByText('张三')).not.toBeInTheDocument()
+      expect(screen.getByText('李四')).toBeInTheDocument()
+    })
+  })
 })

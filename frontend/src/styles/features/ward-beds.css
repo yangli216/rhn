@@ -1,0 +1,52 @@
+/* 设置中心：病区床位维护。只写布局与语义令牌；共享控件外观由 shared/ui 控制。 */
+.ward-bed-tree-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--layout-panel-gap);
+  flex-wrap: nowrap;
+}
+
+.ward-bed-detail-head {
+  display: grid;
+  gap: var(--layout-panel-gap);
+}
+
+.ward-bed-detail-head__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--layout-panel-gap);
+}
+
+.ward-bed-toolbar {
+  justify-content: space-between;
+  margin-bottom: var(--layout-panel-gap);
+}
+
+.ward-bed-toolbar__filters {
+  flex-wrap: nowrap;
+}
+
+.ward-bed-toolbar__room-filter {
+  flex: none;
+  width: 12rem;
+}
+
+.ward-bed-form {
+  display: grid;
+  gap: var(--layout-section-gap);
+}
+
+.ward-bed-form__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--layout-section-gap);
+  align-items: start;
+}
+
+.ward-bed-form__grid .ui-field {
+  margin: 0;
+}
+
+.ward-bed-form__wide {
+  grid-column: 1 / -1;
+}

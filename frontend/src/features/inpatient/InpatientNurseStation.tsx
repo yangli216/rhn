@@ -9,7 +9,7 @@ import { InpatientNursingWorkspace } from './InpatientNursingWorkspace'
 import { InpatientOrderWorkspace } from './InpatientOrderWorkspace'
 import { InpatientShiftHandoffWorkspace } from './InpatientShiftHandoffWorkspace'
 import { InpatientPatientPool, InpatientStationAreaPage, InpatientStationPatientWorkspace, InpatientStationTabPanel,
-  useInpatientPatientSelection } from './InpatientStationShared'
+  useInpatientPatientSelection, useInpatientWardScope } from './InpatientStationShared'
 import { InpatientTemperatureChartPanel } from './InpatientTemperatureChart'
 import { currentWardShiftWindow, InpatientWardBoard, WardMetricStrip } from './InpatientWardBoard'
 import { AssignBedDialog, BedBoard, TransferDialog } from './InpatientWorkspace'
@@ -65,18 +65,23 @@ export function InpatientNurseStation({ api, clinicalContext }: {
     queryKey: ['inpatient-bootstrap', clinicalContext.organization.id, 'ACTIVE', ''],
     queryFn: () => api.inpatient.bootstrap('ACTIVE', ''),
   })
-  const wardBeds = ward.data?.beds ?? []
-  const wardEpisodes = ward.data?.episodes ?? []
+  const rawWardBeds = ward.data?.beds ?? []
+  const rawWardEpisodes = ward.data?.episodes ?? []
+  const wardScope = useInpatientWardScope(api, clinicalContext, rawWardBeds, rawWardEpisodes)
+  const scopedEpisodes = wardScope.filterEpisodes(patient.episodes)
+  const wardBeds = wardScope.filterBeds(rawWardBeds)
+  const wardEpisodes = wardScope.filterEpisodes(rawWardEpisodes)
+  const scopedWardBoard = wardScope.filterWardBoard(wardBoard.data, wardEpisodes)
   const available = wardBeds.filter((value) => value.displayStatus === 'AVAILABLE').length
   const cleaning = wardBeds.filter((value) => value.displayStatus === 'CLEANING').length
-  const metrics = wardBoard.data?.metrics
+  const metrics = scopedWardBoard?.metrics
   const error = patient.bootstrap.error || ward.error || wardBoard.error || bedStatus.error
 
   const feedback = error ? <Alert>{errorMessage(error)}</Alert> : undefined
   /** 从病区看板、床位板或患者池进入某位患者的工作区。 */
   const openPatient = (id: string) => {
     // 患者池正按关键词筛选且不含该患者时，先清除筛选，否则选中会被立即复位。
-    if (!patient.episodes.some((value) => value.id === id)) patient.clearSearch()
+    if (!scopedEpisodes.some((value) => value.id === id)) patient.clearSearch()
     patient.setSelectedId(id)
     setSection('PATIENTS')
     setArea('EXECUTION')
@@ -98,8 +103,8 @@ export function InpatientNurseStation({ api, clinicalContext }: {
     { value: 'HANDOFF', label: '交接班', meta: metrics?.exceptionPatientCount || undefined,
       tabId: 'nurse-section-HANDOFF-tab', panelId: 'nurse-handoff-panel' },
   ]} />
-  const selectedBoard = wardBoard.data?.patients.find((value) => value.episodeId === patient.selected?.id)
-  const pageProps = { title: '病区护士站', eyebrow: '住院医疗 · 护理工作区', feedback, areaTabs: sectionTabs }
+  const selectedBoard = scopedWardBoard?.patients.find((value) => value.episodeId === patient.selected?.id)
+  const pageProps = { title: '病区护士站', eyebrow: '住院医疗 · 护理工作区', feedback, areaTabs: sectionTabs, headerActions: wardScope.wardControl }
 
   return <>
     {section === 'OVERVIEW' ? <InpatientStationAreaPage {...pageProps}
@@ -107,10 +112,10 @@ export function InpatientNurseStation({ api, clinicalContext }: {
       <InpatientStationTabPanel id="nurse-overview-panel" fill>
         <div className="inpatient-station-overview">
           <div className="inpatient-station-overview__metrics">
-            <WardMetricStrip value={wardBoard.data} availableBeds={available} cleaningBeds={cleaning} />
+            <WardMetricStrip value={scopedWardBoard} availableBeds={available} cleaningBeds={cleaning} />
           </div>
           <WorkspaceColumns columns="minmax(0, 1fr) minmax(0, 1.3fr)" label="病区患者与床位">
-            <InpatientWardBoard value={wardBoard.data} loading={wardBoard.isPending}
+            <InpatientWardBoard value={scopedWardBoard} loading={wardBoard.isPending}
               selectedId={patient.selected?.id} onSelect={openPatient} />
             <BedBoard beds={wardBeds} selectedId={patient.selected?.id} onSelectEpisode={openPatient}
               onRelease={releaseBed} onBlock={toggleBedBlock} />
@@ -124,11 +129,11 @@ export function InpatientNurseStation({ api, clinicalContext }: {
         <InpatientShiftHandoffWorkspace api={api} episodes={wardEpisodes} />
       </InpatientStationTabPanel>
     </InpatientStationAreaPage>
-    : !patient.selected ? <InpatientPatientPool {...pageProps}
+    : !patient.selected ? <InpatientPatientPool {...pageProps} wardControl={wardScope.wardControl}
       description="先处理危重、逾期和重点护理患者，也可以按床号、住院号或姓名定位。"
-      episodes={patient.episodes} keyword={patient.keyword} loading={patient.bootstrap.isPending}
+      episodes={scopedEpisodes} keyword={patient.keyword} loading={patient.bootstrap.isPending}
       onKeywordChange={patient.setKeyword} onSearch={patient.search} onSelect={openPatient} />
-    : <InpatientStationPatientWorkspace {...pageProps} episodes={patient.episodes}
+    : <InpatientStationPatientWorkspace {...pageProps} episodes={scopedEpisodes}
       selected={patient.selected} selectedId={patient.selectedId} keyword={patient.keyword}
       loading={patient.bootstrap.isPending} onKeywordChange={patient.setKeyword} onSearch={patient.search}
       onSelect={patient.setSelectedId} onBack={() => {

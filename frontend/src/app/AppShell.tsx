@@ -144,6 +144,8 @@ const PresenceManagement = lazy(() => import('../features/settings/PresenceManag
   .then((module) => ({ default: module.PresenceManagement })))
 const DispenseRouteSettings = lazy(() => import('../features/settings/DispenseRouteSettings')
   .then((module) => ({ default: module.DispenseRouteSettings })))
+const WardBedManagement = lazy(() => import('../features/settings/ward-beds/WardBedManagement')
+  .then((module) => ({ default: module.WardBedManagement })))
 
 export type { ClinicalContext } from '../shared/clinical/workContext'
 import type { ClinicalContext } from '../shared/clinical/workContext'
@@ -207,6 +209,7 @@ const HOME_TAB: WorkspaceTab = { id: '/', path: '/', title: '工作台', icon: '
 
 const WORK_CONTEXT_LABELS: Record<WorkContextType, string> = {
   CLINICAL: '诊疗',
+  NURSING: '护理',
   PHARMACY: '药房',
   INVENTORY: '库房',
   MEDTECH: '医技',
@@ -219,7 +222,7 @@ export function workContextTypeForPath(path: string): WorkContextType {
   const pathname = path.split(/[?#]/, 1)[0]
   if (pathname === '/pharmacy/warehouse') return 'INVENTORY'
   if (pathname.startsWith('/pharmacy')) return 'PHARMACY'
-  if (pathname.startsWith('/inpatient')) return 'GENERAL'
+  if (pathname.startsWith('/inpatient')) return 'NURSING'
   if (pathname.startsWith('/diagnostics') || pathname === '/skin-tests' || pathname === '/treatments' || pathname === '/printing/batches') return 'MEDTECH'
   if (pathname.startsWith('/outpatient/') || pathname === '/residents' || pathname === '/care-management'
     || pathname.startsWith('/billing') || pathname.startsWith('/analytics')) return 'CLINICAL'
@@ -344,6 +347,7 @@ export const NAVIGATION_NODES: NavigationNode[] = [
       { id: 'organizations', label: '机构与科室', icon: 'organization', to: '/settings/organizations', requiredAuthority: 'ORGANIZATION.ACCESS' },
       { id: 'personnel', label: '人员管理', icon: 'residents', to: '/settings/personnel', requiredAuthority: 'ORGANIZATION.ACCESS' },
       { id: 'dispense-routes', label: '发药药房设置', icon: 'pharmacy', to: '/settings/dispense-routes', requiredAuthority: 'PHARMACY_ROUTE.READ' },
+      { id: 'ward-beds', label: '病区床位维护', icon: 'bed', to: '/settings/ward-beds', requiredAuthority: 'INPATIENT.BED_ARCHIVE.MANAGE' },
       { id: 'grid-addresses', label: '网格地址', icon: 'roadmap', to: '/settings/grid-addresses', requiredAuthority: 'GRID_ADDRESS.ACCESS' },
     ],
   },
@@ -513,6 +517,7 @@ export function tabForPath(pathname: string): WorkspaceTab | null {
   if (pathname === '/settings/personnel') return { id: pathname, path: pathname, title: '人员管理', icon: 'residents', closeable: true }
   if (pathname === '/settings/grid-addresses') return { id: pathname, path: pathname, title: '网格地址', icon: 'roadmap', closeable: true }
   if (pathname === '/settings/dispense-routes') return { id: pathname, path: pathname, title: '发药药房设置', icon: 'pharmacy', closeable: true }
+  if (pathname === '/settings/ward-beds') return { id: pathname, path: pathname, title: '病区床位维护', icon: 'bed', closeable: true }
   if (pathname === '/settings/business-maintenance') return { id: pathname, path: pathname, title: '业务初始化与清理', icon: 'settings', closeable: true }
   if (pathname === '/settings/business-numbering') return { id: pathname, path: pathname, title: '业务编码管理', icon: 'settings', closeable: true }
   if (pathname === '/settings/business-parameters') return { id: pathname, path: pathname, title: '业务参数配置', icon: 'settings', closeable: true }
@@ -1228,6 +1233,9 @@ export function AppShell() {
                   <Route path="/settings/grid-addresses" element={<GridAddressManagement api={tabSlot.api} />} />
                   <Route path="/settings/dispense-routes" element={<DispenseRouteSettings api={tabSlot.api}
                     clinicalContext={tabSlot.clinicalContext} />} />
+                  <Route path="/settings/ward-beds" element={<WardBedManagement api={tabSlot.api}
+                    organizationId={tabSlot.clinicalContext.organization.id}
+                    canManage={tabAuthorities.has('ROLE_ADMIN') || tabAuthorities.has('INPATIENT.BED_ARCHIVE.MANAGE')} />} />
                    <Route path="/settings/medications" element={<BasicDataManagement api={tabSlot.api} scope="medication"
                     organization={tabSlot.clinicalContext.organization} onNavigate={(path) => navigate(path)} />} />
                   <Route path="/settings/services" element={<BasicDataManagement api={tabSlot.api} scope="service"

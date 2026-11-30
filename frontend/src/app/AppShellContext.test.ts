@@ -9,6 +9,11 @@ describe('AppShell work context routing', () => {
       label: '支付渠道', to: '/settings/payment-channels', requiredAuthority: 'PAYMENT_CONFIGURATION.MANAGE',
     })
     expect(tabForPath('/settings/payment-channels')).toMatchObject({ title: '支付渠道', icon: 'settings' })
+    const orgOps = NAVIGATION_NODES.find(node => node.id === 'organization-operations')
+    expect(orgOps?.children?.find(node => node.id === 'ward-beds')).toMatchObject({
+      label: '病区床位维护', to: '/settings/ward-beds', requiredAuthority: 'INPATIENT.BED_ARCHIVE.MANAGE',
+    })
+    expect(tabForPath('/settings/ward-beds')).toMatchObject({ title: '病区床位维护', icon: 'bed' })
   })
   it('groups laboratory, examination, skin tests, treatments and clinical printing under medtech-services', () => {
     const medtech = NAVIGATION_NODES.find((node) => node.id === 'medtech-services')
@@ -60,8 +65,8 @@ describe('AppShell work context routing', () => {
     expect(canAccessDiagnosticWorkspace('/diagnostics/examination', new Set(['DIAGNOSTICS.EXAMINATION.SIGN']))).toBe(true)
   })
   it('routes inpatient workspaces to the ward context independently from outpatient clinics', () => {
-    expect(workContextTypeForPath('/inpatient')).toBe('GENERAL')
-    expect(workContextTypeForPath('/inpatient/orders?episodeId=1')).toBe('GENERAL')
+    expect(workContextTypeForPath('/inpatient')).toBe('NURSING')
+    expect(workContextTypeForPath('/inpatient/orders?episodeId=1')).toBe('NURSING')
     expect(workContextTypeForPath('/outpatient/reception')).toBe('CLINICAL')
     expect(workContextTypeForPath('/billing/settlement')).toBe('CLINICAL')
     expect(workContextTypeForPath('/billing/query')).toBe('CLINICAL')

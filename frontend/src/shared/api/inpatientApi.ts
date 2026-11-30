@@ -13,6 +13,8 @@ export interface InpatientBed {
   wardName?: string
   roomId?: string
   roomName?: string
+  roomType?: 'ORDINARY' | 'SINGLE' | 'ISOLATION' | 'RESCUE'
+  roomGenderRestriction?: 'ANY' | '1' | '2'
   code: string
   bedNo: string
   bedType: 'PHYSICAL' | 'EXTRA' | 'VIRTUAL' | 'HOME'
@@ -22,7 +24,12 @@ export interface InpatientBed {
   /** BED_DISPLAY_STATUS display text, translated by the server. */
   displayStatusText?: string
   nursingGroupCode?: string
-  dailyBedRate?: number
+  responsibleNurseId?: string
+  responsibleNurseName?: string
+  chargeCatalogItemId?: string
+  chargeCatalogItemName?: string
+  chargeUnitPrice?: number
+  chargeCurrencyCode?: string
   episodeId?: string
   residentId?: string
   residentName?: string
@@ -94,6 +101,165 @@ export interface InpatientEpisode {
   dischargeDispositionCode?: string
   dischargeDispositionCodeText?: string
   dischargeNote?: string
+}
+
+export interface InpatientAdmissionDepartmentOption {
+  id: string
+  code: string
+  name: string
+  wardIds: string[]
+}
+
+export interface InpatientAdmissionWardOption {
+  id: string
+  code: string
+  name: string
+  nursingDepartmentId: string
+  nursingDepartmentName?: string
+  clinicalDepartmentIds: string[]
+  sortOrder: number
+}
+
+export interface InpatientAdmissionOptions {
+  clinicalDepartments: InpatientAdmissionDepartmentOption[]
+  wards: InpatientAdmissionWardOption[]
+}
+
+export interface InpatientLocationHistoryItem {
+  id: string
+  locationId: string
+  wardId?: string
+  wardName?: string
+  roomId?: string
+  roomName?: string
+  bedCode?: string
+  bedNo?: string
+  status: string
+  startAt: string
+  endAt?: string
+  changeReason?: string
+}
+
+export interface WardDepartmentLink {
+  departmentId: string
+  departmentCode: string
+  departmentName: string
+  activeInpatientCount: number
+}
+
+export interface RoomArchive {
+  id: string
+  locationRevision: number
+  profileRevision: number
+  wardId: string
+  code: string
+  roomNo: string
+  roomType: 'ORDINARY' | 'SINGLE' | 'ISOLATION' | 'RESCUE'
+  roomTypeText?: string
+  genderRestriction: 'ANY' | '1' | '2'
+  genderRestrictionText?: string
+  sortOrder: number
+  status: 'ACTIVE' | 'INACTIVE'
+  statusText?: string
+  validFrom: string
+  validTo?: string
+  totalBedCount: number
+  occupiedBedCount: number
+}
+
+export interface BedArchive {
+  id: string
+  locationRevision: number
+  profileRevision: number
+  wardId: string
+  wardName: string
+  roomId: string
+  roomNo: string
+  code: string
+  bedNo: string
+  bedType: 'PHYSICAL' | 'EXTRA' | 'VIRTUAL' | 'HOME'
+  bedTypeText?: string
+  genderRestriction: 'ANY' | '1' | '2'
+  genderRestrictionText?: string
+  operationalStatus: Exclude<InpatientBedStatus, 'OCCUPIED'>
+  operationalStatusText?: string
+  displayStatus: InpatientBedStatus
+  displayStatusText?: string
+  status: 'ACTIVE' | 'INACTIVE'
+  statusText?: string
+  nursingGroupCode?: string
+  nursingGroupCodeText?: string
+  responsibleNurseId?: string
+  responsibleNurseName?: string
+  chargeCatalogItemId?: string
+  chargeCatalogItemName?: string
+  chargeUnitPrice?: number
+  chargeCurrencyCode?: string
+  chargeItemValid: boolean
+  sortOrder: number
+  validFrom: string
+  validTo?: string
+  occupied: boolean
+  episodeId?: string
+  residentId?: string
+  residentName?: string
+  occupiedAt?: string
+}
+
+export interface WardArchive {
+  id: string
+  revision: number
+  code: string
+  name: string
+  nursingDepartmentId?: string
+  nursingDepartmentName?: string
+  clinicalDepartments: WardDepartmentLink[]
+  sortOrder: number
+  status: 'ACTIVE' | 'INACTIVE'
+  statusText?: string
+  validFrom: string
+  validTo?: string
+  roomCount: number
+  totalBedCount: number
+  occupiedBedCount: number
+  rooms: RoomArchive[]
+  beds: BedArchive[]
+}
+
+export interface WardBedDirectory {
+  wards: WardArchive[]
+}
+
+export interface WardDepartmentOption {
+  id: string
+  code: string
+  name: string
+}
+
+export interface ResponsibleNurseOption {
+  practitionerId: string
+  name: string
+  positionName?: string
+}
+
+export interface BedChargeItemOption {
+  id: string
+  name: string
+  unitCode: string
+  unitPrice: number
+  currencyCode: string
+}
+
+export interface WardBedMaintenanceOptions {
+  nursingDepartments: WardDepartmentOption[]
+  clinicalDepartments: WardDepartmentOption[]
+  responsibleNurses: ResponsibleNurseOption[]
+  chargeItems: BedChargeItemOption[]
+}
+
+export interface BatchCreateBedsResult {
+  createdCount: number
+  beds: BedArchive[]
 }
 
 export interface InpatientBootstrap {
@@ -785,6 +951,144 @@ export function createInpatientApi(client: ApiClient) {
       const query = new URLSearchParams({ status })
       if (keyword?.trim()) query.set('keyword', keyword.trim())
       return client.request<InpatientBootstrap>(`/api/inpatient/bootstrap?${query}`)
+    },
+    admissionOptions: () => client.request<InpatientAdmissionOptions>('/api/inpatient/admission-options'),
+    locationHistory: (episodeId: string) =>
+      client.request<InpatientLocationHistoryItem[]>(`/api/inpatient/episodes/${episodeId}/location-history`),
+    wardBeds: {
+      directory: () => client.request<WardBedDirectory>('/api/inpatient/ward-beds'),
+      options: () => client.request<WardBedMaintenanceOptions>('/api/inpatient/ward-beds/options'),
+      chargeItems: (query?: string) => {
+        const params = new URLSearchParams()
+        if (query?.trim()) params.set('query', query.trim())
+        const suffix = params.toString()
+        return client.request<BedChargeItemOption[]>(
+          suffix ? `/api/inpatient/ward-beds/charge-items?${suffix}` : '/api/inpatient/ward-beds/charge-items',
+        )
+      },
+      createWard: (input: {
+        code: string
+        name: string
+        nursingDepartmentId: string
+        clinicalDepartmentIds: string[]
+        sortOrder?: number
+        status?: 'ACTIVE' | 'INACTIVE'
+        validFrom?: string
+        validTo?: string
+      }) => client.request<WardArchive>('/api/inpatient/ward-beds/wards', {
+        method: 'POST', body: JSON.stringify(input),
+      }),
+      updateWard: (wardId: string, input: {
+        expectedRevision: number
+        code: string
+        name: string
+        nursingDepartmentId: string
+        clinicalDepartmentIds: string[]
+        sortOrder?: number
+        status?: 'ACTIVE' | 'INACTIVE'
+        validFrom?: string
+        validTo?: string
+      }) => client.request<WardArchive>(`/api/inpatient/ward-beds/wards/${wardId}`, {
+        method: 'PUT', body: JSON.stringify(input),
+      }),
+      saveWardDepartments: (wardId: string, input: {
+        expectedRevision: number
+        clinicalDepartmentIds: string[]
+      }) => client.request<WardArchive>(`/api/inpatient/ward-beds/wards/${wardId}/departments`, {
+        method: 'PUT', body: JSON.stringify(input),
+      }),
+      changeWardStatus: (wardId: string, input: { expectedRevision: number; status: 'ACTIVE' | 'INACTIVE' }) =>
+        client.request<WardArchive>(`/api/inpatient/ward-beds/wards/${wardId}/status`, {
+          method: 'POST', body: JSON.stringify(input),
+        }),
+      createRoom: (input: {
+        wardId: string
+        roomNo: string
+        roomType: RoomArchive['roomType']
+        genderRestriction: RoomArchive['genderRestriction']
+        sortOrder?: number
+        status?: 'ACTIVE' | 'INACTIVE'
+        validFrom?: string
+        validTo?: string
+      }) => client.request<RoomArchive>('/api/inpatient/ward-beds/rooms', {
+        method: 'POST', body: JSON.stringify(input),
+      }),
+      updateRoom: (roomId: string, input: {
+        expectedLocationRevision: number
+        expectedProfileRevision: number
+        wardId?: string
+        roomNo: string
+        roomType: RoomArchive['roomType']
+        genderRestriction: RoomArchive['genderRestriction']
+        sortOrder?: number
+        status?: 'ACTIVE' | 'INACTIVE'
+        validFrom?: string
+        validTo?: string
+      }) => client.request<RoomArchive>(`/api/inpatient/ward-beds/rooms/${roomId}`, {
+        method: 'PUT', body: JSON.stringify(input),
+      }),
+      changeRoomStatus: (roomId: string, input: {
+        expectedLocationRevision: number
+        expectedProfileRevision: number
+        status: 'ACTIVE' | 'INACTIVE'
+      }) => client.request<RoomArchive>(`/api/inpatient/ward-beds/rooms/${roomId}/status`, {
+        method: 'POST', body: JSON.stringify(input),
+      }),
+      createBed: (input: {
+        roomId: string
+        bedNo: string
+        bedType: BedArchive['bedType']
+        genderRestriction: BedArchive['genderRestriction']
+        chargeCatalogItemId: string
+        responsibleNurseId?: string
+        nursingGroupCode?: string
+        sortOrder?: number
+        status?: 'ACTIVE' | 'INACTIVE'
+        validFrom?: string
+        validTo?: string
+      }) => client.request<BedArchive>('/api/inpatient/ward-beds/beds', {
+        method: 'POST', body: JSON.stringify(input),
+      }),
+      updateBed: (bedId: string, input: {
+        expectedLocationRevision: number
+        expectedProfileRevision: number
+        roomId?: string
+        bedNo: string
+        bedType: BedArchive['bedType']
+        genderRestriction: BedArchive['genderRestriction']
+        chargeCatalogItemId: string
+        responsibleNurseId?: string
+        nursingGroupCode?: string
+        sortOrder?: number
+        status?: 'ACTIVE' | 'INACTIVE'
+        validFrom?: string
+        validTo?: string
+      }) => client.request<BedArchive>(`/api/inpatient/ward-beds/beds/${bedId}`, {
+        method: 'PUT', body: JSON.stringify(input),
+      }),
+      changeBedStatus: (bedId: string, input: {
+        expectedLocationRevision: number
+        expectedProfileRevision: number
+        status: 'ACTIVE' | 'INACTIVE'
+      }) => client.request<BedArchive>(`/api/inpatient/ward-beds/beds/${bedId}/status`, {
+        method: 'POST', body: JSON.stringify(input),
+      }),
+      batchCreateBeds: (input: {
+        roomId: string
+        prefix?: string
+        startNo: number
+        endNo: number
+        padWidth?: number
+        bedType: BedArchive['bedType']
+        genderRestriction: BedArchive['genderRestriction']
+        chargeCatalogItemId: string
+        responsibleNurseId?: string
+        nursingGroupCode?: string
+        validFrom?: string
+        validTo?: string
+      }) => client.request<BatchCreateBedsResult>('/api/inpatient/ward-beds/beds/batch', {
+        method: 'POST', body: JSON.stringify(input),
+      }),
     },
     wardBoard: (from: string, to: string) => {
       const query = new URLSearchParams({ from, to })

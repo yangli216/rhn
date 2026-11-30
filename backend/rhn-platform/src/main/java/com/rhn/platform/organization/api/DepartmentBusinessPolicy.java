@@ -18,7 +18,7 @@ public final class DepartmentBusinessPolicy {
         boolean imagingDefault=java.util.Set.of("32", "32.01", "32.02", "32.03", "32.04", "32.05", "32.06", "32.07", "32.08").contains(type);
         List<RuntimeUse> uses=List.of(
             new RuntimeUse("OUTPATIENT","门诊排班与院内转科",property.equals("CLINICAL"),"临床业务属性；还须有效科室、已发布排班、有效任职和业务权限"),
-            new RuntimeUse("NURSING","住院护理单元",property.equals("NURSING"),"护理业务属性；还须有效科室、病区配置和护理权限"),
+            new RuntimeUse("NURSING","住院护理单元",property.equals("NURSING"),"护理业务属性；新增或启用科室会自动同步默认病区，病房床位及临床收治科室请在病区床位维护中配置"),
             new RuntimeUse("PHARMACY","药品库存场所同步",pharmacy,"明确的药库或药房类型；新增科室会同步库存场所，实际业务仍校验库存场所和权限"),
             new RuntimeUse("LABORATORY","检验默认执行科室",laboratory,"检验类型及有效非虚拟科室；项目明确指定优先，候选多个时必须人工指定"),
             new RuntimeUse("IMAGING","检查默认执行科室",imagingDefault,"通用类型 32 或已支持的专业类型 32.01～32.08；项目明确指定优先，还须有效非虚拟科室、执行工作台与业务权限")
