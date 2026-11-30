@@ -21,6 +21,44 @@ describe('confirmed encounter completion', () => {
     expect(api.complete.mock.invocationCallOrder[0]).toBeLessThan(api.get.mock.invocationCallOrder[0])
   })
   it.each([
+    ['sub-millisecond-precision', '2026-10-04T00:20:00.123456789Z', '2026-10-04T00:20:00.123456Z'],
+    ['equivalent-iso-format', '2026-10-04T00:20:00.000Z', '2026-10-04T08:20:00+08:00'],
+  ])('accepts persisted completion when timestamp differs only by %s', async (_name, receiptAt, persistedAt) => {
+    const { api, assertCurrent } = setup()
+    const receipt = { ...completed, completedAt: receiptAt }
+    const persisted = { ...completed, completedAt: persistedAt }
+    api.complete.mockResolvedValueOnce(receipt)
+    api.get.mockResolvedValueOnce(persisted)
+    expect(await completeEncounter(api, encounter, command, assertCurrent)).toEqual(persisted)
+  })
+  it('sends expectedRevision and confirms matching incremented revision across receipt and readback', async () => {
+    const versionedEncounter = { ...encounter, revision: 3 }
+    const versionedCompleted = { ...completed, revision: 4 }
+    const api = {
+      complete: vi.fn(async (_id: string, _input?: CompleteEncounterInput) => structuredClone(versionedCompleted)),
+      get: vi.fn(async (_id: string) => structuredClone(versionedCompleted)),
+    }
+    const assertCurrent = vi.fn()
+    expect(await completeEncounter(api, versionedEncounter, command, assertCurrent)).toEqual(versionedCompleted)
+    expect(api.complete).toHaveBeenCalledWith('enc-1', { ...command, expectedRevision: 3 })
+  })
+  it('rejects completion when revision did not advance or differs between receipt and readback', async () => {
+    const versionedEncounter = { ...encounter, revision: 3 }
+    const api = {
+      complete: vi.fn(async (_id: string, _input?: CompleteEncounterInput) => ({ ...completed, revision: 4 })),
+      get: vi.fn(async (_id: string) => ({ ...completed, revision: 6 })),
+    }
+    await expect(completeEncounter(api, versionedEncounter, command, vi.fn())).rejects.toThrow('读取的诊毕版本与操作回执不一致')
+    api.complete.mockResolvedValueOnce({ ...completed, revision: 3 })
+    await expect(completeEncounter(api, versionedEncounter, command, vi.fn())).rejects.toThrow('诊毕结果未确认')
+  })
+  it('rejects persisted completion when millisecond differs', async () => {
+    const { api, assertCurrent } = setup()
+    api.complete.mockResolvedValueOnce({ ...completed, completedAt: '2026-10-04T00:20:00.000Z' })
+    api.get.mockResolvedValueOnce({ ...completed, completedAt: '2026-10-04T00:20:00.001Z' })
+    await expect(completeEncounter(api, encounter, command, assertCurrent)).rejects.toThrow('读取的诊毕时间与操作回执不一致')
+  })
+  it.each([
     ['missing', undefined], ['null', null], ['wrong-id', { ...completed, id: 'other' }],
     ['wrong-patient', { ...completed, residentId: 'other' }], ['wrong-organization', { ...completed, organizationId: 'other' }],
     ['wrong-department', { ...completed, departmentId: 'other' }], ['wrong-number', { ...completed, encounterNo: 'other' }],

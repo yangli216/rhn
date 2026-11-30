@@ -70,6 +70,7 @@ export interface Diagnosis extends Omit<RequiredFields<Contract['DiagnosisRespon
 
 export interface Encounter extends Omit<RequiredFields<Contract['EncounterResponse'], 'id' | 'residentId' | 'encounterNo' | 'organizationId' | 'departmentId' | 'status' | 'diagnoses' | 'registeredAt'>, 'status' | 'diagnoses'> {
   id: string
+  revision?: number
   residentId: string
   encounterNo: string
   organizationId: string

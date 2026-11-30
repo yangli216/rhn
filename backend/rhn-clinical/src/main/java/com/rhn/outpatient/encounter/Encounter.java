@@ -11,6 +11,7 @@ import jakarta.persistence.Version;
 import org.springframework.http.HttpStatus;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 @Entity
 @Table(name = "RHN_VIS_ENC")
@@ -77,14 +78,14 @@ class Encounter {
         this.departmentId = departmentId;
         this.encounterClass = "OUTPATIENT";
         this.status = EncounterStatus.REGISTERED;
-        this.registeredAt = Instant.now();
+        this.registeredAt = nowMicros();
     }
 
     void start(String clinicianId) {
         requireStatus(EncounterStatus.REGISTERED, "只有已挂号就诊可以开始接诊");
         this.status = EncounterStatus.IN_PROGRESS;
         this.clinicianId = clinicianId;
-        this.startedAt = Instant.now();
+        this.startedAt = nowMicros();
     }
 
     void bindRegistration(Long registrationId, Long scheduleId, Long appointmentId,
@@ -126,7 +127,8 @@ class Encounter {
     void complete() {
         requireStatus(EncounterStatus.IN_PROGRESS, "只有接诊中的就诊可以完成");
         this.status = EncounterStatus.COMPLETED;
-        this.completedAt = Instant.now();
+        // 与库内 timestamp(6) 微秒精度一致，避免 Linux 纳秒精度导致操作回执与回读时间不一致。
+        this.completedAt = nowMicros();
     }
 
     void reopenCompleted() {
@@ -138,7 +140,7 @@ class Encounter {
     void transfer() {
         requireStatus(EncounterStatus.SUSPENDED, "只有等待转科接收的就诊可以完成转科");
         this.status = EncounterStatus.TRANSFERRED;
-        this.completedAt = Instant.now();
+        this.completedAt = nowMicros();
     }
 
     void cancelBeforeService() {
@@ -154,8 +156,12 @@ class Encounter {
         this.status = EncounterStatus.TERMINATED;
         this.terminationCode = code;
         this.terminationReason = reason;
-        this.terminatedAt = Instant.now();
+        this.terminatedAt = nowMicros();
         this.terminatedBy = actorId;
+    }
+
+    private static Instant nowMicros() {
+        return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     private void requireStatus(EncounterStatus expected, String message) {

@@ -2273,6 +2273,7 @@
   },
   {
     "logical": "vis.clinical_document_signature",
+    "legacy": "clinical_document_signatures",
     "physical": "RHN_VIS_CLIN_DOC_SIGN",
     "domain": "VIS",
     "comment": "临床文书签名；一行代表一名签署人对一个文书版本的一次签名",
@@ -2300,7 +2301,7 @@
       {
         "logical": "meaning",
         "physical": "SD_SIGN_MEANING",
-        "comment": "签名含义"
+        "comment": "签名含义：AUTHOR 书写者签名，ATTENDING_REVIEW 主治医师审签，CHIEF_REVIEW 主任（副主任）医师审签"
       },
       {
         "logical": "signed_by",
@@ -2315,7 +2316,7 @@
       {
         "logical": "professional_title",
         "physical": "SD_PROF_TITLE",
-        "comment": "签名时的职称快照"
+        "comment": "签名时的职称快照，字典 PRACT_PROF_TITLE"
       },
       {
         "logical": "signed_at",

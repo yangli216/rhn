@@ -81,34 +81,40 @@ export interface StartEncounterInput {
   commandCode: string
   factorResults: Record<string, boolean>
   terminalCode?: string
+  expectedRevision?: number
 }
 
 export interface CompleteEncounterInput {
   commandCode: string
   dispositionCode: 'HOME' | 'FOLLOW_UP' | 'OBSERVATION' | 'REFERRAL' | 'ADMISSION'
   dispositionNote?: string
+  expectedRevision?: number
 }
 
 export interface SuspendEncounterInput {
   commandCode?: string
   reason: string
+  expectedRevision?: number
 }
 
 export interface TakeoverEncounterInput {
   commandCode?: string
   reason: string
   terminalCode?: string
+  expectedRevision?: number
 }
 
 export interface ResumeEncounterInput {
   commandCode?: string
   terminalCode?: string
+  expectedRevision?: number
 }
 
 export interface CancelEncounterCompletionInput {
   commandCode?: string
   terminalCode?: string
   reason: string
+  expectedRevision?: number
 }
 
 export interface CancelEncounterInput {

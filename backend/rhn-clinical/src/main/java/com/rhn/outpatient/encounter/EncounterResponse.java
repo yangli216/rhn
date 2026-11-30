@@ -7,6 +7,7 @@ import java.util.List;
 
 public record EncounterResponse(
         Long id,
+        long revision,
         Long residentId,
         String encounterNo,
         Long organizationId,
@@ -31,7 +32,7 @@ public record EncounterResponse(
         Long terminatedBy
 ) {
     static EncounterResponse from(Encounter encounter, List<DiagnosisResponse> diagnoses) {
-        return new EncounterResponse(encounter.id(), encounter.residentId(), encounter.encounterNo(),
+        return new EncounterResponse(encounter.id(), encounter.version(), encounter.residentId(), encounter.encounterNo(),
                 encounter.organizationId(), encounter.departmentId(), encounter.registrationId(), encounter.scheduleId(),
                 encounter.appointmentId(), encounter.registrationSource(), encounter.visitType(),
                 encounter.clinicianId(), encounter.status(),

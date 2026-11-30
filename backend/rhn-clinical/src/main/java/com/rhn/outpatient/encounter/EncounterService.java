@@ -27,6 +27,7 @@ import com.rhn.shared.text.Strings;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigInteger;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -253,6 +254,7 @@ public class EncounterService implements EncounterDirectory {
         var reservation = idempotencyService.reserve(START_OPERATION, commandCode,
                 canonicalCommand(encounterId, request));
         if (reservation.replay()) return replayEncounter(reservation.responseJson());
+        requireExpectedRevision(encounter, request.expectedRevision());
         String terminalCode = request.terminalCode();
         identityCheckRepository.save(new EncounterIdentityCheck(encounter.tenantId(), encounter.residentId(),
                 encounter.id(), jsonCodec.write(factors), context.practitionerId(), context.subjectId(),
@@ -280,6 +282,7 @@ public class EncounterService implements EncounterDirectory {
         var reservation = idempotencyService.reserve(SUSPEND_OPERATION, commandCode,
                 canonicalCommand(encounterId, request));
         if (reservation.replay()) return replayEncounter(reservation.responseJson());
+        requireExpectedRevision(encounter, request.expectedRevision());
         statusEventRepository.save(new EncounterStatusEvent(encounter, EncounterStatus.IN_PROGRESS.name(),
                 EncounterStatus.SUSPENDED.name(), expectedRevision, context.practitionerId(), context.subjectId(),
                 commandCode, reason));
@@ -313,6 +316,7 @@ public class EncounterService implements EncounterDirectory {
         var reservation = idempotencyService.reserve(TAKEOVER_OPERATION, commandCode,
                 canonicalCommand(encounterId, request));
         if (reservation.replay()) return replayEncounter(reservation.responseJson());
+        requireExpectedRevision(encounter, request.expectedRevision());
         EncounterStatus previousStatus = encounter.status();
         statusEventRepository.save(new EncounterStatusEvent(encounter, previousStatus.name(),
                 EncounterStatus.IN_PROGRESS.name(), expectedRevision, context.practitionerId(), context.subjectId(),
@@ -343,6 +347,7 @@ public class EncounterService implements EncounterDirectory {
         var reservation = idempotencyService.reserve(RESUME_OPERATION, commandCode,
                 canonicalCommand(encounterId, request));
         if (reservation.replay()) return replayEncounter(reservation.responseJson());
+        requireExpectedRevision(encounter, request.expectedRevision());
         statusEventRepository.save(new EncounterStatusEvent(encounter, EncounterStatus.SUSPENDED.name(),
                 EncounterStatus.IN_PROGRESS.name(), expectedRevision, context.practitionerId(), context.subjectId(),
                 commandCode, "患者返回，恢复门诊接诊"));
@@ -578,6 +583,7 @@ public class EncounterService implements EncounterDirectory {
         var reservation = idempotencyService.reserve(COMPLETE_OPERATION, commandCode,
                 canonicalCommand(encounterId, request));
         if (reservation.replay()) return replayEncounter(reservation.responseJson());
+        requireExpectedRevision(encounter, request.expectedRevision());
         boolean noteSigned = true;
         BusinessException documentFailure = null;
         try {
@@ -654,6 +660,7 @@ public class EncounterService implements EncounterDirectory {
         var reservation = idempotencyService.reserve(CANCEL_COMPLETION_OPERATION, commandCode,
                 canonicalCommand(encounterId, request));
         if (reservation.replay()) return replayEncounter(reservation.responseJson());
+        requireExpectedRevision(encounter, request.expectedRevision());
         // 取消后该居民不能与同科室其他进行中的就诊并存。
         requireRegistrationEligible(encounter.residentId(), encounter.organizationId(), encounter.departmentId());
         statusEventRepository.save(new EncounterStatusEvent(encounter, EncounterStatus.COMPLETED.name(),
@@ -922,6 +929,19 @@ public class EncounterService implements EncounterDirectory {
 
     private DiagnosisManagementSnapshot managementEnvelope(EncounterDiagnosis value) {
         return DiagnosisManagementSnapshot.read(value.conceptId(), value.managementSnapshotJson(), jsonCodec);
+    }
+
+    private static void requireExpectedRevision(Encounter encounter, BigInteger expectedRevision) {
+        if (expectedRevision == null) return;
+        long expected;
+        try {
+            expected = expectedRevision.longValueExact();
+        } catch (ArithmeticException exception) {
+            throw badRequest("ENCOUNTER_REVISION_INVALID", "就诊版本号超出有效范围");
+        }
+        if (encounter.version() != expected) {
+            throw conflict("ENCOUNTER_REVISION_CONFLICT", "就诊状态或信息已被其他操作更新，请刷新后重试");
+        }
     }
 
     private String canonicalCommand(Long encounterId, Object request) {

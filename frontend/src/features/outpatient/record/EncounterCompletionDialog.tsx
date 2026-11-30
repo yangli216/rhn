@@ -37,7 +37,10 @@ export function EncounterCompletionDialog({ encounter, api, signed, ready, busy,
 }) {
   const [batchPrintOnComplete, setBatchPrintOnComplete] = useState(false)
   const [dispositionCode, setDispositionCode] = useState<CompleteEncounterInput['dispositionCode']>('HOME')
-  const [requestCommand, setRequestCommand] = useState(() => commandCode('COMPLETE', encounter.id))
+  const [requestCommand, setRequestCommand] = useState(() => ({
+    commandCode: commandCode('COMPLETE', encounter.id),
+    expectedRevision: encounter.revision,
+  }))
   const queryClient = useQueryClient()
   const sessionKey = useContextSession(api)
   const statement = useQuery({
@@ -265,8 +268,12 @@ export function EncounterCompletionDialog({ encounter, api, signed, ready, busy,
             title={createdSettlementIds.length ? '关闭并取消本次生成、尚未收款的结算单' : undefined} onClick={close}>继续诊疗</Button>
           <Button busy={dialogBusy} disabled={!canComplete || !dispositionCode || billingOperation.isPending}
             title={!factsReady ? '诊毕资料尚未确认' : !ready ? '病历、主要诊断或血压尚未完成' : signed ? '确认诊毕' : '签署病历并完成诊毕'}
-            onClick={() => canComplete && onComplete({ commandCode: requestCommand, dispositionCode },
-              batchPrintOnComplete)}>{signed || simpleOrdering ? '确认诊毕' : completionMode === 'COMBINED_CONFIRMATION'
+            onClick={() => canComplete && onComplete({
+              commandCode: requestCommand.commandCode,
+              dispositionCode,
+              ...(typeof requestCommand.expectedRevision === 'number'
+                ? { expectedRevision: requestCommand.expectedRevision } : {}),
+            }, batchPrintOnComplete)}>{signed || simpleOrdering ? '确认诊毕' : completionMode === 'COMBINED_CONFIRMATION'
                 ? '签署并诊毕' : '确认诊毕'}</Button>
         </div>
       </div>
@@ -352,7 +359,10 @@ export function EncounterCompletionDialog({ encounter, api, signed, ready, busy,
             <Select value={dispositionCode} searchable={false} clearable={false}
               onChange={(value) => {
                 setDispositionCode(value as CompleteEncounterInput['dispositionCode'])
-                setRequestCommand(commandCode('COMPLETE', encounter.id))
+                setRequestCommand({
+                  commandCode: commandCode('COMPLETE', encounter.id),
+                  expectedRevision: encounter.revision,
+                })
               }} options={[
                 { value: 'HOME', label: '门诊离院' }, { value: 'FOLLOW_UP', label: '预约复诊' },
                 { value: 'OBSERVATION', label: '留观' }, { value: 'REFERRAL', label: '转诊 / 转科' },

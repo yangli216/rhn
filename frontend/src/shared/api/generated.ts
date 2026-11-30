@@ -15363,6 +15363,7 @@ export interface components {
         };
         CancelEncounterCompletionRequest: {
             commandCode?: string;
+            expectedRevision?: number;
             reason: string;
             terminalCode?: string;
         };
@@ -16347,6 +16348,7 @@ export interface components {
             commandCode?: string;
             dispositionCode?: string;
             dispositionNote?: string;
+            expectedRevision?: number;
         };
         CompletePickingRequest: {
             description?: string;
@@ -19281,6 +19283,8 @@ export interface components {
             readonly registrationSourceText?: string;
             /** @example 824633720832983041 */
             residentId?: string;
+            /** Format: int64 */
+            revision?: number;
             /** @example 824633720832983041 */
             scheduleId?: string;
             /** Format: date-time */
@@ -27798,6 +27802,7 @@ export interface components {
         };
         ResumeEncounterRequest: {
             commandCode?: string;
+            expectedRevision?: number;
             terminalCode?: string;
         };
         ReturnLineRequest: {
@@ -29275,6 +29280,7 @@ export interface components {
         };
         StartEncounterRequest: {
             commandCode?: string;
+            expectedRevision?: number;
             factorResults: {
                 [key: string]: boolean;
             };
@@ -29862,6 +29868,7 @@ export interface components {
         };
         SuspendEncounterRequest: {
             commandCode?: string;
+            expectedRevision?: number;
             reason: string;
         };
         SynchronizeRequest: {
@@ -29882,6 +29889,7 @@ export interface components {
         };
         TakeoverEncounterRequest: {
             commandCode?: string;
+            expectedRevision?: number;
             reason: string;
             terminalCode?: string;
         };

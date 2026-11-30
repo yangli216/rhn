@@ -132,8 +132,8 @@ public class DirectVisitService {
             billing.requireRegistrationPaid(encounterId);
         }
         EncounterResponse encounter = switch (selected.status()) {
-            case REGISTERED -> encounters.start(encounterId, new StartEncounterRequest("DV-START-" + request.commandCode(), factors, request.terminalCode()));
-            case SUSPENDED -> encounters.resume(encounterId, new ResumeEncounterRequest("DV-RESUME-" + request.commandCode(), request.terminalCode()));
+            case REGISTERED -> encounters.start(encounterId, new StartEncounterRequest("DV-START-" + request.commandCode(), factors, request.terminalCode(), java.math.BigInteger.valueOf(selected.version())));
+            case SUSPENDED -> encounters.resume(encounterId, new ResumeEncounterRequest("DV-RESUME-" + request.commandCode(), request.terminalCode(), java.math.BigInteger.valueOf(selected.version())));
             default -> encounters.get(encounterId);
         };
         idempotency.complete(OPERATION, request.commandCode(), "ENCOUNTER", encounterId, 200, json.write(encounter));

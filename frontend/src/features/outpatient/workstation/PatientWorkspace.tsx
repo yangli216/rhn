@@ -308,6 +308,7 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
       commandCode: commandCode('START', targetEncounter.id),
       factorResults: { NAME: true, DEMOGRAPHIC_OR_IDENTIFIER: true },
       terminalCode: 'WEB-DOCTOR-WORKSTATION',
+      ...(typeof targetEncounter.revision === 'number' ? { expectedRevision: targetEncounter.revision } : {}),
     }),
     onSuccess: async () => { await refresh(); setEditing(true) },
   })
@@ -349,18 +350,23 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
     onSuccess: finishCompletion,
   })
   const suspend = useMutation({
-    mutationFn: (input: { commandCode: string; reason: string }) => api.encounters.suspend(encounter!.id, input),
+    mutationFn: (input: { commandCode: string; reason: string }) => api.encounters.suspend(encounter!.id, {
+      ...input,
+      ...(typeof encounter?.revision === 'number' ? { expectedRevision: encounter.revision } : {}),
+    }),
     onSuccess: async () => { setSuspensionOpen(false); await refresh(); onBack() },
   })
   const resume = useMutation({
     mutationFn: () => api.encounters.resume(encounter!.id, {
       commandCode: resumeCommandCode, terminalCode: 'WEB-DOCTOR-WORKSTATION',
+      ...(typeof encounter?.revision === 'number' ? { expectedRevision: encounter.revision } : {}),
     }),
     onSuccess: async () => { await refresh(); setEditing(true) },
   })
   const cancelCompletion = useMutation({
     mutationFn: (input: { commandCode: string; reason: string }) => api.encounters.cancelCompletion(encounter!.id, {
       ...input, terminalCode: 'WEB-DOCTOR-WORKSTATION',
+      ...(typeof encounter?.revision === 'number' ? { expectedRevision: encounter.revision } : {}),
     }),
     onSuccess: async () => { setCancelCompletionOpen(false); await refresh(); setEditing(true) },
   })

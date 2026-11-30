@@ -99,15 +99,37 @@ class OutpatientCommandRetryTest extends RhnIntegrationTestSupport {
                         .content("{\"expectedCurrentVersion\":1,\"signatureMeaning\":\"AUTHOR\"}"))
                 .andExpect(status().isOk());
 
+        long beforeRevision = json(mockMvc.perform(get("/api/encounters/{id}", encounterId).with(rhnWorkContext()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("revision").asLong();
         String complete = """
                 {"commandCode":"RETRY-COMPLETE-%s","dispositionCode":"FOLLOW_UP",
-                 "dispositionNote":"一周后复诊"}
-                """.formatted(suffix);
+                 "dispositionNote":"一周后复诊","expectedRevision":%d}
+                """.formatted(suffix, beforeRevision);
+        String completeBody = null;
         for (int attempt = 0; attempt < 2; attempt++) {
-            mockMvc.perform(post("/api/encounters/{id}/complete", encounterId).with(rhnWorkContext())
+            completeBody = mockMvc.perform(post("/api/encounters/{id}/complete", encounterId).with(rhnWorkContext())
                             .contentType(MediaType.APPLICATION_JSON).content(complete))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"))
+                    .andReturn().getResponse().getContentAsString();
         }
+        String persistedBody = mockMvc.perform(get("/api/encounters/{id}", encounterId).with(rhnWorkContext()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andReturn().getResponse().getContentAsString();
+        var receiptJson = json(completeBody);
+        var persistedJson = json(persistedBody);
+        String receiptCompletedAt = receiptJson.get("completedAt").asString();
+        String persistedCompletedAt = persistedJson.get("completedAt").asString();
+        assertEquals(receiptCompletedAt, persistedCompletedAt);
+        assertEquals(0, java.time.Instant.parse(receiptCompletedAt).getNano() % 1_000);
+        assertEquals(beforeRevision + 1, receiptJson.get("revision").asLong());
+        assertEquals(receiptJson.get("revision").asLong(), persistedJson.get("revision").asLong());
+
+        // A distinct request carrying the stale pre-completion revision must be rejected with 409 conflict.
+        mockMvc.perform(post("/api/encounters/{id}/complete", encounterId).with(rhnWorkContext())
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"commandCode":"STALE-COMPLETE-%s","dispositionCode":"HOME","expectedRevision":%d}
+                                """.formatted(suffix, beforeRevision)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ENCOUNTER_REVISION_CONFLICT"));
         assertEquals(1, statusEventCount(encounterId, "COMPLETED"));
         assertEquals(1, jdbcTemplate.queryForObject(
                 "select count(*) from RHN_VIS_ENC_COMP_CHECK where ID_ENC=? and SD_RESULT='PASS'",

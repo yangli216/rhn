@@ -4688,6 +4688,10 @@
             "minLength": 0,
             "type": "string"
           },
+          "expectedRevision": {
+            "minimum": 0,
+            "type": "integer"
+          },
           "reason": {
             "maxLength": 500,
             "minLength": 0,
@@ -7845,6 +7849,10 @@
             "maxLength": 800,
             "minLength": 0,
             "type": "string"
+          },
+          "expectedRevision": {
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "type": "object"
@@ -17090,6 +17098,10 @@
             "example": "824633720832983041",
             "pattern": "^[1-9][0-9]{0,18}$",
             "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
           },
           "scheduleId": {
             "example": "824633720832983041",
@@ -42952,6 +42964,10 @@
             "minLength": 0,
             "type": "string"
           },
+          "expectedRevision": {
+            "minimum": 0,
+            "type": "integer"
+          },
           "terminalCode": {
             "maxLength": 128,
             "minLength": 0,
@@ -47297,6 +47313,10 @@
             "minLength": 0,
             "type": "string"
           },
+          "expectedRevision": {
+            "minimum": 0,
+            "type": "integer"
+          },
           "factorResults": {
             "additionalProperties": {
               "type": "boolean"
@@ -48982,6 +49002,10 @@
             "minLength": 0,
             "type": "string"
           },
+          "expectedRevision": {
+            "minimum": 0,
+            "type": "integer"
+          },
           "reason": {
             "maxLength": 500,
             "minLength": 0,
@@ -49050,6 +49074,10 @@
             "maxLength": 128,
             "minLength": 0,
             "type": "string"
+          },
+          "expectedRevision": {
+            "minimum": 0,
+            "type": "integer"
           },
           "reason": {
             "maxLength": 500,
