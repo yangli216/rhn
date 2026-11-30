@@ -64,6 +64,11 @@ class WorkContextServiceTest {
                         100L, "测试医院", 208L, "医学影像科",
                         "32", "MEDICAL_TECHNOLOGY",
                         "DEPARTMENT", "ROLE_PORTAL_OPERATOR"
+                ),
+                new WorkContextProjectionRepository.Row(
+                        100L, "测试医院", 209L, "综合病区",
+                        "NURSING_UNIT", "NURSING",
+                        "DEPARTMENT", "ROLE_PORTAL_OPERATOR"
                 )
         );
 
@@ -74,7 +79,7 @@ class WorkContextServiceTest {
         WorkContextService service = new WorkContextService(repo, authRepo);
         List<WorkContextOption> options = service.availableContexts(1L, 2L);
 
-        assertEquals(8, options.size());
+        assertEquals(9, options.size());
 
         // 医用耗材总库 -> INVENTORY
         assertEquals(WorkContextType.INVENTORY, options.get(0).workContextType());
@@ -92,5 +97,7 @@ class WorkContextServiceTest {
         assertEquals(WorkContextType.MEDTECH, options.get(6).workContextType());
         // 医学影像科 -> MEDTECH
         assertEquals(WorkContextType.MEDTECH, options.get(7).workContextType());
+        // 综合病区 -> NURSING
+        assertEquals(WorkContextType.NURSING, options.get(8).workContextType());
     }
 }

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation } from 'react-router-dom'
 import type { ClinicalContext } from '../../shared/clinical/workContext'
-import type { InpatientEpisode } from '../../shared/api/inpatientApi'
+import type { InpatientAdmissionWardOption, InpatientBed, InpatientEpisode, InpatientWardBoard } from '../../shared/api/inpatientApi'
 import { age, formatTime, formatDateTimeParts } from '../../shared/format'
 import type { RhnApi } from '../../shared/rhnApi'
 import { dictionaryText, inpatientConditionPresentation, inpatientEpisodeStatusPresentation } from '../../shared/presentation'
@@ -79,6 +79,160 @@ export function useInpatientPatientSelection(api: RhnApi, clinicalContext: Clini
   }
 }
 
+export interface InpatientWardScopeOption {
+  id: string
+  name: string
+}
+
+/**
+ * 住院工作站页面内物理病区范围控制：
+ * - 按当前登录工作科室（护理单元/临床科室）收敛管辖的物理病区；
+ * - 80% 单病区场景默认锁定唯一病区；
+ * - 20% 一护理单元多病区（或临床科室关联多病区）场景在页内提供病区切换，无需重切顶栏权限上下文。
+ */
+export function useInpatientWardScope(
+  api: RhnApi,
+  clinicalContext: ClinicalContext,
+  beds: InpatientBed[],
+  episodes: InpatientEpisode[],
+) {
+  const [selectedWardId, setSelectedWardId] = useState('')
+  const optionsQuery = useQuery({
+    queryKey: ['inpatient-admission-options', clinicalContext.organization.id],
+    queryFn: () => api.inpatient.admissionOptions(),
+    enabled: typeof api.inpatient.admissionOptions === 'function',
+    staleTime: 60_000,
+  })
+
+  useEffect(() => {
+    setSelectedWardId('')
+  }, [clinicalContext.organization.id, clinicalContext.department.id])
+
+  const allWards = useMemo<InpatientAdmissionWardOption[]>(() => {
+    const remote = optionsQuery.data?.wards
+    if (remote && remote.length > 0) return remote
+    const derived = new Map<string, InpatientAdmissionWardOption>()
+    beds.forEach((bed) => {
+      if (bed.wardId && !derived.has(bed.wardId)) {
+        derived.set(bed.wardId, {
+          id: bed.wardId,
+          code: bed.wardId,
+          name: bed.wardName || bed.departmentName || bed.wardId,
+          nursingDepartmentId: bed.departmentId,
+          nursingDepartmentName: bed.departmentName,
+          clinicalDepartmentIds: [],
+          sortOrder: derived.size * 10,
+        })
+      }
+    })
+    episodes.forEach((ep) => {
+      if (ep.wardId && !derived.has(ep.wardId)) {
+        derived.set(ep.wardId, {
+          id: ep.wardId,
+          code: ep.wardId,
+          name: ep.wardName || ep.departmentName || ep.wardId,
+          nursingDepartmentId: ep.departmentId,
+          nursingDepartmentName: ep.departmentName,
+          clinicalDepartmentIds: ep.admissionDepartmentId ? [ep.admissionDepartmentId] : [],
+          sortOrder: derived.size * 10,
+        })
+      }
+    })
+    return [...derived.values()]
+  }, [beds, episodes, optionsQuery.data?.wards])
+
+  const scopedWards = useMemo<InpatientWardScopeOption[]>(() => {
+    const dept = clinicalContext.department
+    let matched: InpatientAdmissionWardOption[] = []
+    if (dept.sdDepartmentProperty === 'NURSING') {
+      matched = allWards.filter((ward) => ward.nursingDepartmentId === dept.id)
+    } else if (dept.sdDepartmentProperty === 'CLINICAL') {
+      matched = allWards.filter((ward) => ward.clinicalDepartmentIds.includes(dept.id))
+    }
+    const effective = matched.length > 0 ? matched : allWards
+    return effective.map((ward) => ({ id: ward.id, name: ward.name }))
+  }, [allWards, clinicalContext.department])
+
+  const effectiveWardId = useMemo(() => {
+    if (scopedWards.length === 1) return scopedWards[0].id
+    if (selectedWardId && scopedWards.some((ward) => ward.id === selectedWardId)) return selectedWardId
+    return ''
+  }, [scopedWards, selectedWardId])
+
+  const scopedWardIds = useMemo(() => new Set(scopedWards.map((ward) => ward.id)), [scopedWards])
+  const isScopedSubset = scopedWards.length > 0 && scopedWards.length < allWards.length
+
+  const matchesWard = (wardId?: string) => {
+    if (effectiveWardId) return wardId === effectiveWardId
+    if (isScopedSubset) return Boolean(wardId && scopedWardIds.has(wardId))
+    return true
+  }
+
+  const filterEpisodes = (list: InpatientEpisode[]) => (
+    !effectiveWardId && !isScopedSubset
+      ? list
+      : list.filter((episode) => matchesWard(episode.wardId))
+  )
+
+  const filterBeds = (list: InpatientBed[]) => (
+    !effectiveWardId && !isScopedSubset
+      ? list
+      : list.filter((bed) => matchesWard(bed.wardId))
+  )
+
+  const filterWardBoard = (board?: InpatientWardBoard, visibleEpisodes?: InpatientEpisode[]): InpatientWardBoard | undefined => {
+    if (!board) return undefined
+    if (!effectiveWardId && !isScopedSubset) return board
+    const allowedEpisodeIds = new Set((visibleEpisodes ?? []).map((ep) => ep.id))
+    const selectedWardName = scopedWards.find((ward) => ward.id === effectiveWardId)?.name
+    const scopedWardNames = new Set(scopedWards.map((ward) => ward.name))
+    const filteredPatients = board.patients.filter((patient) => {
+      if (allowedEpisodeIds.size > 0) return allowedEpisodeIds.has(patient.episodeId)
+      if (selectedWardName) return patient.wardName === selectedWardName
+      return Boolean(patient.wardName && scopedWardNames.has(patient.wardName))
+    })
+    return {
+      ...board,
+      patients: filteredPatients,
+      metrics: {
+        ...board.metrics,
+        patientCount: filteredPatients.length,
+        specialCareCount: filteredPatients.filter((p) => ['SPECIAL', 'LEVEL_I'].includes(p.nursingLevelCode ?? '')).length,
+        pendingVerificationCount: filteredPatients.reduce((sum, p) => sum + p.pendingVerificationCount, 0),
+        overdueTaskCount: filteredPatients.reduce((sum, p) => sum + p.overdueTaskCount, 0),
+        awaitingReceiptBatchCount: filteredPatients.reduce((sum, p) => sum + p.awaitingReceiptCount, 0),
+        exceptionPatientCount: filteredPatients.filter((p) => p.attentionLevel === 'EXCEPTION').length,
+      },
+    }
+  }
+
+  const wardControl = scopedWards.length > 1 ? (
+    <Select
+      aria-label="切换病区"
+      value={effectiveWardId}
+      clearable={false}
+      searchable={false}
+      options={[
+        { value: '', label: `全部管辖病区（${scopedWards.length}）` },
+        ...scopedWards.map((ward) => ({ value: ward.id, label: ward.name })),
+      ]}
+      onChange={setSelectedWardId}
+    />
+  ) : scopedWards.length === 1 ? (
+    <Tag>{scopedWards[0].name}</Tag>
+  ) : null
+
+  return {
+    wards: scopedWards,
+    selectedWardId: effectiveWardId,
+    setSelectedWardId,
+    filterEpisodes,
+    filterBeds,
+    filterWardBoard,
+    wardControl,
+  }
+}
+
 export function InpatientPatientContextBar({ title, episodes, selected, selectedId, keyword, loading,
   onKeywordChange, onSearch, onSelect }: {
   title: string
@@ -133,6 +287,8 @@ type StationPageProps = {
   feedback?: ReactNode
   /** 可选：页头正下方的页面级页签（如护士站“在院患者 / 病区总览 / 交接班”）；不传则与原行为一致。 */
   areaTabs?: ReactNode
+  /** 可选：页头右侧操作区（如多病区切换器）。 */
+  headerActions?: ReactNode
 }
 
 /** 页头下方依次放页面级页签与反馈，两者都缺省时不产生任何节点。 */
@@ -163,13 +319,15 @@ function ConditionBadge({ episode }: { episode: InpatientEpisode }) {
 
 /** 未选患者时的患者池：紧凑列表，危重/急症优先，点击行或“进入”按钮进入工作区。 */
 export function InpatientPatientPool({ title, eyebrow, description, feedback, areaTabs, episodes, keyword, loading, onKeywordChange,
-  onSearch, onSelect, summary, footer }: StationPageProps & {
+  onSearch, onSelect, wardControl, summary, footer }: StationPageProps & {
   episodes: InpatientEpisode[]
   keyword: string
   loading: boolean
   onKeywordChange: (value: string) => void
   onSearch: (event: FormEvent) => void
   onSelect: (value: string) => void
+  /** 页面内病区切换或当前病区标签。 */
+  wardControl?: ReactNode
   /** 附加在统计胶囊之后的病区统计。 */
   summary?: ReactNode
   /** 列表下方的固定区（如护士站床位管理）。 */
@@ -183,6 +341,7 @@ export function InpatientPatientPool({ title, eyebrow, description, feedback, ar
   return <ListPage title={title} eyebrow={eyebrow} description={description} feedback={pageTop(areaTabs, feedback)}
     resetScrollKey={keyword} footer={footer}
     filters={<>
+      {wardControl}
       <form onSubmit={onSearch} className="ui-query-filters__group inpatient-pool-search">
         <SearchField label="搜索在院患者" value={keyword} onChange={onKeywordChange}
           placeholder="住院号 / 床号 / 姓名，回车查询" />
@@ -299,11 +458,11 @@ export function InpatientStationPatientWorkspace({ title, eyebrow, description, 
  * 病区级页面骨架：页头 + 页面级页签 + 填满剩余高度的内容区（不带患者列表栏）。
  * 内容区用 InpatientStationTabPanel 包裹；骨架样式沿用模板的 ui-page-template。
  */
-export function InpatientStationAreaPage({ title, eyebrow, description, feedback, areaTabs, children }: StationPageProps & {
+export function InpatientStationAreaPage({ title, eyebrow, description, feedback, areaTabs, headerActions, children }: StationPageProps & {
   children: ReactNode
 }) {
   return <section className="ui-page-template inpatient-station-area" aria-label={title}>
-    <PageHeader eyebrow={eyebrow} title={title} description={description} compact />
+    <PageHeader eyebrow={eyebrow} title={title} description={description} actions={headerActions} compact />
     {pageTop(areaTabs, feedback)}
     <div className="inpatient-station-area__body">{children}</div>
   </section>

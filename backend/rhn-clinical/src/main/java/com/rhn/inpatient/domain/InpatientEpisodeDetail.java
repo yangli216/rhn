@@ -74,6 +74,13 @@ public class InpatientEpisodeDetail {
         this.wardLocationId = wardLocationId;
     }
 
+    /** 补分床位时仅在未人工指定责任护士时采用床位默认责任护士，不覆盖已有指定。 */
+    public void assignDefaultResponsibleNurseIfMissing(Long responsibleNurseId) {
+        if (this.responsibleNurseId == null && responsibleNurseId != null) {
+            this.responsibleNurseId = responsibleNurseId;
+        }
+    }
+
     public void discharge(Long locationId, String dispositionCode, String note) {
         this.dischargeLocationId = locationId;
         this.dischargeDispositionCode = dispositionCode;
@@ -97,6 +104,7 @@ public class InpatientEpisodeDetail {
     public String nursingLevelCode() { return nursingLevelCode; }
     public String dietCode() { return dietCode; }
     public String bedNoSnapshot() { return bedNoSnapshot; }
+    public Long responsibleNurseId() { return responsibleNurseId; }
     public Long admissionDepartmentId() { return admissionDepartmentId; }
     public Long wardLocationId() { return wardLocationId; }
 }

@@ -1,8 +1,10 @@
 package com.rhn.inpatient.web;
 
 import com.rhn.inpatient.api.InpatientPermissions;
+import com.rhn.inpatient.api.InpatientViews.AdmissionOptionsView;
 import com.rhn.inpatient.api.InpatientViews.BedView;
 import com.rhn.inpatient.api.InpatientViews.BootstrapView;
+import com.rhn.inpatient.api.InpatientViews.EncounterLocationHistoryView;
 import com.rhn.inpatient.api.InpatientViews.EpisodeView;
 import com.rhn.inpatient.api.InpatientViews.DischargeReadinessView;
 import com.rhn.inpatient.api.InpatientViews.DischargeDiagnosisListView;
@@ -60,6 +62,16 @@ public class InpatientController {
     BootstrapView bootstrap(@RequestParam(required = false) String status,
                             @RequestParam(required = false) String keyword) {
         return service.bootstrap(status, keyword);
+    }
+
+    @GetMapping("/admission-options")
+    AdmissionOptionsView admissionOptions() {
+        return service.admissionOptions();
+    }
+
+    @GetMapping("/episodes/{episodeId}/location-history")
+    List<EncounterLocationHistoryView> locationHistory(@PathVariable Long episodeId) {
+        return service.locationHistory(episodeId);
     }
 
     @GetMapping("/ward-board")

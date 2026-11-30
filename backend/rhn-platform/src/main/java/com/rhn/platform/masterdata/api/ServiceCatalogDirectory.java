@@ -21,6 +21,12 @@ public interface ServiceCatalogDirectory {
     ServiceCatalogSnapshot requireSchedulableOutpatientService(Long tenantId, Long organizationId,
                                                                Long catalogItemId, LocalDate businessDate);
 
+    /** 查询当前机构有效且已定价的床位费收费项目候选。 */
+    default java.util.List<MasterDataViews.ServiceView> searchBedChargeServices(
+            String query, Long organizationId, LocalDate businessDate) {
+        return java.util.List.of();
+    }
+
     record ServiceCatalogSnapshot(Long id, String code, String name, String unitCode,
                                   String serviceType, LocalDate validFrom, LocalDate validTo) {}
 }

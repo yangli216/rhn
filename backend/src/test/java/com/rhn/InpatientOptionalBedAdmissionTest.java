@@ -1,5 +1,6 @@
 package com.rhn;
 
+import com.rhn.shared.id.GlobalIds;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -228,7 +229,92 @@ class InpatientOptionalBedAdmissionTest extends RhnIntegrationTestSupport {
         assertEquals("INPATIENT_EPISODE_NOT_ADMITTED", discharged.get("code").asString());
     }
 
-    /** 与综合病区同属一个护理单元科室的第二个病区，没有任何床位。 */
+    @Test
+    void enforces_ward_dept_linkage_room_bed_gender_validity_and_default_responsible_nurse() throws Exception {
+        // /api/inpatient/admission-options 返回临床科室与病区的双向多对多关联
+        mockMvc.perform(get("/api/inpatient/admission-options").with(rhnWorkContext()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.clinicalDepartments[?(@.id == '" + CLINICAL_DEPARTMENT + "')].wardIds[0]")
+                        .value(WARD))
+                .andExpect(jsonPath("$.wards[?(@.id == '" + WARD + "')].clinicalDepartmentIds.length()").value(3));
+
+        // 未关联综合病区的临床科室（中医科 362387869899006）即使绕过前端调用入院也应被拒绝（AC 1/2/3）
+        assertEquals("INPATIENT_WARD_DEPT_MISMATCH",
+                admit("T02-UNLINKED-DEPT", "362387869899006", WARD, null, 400).get("code").asString());
+
+        // 设置 DEMO_BED_01 的默认责任护士，验证不指定时带入、人工指定时不覆盖
+        jdbcTemplate.update("update RHN_VIS_INP_BED_PROF set ID_RSPNSBL_NURSE = ? where ID_SVC_LOC_BED = ?",
+                777001L, Long.valueOf(BED_01));
+        JsonNode defaultNurseAdmit = admit("T02-NURSE-DEFAULT", CLINICAL_DEPARTMENT, WARD, BED_01, 201);
+        assertEquals(777001L, jdbcTemplate.queryForObject(
+                "select ID_RSPNSBL_NURSE from RHN_VIS_INP_EPISODE_DETAIL where ID_CARE_EPISODE = ?",
+                Long.class, Long.valueOf(defaultNurseAdmit.get("id").asString())));
+
+        // 人工指定责任护士时不得被床位默认值覆盖
+        Long secondResident = GlobalIds.next();
+        Instant now = Instant.now();
+        jdbcTemplate.update("""
+                insert into RHN_PI_PAT
+                    (ID_PAT, ID_TNT, CD_HEALTH_RECORD_NO, NA_FULL, SD_GENDER, DA_BIRTH, DT_CREATED, ID_USER_CREATED, SD_STATUS, DT_UPDATED, REVISION, FG_DCD)
+                values (?, ?, ?, '男性测试患者', '1', date '1992-05-01', ?, 'test', 'ACTIVE', ?, 0, false)
+                """, secondResident, Long.valueOf(TENANT), "HR-" + secondResident, now, now);
+        JsonNode explicitNurseAdmit = postJson("/api/inpatient/admissions", """
+                {"residentId":"%s","admissionDepartmentId":"%s","wardId":"%s","bedId":"%s",
+                 "responsibleNurseId":888002,
+                 "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
+                 "admissionReason":"人工指定责任护士","commandCode":"T02-NURSE-MANUAL"}
+                """.formatted(secondResident, CLINICAL_DEPARTMENT, WARD, BED_02), rhnWorkContext(), 201);
+        assertEquals(888002L, jdbcTemplate.queryForObject(
+                "select ID_RSPNSBL_NURSE from RHN_VIS_INP_EPISODE_DETAIL where ID_CARE_EPISODE = ?",
+                Long.class, Long.valueOf(explicitNurseAdmit.get("id").asString())));
+
+        // 将 ROOM 改为女性限定（即使 BED_01 本身是 ANY），男性患者入院/分床/转床都应被拒绝（AC 5）
+        jdbcTemplate.update("update RHN_VIS_INP_ROOM_PROF set SD_GENDER_RSTRCT = '2' where ID_SVC_LOC_ROOM = ?",
+                Long.valueOf(ROOM));
+        // 先建一个新临床女性限制校验用房间或释放 BED_01 后对男性患者校验：
+        // 创建第二个允许男性的病房与新床位先给 secondResident 转床后再设目标房为女性限定的场景：
+        // 更直接：让 thirdResident（男性）尝试入住 BED_01（本身 ANY，但 ROOM 为 '2'）以及转床到另一间 '2' 病房
+        Long thirdResident = GlobalIds.next();
+        jdbcTemplate.update("""
+                insert into RHN_PI_PAT
+                    (ID_PAT, ID_TNT, CD_HEALTH_RECORD_NO, NA_FULL, SD_GENDER, DA_BIRTH, DT_CREATED, ID_USER_CREATED, SD_STATUS, DT_UPDATED, REVISION, FG_DCD)
+                values (?, ?, ?, '男性三号', '1', date '1991-03-01', ?, 'test', 'ACTIVE', ?, 0, false)
+                """, thirdResident, Long.valueOf(TENANT), "HR-" + thirdResident, now, now);
+        // 清理 BED_01 占用以便测试女性病房拦截
+        jdbcTemplate.update("delete from RHN_VIS_INP_BED_OCCUP where ID_BED_LOC = ?", Long.valueOf(BED_01));
+        jdbcTemplate.update("update RHN_VIS_INP_BED_PROF set SD_OPERAT_STATUS = 'AVAILABLE' where ID_SVC_LOC_BED = ?",
+                Long.valueOf(BED_01));
+        // 直接调用入院使用 thirdResident + BED_01 -> 被病房性别限制拦截
+        JsonNode genderBlockedAdmit = postJson("/api/inpatient/admissions", """
+                {"residentId":"%s","admissionDepartmentId":"%s","wardId":"%s","bedId":"%s",
+                 "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
+                 "admissionReason":"性别不符拦截","commandCode":"T02-ROOM-GENDER-ADMIT"}
+                """.formatted(thirdResident, CLINICAL_DEPARTMENT, WARD, BED_01), rhnWorkContext(), 409);
+        assertEquals("INPATIENT_BED_GENDER_RESTRICTED", genderBlockedAdmit.get("code").asString());
+
+        // 未分床入院后补分床位也应被女性病房限制拒绝
+        JsonNode pendingBedAdmit = postJson("/api/inpatient/admissions", """
+                {"residentId":"%s","admissionDepartmentId":"%s","wardId":"%s",
+                 "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
+                 "admissionReason":"未分床再校验性别","commandCode":"T02-ROOM-GENDER-PENDING"}
+                """.formatted(thirdResident, CLINICAL_DEPARTMENT, WARD), rhnWorkContext(), 201);
+        JsonNode genderBlockedAssign = postJson("/api/inpatient/episodes/" + pendingBedAdmit.get("id").asString() + "/assign-bed", """
+                {"expectedRevision":0,"targetBedId":"%s","commandCode":"T02-ROOM-GENDER-ASSIGN"}
+                """.formatted(BED_01), rhnWorkContext(), 409);
+        assertEquals("INPATIENT_BED_GENDER_RESTRICTED", genderBlockedAssign.get("code").asString());
+
+        // 转床到过期病房的床位（房间 valid_to = 昨天）应被拒绝
+        jdbcTemplate.update("update RHN_VIS_INP_ROOM_PROF set SD_GENDER_RSTRCT = 'ANY' where ID_SVC_LOC_ROOM = ?",
+                Long.valueOf(ROOM));
+        jdbcTemplate.update("update RHN_VIS_SVC_LOC set DA_VALID_TO = ? where ID_SVC_LOC = ?",
+                LocalDate.now().minusDays(1), Long.valueOf(ROOM));
+        JsonNode expiredRoomAssign = postJson("/api/inpatient/episodes/" + pendingBedAdmit.get("id").asString() + "/assign-bed", """
+                {"expectedRevision":0,"targetBedId":"%s","commandCode":"T02-EXPIRED-ROOM-ASSIGN"}
+                """.formatted(BED_01), rhnWorkContext(), 409);
+        assertEquals("INPATIENT_ROOM_INACTIVE", expiredRoomAssign.get("code").asString());
+    }
+
+    /** 与综合病区同属一个护理单元科室的第二个病区，没有任何床位，且关联内科门诊。 */
     private void insertOtherWard() {
         jdbcTemplate.update("""
                 insert into RHN_VIS_SVC_LOC (ID_SVC_LOC, REVISION, ID_TNT, ID_ORG, ID_DEPT, ID_SVC_LOC_PARENT,
@@ -238,6 +324,12 @@ class InpatientOptionalBedAdmissionTest extends RhnIntegrationTestSupport {
                     current_timestamp, 1, current_timestamp, 1)
                 """, Long.valueOf(OTHER_WARD), Long.valueOf(TENANT), Long.valueOf(ORGANIZATION),
                 Long.valueOf(NURSING_DEPARTMENT));
+        jdbcTemplate.update("""
+                insert into RHN_VIS_WARD_DEPT
+                    (ID_WARD_DEPT, ID_TNT, ID_ORG, ID_WARD, ID_DEPT, DT_CREATED, ID_USER_CREATED)
+                values (?, ?, ?, ?, ?, current_timestamp, 1)
+                """, GlobalIds.next(), Long.valueOf(TENANT), Long.valueOf(ORGANIZATION),
+                Long.valueOf(OTHER_WARD), Long.valueOf(CLINICAL_DEPARTMENT));
     }
 
     private JsonNode admit(String commandCode, String departmentId, String wardId, String bedId, int expected)

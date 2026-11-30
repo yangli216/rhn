@@ -333,12 +333,18 @@ public class InpatientBillingService {
             }
             var pricing = requireBedPricing(context, inpatient, history, date, currency, profileByLocation);
             ServiceLocation location = locationById.get(history.locationId());
-            if (location == null) {
+            String bedCode = Strings.trimToNull(history.bedCodeSnapshot()) != null
+                    ? history.bedCodeSnapshot()
+                    : (location == null ? null : location.code());
+            String bedName = Strings.trimToNull(history.bedNameSnapshot()) != null
+                    ? history.bedNameSnapshot()
+                    : (location == null ? null : location.name());
+            if (bedCode == null || bedName == null) {
                 throw conflict("INPATIENT_BED_DAY_LOCATION_MISSING", "床位占用记录关联的位置不存在");
             }
             BigDecimal rate = money(pricing.price().price());
             result.add(new CostLineView("BED", "INPATIENT_BED_ESTIMATE", history.id(),
-                    location.code(), location.name() + "床位费",
+                    bedCode, bedName + "床位费",
                     history.status().name(), BigDecimal.ONE, "床日", rate, rate, currency,
                     date.atStartOfDay(BusinessTime.ZONE).toInstant(), false));
         }

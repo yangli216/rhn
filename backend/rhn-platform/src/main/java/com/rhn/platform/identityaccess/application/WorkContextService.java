@@ -98,6 +98,7 @@ class WorkContextService implements WorkContextDirectory {
                 return WorkContextType.MEDTECH;
             }
             if ("CLINICAL".equals(departmentProperty)) return WorkContextType.CLINICAL;
+            if ("NURSING".equals(departmentProperty)) return WorkContextType.NURSING;
             return WorkContextType.GENERAL;
         }
     }

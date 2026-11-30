@@ -1,6 +1,7 @@
 package com.rhn.inpatient.api;
 
 import com.rhn.platform.dictionary.api.DictionaryBinding;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -16,6 +17,40 @@ public final class InpatientViews {
             beds = List.copyOf(beds);
             episodes = List.copyOf(episodes);
         }
+    }
+
+    public record AdmissionOptionsView(
+            List<AdmissionDepartmentOptionView> clinicalDepartments,
+            List<AdmissionWardOptionView> wards) {
+        public AdmissionOptionsView {
+            clinicalDepartments = List.copyOf(clinicalDepartments);
+            wards = List.copyOf(wards);
+        }
+    }
+
+    public record AdmissionDepartmentOptionView(
+            Long id, String code, String name, List<Long> wardIds) {
+        public AdmissionDepartmentOptionView {
+            wardIds = wardIds == null ? List.of() : List.copyOf(wardIds);
+        }
+    }
+
+    public record AdmissionWardOptionView(
+            Long id, String code, String name,
+            Long nursingDepartmentId, @Schema(nullable = true) String nursingDepartmentName,
+            List<Long> clinicalDepartmentIds, int sortOrder) {
+        public AdmissionWardOptionView {
+            clinicalDepartmentIds = clinicalDepartmentIds == null ? List.of() : List.copyOf(clinicalDepartmentIds);
+        }
+    }
+
+    public record EncounterLocationHistoryView(
+            Long id, Long locationId,
+            @Schema(nullable = true) Long wardId, @Schema(nullable = true) String wardName,
+            @Schema(nullable = true) Long roomId, @Schema(nullable = true) String roomName,
+            @Schema(nullable = true) String bedCode, @Schema(nullable = true) String bedNo,
+            String status, Instant startAt, @Schema(nullable = true) Instant endAt,
+            @Schema(nullable = true) String changeReason) {
     }
 
     public record WardBoardView(
@@ -46,11 +81,21 @@ public final class InpatientViews {
     public record BedView(
             Long id, long revision, Long organizationId, Long departmentId, String departmentName,
             Long wardId, String wardName, Long roomId, String roomName,
-            String code, String bedNo, String bedType, String genderRestriction,
-            String operationalStatus,
+            @DictionaryBinding("VIS_INPATIENT_ROOM_TYPE") @Schema(nullable = true) String roomType,
+            @DictionaryBinding("VIS_INPATIENT_GENDER_RESTRICTION") @Schema(nullable = true) String roomGenderRestriction,
+            String code, String bedNo,
+            @DictionaryBinding("VIS_INPATIENT_BED_TYPE") String bedType,
+            @DictionaryBinding("VIS_INPATIENT_GENDER_RESTRICTION") String genderRestriction,
+            @DictionaryBinding("VIS_INPATIENT_BED_OPERATIONAL_STATUS") String operationalStatus,
             @DictionaryBinding("BED_DISPLAY_STATUS") String displayStatus,
-            String nursingGroupCode,
-            BigDecimal dailyBedRate, Long episodeId, Long residentId, String residentName,
+            @DictionaryBinding("VIS_NURSING_GROUP") @Schema(nullable = true) String nursingGroupCode,
+            @Schema(nullable = true) Long responsibleNurseId,
+            @Schema(nullable = true) String responsibleNurseName,
+            @Schema(nullable = true) Long chargeCatalogItemId,
+            @Schema(nullable = true) String chargeCatalogItemName,
+            @Schema(nullable = true) BigDecimal chargeUnitPrice,
+            @Schema(nullable = true) String chargeCurrencyCode,
+            Long episodeId, Long residentId, String residentName,
             Instant occupiedAt) {
     }
 

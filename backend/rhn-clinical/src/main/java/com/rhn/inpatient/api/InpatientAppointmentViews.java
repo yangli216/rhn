@@ -76,6 +76,14 @@ public final class InpatientAppointmentViews {
     public record DepartmentOptionView(Long id, String code, String name) {
     }
 
-    public record WardOptionView(Long id, String name, Long departmentId) {
+    public record WardOptionView(
+            Long id, String name, Long departmentId, List<Long> clinicalDepartmentIds) {
+        public WardOptionView {
+            clinicalDepartmentIds = clinicalDepartmentIds == null ? List.of() : List.copyOf(clinicalDepartmentIds);
+        }
+
+        public WardOptionView(Long id, String name, Long departmentId) {
+            this(id, name, departmentId, List.of());
+        }
     }
 }

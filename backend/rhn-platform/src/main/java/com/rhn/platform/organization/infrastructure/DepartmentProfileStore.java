@@ -7,6 +7,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 
 @Repository
 public class DepartmentProfileStore {
@@ -127,6 +129,28 @@ public class DepartmentProfileStore {
                 .param("departmentId", departmentId).param("assignmentId", assignmentId)
                 .param("externalName", externalName).param("type", type).param("primary", primary)
                 .param("validFrom", from).param("validTo", to).param("status", ACTIVE).update();
+    }
+
+    public List<Long> activeRelatedDepartmentIds(Long tenantId, Long departmentId,
+                                                   Collection<String> relationTypes, LocalDate onDate) {
+        if (departmentId == null || relationTypes == null || relationTypes.isEmpty()) return List.of();
+        LocalDate effectiveDate = onDate == null ? LocalDate.now() : onDate;
+        return jdbc.sql("""
+                select distinct ID_DEPT_TARGET from RHN_SYS_DEPT_REL
+                where ID_TNT = :tenantId
+                  and ID_DEPT_SRC = :departmentId
+                  and SD_STATUS = :status
+                  and SD_REL_TYPE in (:relationTypes)
+                  and DA_VALID_FROM <= :effectiveDate
+                  and (DA_VALID_TO is null or DA_VALID_TO >= :effectiveDate)
+                """)
+                .param("tenantId", tenantId)
+                .param("departmentId", departmentId)
+                .param("status", ACTIVE)
+                .param("relationTypes", List.copyOf(relationTypes))
+                .param("effectiveDate", effectiveDate)
+                .query(Long.class)
+                .list();
     }
 
     private static Long nullableLong(java.sql.ResultSet resultSet, String column) throws java.sql.SQLException {

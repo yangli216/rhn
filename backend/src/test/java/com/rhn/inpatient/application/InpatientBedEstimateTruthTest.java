@@ -60,7 +60,6 @@ class InpatientBedEstimateTruthTest {
         when(locations.findByTenantIdAndEncounterIdOrderByStartAtAscIdAsc(1L,20L)).thenReturn(List.of(history));
         when(beds.findByTenantIdAndBedLocationIdIn(1L,List.of(30L))).thenReturn(List.of(profile));
         when(profile.tenantId()).thenReturn(1L);when(profile.bedLocationId()).thenReturn(30L);when(profile.chargeCatalogItemId()).thenReturn(40L);
-        when(profile.dailyBedRate()).thenReturn(new BigDecimal("999"));
         var location = mock(ServiceLocation.class);when(location.id()).thenReturn(30L);when(location.code()).thenReturn("BED-1");when(location.name()).thenReturn("01床");
         when(serviceLocations.findByTenantIdAndIdIn(1L,List.of(30L))).thenReturn(List.of(location));
         when(catalog.resolve(1L,40L,3L,null,"SALE",today)).thenReturn(pricing);
@@ -74,14 +73,12 @@ class InpatientBedEstimateTruthTest {
         assertEquals(new BigDecimal("20.000000"), service.account(10L,"CNY").estimatedBedAmount());
         when(price.price()).thenReturn(BigDecimal.ZERO);
         assertEquals(new BigDecimal("0.000000"), service.account(10L,"CNY").estimatedBedAmount());
-        verify(profile,never()).dailyBedRate();
     }
 
     @Test void catalog_read_failure_is_not_replaced_with_the_bed_profile_rate() {
         var failure = new org.springframework.dao.DataAccessResourceFailureException("catalog unavailable");
         when(catalog.resolve(1L,40L,3L,null,"SALE",today)).thenThrow(failure);
         assertSame(failure,assertThrows(RuntimeException.class,()->service.account(10L,"CNY")));
-        verify(profile,never()).dailyBedRate();
         verify(billing,never()).postBedDay(any());
     }
 
@@ -169,7 +166,6 @@ class InpatientBedEstimateTruthTest {
         }
         var failure=assertThrows(BusinessException.class,()->service.account(10L,"CNY"));
         assertEquals("INPATIENT_BED_DAY_"+code,failure.code());
-        verify(profile,never()).dailyBedRate();
         verify(billing,never()).postBedDay(any());
     }
 }

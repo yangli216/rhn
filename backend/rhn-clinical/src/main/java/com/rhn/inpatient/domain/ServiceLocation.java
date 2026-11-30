@@ -37,6 +37,13 @@ public class ServiceLocation {
 
     public ServiceLocation(Long tenantId, Long organizationId, Long departmentId, Long parentId,
                            String code, String name, String locationType, int sortOrder, Long actorId) {
+        this(tenantId, organizationId, departmentId, parentId, code, name, locationType, sortOrder,
+                "ACTIVE", BusinessTime.today(), null, actorId);
+    }
+
+    public ServiceLocation(Long tenantId, Long organizationId, Long departmentId, Long parentId,
+                           String code, String name, String locationType, int sortOrder,
+                           String status, LocalDate validFrom, LocalDate validTo, Long actorId) {
         this.id = GlobalIds.next();
         this.tenantId = tenantId;
         this.organizationId = organizationId;
@@ -46,11 +53,35 @@ public class ServiceLocation {
         this.name = name;
         this.locationType = locationType;
         this.sortOrder = sortOrder;
-        this.status = "ACTIVE";
-        this.validFrom = BusinessTime.today();
+        this.status = status == null ? "ACTIVE" : status;
+        this.validFrom = validFrom == null ? BusinessTime.today() : validFrom;
+        this.validTo = validTo;
         this.createdAt = Instant.now();
         this.createdBy = actorId;
         this.updatedAt = createdAt;
+        this.updatedBy = actorId;
+    }
+
+    public void updateArchive(Long departmentId, Long parentId, String code, String name, int sortOrder,
+                              String status, LocalDate validFrom, LocalDate validTo,
+                              long expectedRevision, Long actorId) {
+        if (this.revision != expectedRevision) throw new IllegalStateException("STALE_REVISION");
+        this.departmentId = departmentId;
+        this.parentId = parentId;
+        this.code = code;
+        this.name = name;
+        this.sortOrder = sortOrder;
+        this.status = status;
+        this.validFrom = validFrom;
+        this.validTo = validTo;
+        this.updatedAt = Instant.now();
+        this.updatedBy = actorId;
+    }
+
+    public void changeArchiveStatus(String status, long expectedRevision, Long actorId) {
+        if (this.revision != expectedRevision) throw new IllegalStateException("STALE_REVISION");
+        this.status = status;
+        this.updatedAt = Instant.now();
         this.updatedBy = actorId;
     }
 
@@ -65,4 +96,7 @@ public class ServiceLocation {
     public String locationType() { return locationType; }
     public int sortOrder() { return sortOrder; }
     public String status() { return status; }
+    public LocalDate validFrom() { return validFrom; }
+    public LocalDate validTo() { return validTo; }
+    public Instant updatedAt() { return updatedAt; }
 }

@@ -56,7 +56,21 @@ class InpatientSystemEnums implements SystemEnumContribution {
                     "DEATH", "死亡", "住院期间死亡", "OTHER", "其他", "其他离院方式")),
             of("BIL_INPATIENT_COST_LINE_STATUS", "住院费用明细状态", "住院费用明细行的记账或预估来源状态", items(
                     "POSTED", "已记账", "费用已记入住院账户", "PLANNED", "待执行", "医嘱任务尚未执行的预估费用",
-                    "ACTIVE", "进行中", "医嘱或床位占用进行中的预估费用", "COMPLETED", "已完成", "床位占用已结束待记账")));
+                    "ACTIVE", "进行中", "医嘱或床位占用进行中的预估费用", "COMPLETED", "已完成", "床位占用已结束待记账")),
+            of("VIS_INPATIENT_BED_TYPE", "住院床位类型", "床位档案的业务类型分类", items(
+                    "PHYSICAL", "普通", "固定编制床位", "EXTRA", "加床", "临时加床，可随时撤除",
+                    "VIRTUAL", "观察", "观察或留观床位", "HOME", "家庭病床预留", "家庭病床预留类型")),
+            of("VIS_INPATIENT_ROOM_TYPE", "住院病房类型", "病房档案的房间类型分类", items(
+                    "ORDINARY", "普通", "常规多人或标准病房", "SINGLE", "单人", "单人间病房",
+                    "ISOLATION", "隔离", "隔离病房", "RESCUE", "抢救", "抢救病房")),
+            of("VIS_INPATIENT_GENDER_RESTRICTION", "病房床位性别限制", "病房或床位允许收治的患者性别限制", items(
+                    "ANY", "不限", "不限制患者性别", "1", "男", "仅收治男性患者",
+                    "2", "女", "仅收治女性患者")),
+            of("VIS_INPATIENT_BED_OPERATIONAL_STATUS", "住院床位运营状态", "床位在病区日常运营中的可用状态", items(
+                    "AVAILABLE", "可用", "当前可收治患者", "CLEANING", "待清洁", "出院或转床后等待清洁消毒",
+                    "BLOCKED", "封床", "暂不分配", "MAINTENANCE", "维护", "设备或设施维护中")),
+            of("VIS_LOCATION_STATUS", "服务位置档案状态", "病区、病房或床位档案的启用停用状态", items(
+                    "ACTIVE", "启用", "档案启用可用", "INACTIVE", "停用", "档案已停用")));
 
     @Override
     public List<SystemEnumDefinition> systemEnums() {

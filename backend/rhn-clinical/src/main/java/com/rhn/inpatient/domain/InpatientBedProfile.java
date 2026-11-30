@@ -6,7 +6,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 
 @Entity
@@ -20,7 +19,6 @@ public class InpatientBedProfile {
     @Column(name = "SD_OPERAT_STATUS", nullable = false) private String operationalStatus;
     @Column(name = "CD_NURS_GRP") private String nursingGroupCode;
     @Column(name = "ID_RSPNSBL_NURSE") private Long responsibleNurseId;
-    @Column(name = "PRICE_BED_DAY") private BigDecimal dailyBedRate;
     @Column(name = "ID_CATALOG_ITEM_CHARGE") private Long chargeCatalogItemId;
     @Column(name = "DT_UPDATED", nullable = false) private Instant updatedAt;
     @Column(name = "ID_USER_UPDATED", nullable = false) private Long updatedBy;
@@ -29,14 +27,29 @@ public class InpatientBedProfile {
     }
 
     public InpatientBedProfile(Long bedLocationId, Long tenantId, String bedType, String genderRestriction,
-                               String nursingGroupCode, BigDecimal dailyBedRate, Long actorId) {
+                               String nursingGroupCode, Long responsibleNurseId, Long chargeCatalogItemId,
+                               Long actorId) {
         this.bedLocationId = bedLocationId;
         this.tenantId = tenantId;
         this.bedType = bedType;
         this.genderRestriction = genderRestriction;
         this.operationalStatus = "AVAILABLE";
         this.nursingGroupCode = nursingGroupCode;
-        this.dailyBedRate = dailyBedRate;
+        this.responsibleNurseId = responsibleNurseId;
+        this.chargeCatalogItemId = chargeCatalogItemId;
+        this.updatedAt = Instant.now();
+        this.updatedBy = actorId;
+    }
+
+    public void updateArchive(String bedType, String genderRestriction, String nursingGroupCode,
+                              Long responsibleNurseId, Long chargeCatalogItemId,
+                              long expectedRevision, Long actorId) {
+        if (revision != expectedRevision) throw new IllegalStateException("STALE_REVISION");
+        this.bedType = bedType;
+        this.genderRestriction = genderRestriction;
+        this.nursingGroupCode = nursingGroupCode;
+        this.responsibleNurseId = responsibleNurseId;
+        this.chargeCatalogItemId = chargeCatalogItemId;
         this.updatedAt = Instant.now();
         this.updatedBy = actorId;
     }
@@ -62,6 +75,6 @@ public class InpatientBedProfile {
     public String operationalStatus() { return operationalStatus; }
     public String nursingGroupCode() { return nursingGroupCode; }
     public Long responsibleNurseId() { return responsibleNurseId; }
-    public BigDecimal dailyBedRate() { return dailyBedRate; }
     public Long chargeCatalogItemId() { return chargeCatalogItemId; }
+    public Instant updatedAt() { return updatedAt; }
 }

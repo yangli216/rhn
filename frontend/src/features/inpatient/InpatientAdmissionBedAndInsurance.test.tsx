@@ -6,7 +6,7 @@ import type { ClinicalContext } from '../../shared/clinical/workContext'
 import type { InpatientBed, InpatientEpisode } from '../../shared/api/inpatientApi'
 import type { Resident } from '../../shared/model'
 import type { RhnApi } from '../../shared/rhnApi'
-import { AssignBedDialog, EpisodeDetail, InpatientAdmissionWorkspace } from './InpatientWorkspace'
+import { AssignBedDialog, BedBoard, EpisodeDetail, InpatientAdmissionWorkspace } from './InpatientWorkspace'
 import { inpatientSystemEnumMock } from '../../test/inpatientSystemEnums'
 
 const resident: Resident = {
@@ -141,5 +141,77 @@ describe('未分床患者', () => {
     await waitFor(() => expect(assignBed).toHaveBeenCalledWith('episode-1',
       { expectedRevision: 3, targetBedId: 'bed-1', commandCode: 'ASSIGN-BED-command-1' }))
     await waitFor(() => expect(onSuccess).toHaveBeenCalled())
+  })
+})
+
+describe('病区科室双向联动与房床性别限制', () => {
+  it('supports N:M bidirectional filtering, clears incompatible selections, and filters female-room beds for male residents', async () => {
+    const admissionOptions = vi.fn().mockResolvedValue({
+      clinicalDepartments: [
+        { id: 'dept-im', code: 'IM', name: '内科', wardIds: ['ward-a', 'ward-general'] },
+        { id: 'dept-sur', code: 'SUR', name: '外科', wardIds: ['ward-general'] },
+      ],
+      wards: [
+        {
+          id: 'ward-a', code: 'W-A', name: '内一病区',
+          nursingDepartmentId: 'nd-a', nursingDepartmentName: '内一护理单元',
+          clinicalDepartmentIds: ['dept-im'], sortOrder: 10,
+        },
+        {
+          id: 'ward-general', code: 'W-GEN', name: '综合病区',
+          nursingDepartmentId: 'nd-gen', nursingDepartmentName: '综合护理单元',
+          clinicalDepartmentIds: ['dept-im', 'dept-sur'], sortOrder: 20,
+        },
+      ],
+    })
+    const testBeds: InpatientBed[] = [
+      {
+        ...bed('bed-any', 'ward-a', '内一病区', '01床'),
+        roomId: 'room-m', roomName: '101房', roomGenderRestriction: 'ANY',
+        chargeCatalogItemName: '普通床位费', chargeUnitPrice: 20,
+      },
+      {
+        ...bed('bed-female-room', 'ward-a', '内一病区', '02床'),
+        roomId: 'room-f', roomName: '102女病房', roomGenderRestriction: '2', genderRestriction: 'ANY',
+        chargeCatalogItemName: '特需床位费', chargeUnitPrice: 80,
+      },
+      {
+        ...bed('bed-gen', 'ward-general', '综合病区', '03床'),
+        roomId: 'room-g', roomName: '201房', roomGenderRestriction: 'ANY',
+      },
+    ]
+    const admit = vi.fn().mockResolvedValue(episode({ bedId: 'bed-any', bedNo: '01床' }))
+    renderPage({ bootstrap: vi.fn().mockResolvedValue({ beds: testBeds, episodes: [] }), admissionOptions, admit })
+    await fillRequired('自费')
+
+    // 选择外科 -> 病区只列出综合病区
+    await pick('入院科室', '外科')
+    await userEvent.click(screen.getByLabelText('入院病区'))
+    expect(screen.getByRole('option', { name: '综合病区' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: '内一病区' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('option', { name: '综合病区' }))
+    await pick('床位', /03床/)
+
+    // 清空入院科室后，先选内一病区 -> 科室只列出内科，且清除此前已选床位
+    await userEvent.click(screen.getByLabelText('入院科室'))
+    await userEvent.click(screen.getByRole('button', { name: '清空选择' }))
+    // 清空科室后重新从全院病区中选择内一病区（之前选的综合病区被切换为内一病区）
+    await pick('入院病区', '内一病区')
+    expect(screen.getByLabelText('床位')).toHaveTextContent('暂不分床')
+    await userEvent.click(screen.getByLabelText('入院科室'))
+    expect(screen.getByRole('option', { name: '内科' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: '外科' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('option', { name: '内科' }))
+
+    // 男性患者不得看见女性限制病房的床位（02床，即使床位本身 genderRestriction='ANY'）
+    await userEvent.click(screen.getByLabelText('床位'))
+    expect(screen.getByRole('option', { name: /01床/ })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /02床/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('option', { name: /01床/ }))
+
+    // 病区床位看板直接展示新增空床与中文床位费名称，不出现英文编码
+    const board = render(<BedBoard beds={testBeds} onSelectEpisode={vi.fn()} />)
+    expect(board.getByText('普通床位费 ¥20.00/日')).toBeInTheDocument()
+    expect(board.getByText('02床')).toBeInTheDocument()
   })
 })

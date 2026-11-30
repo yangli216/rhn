@@ -281,6 +281,44 @@ public class MasterDataApplicationService implements ServiceCatalogDirectory {
         return List.copyOf(result);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<ServiceView> searchBedChargeServices(String query, Long organizationId, LocalDate businessDate) {
+        LocalDate date = businessDate == null ? BusinessTime.today() : businessDate;
+        if (organizationId == null) {
+            throw badRequest("CLINICAL_CATALOG_CONTEXT_REQUIRED", "检索床位费项目必须明确机构");
+        }
+        ExecutionContext context = current();
+        Collection<Long> searchIds = queryIds("CATALOG_ITEM", query, organizationId, context);
+        var candidates = serviceRepository.searchBedChargeCandidates(
+                context.tenantId(), query, searchIds, organizationId);
+        var result = new java.util.ArrayList<ServiceView>();
+        int batchSize = 100;
+        for (int offset = 0; offset < candidates.size(); offset += batchSize) {
+            var batch = candidates.subList(offset, Math.min(offset + batchSize, candidates.size()));
+            serviceViews(context.tenantId(), batch, organizationId, date).stream()
+                    .filter(value -> matchesServiceView(query, value) || searchIds.contains(value.id()))
+                    .filter(value -> bedChargeableService(value, organizationId, date))
+                    .forEach(result::add);
+        }
+        return List.copyOf(result);
+    }
+
+    private boolean bedChargeableService(ServiceView value, Long organizationId, LocalDate date) {
+        var adoption = value.organizationAdoption();
+        return value.chargeable() && "ACTIVE".equals(value.sdStatus())
+                && value.validFrom() != null && !value.validFrom().isAfter(date)
+                && (value.validTo() == null || !value.validTo().isBefore(date))
+                && adoption != null && organizationId.equals(adoption.organizationId())
+                && value.id().equals(adoption.catalogItemId()) && "ACTIVE".equals(adoption.sdStatus())
+                && adoption.chargeable()
+                && adoption.validFrom() != null && !adoption.validFrom().isAfter(date)
+                && (adoption.validTo() == null || !adoption.validTo().isBefore(date))
+                && value.prices().stream().anyMatch(price -> "SALE".equals(price.sdPriceType())
+                        && "ACTIVE".equals(price.sdStatus())
+                        && price.price() != null && price.price().signum() >= 0);
+    }
+
     private void requireClinicalCatalogContext(Long organizationId, LocalDate date) {
         if (organizationId == null || date == null) throw badRequest("CLINICAL_CATALOG_CONTEXT_REQUIRED", "检索可开立目录必须明确机构和业务日期");
     }

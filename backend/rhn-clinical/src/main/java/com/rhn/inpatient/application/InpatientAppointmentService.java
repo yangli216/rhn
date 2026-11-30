@@ -17,6 +17,7 @@ import com.rhn.inpatient.domain.InpatientAppointmentStatus;
 import com.rhn.inpatient.domain.ServiceLocation;
 import com.rhn.inpatient.infrastructure.CareEpisodeRepository;
 import com.rhn.inpatient.infrastructure.InpatientAppointmentRepository;
+import com.rhn.inpatient.infrastructure.InpatientWardDepartmentRepository;
 import com.rhn.inpatient.infrastructure.ServiceLocationRepository;
 import com.rhn.platform.configuration.api.ConfigurationDirectory;
 import com.rhn.platform.numbering.api.BusinessNumberGenerator;
@@ -66,6 +67,7 @@ public class InpatientAppointmentService {
     private final EncounterDiagnosisDirectory encounterDiagnoses;
     private final InpatientAppointmentRepository appointments;
     private final ServiceLocationRepository locations;
+    private final InpatientWardDepartmentRepository wardDepartments;
     private final CareEpisodeRepository episodes;
     private final JsonCodec jsonCodec;
 
@@ -79,6 +81,7 @@ public class InpatientAppointmentService {
             EncounterDiagnosisDirectory encounterDiagnoses,
             InpatientAppointmentRepository appointments,
             ServiceLocationRepository locations,
+            InpatientWardDepartmentRepository wardDepartments,
             CareEpisodeRepository episodes,
             JsonCodec jsonCodec) {
         this.contextProvider = contextProvider;
@@ -90,6 +93,7 @@ public class InpatientAppointmentService {
         this.encounterDiagnoses = encounterDiagnoses;
         this.appointments = appointments;
         this.locations = locations;
+        this.wardDepartments = wardDepartments;
         this.episodes = episodes;
         this.jsonCodec = jsonCodec;
     }
@@ -106,10 +110,16 @@ public class InpatientAppointmentService {
                 .filter(dept -> "CLINICAL".equals(dept.sdDepartmentProperty()) && DepartmentBusinessPolicy.active(dept, today))
                 .map(dept -> new DepartmentOptionView(dept.id(), dept.code(), dept.name()))
                 .toList();
+        Map<Long, List<Long>> clinicalIdsByWard = new LinkedHashMap<>();
+        wardDepartments.findByTenantIdAndOrganizationId(context.tenantId(), context.organizationId())
+                .forEach(link -> clinicalIdsByWard
+                        .computeIfAbsent(link.wardId(), ignored -> new ArrayList<>())
+                        .add(link.departmentId()));
         List<WardOptionView> wards = locations.findByTenantIdAndOrganizationIdOrderBySortOrderAscCodeAsc(
                         context.tenantId(), context.organizationId()).stream()
-                .filter(loc -> "WARD".equals(loc.locationType()) && "ACTIVE".equals(loc.status()) && loc.departmentId() != null)
-                .map(loc -> new WardOptionView(loc.id(), loc.name(), loc.departmentId()))
+                .filter(loc -> "WARD".equals(loc.locationType()) && isWardEffective(loc, today) && loc.departmentId() != null)
+                .map(loc -> new WardOptionView(loc.id(), loc.name(), loc.departmentId(),
+                        clinicalIdsByWard.getOrDefault(loc.id(), List.of()).stream().distinct().toList()))
                 .toList();
         return new AppointmentOptionsView(validityDays, departments, wards);
     }
@@ -476,10 +486,16 @@ public class InpatientAppointmentService {
                 .orElseThrow(() -> notFound("INPATIENT_WARD_NOT_FOUND", "拟入院病区不存在"));
         if (!context.organizationId().equals(ward.organizationId())
                 || !"WARD".equals(ward.locationType())
-                || !"ACTIVE".equals(ward.status())) {
+                || !isWardEffective(ward, BusinessTime.today())) {
             throw badRequest("INPATIENT_WARD_INVALID", "拟入院病区必须是本机构已启用的病区");
         }
         return ward;
+    }
+
+    private static boolean isWardEffective(ServiceLocation ward, LocalDate today) {
+        return "ACTIVE".equals(ward.status())
+                && (ward.validFrom() == null || !ward.validFrom().isAfter(today))
+                && (ward.validTo() == null || !ward.validTo().isBefore(today));
     }
 
     private InpatientAppointmentView toView(
