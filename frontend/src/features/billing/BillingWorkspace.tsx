@@ -194,6 +194,7 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
     setCheckoutStage('IDLE')
   }, [api, encounterId, insuranceContext])
   const selected = worklist.data?.find((item) => item.encounterId === encounterId)
+  const showingSettlementSummary = !selected && settlementSummary !== null
   const statement = useQuery({ queryKey: ['billing-statement', encounterId],
     queryFn: () => api.billing.statement(encounterId), enabled: Boolean(encounterId && selected?.accountId) })
   const hasInsuranceSettlement = Boolean(statement.data?.settlements.some((value) =>
@@ -1291,13 +1292,13 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
           </>
         ) : null}
       </Panel>
-      <CashierPanel className="billing-payment-panel" title="收费结算"
-        amountLabel="待支付金额"
+      <CashierPanel className="billing-payment-panel" title={showingSettlementSummary ? '上一位患者结算结果' : '收费结算'}
+        amountLabel={showingSettlementSummary ? '请核对结算结果，完成找零及票据打印。' : '待支付金额'}
         amountAction={hasDiscardableSettlement && <Tooltip placement="bottom" content={<div className="billing-locked-tip">{
           lockedSettlementHint(cancellableSettlements(statement.data), currency).split('\n').map(line => <p key={line}>{line}</p>)}</div>}>
           <span className="billing-locked-badge" tabIndex={0}><Icon name="lock" />已锁定</span></Tooltip>}
-        amount={money(canInvoice ? selectedChargesAmount : statement.data?.accountBalance ?? 0, currency)}
-        meta={selected ? (settlementMode === 'MEDICAL_INSURANCE' ? '医保实时结算' : '自费结算') : '待选择患者'}>
+        amount={showingSettlementSummary ? null : money(canInvoice ? selectedChargesAmount : statement.data?.accountBalance ?? 0, currency)}
+        meta={showingSettlementSummary ? '结算成功' : selected ? (settlementMode === 'MEDICAL_INSURANCE' ? '医保实时结算' : '自费结算') : '待选择患者'}>
         {!selected ? (
           settlementSummary ? <SettlementSummaryCard api={api} summary={settlementSummary}
             onReceipt={(value) => { void openRecentReceipt({ id: value.settlementId, residentName: value.residentName }) }}
