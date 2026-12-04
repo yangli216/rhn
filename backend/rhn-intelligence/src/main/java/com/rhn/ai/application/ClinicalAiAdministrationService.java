@@ -65,8 +65,8 @@ public class ClinicalAiAdministrationService {
             descriptor("decision-min-confidence-percent", "决策公共配置", "匹配置信度门槛", "试用门槛，仅表示分布集中程度，不代表医学正确率", "NUMBER"),
             descriptor("voice-enabled", "语音能力", "启用语音转写", "是否允许调用服务端语音转写", "BOOLEAN"),
             descriptor("voice-max-audio-mb", "语音能力", "单次录音上限", "上传音频的最大 MB 数", "NUMBER"),
-            descriptor("speech-endpoint", "语音能力", "语音服务地址", "一次性语音识别的完整 HTTP/HTTPS 地址；使用模型服务 API Key", "STRING"),
-            descriptor("speech-model", "语音能力", "语音模型标识", "语音转写请求使用的模型名称", "STRING"),
+            descriptor("speech-endpoint", "语音能力", "语音服务地址", "语音识别服务地址（支持 HTTP/HTTPS 一次性识别或 WS/WSS 实时流式识别）；使用模型服务 API Key", "STRING"),
+            descriptor("speech-model", "语音能力", "语音模型标识", "语音识别模型名称（如 qwen-audio-3.0-asr-flash-streaming / qwen-audio-3.0-asr-flash / qwen3-asr-flash）", "STRING"),
             descriptor("knowledge-enabled", "知识能力", "启用临床知识库检索", "是否允许调用临床知识库服务", "BOOLEAN"),
             descriptor("knowledge-max-results", "知识能力", "知识结果上限", "单次返回的可追溯知识结果数量", "NUMBER"),
             descriptor("knowledge-endpoint", "知识能力", "临床知识库服务地址", "配置 /search 检索接口；文档与证据链使用同路径下的 /doc、/evidence-chain 接口", "STRING"),
@@ -419,9 +419,10 @@ public class ClinicalAiAdministrationService {
         if (endpoint == null) {
             endpoint = resolveText("speech-endpoint", request.scope(), context);
         }
-        if (endpoint == null || (!endpoint.startsWith("http://") && !endpoint.startsWith("https://"))) {
+        if (endpoint == null || (!endpoint.startsWith("http://") && !endpoint.startsWith("https://")
+                && !endpoint.startsWith("ws://") && !endpoint.startsWith("wss://"))) {
             return new ConfigurationTestResult("SPEECH", false, 0, 0,
-                    "语音服务地址为空或格式不合法，请输入以 http:// 或 https:// 开头的完整服务地址", null);
+                    "语音服务地址为空或格式不合法，请输入以 http://、https://、ws:// 或 wss:// 开头的完整服务地址", null);
         }
 
         String model = Strings.trimToNull(request.model());
@@ -436,6 +437,16 @@ public class ClinicalAiAdministrationService {
         }
 
         int timeout = probeTimeout(request, context);
+
+        // 实时流式语音模型（如 qwen-audio-3.0-asr-flash-streaming）或 ws/wss 地址走真实 WebSocket run-task 探针
+        boolean isRealtimeStreaming = ClinicalAiRequestOptions.isQwenAudioStreamingModel(model)
+                || endpoint.startsWith("ws://") || endpoint.startsWith("wss://");
+        if (isRealtimeStreaming) {
+            var probe = ClinicalRealtimeSpeechService.probeRealtimeConnection(
+                    probeHttpClient(timeout), jsonCodec, URI.create(endpoint), model, apiKey, Duration.ofSeconds(timeout));
+            return new ConfigurationTestResult("SPEECH", probe.success(), probe.statusCode(),
+                    probe.latencyMs(), probe.message(), probe.detail());
+        }
 
         long totalMs = 0;
         ConfigurationTestResult last = null;

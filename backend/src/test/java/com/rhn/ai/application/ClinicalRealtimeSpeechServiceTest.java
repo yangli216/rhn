@@ -125,6 +125,52 @@ class ClinicalRealtimeSpeechServiceTest {
             verify(bridge).close();
         } finally { service.shutdown(); }
     }
+
+    @Test void supportsConfiguredStreamingModelAndWssEndpointWithRealtimeProbe() {
+        var assistant = mock(ClinicalAssistantApplicationService.class);
+        var contexts = mock(ExecutionContextProvider.class);
+        var http = mock(HttpClient.class);
+        var builder = mock(WebSocket.Builder.class, RETURNS_SELF);
+        var socket = mock(WebSocket.class);
+        var listener = org.mockito.ArgumentCaptor.forClass(WebSocket.Listener.class);
+        var payloadSent = org.mockito.ArgumentCaptor.forClass(String.class);
+        when(http.newWebSocketBuilder()).thenReturn(builder);
+        when(builder.buildAsync(any(URI.class), listener.capture())).thenAnswer(inv -> {
+            return CompletableFuture.completedFuture(socket);
+        });
+        when(socket.sendText(payloadSent.capture(), eq(true))).thenAnswer(inv -> {
+            String text = inv.getArgument(0, String.class);
+            if (text.contains("\"run-task\"")) {
+                listener.getValue().onText(socket, "{\"header\":{\"event\":\"task-started\"}}", true);
+            }
+            return CompletableFuture.completedFuture(socket);
+        });
+        when(socket.sendClose(anyInt(), anyString())).thenReturn(CompletableFuture.completedFuture(socket));
+        when(contexts.requireCurrent()).thenReturn(context(1L));
+
+        String wssUrl = "wss://ws-demo.cn-beijing.maas.aliyuncs.com/api-ws/v1/inference";
+        var streamingSettings = new ClinicalAssistantSettings("MODEL", "test", "model", Duration.ofMinutes(30),
+                "https://example.com/chat", "secret", Duration.ofSeconds(5), 1200,
+                wssUrl, "qwen-audio-3.0-asr-flash-streaming", 1024, "", "", 5);
+        assertTrue(ClinicalRealtimeSpeechService.isAvailable(streamingSettings));
+        assertEquals("qwen-audio-3.0-asr-flash-streaming",
+                ClinicalAiRequestOptions.resolveRealtimeSpeechModel("qwen-audio-3.0-asr-flash-streaming"));
+        assertEquals("qwen-audio-3.0-asr-flash",
+                ClinicalAiRequestOptions.resolveBatchQwenAudioModel("qwen-audio-3.0-asr-flash-streaming"));
+
+        when(assistant.authorizeRealtimeSpeech(9L)).thenReturn(streamingSettings);
+        var service = new ClinicalRealtimeSpeechService(assistant, contexts, codec(), http);
+        try {
+            service.start(9L);
+            verify(builder).buildAsync(eq(URI.create(wssUrl)), any());
+            assertTrue(payloadSent.getValue().contains("\"model\":\"qwen-audio-3.0-asr-flash-streaming\""));
+        } finally { service.shutdown(); }
+
+        var probe = ClinicalRealtimeSpeechService.probeRealtimeConnection(
+                http, codec(), URI.create(wssUrl), "qwen-audio-3.0-asr-flash-streaming", "secret", Duration.ofSeconds(5));
+        assertTrue(probe.success());
+        assertTrue(probe.message().contains("qwen-audio-3.0-asr-flash-streaming"));
+    }
     private ExecutionContext context(Long subject) {
         return new ExecutionContext(1L, subject, "doctor", "test", Set.of(), 2L, 3L, "ALL", Set.of(), Set.of(), 4L);
     }

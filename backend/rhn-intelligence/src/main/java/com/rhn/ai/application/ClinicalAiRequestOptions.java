@@ -24,6 +24,46 @@ public final class ClinicalAiRequestOptions {
         }
     }
 
+    public static boolean isQwenAudioStreamingModel(String model) {
+        if (model == null) return false;
+        String normalized = model.trim().toLowerCase(Locale.ROOT);
+        return normalized.startsWith("qwen-audio-") && normalized.endsWith("-asr-flash-streaming");
+    }
+
+    public static String resolveRealtimeSpeechModel(String configuredModel) {
+        if (configuredModel == null || configuredModel.isBlank()) {
+            return "qwen-audio-3.0-asr-flash-streaming";
+        }
+        String trimmed = configuredModel.trim();
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("qwen-audio-") && lower.endsWith("-streaming")) {
+            return trimmed;
+        }
+        if (lower.startsWith("qwen-audio-") && lower.contains("-asr-flash")) {
+            return trimmed + "-streaming";
+        }
+        return "qwen-audio-3.0-asr-flash-streaming";
+    }
+
+    public static String resolveBatchQwenAudioModel(String configuredModel) {
+        if (configuredModel == null) return null;
+        String trimmed = configuredModel.trim();
+        if (isQwenAudioStreamingModel(trimmed)) {
+            return trimmed.substring(0, trimmed.length() - "-streaming".length());
+        }
+        return trimmed;
+    }
+
+    public static URI resolveRealtimeSpeechUri(URI configured) {
+        if (configured == null || configured.getHost() == null) return null;
+        String scheme = configured.getScheme();
+        String wsScheme = ("http".equalsIgnoreCase(scheme) || "ws".equalsIgnoreCase(scheme)) ? "ws" : "wss";
+        String path = configured.getPath();
+        String targetPath = (path != null && path.contains("/api-ws/")) ? path : "/api-ws/v1/inference";
+        String portPart = configured.getPort() == -1 ? "" : ":" + configured.getPort();
+        return URI.create(wsScheme + "://" + configured.getHost() + portPart + targetPath);
+    }
+
     public static boolean usesQwenAudioSpeech(URI endpoint, String model) {
         return endpoint != null && endpoint.getPath() != null
                 && endpoint.getPath().endsWith("/services/aigc/multimodal-generation/generation")

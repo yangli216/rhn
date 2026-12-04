@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
 import java.io.IOException;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -50,7 +51,8 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
         ClinicalAssistantSettings active = runtimeSettings == null ? settings : runtimeSettings;
         if (!active.speechAvailable()) throw new ClinicalAiModelException("语音转写服务配置不完整");
 
-        if (ClinicalAiRequestOptions.usesQwenAudioSpeech(active.speechEndpoint(), active.speechModel())) {
+        if (ClinicalAiRequestOptions.usesQwenAudioSpeech(active.speechEndpoint(), active.speechModel())
+                || ClinicalAiRequestOptions.isQwenAudioStreamingModel(active.speechModel())) {
             return transcribeQwenAudio(request, active);
         }
         if (active.speechEndpoint().getPath().endsWith("/chat/completions")
@@ -71,7 +73,14 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
                 "messages", List.of(Map.of("role", "user", "content", List.of(
                         Map.of("type", "input_audio", "input_audio", Map.of("data", data))))),
                 "stream", false, "asr_options", Map.of("enable_itn", true)));
-        HttpRequest.Builder builder = HttpRequest.newBuilder(active.speechEndpoint())
+        URI targetEndpoint = active.speechEndpoint();
+        if ("ws".equalsIgnoreCase(targetEndpoint.getScheme()) || "wss".equalsIgnoreCase(targetEndpoint.getScheme())) {
+            String httpScheme = "ws".equalsIgnoreCase(targetEndpoint.getScheme()) ? "http" : "https";
+            String portPart = targetEndpoint.getPort() == -1 ? "" : ":" + targetEndpoint.getPort();
+            targetEndpoint = URI.create(httpScheme + "://" + targetEndpoint.getHost() + portPart
+                    + "/api/v1/services/aigc/multimodal-generation/generation");
+        }
+        HttpRequest.Builder builder = HttpRequest.newBuilder(targetEndpoint)
                 .timeout(active.requestTimeout()).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
         if (active.apiKey() != null) builder.header("Authorization", "Bearer " + active.apiKey());
@@ -100,11 +109,19 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
             default -> "webm";
         };
         String data = "data:" + mime + ";base64," + java.util.Base64.getEncoder().encodeToString(request.audio());
-        String body = jsonCodec.write(Map.of("model", active.speechModel(),
+        String batchModel = ClinicalAiRequestOptions.resolveBatchQwenAudioModel(active.speechModel());
+        String body = jsonCodec.write(Map.of("model", batchModel,
                 "input", Map.of("messages", List.of(Map.of("role", "user", "content", List.of(
                         Map.of("type", "input_audio", "input_audio", Map.of("data", data)))))),
                 "parameters", Map.of("format", format)));
-        HttpRequest.Builder builder = HttpRequest.newBuilder(active.speechEndpoint())
+        URI targetEndpoint = active.speechEndpoint();
+        if ("ws".equalsIgnoreCase(targetEndpoint.getScheme()) || "wss".equalsIgnoreCase(targetEndpoint.getScheme())) {
+            String httpScheme = "ws".equalsIgnoreCase(targetEndpoint.getScheme()) ? "http" : "https";
+            String portPart = targetEndpoint.getPort() == -1 ? "" : ":" + targetEndpoint.getPort();
+            targetEndpoint = URI.create(httpScheme + "://" + targetEndpoint.getHost() + portPart
+                    + "/api/v1/services/aigc/multimodal-generation/generation");
+        }
+        HttpRequest.Builder builder = HttpRequest.newBuilder(targetEndpoint)
                 .timeout(active.requestTimeout()).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
         if (active.apiKey() != null) builder.header("Authorization", "Bearer " + active.apiKey());
@@ -282,7 +299,14 @@ final class OpenAiCompatibleClinicalAiSpeechGateway implements ClinicalAiSpeechG
                 + "Content-Disposition: form-data; name=\"file\"; filename=\"" + request.fileName() + "\"\r\n"
                 + "Content-Type: " + request.contentType() + "\r\n\r\n").getBytes(StandardCharsets.UTF_8);
         byte[] suffix = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
-        HttpRequest.Builder builder = HttpRequest.newBuilder(active.speechEndpoint())
+        URI targetEndpoint = active.speechEndpoint();
+        if ("ws".equalsIgnoreCase(targetEndpoint.getScheme()) || "wss".equalsIgnoreCase(targetEndpoint.getScheme())) {
+            String httpScheme = "ws".equalsIgnoreCase(targetEndpoint.getScheme()) ? "http" : "https";
+            String portPart = targetEndpoint.getPort() == -1 ? "" : ":" + targetEndpoint.getPort();
+            targetEndpoint = URI.create(httpScheme + "://" + targetEndpoint.getHost() + portPart
+                    + "/api/v1/services/aigc/multimodal-generation/generation");
+        }
+        HttpRequest.Builder builder = HttpRequest.newBuilder(targetEndpoint)
                 .timeout(active.requestTimeout())
                 .header("Content-Type", "multipart/form-data; boundary=" + boundary)
                 .header("Accept", "application/json")

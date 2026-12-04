@@ -72,12 +72,11 @@ public class ClinicalRealtimeSpeechService {
         ExecutionContext context = contexts.requireCurrent();
         Owner owner = owner(context, encounter);
         URI configured = settings.speechEndpoint();
-        String host = configured == null ? null : configured.getHost();
         if (!isAvailable(settings)) {
             throw failure("AI_REALTIME_SPEECH_UNAVAILABLE", "请先配置百炼语音地址及密钥。", HttpStatus.SERVICE_UNAVAILABLE);
         }
-        String scheme = "http".equalsIgnoreCase(configured.getScheme()) ? "ws" : "wss";
-        URI uri = URI.create(scheme + "://" + host + (configured.getPort() == -1 ? "" : ":" + configured.getPort()) + "/api-ws/v1/inference");
+        URI uri = ClinicalAiRequestOptions.resolveRealtimeSpeechUri(configured);
+        String realtimeModel = ClinicalAiRequestOptions.resolveRealtimeSpeechModel(settings.speechModel());
         Session session = new Session(owner);
         synchronized (sessions) {
             if (sessions.size() >= MAX_SESSIONS) throw failure("AI_REALTIME_SPEECH_BUSY", "实时语音连接繁忙，请稍后重试。", HttpStatus.SERVICE_UNAVAILABLE);
@@ -88,7 +87,7 @@ public class ClinicalRealtimeSpeechService {
                     .header("Authorization", "Bearer " + settings.apiKey()).buildAsync(uri, session).join();
             session.socket.sendText(json.write(Map.of("header", Map.of("action", "run-task", "task_id", session.taskId, "streaming", "duplex"),
                     "payload", Map.of("task_group", "audio", "task", "asr", "function", "recognition",
-                            "model", "qwen-audio-3.0-asr-flash-streaming", "parameters", Map.of("format", "pcm", "sample_rate", 16000, "heartbeat", true), "input", Map.of()))), true).join();
+                            "model", realtimeModel, "parameters", Map.of("format", "pcm", "sample_rate", 16000, "heartbeat", true), "input", Map.of()))), true).join();
             return new RealtimeSpeechStarted(session.id);
         } catch (RuntimeException ex) {
             sessions.remove(session.id); session.close();
@@ -203,17 +202,118 @@ public class ClinicalRealtimeSpeechService {
         if (sessions.remove(id, s)) s.close();
     }
 
-    public static boolean isAvailable(ClinicalAssistantSettings settings) {
-        URI endpoint = settings.speechEndpoint();
+    public static boolean isEndpointAllowed(URI endpoint) {
         String host = endpoint == null ? null : endpoint.getHost();
-        if (!settings.speechAvailable() || settings.apiKey() == null || host == null
-                || endpoint.getUserInfo() != null) return false;
+        if (endpoint == null || host == null || endpoint.getUserInfo() != null) return false;
         // Plaintext is permitted only to an explicitly configured local reverse proxy.
         // Do not resolve arbitrary names here: their DNS result could change before connection.
-        if ("http".equalsIgnoreCase(endpoint.getScheme())) return "127.0.0.1".equals(host);
-        return "https".equalsIgnoreCase(endpoint.getScheme())
+        String scheme = endpoint.getScheme();
+        if ("http".equalsIgnoreCase(scheme) || "ws".equalsIgnoreCase(scheme)) {
+            return "127.0.0.1".equals(host);
+        }
+        return ("https".equalsIgnoreCase(scheme) || "wss".equalsIgnoreCase(scheme))
                 && (host.equalsIgnoreCase("dashscope.aliyuncs.com") || host.equalsIgnoreCase("dashscope-intl.aliyuncs.com")
                 || host.toLowerCase(java.util.Locale.ROOT).endsWith(".maas.aliyuncs.com"));
+    }
+
+    public static boolean isAvailable(ClinicalAssistantSettings settings) {
+        if (!settings.speechAvailable() || settings.apiKey() == null) return false;
+        return isEndpointAllowed(settings.speechEndpoint());
+    }
+
+    public record RealtimeProbeResult(boolean success, int statusCode, long latencyMs, String message, String detail) {}
+
+    /** 通过真实 WebSocket 握手 + run-task 验证百炼流式语音模型（如 qwen-audio-3.0-asr-flash-streaming）可用性。 */
+    public static RealtimeProbeResult probeRealtimeConnection(
+            HttpClient http, JsonCodec json, URI configuredEndpoint, String configuredModel, String apiKey, Duration timeout) {
+        long start = System.nanoTime();
+        if (!isEndpointAllowed(configuredEndpoint)) {
+            return new RealtimeProbeResult(false, 400, 0,
+                    "实时语音地址不在允许范围内，请使用百炼官方域名（*.maas.aliyuncs.com / dashscope.aliyuncs.com）或 127.0.0.1 本地代理。",
+                    null);
+        }
+        if (apiKey == null || apiKey.isBlank()) {
+            return new RealtimeProbeResult(false, 401, 0, "请先配置百炼语音模型 API Key。", null);
+        }
+        URI wsUri = ClinicalAiRequestOptions.resolveRealtimeSpeechUri(configuredEndpoint);
+        String model = ClinicalAiRequestOptions.resolveRealtimeSpeechModel(configuredModel);
+        String taskId = randomId(true);
+        CompletableFuture<String> outcome = new CompletableFuture<>();
+        WebSocket.Listener listener = new WebSocket.Listener() {
+            private final StringBuilder fragments = new StringBuilder();
+            @Override public void onOpen(WebSocket ws) { ws.request(1); }
+            @Override public java.util.concurrent.CompletionStage<?> onText(WebSocket ws, CharSequence data, boolean last) {
+                fragments.append(data);
+                if (last) {
+                    try {
+                        JsonNode root = json.readTree(fragments.toString());
+                        String ev = root.path("header").path("event").asString("");
+                        if ("task-started".equals(ev)) {
+                            outcome.complete("OK");
+                        } else if ("task-failed".equals(ev)) {
+                            String errMsg = root.path("header").path("error_message").asString("模型任务启动被拒绝");
+                            outcome.complete("FAILED:" + errMsg);
+                        }
+                    } catch (RuntimeException ex) {
+                        outcome.complete("FAILED:返回报文解析失败");
+                    }
+                    fragments.setLength(0);
+                }
+                ws.request(1);
+                return CompletableFuture.completedFuture(null);
+            }
+            @Override public java.util.concurrent.CompletionStage<?> onClose(WebSocket ws, int statusCode, String reason) {
+                if (!outcome.isDone()) outcome.complete("FAILED:连接被关闭(" + statusCode + ")");
+                return CompletableFuture.completedFuture(null);
+            }
+            @Override public void onError(WebSocket ws, Throwable error) {
+                if (!outcome.isDone()) outcome.completeExceptionally(error);
+            }
+        };
+
+        WebSocket ws = null;
+        try {
+            long timeoutSec = Math.max(3L, timeout == null ? 10L : timeout.toSeconds());
+            ws = http.newWebSocketBuilder()
+                    .connectTimeout(Duration.ofSeconds(Math.min(timeoutSec, 10L)))
+                    .header("Authorization", "Bearer " + apiKey)
+                    .buildAsync(wsUri, listener)
+                    .get(timeoutSec, TimeUnit.SECONDS);
+            ws.sendText(json.write(Map.of(
+                    "header", Map.of("action", "run-task", "task_id", taskId, "streaming", "duplex"),
+                    "payload", Map.of("task_group", "audio", "task", "asr", "function", "recognition",
+                            "model", model, "parameters", Map.of("format", "pcm", "sample_rate", 16000, "heartbeat", true),
+                            "input", Map.of()))), true).get(timeoutSec, TimeUnit.SECONDS);
+            String res = outcome.get(timeoutSec, TimeUnit.SECONDS);
+            long latencyMs = (System.nanoTime() - start) / 1_000_000;
+            if ("OK".equals(res)) {
+                try {
+                    ws.sendText(json.write(Map.of(
+                            "header", Map.of("action", "finish-task", "task_id", taskId, "streaming", "duplex"),
+                            "payload", Map.of("input", Map.of()))), true);
+                    ws.sendClose(WebSocket.NORMAL_CLOSURE, "probe-ok");
+                } catch (RuntimeException ignored) { /* best-effort cleanup */ }
+                return new RealtimeProbeResult(true, 200, latencyMs,
+                        "实时语音流式连接测试成功（WebSocket · " + model + "）。", null);
+            }
+            String reason = res.startsWith("FAILED:") ? res.substring("FAILED:".length()) : res;
+            return new RealtimeProbeResult(false, 400, latencyMs,
+                    "实时语音模型启动失败（" + model + "）：" + reason, reason);
+        } catch (java.util.concurrent.TimeoutException ex) {
+            long latencyMs = (System.nanoTime() - start) / 1_000_000;
+            return new RealtimeProbeResult(false, 504, latencyMs,
+                    "实时语音 WebSocket 连接超时，请检查百炼地址与网络连通性。", ex.getMessage());
+        } catch (Exception ex) {
+            long latencyMs = (System.nanoTime() - start) / 1_000_000;
+            Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+            return new RealtimeProbeResult(false, 502, latencyMs,
+                    "实时语音 WebSocket 握手失败，请核实服务地址、模型标识（" + model + "）与 API Key。",
+                    cause.getMessage());
+        } finally {
+            if (ws != null && !ws.isOutputClosed()) {
+                try { ws.abort(); } catch (RuntimeException ignored) { /* ignore */ }
+            }
+        }
     }
 
     private static String randomId(boolean task) {

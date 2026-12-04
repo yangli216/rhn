@@ -71,7 +71,7 @@ public final class ClinicalAssistantSettings {
         this.connectTimeout = validTimeout(connectTimeout, Duration.ofSeconds(5), this.requestTimeout);
         this.firstVisibleTimeout = validTimeout(firstVisibleTimeout, Duration.ofSeconds(30), this.requestTimeout);
         this.maxOutputTokens = Math.max(512, Math.min(maxOutputTokens, 8000));
-        this.speechEndpoint = endpointUri(speechEndpoint);
+        this.speechEndpoint = speechEndpointUri(speechEndpoint);
         this.speechModel = clean(speechModel, "gpt-transcribe");
         this.maxAudioBytes = Math.max(1024, Math.min(maxAudioBytes, 20 * 1024 * 1024));
         this.knowledgeEndpoint = endpointUri(knowledgeEndpoint);
@@ -186,6 +186,19 @@ public final class ClinicalAssistantSettings {
             URI uri = URI.create(value.trim());
             return uri.isAbsolute() && ("http".equalsIgnoreCase(uri.getScheme())
                     || "https".equalsIgnoreCase(uri.getScheme())) ? uri : null;
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+    }
+
+    private static URI speechEndpointUri(String value) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            URI uri = URI.create(value.trim());
+            return uri.isAbsolute() && ("http".equalsIgnoreCase(uri.getScheme())
+                    || "https".equalsIgnoreCase(uri.getScheme())
+                    || "ws".equalsIgnoreCase(uri.getScheme())
+                    || "wss".equalsIgnoreCase(uri.getScheme())) ? uri : null;
         } catch (IllegalArgumentException exception) {
             return null;
         }
