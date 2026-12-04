@@ -40,7 +40,10 @@ export default defineConfig(({ mode }) => {
       port: frontendPort,
       strictPort: true,
       proxy: {
-        '/api': apiTarget,
+        '/api': {
+          target: apiTarget,
+          ws: true,
+        },
         '/actuator': apiTarget,
       },
     },

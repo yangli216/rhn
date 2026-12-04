@@ -47,7 +47,7 @@ export function useAiOrderReview({ encounter, busy, readOnly, aiOrderReview, api
       settled = true
       aiOrderReview.onFailed?.(message)
     }
-    const canReview = () => !cancelled && reviewState.current.encounterId === aiOrderReview.encounterId
+    const canReview = () => !cancelled && !aiOrderReview.signal?.aborted && reviewState.current.encounterId === aiOrderReview.encounterId
       && !reviewState.current.busy && !reviewState.current.readOnly
     if (!canReview()) {
       setValidationError('当前医嘱区正在处理其他操作，请稍后重试。')
@@ -66,6 +66,7 @@ export function useAiOrderReview({ encounter, busy, readOnly, aiOrderReview, api
       ])
       const selected = [...new Map(aiOrderReview.items.map((item) => [clinicalAiTreatmentKey(item), item])).values()]
         .filter((item) => !existing.has(clinicalAiTreatmentKey(item)))
+      const existingKeys = [...new Set(aiOrderReview.items.map(clinicalAiTreatmentKey))].filter(key => existing.has(key))
       const hasMedication = selected.some((item) => item.type === 'MEDICATION')
       // 路径与频次目录与 OrdersPanel 共用 queryKey，批量推荐只取一次。
       const [activeRoutes, activeFrequencies] = hasMedication ? await Promise.all([
@@ -201,10 +202,16 @@ export function useAiOrderReview({ encounter, busy, readOnly, aiOrderReview, api
         setSuccessToast(`已将 ${acceptedKeys.length} 项 AI 建议转为待确认医嘱，可直接逐项编辑或统一审核开立。`)
         aiOrderReview.onCompleted?.(acceptedKeys)
         settled = true
-        reviewState.current.onAiOrdersPrepared?.()
+        if (!aiOrderReview.skipAutoReview) {
+          reviewState.current.onAiOrdersPrepared?.()
+        }
+      }
+      if (aiOrderReview.onReceived) {
+        aiOrderReview.onReceived({ acceptedKeys, existingKeys })
+        settled = true
       }
       setValidationError('')
-      if (!acceptedKeys.length) fail('所选项目已在医嘱中，未重复带入。')
+      if (!acceptedKeys.length && !aiOrderReview.onReceived) fail('所选项目已在医嘱中，未重复带入。')
     })().catch((error: unknown) => {
       if (canReview()) {
         const message = error instanceof Error ? error.message : '部分目录读取失败，请重试或在医嘱区检索。'

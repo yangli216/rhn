@@ -1,0 +1,10 @@
+export { BodyDiagramSelector } from './BodyDiagramSelector';
+export type { BodyDiagramSelectorProps } from './BodyDiagramSelector';
+export { BODY_3D_ANATOMY_MAP, buildSciaticCurvePoints, isWebGLAvailable, resolveAnatomy3DAnchor } from './body3dAnatomyMap';
+export { DentalArchSelector } from './DentalArchSelector';
+export type { DentalArchSelectorProps } from './DentalArchSelector';
+export * from './types';
+export * from './bodyAnatomyData';
+export * from './bodyHotspotsGeom';
+export * from './dentalData';
+export * from './dentalHotspotsGeom';

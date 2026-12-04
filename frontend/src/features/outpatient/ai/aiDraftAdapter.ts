@@ -22,6 +22,11 @@ export interface ClinicalAiDraftRequest {
   allergyOverrideReason?: string
   /** Local receipt, invoked only after the editor accepts an actual draft change. */
   onApplied?: () => void
+  /** Reports actual editor acceptance, including an unchanged draft. */
+  onReceived?: (receipt: { appliedFields: AiRecordDraftField[]; appliedDiagnosisCount: number }) => void
+  onRejected?: (message: string) => void
+  clearRecordFields?: string[]
+  signal?: AbortSignal
 }
 
 export function clinicalAiContextFingerprint(value: ClinicalAiDraftContext) {

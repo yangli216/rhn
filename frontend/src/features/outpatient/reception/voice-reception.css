@@ -1,0 +1,1402 @@
+/* 智能语音接诊工作台样式：遵循 tokens.css 语义令牌与 RHN Light-First 临床视觉规范 */
+
+.voice-reception-shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-panel-gap);
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  transform-origin: top center;
+  /* ui-allow: 进入智能语音接诊模式时的柔和下滑渐显过渡 */
+  animation: voice-mode-enter-down 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes voice-mode-enter-down {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.voice-reception-shell .voice-twin-panel {
+  /* ui-allow: 左侧数字孪生卡片先入场 */
+  animation: voice-panel-cascade 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.voice-reception-shell .voice-reasoning-panel {
+  /* ui-allow: 右侧推理卡片微延迟级联入场 */
+  animation: voice-panel-cascade 360ms cubic-bezier(0.22, 1, 0.36, 1) 45ms both;
+}
+
+.voice-reception-shell .voice-orders-panel {
+  /* ui-allow: 右侧医嘱建议卡片微延迟级联入场 */
+  animation: voice-panel-cascade 360ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both;
+}
+
+.voice-reception-shell .voice-timeline-panel {
+  /* ui-allow: 右侧实时对话卡片微延迟级联入场 */
+  animation: voice-panel-cascade 360ms cubic-bezier(0.22, 1, 0.36, 1) 135ms both;
+}
+
+@keyframes voice-panel-cascade {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.doctor-workspace-main.is-returning-from-voice {
+  transform-origin: top center;
+  /* ui-allow: 返回标准病历工作台时的平滑舒展渐显 */
+  animation: voice-standard-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes voice-standard-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.voice-inline-fallback-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  /* ui-allow: 独立渲染回退工具栏白底表面 */
+  background: var(--color-surface);
+  /* ui-allow: 独立渲染回退工具栏细边框 */
+  border: 1px solid var(--color-border);
+}
+
+.voice-header-slot {
+  min-width: 0;
+}
+
+.voice-header-support {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  /* ui-allow: 患者栏右侧动态切换至语音状态的平滑出现 */
+  animation: voice-header-swap 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.voice-auto-listen-switch {
+  flex: none;
+  white-space: nowrap;
+}
+
+.voice-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  /* ui-allow: 患者栏右侧动态切换至语音操作的平滑出现 */
+  animation: voice-header-swap 280ms cubic-bezier(0.22, 1, 0.36, 1) 30ms both;
+}
+
+.voice-header-divider {
+  width: 1px;
+  height: var(--space-4);
+  flex: none;
+  /* ui-allow: 返回退出与主操作分组分割线 */
+  background: var(--color-border-strong);
+}
+
+.voice-discard-confirm-copy {
+  margin: var(--space-0);
+  /* ui-allow: 丢弃确认弹窗说明文本字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 丢弃确认弹窗说明文本行高 */
+  line-height: var(--line-height-body);
+  /* ui-allow: 丢弃确认弹窗说明文本常规色 */
+  color: var(--color-text-secondary);
+}
+
+@keyframes voice-header-swap {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.voice-wave-indicator {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-1);
+  height: 1.5rem;
+}
+
+.voice-wave-indicator span {
+  width: 3px;
+  height: 0.45rem;
+  border-radius: var(--radius-full);
+  /* ui-allow: 语音感知波纹脉冲状态色 */
+  background: var(--color-border-strong);
+  transition: height var(--motion-normal) var(--ease-standard), background-color var(--motion-normal) var(--ease-standard);
+}
+
+.voice-wave-indicator.is-active span {
+  /* ui-allow: 实时拾音中波纹主品牌高亮 */
+  background: var(--color-brand-primary);
+  animation: voice-wave-pulse 0.9s ease-in-out infinite alternate;
+}
+
+.voice-wave-indicator.is-active span:nth-child(2) { animation-delay: 0.15s; height: 1rem; }
+.voice-wave-indicator.is-active span:nth-child(3) { animation-delay: 0.3s; height: 1.25rem; }
+.voice-wave-indicator.is-active span:nth-child(4) { animation-delay: 0.45s; height: 0.9rem; }
+.voice-wave-indicator.is-active span:nth-child(5) { animation-delay: 0.6s; height: 0.65rem; }
+
+@keyframes voice-wave-pulse {
+  from { transform: scaleY(0.45); }
+  to { transform: scaleY(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-reception-shell,
+  .voice-reception-shell .voice-twin-panel,
+  .voice-reception-shell .voice-reasoning-panel,
+  .voice-reception-shell .voice-orders-panel,
+  .voice-reception-shell .voice-timeline-panel,
+  .doctor-workspace-main.is-returning-from-voice,
+  .voice-header-support,
+  .voice-header-actions,
+  .voice-mode-dock,
+  .voice-mode-dock__content,
+  .voice-mode-dock__dot,
+  .voice-mode-dock__label,
+  .voice-mode-dock__help {
+    animation: none;
+    transition: none;
+  }
+}
+
+.voice-workbench-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(34rem, 1.08fr) minmax(30rem, 0.92fr);
+  gap: var(--layout-panel-gap);
+  align-items: stretch;
+}
+
+.voice-left-column,
+.voice-right-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-panel-gap);
+  min-width: 0;
+  min-height: 0;
+}
+
+.voice-twin-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.voice-twin-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.voice-twin-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.voice-record-vitals {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.voice-record-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.voice-panel-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+
+.voice-replay-player {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-0) var(--space-1);
+  border-radius: var(--radius-full);
+  /* ui-allow: 迷你播放器胶囊浅底表面 */
+  background: var(--color-surface-subtle);
+  /* ui-allow: 迷你播放器胶囊细边框 */
+  border: 1px solid var(--color-border);
+  flex: none;
+}
+
+.voice-replay-player__track {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-1);
+}
+
+.voice-replay-player__bar {
+  width: var(--space-12);
+  height: var(--space-1);
+  border-radius: var(--radius-full);
+  /* ui-allow: 迷你播放器进度条底轨 */
+  background: var(--color-border-strong);
+  overflow: hidden;
+}
+
+.voice-replay-player__fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  /* ui-allow: 迷你播放器进度填充品牌色 */
+  background: var(--color-brand-primary);
+  transition: width 180ms var(--ease-standard);
+}
+
+.voice-replay-player__fill.is-finishing {
+  /* ui-allow: 收齐末句转写时的柔和过渡色 */
+  background: var(--color-info);
+}
+
+.voice-replay-player__time {
+  /* ui-allow: 迷你播放器时间读数小字 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 迷你播放器时间读数次要色 */
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.voice-replay-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.voice-replay-upload {
+  position: relative;
+}
+
+.voice-replay-upload__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.voice-replay-upload__zone {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  /* ui-allow: 音频上传拖拽区虚线边框 */
+  border: 1px dashed var(--color-border-strong);
+  /* ui-allow: 音频上传拖拽区浅底 */
+  background: var(--color-surface-subtle);
+  transition: border-color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard);
+}
+
+.voice-replay-upload__zone.is-dragging {
+  /* ui-allow: 拖拽悬停品牌边框高亮 */
+  border-color: var(--color-brand-primary);
+  /* ui-allow: 拖拽悬停品牌浅底高亮 */
+  background: var(--color-brand-soft);
+}
+
+.voice-replay-upload__zone.is-disabled {
+  opacity: 0.65;
+}
+
+.voice-replay-upload__icon {
+  flex: none;
+  width: var(--space-10);
+  height: var(--space-10);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* ui-allow: 上传图标槽品牌浅底 */
+  background: var(--color-brand-soft);
+  /* ui-allow: 上传图标槽品牌前景色 */
+  color: var(--color-brand-strong);
+}
+
+.voice-replay-upload__meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.voice-replay-upload__meta strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* ui-allow: 上传文件标题正文字号 */
+  font-size: var(--font-size-body);
+  /* ui-allow: 上传文件标题主色 */
+  color: var(--color-text-primary);
+}
+
+.voice-replay-upload__hint {
+  /* ui-allow: 上传格式说明小字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 上传格式说明次要色 */
+  color: var(--color-text-secondary);
+}
+
+.voice-replay-upload__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+}
+
+.voice-twin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+/* 复刻 RHN 首页 MetricCard 46x46 图标 + 平衡三行排版 */
+.voice-kpi-tile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  /* ui-allow: 体征指标卡浅层表面与细描边 */
+  background: var(--color-surface);
+  /* ui-allow: 体征指标卡语义边框 */
+  border: 1px solid var(--color-border);
+  /* ui-allow: 体征指标卡轻微悬浮层次 */
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.voice-kpi-tile.is-lesion {
+  /* ui-allow: 高危体征告警柔和描边 */
+  border-color: var(--color-danger-border);
+  /* ui-allow: 高危体征柔和底色提示 */
+  background: color-mix(in srgb, var(--color-danger-soft) 55%, var(--color-surface));
+}
+
+.voice-kpi-tile.is-local {
+  /* ui-allow: 异常体征偏离关注描边 */
+  border-color: var(--color-warning-border);
+  /* ui-allow: 异常体征柔和警告底色 */
+  background: color-mix(in srgb, var(--color-warning-soft) 55%, var(--color-surface));
+}
+
+.voice-kpi-tile.is-calm {
+  /* ui-allow: 氧合等平稳重点关注指标柔和边框 */
+  border-color: var(--color-info-border);
+}
+
+.voice-kpi-tile.is-safe {
+  /* ui-allow: 安全平稳体征柔和浅绿描边 */
+  border-color: var(--color-success-border);
+  /* ui-allow: 安全平稳体征浅绿底色 */
+  background: color-mix(in srgb, var(--color-success-soft) 65%, var(--color-surface));
+}
+
+.voice-kpi-icon {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* ui-allow: 体征图标槽默认品牌浅底 */
+  background: var(--color-brand-soft);
+  /* ui-allow: 体征图标槽默认主色 */
+  color: var(--color-brand-strong);
+}
+
+.voice-kpi-tile.is-lesion .voice-kpi-icon {
+  /* ui-allow: 高危指标图标底色 */
+  background: var(--color-danger-soft);
+  /* ui-allow: 高危指标图标前景 */
+  color: var(--color-danger);
+}
+
+.voice-kpi-tile.is-local .voice-kpi-icon {
+  /* ui-allow: 警戒指标图标底色 */
+  background: var(--color-warning-soft);
+  /* ui-allow: 警戒指标图标前景 */
+  color: var(--color-warning);
+}
+
+.voice-kpi-tile.is-calm .voice-kpi-icon {
+  /* ui-allow: 正常核心指标图标底色 */
+  background: var(--color-info-soft);
+  /* ui-allow: 正常核心指标图标前景 */
+  color: var(--color-info);
+}
+
+.voice-kpi-tile.is-safe .voice-kpi-icon {
+  /* ui-allow: 安全平稳指标图标浅绿底色 */
+  background: var(--color-success-soft);
+  /* ui-allow: 安全平稳指标图标绿色前景 */
+  color: var(--color-success);
+}
+
+.voice-kpi-icon svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.voice-kpi-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.voice-kpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.voice-kpi-title {
+  /* ui-allow: 体征标题紧凑字号与次要文本色 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 体征标题中等字重 */
+  font-weight: var(--font-weight-medium);
+  /* ui-allow: 体征标题文本色 */
+  color: var(--color-text-secondary);
+}
+
+.voice-kpi-value-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+
+.voice-kpi-value {
+  /* ui-allow: 体征大数值突出显示 */
+  font-size: var(--font-size-h2);
+  /* ui-allow: 体征数值加粗等宽 */
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  /* ui-allow: 体征数值主色 */
+  color: var(--color-text-primary);
+  /* ui-allow: 紧凑行高 */
+  line-height: var(--line-height-h1);
+}
+
+.voice-kpi-unit {
+  /* ui-allow: 体征单位弱化字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 体征单位次要色彩 */
+  color: var(--color-text-secondary);
+}
+
+.voice-kpi-note {
+  /* ui-allow: 体征底行说明 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 体征底行次要文字色 */
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voice-twin-canvas {
+  flex: 1;
+  min-height: 16rem;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-md);
+  /* ui-allow: 数字孪生舞台淡雅实验室网格衬底 */
+  background: radial-gradient(circle at 50% 42%, var(--color-surface-subtle) 0%, var(--color-surface) 75%);
+  /* ui-allow: 数字孪生舞台边界线 */
+  border: 1px solid var(--color-border);
+  overflow: hidden;
+}
+
+.voice-diagram-embed {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  /* ui-allow: 去除嵌入版图外层冗余框线与背景 */
+  border: 0;
+  /* ui-allow: 透明底座与工作台网格融合 */
+  background: transparent;
+}
+
+.voice-twin-canvas .rhn-diagram__stage-wrap {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  padding: var(--space-1) var(--space-2);
+}
+
+.voice-twin-canvas .rhn-diagram__stage {
+  flex: none;
+  width: min(100%, calc(100cqh * 848 / 1264));
+  max-width: none;
+}
+
+.voice-twin-canvas.is-dental .rhn-diagram__stage {
+  width: min(100%, 100cqh);
+}
+
+.voice-twin-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  /* ui-allow: 图例字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 图例颜色 */
+  color: var(--color-text-secondary);
+}
+
+.voice-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.voice-legend-item::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-full);
+  /* ui-allow: 图例色点默认 */
+  background: var(--color-info);
+}
+
+.voice-legend-item.is-lesion::before {
+  /* ui-allow: 主病灶图例红点 */
+  background: var(--color-danger);
+}
+
+.voice-legend-item.is-local::before {
+  /* ui-allow: 局部体征图例琥珀点 */
+  background: var(--color-warning);
+}
+
+.voice-timeline-panel {
+  flex: 0 1 auto;
+  min-height: 9.5rem;
+  max-height: 13.5rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.voice-timeline-feed {
+  flex: 1;
+  min-height: 4rem;
+  overflow-y: auto;
+  padding: var(--space-1) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+}
+
+.voice-turn-row {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1);
+  border-radius: 0;
+  /* ui-allow: 紧凑单行对话列表底色透明 */
+  background: transparent;
+  /* ui-allow: 对话行细底分隔线 */
+  border-bottom: 1px solid var(--color-border);
+}
+
+.voice-turn-row:last-child {
+  border-bottom: 0;
+}
+
+.voice-turn-row.is-doctor {
+  /* ui-allow: 医生提问行极轻品牌衬底区分 */
+  background: color-mix(in srgb, var(--color-brand-soft) 35%, transparent);
+}
+
+.voice-turn-time {
+  flex: none;
+  /* ui-allow: 时间戳小号字体 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 时间戳弱化色彩 */
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-turn-role {
+  flex: none;
+  /* ui-allow: 未区分角色弱化提示字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 未区分角色弱化文字色 */
+  color: var(--color-text-disabled);
+}
+
+.voice-turn-content {
+  flex: 1;
+  min-width: 0;
+  /* ui-allow: 紧凑单行对话折行行高 */
+  line-height: var(--line-height-small);
+}
+
+.voice-turn-text {
+  margin: var(--space-0);
+  margin-right: var(--space-2);
+  /* ui-allow: 对话正文标准字号 */
+  font-size: var(--font-size-body);
+  /* ui-allow: 对话正文主色 */
+  color: var(--color-text-primary);
+}
+
+.voice-turn-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  vertical-align: middle;
+}
+
+.voice-turn-edit {
+  flex: none;
+  opacity: 0.65;
+}
+
+.voice-turn-row:hover .voice-turn-edit,
+.voice-turn-row:focus-within .voice-turn-edit {
+  opacity: 1;
+}
+
+.voice-utterance-composer {
+  padding: var(--space-2) var(--space-3);
+  /* ui-allow: 输入条顶部分隔线 */
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.voice-utterance-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.page:has(> .doctor-patient-workspace.is-voice-reception) {
+  overflow-y: auto;
+}
+
+.voice-reasoning-panel,
+.voice-orders-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+.voice-reasoning-panel {
+  flex: 1.25 1 0;
+  min-height: 13rem;
+  max-height: none;
+}
+
+.voice-orders-panel {
+  flex: 0.85 1 0;
+  min-height: 9rem;
+  max-height: none;
+}
+
+.voice-orders-panel.is-empty {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+.voice-reasoning-body {
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow-y: auto;
+}
+
+.voice-orders-body {
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  overflow-y: auto;
+}
+
+.voice-chief-card {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  /* ui-allow: 自动提炼主诉卡突出衬底 */
+  background: var(--color-brand-soft);
+  /* ui-allow: 自动提炼主诉卡左侧品牌强调条 */
+  border-left: 3px solid var(--color-brand-primary);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.voice-chief-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.voice-chief-label {
+  flex: none;
+  /* ui-allow: 主诉标牌小字 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 主诉标牌品牌强调色 */
+  color: var(--color-brand-strong);
+  /* ui-allow: 主诉标牌加粗 */
+  font-weight: var(--font-weight-semibold);
+}
+
+.voice-chief-card strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* ui-allow: 主诉内容清晰可读 */
+  font-size: var(--font-size-body);
+  /* ui-allow: 主诉正文深色 */
+  color: var(--color-text-primary);
+}
+
+.voice-chief-edit {
+  flex: none;
+}
+
+.voice-record-brief {
+  margin: var(--space-0);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* ui-allow: 病历摘要辅助字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 病历摘要次要色 */
+  color: var(--color-text-secondary);
+}
+
+.voice-record-brief strong {
+  /* ui-allow: 摘要字段标签字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 摘要字段标签加粗 */
+  font-weight: var(--font-weight-semibold);
+  /* ui-allow: 摘要字段标签次要深色 */
+  color: var(--color-text-primary);
+}
+
+.voice-diff-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+}
+
+.voice-diff-item {
+  padding: var(--space-1) var(--space-2);
+  border-radius: 0;
+  /* ui-allow: 扁平诊断行默认透明底色 */
+  background: transparent;
+  /* ui-allow: 扁平诊断行底部分隔线 */
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.voice-diff-item:last-child {
+  border-bottom: 0;
+}
+
+.voice-diff-item.is-adopted {
+  /* ui-allow: 已采纳诊断柔和浅底高亮 */
+  background: color-mix(in srgb, var(--color-brand-soft) 38%, transparent);
+}
+
+.voice-diff-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.voice-select-toggle {
+  justify-content: flex-start;
+  padding-inline: var(--space-0);
+}
+
+.voice-select-icon {
+  flex: none;
+  /* ui-allow: 未勾选图标弱化灰 */
+  color: var(--color-text-disabled);
+}
+
+.voice-select-icon.is-checked {
+  /* ui-allow: 已勾选图标品牌主色 */
+  color: var(--color-brand-primary);
+}
+
+.voice-select-label {
+  /* ui-allow: 列表项标题主文本色 */
+  color: var(--color-text-primary);
+  /* ui-allow: 列表项标题半粗 */
+  font-weight: var(--font-weight-medium);
+}
+
+.voice-diff-code {
+  /* ui-allow: ICD编码等宽字体 */
+  font-family: var(--font-family-mono);
+  /* ui-allow: ICD编码小号字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: ICD编码次要色 */
+  color: var(--color-text-secondary);
+}
+
+.voice-diff-prob {
+  margin-left: auto;
+  /* ui-allow: 概率占比字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 概率占比强调字重 */
+  font-weight: var(--font-weight-bold);
+  /* ui-allow: 概率占比色 */
+  color: var(--color-brand-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-diff-rationale {
+  margin: var(--space-0);
+  padding-left: var(--space-6);
+  /* ui-allow: 诊断依据辅助字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 诊断依据次要色 */
+  color: var(--color-text-secondary);
+  /* ui-allow: 诊断依据紧凑行距 */
+  line-height: var(--line-height-small);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.voice-guardrail-anchor {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.voice-guardrail-trigger {
+  padding-inline: var(--space-1);
+}
+
+.voice-guardrail-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-0) var(--space-2);
+  border-radius: var(--radius-full);
+  /* ui-allow: 提醒角标紧凑字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 提醒角标数字加粗 */
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  /* ui-allow: 提醒角标紧凑行高 */
+  line-height: var(--line-height-small);
+}
+
+.voice-guardrail-trigger .voice-guardrail-pill.is-info {
+  /* ui-allow: 观察提示柔和浅蓝底色 */
+  background: var(--color-info-soft);
+  /* ui-allow: 观察提示浅蓝细描边 */
+  border: 1px solid var(--color-info-border);
+  /* ui-allow: 观察提示高对比深蓝文字 */
+  color: var(--color-info-strong);
+}
+
+.voice-guardrail-trigger .voice-guardrail-pill.is-warning {
+  /* ui-allow: 警告提示柔和浅黄底色 */
+  background: var(--color-warning-soft);
+  /* ui-allow: 警告提示浅黄细描边 */
+  border: 1px solid var(--color-warning-border);
+  /* ui-allow: 警告提示高对比深琥珀文字 */
+  color: var(--color-warning-strong);
+}
+
+.voice-guardrail-trigger .voice-guardrail-pill.is-critical {
+  /* ui-allow: 高危警示柔和浅红底色 */
+  background: var(--color-danger-soft);
+  /* ui-allow: 高危警示浅红细描边 */
+  border: 1px solid var(--color-danger-border);
+  /* ui-allow: 高危警示高对比深红文字 */
+  color: var(--color-danger-strong);
+}
+
+.voice-guardrail-pill__count {
+  /* ui-allow: 显式保持继承自语义胶囊的高对比前景色 */
+  color: inherit;
+}
+
+.voice-guardrail-popover-portal {
+  /* ui-allow: 提醒浮层置于工作台面板之上 */
+  z-index: var(--z-popover);
+  /* ui-allow: 提醒浮层实体表面底色 */
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+}
+
+.voice-guardrail-popover {
+  /* ui-allow: 提醒浮层实心白底 */
+  background: var(--color-surface);
+  /* ui-allow: 提醒浮层清晰外边框 */
+  border: 1px solid var(--color-border-strong);
+  /* ui-allow: 提醒浮层阴影层级 */
+  box-shadow: var(--shadow-modal);
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  overflow: visible;
+}
+
+.voice-guardrail-popover__list {
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+.voice-guardrail-popover__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-bottom: var(--space-2);
+  /* ui-allow: 提醒条目底部分隔线 */
+  border-bottom: 1px solid var(--color-border);
+}
+
+.voice-guardrail-popover__item:last-child {
+  padding-bottom: var(--space-0);
+  border-bottom: 0;
+}
+
+.voice-guardrail-popover__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.voice-guardrail-popover__head strong {
+  /* ui-allow: 提醒标题正文字号 */
+  font-size: var(--font-size-body);
+  /* ui-allow: 提醒标题主色 */
+  color: var(--color-text-primary);
+}
+
+.voice-guardrail-popover__item p {
+  margin: var(--space-0);
+  /* ui-allow: 提醒详情小号字体 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 提醒详情次要色 */
+  color: var(--color-text-secondary);
+  /* ui-allow: 提醒详情行距 */
+  line-height: var(--line-height-small);
+}
+
+.voice-followups {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  /* ui-allow: 建议追问区顶部分隔细线 */
+  border-top: 1px solid var(--color-border);
+}
+
+.voice-followups__label {
+  flex: none;
+  /* ui-allow: 建议追问标题小字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 建议追问标题加粗 */
+  font-weight: var(--font-weight-semibold);
+  /* ui-allow: 建议追问标题次要色 */
+  color: var(--color-text-secondary);
+}
+
+.voice-followups__list {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.voice-followup-item {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* ui-allow: 追问要点辅助字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 追问要点次要文本色 */
+  color: var(--color-text-secondary);
+  /* ui-allow: 追问要点紧凑行高 */
+  line-height: var(--line-height-small);
+}
+
+.voice-followup-item::before {
+  content: '· ';
+  /* ui-allow: 追问要点前置轻点 */
+  color: var(--color-brand-primary);
+  /* ui-allow: 前置轻点加粗 */
+  font-weight: var(--font-weight-bold);
+}
+
+.voice-order-card {
+  padding: var(--space-1) var(--space-2);
+  border-radius: 0;
+  /* ui-allow: 扁平处置行透明底色 */
+  background: transparent;
+  /* ui-allow: 扁平处置行底部分隔线 */
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.voice-order-card:last-child {
+  border-bottom: 0;
+}
+
+.voice-order-card.is-checked {
+  /* ui-allow: 已勾选处置项柔和浅底 */
+  background: color-mix(in srgb, var(--color-brand-soft) 38%, transparent);
+}
+
+.voice-order-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.voice-order-kind {
+  flex: none;
+  /* ui-allow: 处置分类小号字体 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 处置分类半粗 */
+  font-weight: var(--font-weight-semibold);
+  /* ui-allow: 默认检查检验信息色 */
+  color: var(--color-info);
+}
+
+.voice-order-kind.is-medication {
+  /* ui-allow: 建议用药琥珀色区分 */
+  color: var(--color-warning);
+}
+
+.voice-order-rationale {
+  margin: var(--space-0);
+  padding-left: var(--space-6);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* ui-allow: 处置依据说明字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 处置依据说明文字色 */
+  color: var(--color-text-secondary);
+}
+
+.voice-empty-hint {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  /* ui-allow: 空状态引导柔和底色 */
+  background: var(--color-surface-subtle);
+  /* ui-allow: 空状态引导细边框 */
+  border: 1px dashed var(--color-border-strong);
+  /* ui-allow: 空状态引导字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 空状态引导次要色 */
+  color: var(--color-text-secondary);
+  /* ui-allow: 空状态引导行高 */
+  line-height: var(--line-height-body);
+}
+
+/* 贴靠在患者信息栏顶边的倒挂微探窄耳「智能语音接诊」入口（方案 A）：平常为 24px 窄耳，悬浮向下舒展并横向拉开 */
+.doctor-patient-workspace:has(> .voice-mode-floating-anchor) {
+  position: relative;
+}
+
+.voice-mode-floating-anchor {
+  position: absolute;
+  top: 0;
+  left: 61%;
+  transform: translateX(-50%);
+  /* ui-allow: 贴靠患者标题栏顶部内边线，低于全局弹层 */
+  z-index: var(--z-sticky);
+}
+
+@container doctor-patient (max-width: 95.99rem) {
+  .voice-mode-floating-anchor {
+    top: 0;
+    left: auto;
+    right: var(--space-4);
+    transform: none;
+  }
+}
+
+.reception-mode-bar.voice-mode-dock {
+  display: inline-flex;
+  align-items: center;
+  height: var(--space-6);
+  gap: var(--space-0);
+  padding: var(--space-0) var(--space-1);
+  overflow: hidden;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  /* ui-allow: 常态贴顶微探窄耳柔和品牌浅底，呼应诊断新增挂件 */
+  background: color-mix(in srgb, var(--color-brand-soft) 52%, var(--color-surface));
+  /* ui-allow: 贴合患者栏顶边的无顶边细边框 */
+  border: 1px solid color-mix(in srgb, var(--color-brand-primary) 20%, var(--color-border));
+  border-top: 0;
+  /* ui-allow: 轻柔挂件投影 */
+  box-shadow: var(--shadow-sm);
+  /* ui-allow: 悬浮向下微探并横向平滑展开过渡 */
+  transition:
+    height 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    padding 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    gap 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+  animation: voice-dock-reappear 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes voice-dock-reappear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.voice-mode-dock__trigger {
+  padding-inline: var(--space-1);
+}
+
+.voice-mode-dock__content {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  transition: gap 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.voice-mode-dock__icon {
+  flex: none;
+}
+
+.voice-mode-dock__dot {
+  width: var(--space-1);
+  height: var(--space-1);
+  border-radius: var(--radius-full);
+  flex: none;
+  /* ui-allow: 窄耳日常状态微弱语音感知指示点 */
+  background: var(--color-brand-primary);
+  /* ui-allow: 轻量呼吸提示动效 */
+  animation: voice-dot-breathe 2.4s ease-in-out infinite;
+  transition:
+    width 180ms var(--ease-standard),
+    opacity 160ms var(--ease-standard),
+    margin 180ms var(--ease-standard);
+}
+
+@keyframes voice-dot-breathe {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+.voice-mode-dock__label {
+  display: inline-block;
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-4px);
+  /* ui-allow: 挂件小号半粗字重匹配新增诊断按钮语义 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 挂件字重 */
+  font-weight: var(--font-weight-medium);
+  /* ui-allow: 悬浮横向滑出过渡 */
+  transition:
+    max-width 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 180ms var(--ease-standard),
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.voice-mode-dock__help {
+  display: inline-flex;
+  align-items: center;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateX(-4px);
+  /* ui-allow: 说明图标伴随横向滑出 */
+  transition:
+    max-width 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 180ms var(--ease-standard),
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.voice-mode-dock:hover,
+.voice-mode-dock:focus-within,
+.voice-mode-dock.is-help-open {
+  height: var(--space-8);
+  gap: var(--space-1);
+  padding: var(--space-0) var(--space-1) var(--space-0) var(--space-2);
+  /* ui-allow: 悬浮展开态同新增诊断挂件品牌微青衬底与边框 */
+  background: color-mix(in srgb, var(--color-brand-primary) 7%, var(--color-surface));
+  /* ui-allow: 悬浮强调品牌描边 */
+  border-color: var(--color-brand-primary);
+  /* ui-allow: 悬浮柔和投影 */
+  box-shadow: var(--shadow-hover);
+}
+
+.voice-mode-dock:hover .voice-mode-dock__dot,
+.voice-mode-dock:focus-within .voice-mode-dock__dot,
+.voice-mode-dock.is-help-open .voice-mode-dock__dot {
+  width: var(--space-0);
+  opacity: 0;
+  animation: none;
+}
+
+.voice-mode-dock:hover .voice-mode-dock__label,
+.voice-mode-dock:focus-within .voice-mode-dock__label,
+.voice-mode-dock.is-help-open .voice-mode-dock__label {
+  max-width: 7.5rem;
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.voice-mode-dock:hover .voice-mode-dock__help,
+.voice-mode-dock:focus-within .voice-mode-dock__help,
+.voice-mode-dock.is-help-open .voice-mode-dock__help {
+  max-width: 2.5rem;
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.reception-mode-help-portal {
+  /* ui-allow: 浮层固定层置于所有表单与诊断面板之上 */
+  z-index: var(--z-popover);
+  /* ui-allow: 浮层外框实体底色与圆角 */
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+}
+
+.reception-mode-help {
+  /* ui-allow: 模式说明浮层必须实心不透明白底 */
+  background: var(--color-surface);
+  /* ui-allow: 模式说明浮层清晰外边框 */
+  border: 1px solid var(--color-border-strong);
+  /* ui-allow: 模式说明浮层阴影层级 */
+  box-shadow: var(--shadow-modal);
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  overflow: visible;
+}
+
+.reception-mode-help__body {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.reception-mode-help__body p {
+  margin: var(--space-0);
+  /* ui-allow: 模式说明浮层正文可读字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 模式说明浮层行距 */
+  line-height: var(--line-height-body);
+  /* ui-allow: 模式说明浮层主文本对比色 */
+  color: var(--color-text-primary);
+}
+
+.voice-hidden-record-host {
+  display: none;
+}
+
+@media (max-width: 1440px) {
+  .voice-twin-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1200px) {
+  .voice-workbench-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

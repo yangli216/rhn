@@ -270,6 +270,13 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
             diagnosisCandidates[{code,display,type,confidence,rationale}]；
             differentialDiagnoses[{code,display,type,confidence,rationale}]；missingInformation[string]；
             safetyAlerts[{level,title,detail}]；recommendedPlans[{templateId,name,description,rationale}]；
+            anatomyFindings[{targetType,targetId,polarity,severity,label,detail}]（最多 6 项，仅基于本次明确事实定位，无明确部位依据时返回空数组）：
+              targetType 仅允许 BODY 或 DENTAL；
+              BODY 的 targetId 仅允许标准编码：brain、throat、thyroid、lungs、heart、liver、gallbladder、stomach、spleen、pancreas、kidneys、intestines、uterus、bladder、head、face、neck、chest、abdomen、pelvis、upper_back、lower_back、gluteal、upper_limbs、lower_limbs；
+              DENTAL 的 targetId 为 FDI 牙位码（恒牙 11-48，乳牙 51-85）；
+              polarity 仅允许 POSITIVE（本次明确阳性症状或体征）或 NEGATIVE（本次明确否认的症状或查体阴性，严禁把未提及部位写成 NEGATIVE）；
+              severity 在 POSITIVE 时为 PRIMARY（主诉/主要病灶）或 SECONDARY（伴随/局部表现），NEGATIVE 时为 INFO；
+              label 为简短中文标题（12 字以内，如“咳嗽伴黄痰”“否认胸痛”），detail 为简短事实依据（40 字以内，可省略）；
             treatmentRecommendations：RECORD_DIAGNOSIS 使用 [{type,name,specification,rationale,purpose?,usage?,examination?}]（purpose 仅 LABORATORY/EXAMINATION 输出；usage 仅 MEDICATION 且有把握时输出；examination 仅 EXAMINATION 且必须输出），CATALOG_TREATMENT 使用 [{type,catalogItemId}]；disclaimer。
             空内容使用 null 或空数组。level 仅允许 INFO、WARNING、CRITICAL；诊断的 type 仅允许 PRIMARY、SECONDARY，治疗推荐的 type 仅允许 MEDICATION、LABORATORY、EXAMINATION；confidence 为 0 到 1。
             """;
@@ -403,7 +410,38 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
         JsonNode root = jsonCodec.readTree(text);
         if (root == null || !root.isObject()) return jsonCodec.read(text, SuggestionContent.class);
         TreatmentUsageIntents.normalize(root);
+        sanitizeAnatomyFindings(root);
         return jsonCodec.read(jsonCodec.write(root), SuggestionContent.class);
+    }
+
+    /** Tolerates non-array anatomyFindings or numeric targetId (e.g. FDI tooth 16) so malformed hints never fail a suggestion. */
+    private static void sanitizeAnatomyFindings(JsonNode root) {
+        if (!(root instanceof tools.jackson.databind.node.ObjectNode object)) return;
+        JsonNode raw = object.get("anatomyFindings");
+        if (raw == null) return;
+        if (!raw.isArray()) {
+            object.remove("anatomyFindings");
+            return;
+        }
+        var cleaned = object.putArray("anatomyFindings");
+        for (JsonNode item : raw) {
+            if (!(item instanceof tools.jackson.databind.node.ObjectNode node)) continue;
+            var out = cleaned.addObject();
+            copyScalarText(node, out, "targetType");
+            copyScalarText(node, out, "targetId");
+            copyScalarText(node, out, "polarity");
+            copyScalarText(node, out, "severity");
+            copyScalarText(node, out, "label");
+            copyScalarText(node, out, "detail");
+        }
+    }
+
+    private static void copyScalarText(tools.jackson.databind.node.ObjectNode source,
+                                       tools.jackson.databind.node.ObjectNode target, String field) {
+        JsonNode value = source.get(field);
+        if (value == null || value.isNull()) return;
+        if (value.isString()) target.put(field, value.asString());
+        else if (value.isIntegralNumber()) target.put(field, Long.toString(value.asLong()));
     }
 
     @Override

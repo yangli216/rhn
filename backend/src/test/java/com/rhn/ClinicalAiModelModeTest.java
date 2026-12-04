@@ -1,5 +1,6 @@
 package com.rhn;
 
+import com.rhn.ai.api.ClinicalAssistantContracts.AnatomyFinding;
 import com.rhn.ai.api.ClinicalAssistantContracts.DiagnosisCandidate;
 import com.rhn.ai.api.ClinicalAssistantContracts.RecordDraft;
 import com.rhn.ai.api.ClinicalAssistantContracts.RecommendedPlan;
@@ -683,6 +684,44 @@ class ClinicalAiModelModeTest extends RhnIntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].treatmentMatches[0].intent.name").value("不存在的检验项目"));
         verify(modelGateway, times(1)).analyze(any(), any());
+    }
+
+    @Test
+    void validatesAndPersistsStructuredAnatomyFindingsWhileDroppingInvalidEntries() throws Exception {
+        String encounterId = createStartedEncounter();
+        List<AnatomyFinding> rawFindings = List.of(
+                new AnatomyFinding("BODY", "lungs", "POSITIVE", "PRIMARY", "咳嗽伴黄痰", "持续 3 天"),
+                new AnatomyFinding("BODY", "LUNGS", "NEGATIVE", "INFO", "重复低优先级应被忽略", null),
+                new AnatomyFinding("BODY", "heart", "NEGATIVE", "PRIMARY", "否认胸痛心悸", "明确否认"),
+                new AnatomyFinding("DENTAL", "#16", "POSITIVE", "SECONDARY", "右上磨牙冷热敏感", "咬合不适"),
+                new AnatomyFinding("BODY", "unknown_organ", "POSITIVE", "PRIMARY", "非法部位应丢弃", null),
+                new AnatomyFinding("DENTAL", "99", "POSITIVE", "PRIMARY", "非法牙位应丢弃", null),
+                new AnatomyFinding("BODY", "throat", "MAYBE", "PRIMARY", "非法极性应丢弃", null),
+                new AnatomyFinding("BODY", "stomach", "POSITIVE", "PRIMARY", "   ", "空标题应丢弃")
+        );
+        when(modelGateway.analyze(any(), any())).thenReturn(new SuggestionContent("测试摘要", null,
+                List.of(), List.of(), List.of(), List.of(), List.of(), "待确认",
+                List.of(), List.of(), rawFindings));
+        mockMvc.perform(post("/api/ai/clinical-assistant/encounters/{id}/suggestions", encounterId)
+                        .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"clientContextFingerprint\":\"ANATOMY-1\",\"draft\":{\"diagnoses\":[]}}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.anatomyFindings.length()").value(3))
+                .andExpect(jsonPath("$.anatomyFindings[0].targetType").value("BODY"))
+                .andExpect(jsonPath("$.anatomyFindings[0].targetId").value("lungs"))
+                .andExpect(jsonPath("$.anatomyFindings[0].polarity").value("POSITIVE"))
+                .andExpect(jsonPath("$.anatomyFindings[0].severity").value("PRIMARY"))
+                .andExpect(jsonPath("$.anatomyFindings[0].label").value("咳嗽伴黄痰"))
+                .andExpect(jsonPath("$.anatomyFindings[1].targetId").value("heart"))
+                .andExpect(jsonPath("$.anatomyFindings[1].polarity").value("NEGATIVE"))
+                .andExpect(jsonPath("$.anatomyFindings[1].severity").value("INFO"))
+                .andExpect(jsonPath("$.anatomyFindings[2].targetType").value("DENTAL"))
+                .andExpect(jsonPath("$.anatomyFindings[2].targetId").value("16"))
+                .andExpect(jsonPath("$.anatomyFindings[2].severity").value("SECONDARY"));
+        mockMvc.perform(get("/api/ai/clinical-assistant/encounters/{id}/suggestions", encounterId).with(rhnWorkContext()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].anatomyFindings.length()").value(3))
+                .andExpect(jsonPath("$[0].anatomyFindings[2].targetId").value("16"));
     }
 
     private String createStartedEncounter() throws Exception {

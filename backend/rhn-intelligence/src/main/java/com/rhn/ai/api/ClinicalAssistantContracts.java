@@ -218,7 +218,25 @@ public final class ClinicalAssistantContracts {
             List<SafetyAlert> safetyAlerts,
             List<RecommendedPlan> recommendedPlans,
             String disclaimer, List<TreatmentRecommendation> treatmentRecommendations,
-            List<TreatmentMatch> treatmentMatches) {}
+            List<TreatmentMatch> treatmentMatches,
+            List<AnatomyFinding> anatomyFindings) {
+        public Suggestion(
+                Long id, Long parentSuggestionId, String status, String contextHash, String clientContextFingerprint,
+                String provider, String model, String promptVersion, Instant generatedAt, Instant expiresAt,
+                String summary, RecordDraft recordDraft,
+                List<DiagnosisCandidate> diagnosisCandidates,
+                List<DiagnosisCandidate> differentialDiagnoses,
+                List<String> missingInformation,
+                List<SafetyAlert> safetyAlerts,
+                List<RecommendedPlan> recommendedPlans,
+                String disclaimer, List<TreatmentRecommendation> treatmentRecommendations,
+                List<TreatmentMatch> treatmentMatches) {
+            this(id, parentSuggestionId, status, contextHash, clientContextFingerprint, provider, model, promptVersion,
+                    generatedAt, expiresAt, summary, recordDraft, diagnosisCandidates, differentialDiagnoses,
+                    missingInformation, safetyAlerts, recommendedPlans, disclaimer, treatmentRecommendations,
+                    treatmentMatches, List.of());
+        }
+    }
 
     public record RecordDraft(String chiefComplaint, String presentIllness, String medicalHistory,
                               String physicalExam, String treatmentPlan,
@@ -256,6 +274,15 @@ public final class ClinicalAssistantContracts {
                                      double confidence, String rationale) {}
 
     public record SafetyAlert(String level, String title, String detail) {}
+
+    /**
+     * Structured anatomical finding for digital twin clinical visualization.
+     * targetType: BODY or DENTAL; targetId: canonical body/organ id or FDI tooth code;
+     * polarity: POSITIVE or NEGATIVE; severity: PRIMARY, SECONDARY, or INFO.
+     */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    public record AnatomyFinding(String targetType, String targetId, String polarity, String severity,
+                                 String label, String detail) {}
 
     public record RecommendedPlan(Long templateId, String name, String description, String rationale) {}
 
@@ -367,19 +394,28 @@ public final class ClinicalAssistantContracts {
             List<SafetyAlert> safetyAlerts,
             List<RecommendedPlan> recommendedPlans,
             String disclaimer, List<TreatmentRecommendation> treatmentRecommendations,
-            List<TreatmentMatch> treatmentMatches) {
+            List<TreatmentMatch> treatmentMatches,
+            List<AnatomyFinding> anatomyFindings) {
+        public SuggestionContent(String summary, RecordDraft recordDraft, List<DiagnosisCandidate> diagnosisCandidates,
+                                 List<DiagnosisCandidate> differentialDiagnoses, List<String> missingInformation,
+                                 List<SafetyAlert> safetyAlerts, List<RecommendedPlan> recommendedPlans, String disclaimer,
+                                 List<TreatmentRecommendation> treatmentRecommendations,
+                                 List<TreatmentMatch> treatmentMatches) {
+            this(summary, recordDraft, diagnosisCandidates, differentialDiagnoses, missingInformation,
+                    safetyAlerts, recommendedPlans, disclaimer, treatmentRecommendations, treatmentMatches, List.of());
+        }
         public SuggestionContent(String summary, RecordDraft recordDraft, List<DiagnosisCandidate> diagnosisCandidates,
                                  List<DiagnosisCandidate> differentialDiagnoses, List<String> missingInformation,
                                  List<SafetyAlert> safetyAlerts, List<RecommendedPlan> recommendedPlans, String disclaimer,
                                  List<TreatmentRecommendation> treatmentRecommendations) {
             this(summary, recordDraft, diagnosisCandidates, differentialDiagnoses, missingInformation,
-                    safetyAlerts, recommendedPlans, disclaimer, treatmentRecommendations, List.of());
+                    safetyAlerts, recommendedPlans, disclaimer, treatmentRecommendations, List.of(), List.of());
         }
         public SuggestionContent(String summary, RecordDraft recordDraft, List<DiagnosisCandidate> diagnosisCandidates,
                                  List<DiagnosisCandidate> differentialDiagnoses, List<String> missingInformation,
                                  List<SafetyAlert> safetyAlerts, List<RecommendedPlan> recommendedPlans, String disclaimer) {
             this(summary, recordDraft, diagnosisCandidates, differentialDiagnoses, missingInformation,
-                    safetyAlerts, recommendedPlans, disclaimer, List.of());
+                    safetyAlerts, recommendedPlans, disclaimer, List.of(), List.of(), List.of());
         }
         public SuggestionContent {
             diagnosisCandidates = safe(diagnosisCandidates);
@@ -389,6 +425,7 @@ public final class ClinicalAssistantContracts {
             recommendedPlans = safe(recommendedPlans);
             treatmentRecommendations = safe(treatmentRecommendations);
             treatmentMatches = safe(treatmentMatches);
+            anatomyFindings = safe(anatomyFindings);
         }
 
         private static <T> List<T> safe(List<T> values) {

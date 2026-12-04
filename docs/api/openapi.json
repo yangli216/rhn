@@ -124497,6 +124497,29 @@
           }
         }
       },
+      "AnatomyFinding": {
+        "type": "object",
+        "properties": {
+          "targetType": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "polarity": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
       "SafetyAlert": {
         "type": "object",
         "properties": {
@@ -124599,6 +124622,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TreatmentMatch"
+            }
+          },
+          "anatomyFindings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnatomyFinding"
             }
           }
         }

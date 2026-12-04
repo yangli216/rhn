@@ -893,6 +893,40 @@ class OpenAiCompatibleClinicalAiModelGatewayTest {
                 null, "10^9/L", new BigDecimal("3.5"), new BigDecimal("9.5"), "H", "lab", "检验人员")));
     }
 
+    @Test
+    void parsesAnatomyFindingsAndToleratesNumericTargetIdsOrMalformedElements() throws Exception {
+        AtomicReference<String> requestBody = new AtomicReference<>();
+        startServer(exchange -> {
+            requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            String content = """
+                    {
+                      "summary": "解析测试",
+                      "anatomyFindings": [
+                        {"targetType": "BODY", "targetId": "lungs", "polarity": "POSITIVE", "severity": "PRIMARY", "label": "双肺湿啰音", "detail": "查体所见"},
+                        {"targetType": "DENTAL", "targetId": 16, "polarity": "POSITIVE", "severity": "SECONDARY", "label": "右上磨牙痛"},
+                        "not-an-object"
+                      ]
+                    }
+                    """;
+            byte[] bytes = jsonCodec.write(Map.of("choices", List.of(Map.of("message", Map.of("content", content)))))
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        });
+
+        var gateway = new OpenAiCompatibleClinicalAiModelGateway(settings("secret-key"), jsonCodec);
+        SuggestionContent parsed = gateway.analyze(request(), settings("secret-key"));
+
+        String systemPrompt = jsonCodec.readTree(requestBody.get()).get("messages").get(0).get("content").asString();
+        assertTrue(systemPrompt.contains("anatomyFindings[{targetType,targetId,polarity,severity,label,detail}]"));
+        assertEquals(2, parsed.anatomyFindings().size());
+        assertEquals("lungs", parsed.anatomyFindings().get(0).targetId());
+        assertEquals("POSITIVE", parsed.anatomyFindings().get(0).polarity());
+        assertEquals("16", parsed.anatomyFindings().get(1).targetId());
+        assertEquals("DENTAL", parsed.anatomyFindings().get(1).targetType());
+    }
+
     private void startServer(com.sun.net.httpserver.HttpHandler handler) throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/chat/completions", handler);

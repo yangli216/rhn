@@ -28178,6 +28178,14 @@ export interface components {
             followUp?: string;
             annotations?: components["schemas"]["RecordAnnotation"][];
         };
+        AnatomyFinding: {
+            targetType?: string;
+            targetId?: string;
+            polarity?: string;
+            severity?: string;
+            label?: string;
+            detail?: string;
+        };
         SafetyAlert: {
             level?: string;
             title?: string;
@@ -28208,6 +28216,7 @@ export interface components {
             disclaimer?: string;
             treatmentRecommendations?: components["schemas"]["TreatmentRecommendation"][];
             treatmentMatches?: components["schemas"]["TreatmentMatch"][];
+            anatomyFindings?: components["schemas"]["AnatomyFinding"][];
         };
         RecordQualityRequest: {
             fields: {

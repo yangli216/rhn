@@ -38,6 +38,11 @@ import { EncounterPrintPanel, BatchPrintDialog } from '../printing/EncounterPrin
 import { EncounterCompletionDialog } from '../record/EncounterCompletionDialog'
 import { bloodPressureMissing, useBloodPressureRequirement } from '../bloodPressurePolicy'
 import { EncounterCancelCompletionDialog, EncounterSuspendDialog, EncounterTerminationDialog } from './EncounterFlowDialogs'
+import { ReceptionModeSwitcher } from '../reception/ReceptionModeSwitcher'
+import { VoiceReceptionWorkspace } from '../reception/VoiceReceptionWorkspace'
+import { VoiceReceptionSessionProvider } from '../reception/VoiceReceptionSessionProvider'
+import { voiceSpeakerLabel } from '../reception/VoiceTranscriptEditor'
+import type { ReceptionMode, VoiceDialogueTurn } from '../reception/voiceReceptionTypes'
 
 export const ClinicalAiAssistantPanel = lazy(() => import('../ai/ClinicalAiAssistantPanel')
   .then((module) => ({ default: module.ClinicalAiAssistantPanel })))
@@ -75,6 +80,12 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
   const [suspensionOpen, setSuspensionOpen] = useState(false)
   const [cancelCompletionOpen, setCancelCompletionOpen] = useState(false)
   const [terminationOpen, setTerminationOpen] = useState(false)
+  const [receptionMode, setReceptionMode] = useState<ReceptionMode>('STANDARD')
+  const [voiceHeaderSupportHost, setVoiceHeaderSupportHost] = useState<HTMLDivElement | null>(null)
+  const [voiceHeaderActionsHost, setVoiceHeaderActionsHost] = useState<HTMLDivElement | null>(null)
+  const [hasUsedVoiceInSession, setHasUsedVoiceInSession] = useState(false)
+  const [completedVoiceTurns, setCompletedVoiceTurns] = useState<VoiceDialogueTurn[]>([])
+  const [voiceTranscriptOpen, setVoiceTranscriptOpen] = useState(false)
   const [historyCopy, setHistoryCopy] = useState<HistoryCopyDraft | null>(null)
   const [aiFieldStream, setAiFieldStream] = useState<ClinicalAiFieldStream | null>(null)
   const [aiOrderReview, setAiOrderReview] = useState<AiOrderReviewCommand | null>(null)
@@ -284,6 +295,21 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
     // The toast's own duration (and its progress bar) decides when it closes; a new notice restarts it.
     setSaveDraftNotice({ ...notice, id: Date.now() })
   }, [])
+  const canUseVoiceReception = Boolean(editing && encounter?.status === 'IN_PROGRESS' && outpatientNote?.status !== 'SIGNED')
+  const effectiveReceptionMode: ReceptionMode = canUseVoiceReception ? receptionMode : 'STANDARD'
+  const updateReceptionMode = useCallback((next: ReceptionMode | ((prev: ReceptionMode) => ReceptionMode)) => {
+    setReceptionMode((prev) => {
+      const resolved = typeof next === 'function' ? next(prev) : next
+      if (resolved === 'VOICE') setHasUsedVoiceInSession(true)
+      return resolved
+    })
+  }, [])
+  useEffect(() => {
+    setReceptionMode('STANDARD')
+    setHasUsedVoiceInSession(false)
+    setCompletedVoiceTurns([])
+    setVoiceTranscriptOpen(false)
+  }, [encounter?.id])
   useEffect(() => {
     if (!editing || encounter?.status !== 'IN_PROGRESS') return
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -291,10 +317,14 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
         e.preventDefault()
         handleSaveDraft()
       }
+      if (e.altKey && e.key.toLowerCase() === 'v' && canUseVoiceReception && effectiveReceptionMode === 'STANDARD') {
+        e.preventDefault()
+        updateReceptionMode('VOICE')
+      }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [editing, encounter?.status, handleSaveDraft])
+  }, [editing, encounter?.status, handleSaveDraft, canUseVoiceReception, effectiveReceptionMode, updateReceptionMode])
   const refresh = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['doctor-encounters', resident.id] }),
@@ -443,7 +473,16 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
     setEditing(false)
     setActiveTool((current) => current === 'assistant' || current === 'plans' || current === 'coordination' ? null : current)
   }
-  return <section className="doctor-patient-workspace">
+  return <section className={`doctor-patient-workspace${effectiveReceptionMode === 'VOICE' ? ' is-voice-reception' : ''}`}>
+    {encounter && canUseVoiceReception && effectiveReceptionMode === 'STANDARD' && (
+      <ReceptionModeSwitcher
+        className="voice-mode-floating-anchor"
+        disabled={aiAdoptionBusy}
+        transcriptCount={completedVoiceTurns.length}
+        onEnterVoice={() => updateReceptionMode('VOICE')}
+        onOpenTranscript={() => setVoiceTranscriptOpen(true)}
+      />
+    )}
     <ObjectContextBar avatar={resident.fullName.slice(-1)} title={resident.fullName}
       description={`${resident.genderText ?? '未知'} · ${age(resident.birthDate)} 岁 · ${resident.maskedNationalId || '无证件标识'}`}
       identityStatus={encounter && <StatusBadge tone={encounterStatusPresentation(encounter.status).tone}>
@@ -475,7 +514,9 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
         { label: '过敏信息', value: <AllergyContextValue allergies={allergies.data ?? []}
           loading={allergies.isPending} error={allergies.error} disabled={!encounter}
           onClick={() => setActiveTool(toggleTool(activeTool, 'allergy'))} /> }]}
-      support={encounter && enhancedQueueItems.length > 0 ? (
+      support={effectiveReceptionMode === 'VOICE' ? (
+        <div ref={setVoiceHeaderSupportHost} className="doctor-context-support voice-header-slot" />
+      ) : encounter && enhancedQueueItems.length > 0 ? (
         <div className="doctor-context-support">
           <QueueCapsuleBar
             items={enhancedQueueItems}
@@ -493,7 +534,9 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
           />
         </div>
       ) : null}
-      actions={<div className="doctor-context-actions">
+      actions={effectiveReceptionMode === 'VOICE' ? (
+        <div ref={setVoiceHeaderActionsHost} className="doctor-context-actions voice-header-slot" />
+      ) : <div className="doctor-context-actions">
         {entryIntent === 'READ' && !editing && (
           <Button size="sm" variant="secondary" aria-label="返回患者列表"
             title="退出当前患者并返回患者列表" onClick={() => requestAction('queue')}>
@@ -543,9 +586,47 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
       </div>} />
     {encounters.isPending ? <LoadingState label="正在加载就诊记录…" /> : !encounter
       ? <EmptyState icon="clinical" title="没有可处理的门诊就诊" copy="请先在门诊挂号工作台完成挂号。" />
-      : <div className="doctor-workspace-body">
-          <main className={`doctor-workspace-main${aiAdoptionBusy ? ' is-ai-adoption-busy' : ''}`}
-            aria-busy={aiAdoptionBusy || undefined}>
+      : <VoiceReceptionSessionProvider encounter={encounter} departmentName={clinicalContext.department.name}
+          triageVitals={effectiveTriageVitals} allergies={allergies.data ?? []} aiContext={aiContext}
+          trackChartEdits={effectiveReceptionMode === 'STANDARD'}>
+        <div className="doctor-workspace-body">
+          {effectiveReceptionMode === 'VOICE' && (
+            <VoiceReceptionWorkspace
+              encounter={encounter}
+              departmentName={clinicalContext.department.name}
+              residentGender={resident.gender}
+              residentBirthDate={resident.birthDate}
+              triageVitals={effectiveTriageVitals}
+              allergies={allergies.data ?? []}
+              historyEncounters={encounters.data ?? []}
+              api={api}
+              aiContext={aiContext}
+              busy={draftState.busy}
+              headerSupportHost={voiceHeaderSupportHost}
+              headerActionsHost={voiceHeaderActionsHost}
+              onApplyDraft={setAiDraft}
+              onApplyOrderReview={setAiOrderReview}
+              onExitToStandard={() => updateReceptionMode('STANDARD')}
+              onCompletedWriteBack={(summary) => {
+                if (summary.capturedTurns?.length) {
+                  setCompletedVoiceTurns((prev) => [...prev, ...summary.capturedTurns!])
+                }
+                updateReceptionMode('STANDARD')
+                const orderMsg = summary.resolvedOrderCount > 0
+                  ? `，加入 ${summary.resolvedOrderCount} 项待确认医嘱草稿`
+                  : summary.unresolvedOrderTitles.length > 0
+                    ? `，${summary.unresolvedOrderTitles.length} 项建议项目待医嘱区核对`
+                    : ''
+                handleSaveDraftNotice({
+                  tone: 'success',
+                  message: `语音接诊草稿已接收：更新 ${summary.appliedFieldsCount} 个病历或体征字段、${summary.appliedDiagnosisCount} 项诊断${orderMsg}${summary.existingOrderCount ? `，跳过 ${summary.existingOrderCount} 项已有医嘱` : ''}，请核对后保存。`,
+                })
+              }}
+            />
+          )}
+          <main className={`doctor-workspace-main${aiAdoptionBusy ? ' is-ai-adoption-busy' : ''}${effectiveReceptionMode === 'VOICE' ? ' voice-hidden-record-host' : hasUsedVoiceInSession ? ' is-returning-from-voice' : ''}`}
+            aria-busy={aiAdoptionBusy || undefined}
+            aria-hidden={effectiveReceptionMode === 'VOICE' || undefined}>
             {(start.error || resume.error) && <Alert className="ui-page-feedback">{errorMessage(start.error || resume.error)}</Alert>}
             {saveDraftNotice && <Alert key={saveDraftNotice.id} tone={saveDraftNotice.tone ?? 'success'} className="ui-page-feedback"
               onDismiss={() => setSaveDraftNotice(null)}>
@@ -634,7 +715,7 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
             }} />
             <ToolButton icon="print" label="就诊文书" active={activeTool === 'prints'} onClick={() => setActiveTool(toggleTool(activeTool, 'prints'))} />
           </nav>
-        </div>}
+        </div></VoiceReceptionSessionProvider>}
     {completionOpen && encounter && <EncounterCompletionDialog encounter={encounter} api={api} simpleOrdering={simpleOrdering}
       canEdit={canEdit} billingWriter={completionBillingWriter}
       signed={outpatientNote?.status === 'SIGNED'} ready={readyToComplete}
@@ -685,6 +766,28 @@ export function PatientWorkspace({ resident, encounterId, entryIntent, api, clin
     {guardedAction && <UnsavedPatientWorkDialog residentName={resident.fullName} action={guardedAction}
       labels={draftLabels} saving={draftState.busy} onClose={() => { pendingSwitch.current = null; setGuardedAction(null) }}
       onSaveAndContinue={() => saveAndContinue(guardedAction)} onDiscard={() => runAction(guardedAction)} />}
+    {voiceTranscriptOpen && completedVoiceTurns.length > 0 && (
+      <Dialog
+        title="本次语音问诊原文"
+        description={`已回填 ${completedVoiceTurns.length} 轮对话记录，仅当前就诊有效（切换患者后清空）。`}
+        onClose={() => setVoiceTranscriptOpen(false)}
+        footer={<Button onClick={() => setVoiceTranscriptOpen(false)}>关闭</Button>}
+      >
+        <div className="voice-timeline-feed">
+          {completedVoiceTurns.map((turn) => (
+            <div key={turn.id} className={`voice-turn-row is-${turn.speaker.toLowerCase()}`}>
+              <div className="voice-turn-meta">
+                <StatusBadge tone={turn.speaker === 'DOCTOR' ? 'info' : 'neutral'}>
+                  {voiceSpeakerLabel(turn.speaker)}
+                </StatusBadge>
+                <span>{turn.timestamp}</span>
+              </div>
+              <p className="voice-turn-text">{turn.text}</p>
+            </div>
+          ))}
+        </div>
+      </Dialog>
+    )}
     {setPeekDrawerOpen && (
       <QueuePeekDrawer
         open={peekDrawerOpen}

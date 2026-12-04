@@ -2,6 +2,7 @@ package com.rhn.ai.application;
 
 import com.rhn.shared.time.BusinessTime;
 import com.rhn.ai.application.ClinicalAiContextAssembler.ServerContext;
+import com.rhn.ai.api.ClinicalAssistantContracts.AnatomyFinding;
 import com.rhn.ai.api.ClinicalAssistantContracts.Capabilities;
 import com.rhn.ai.api.ClinicalAssistantContracts.TreatmentMatch;
 import com.rhn.ai.api.ClinicalAssistantContracts.TreatmentMatchRequest;
@@ -669,13 +670,14 @@ public class ClinicalAssistantApplicationService {
         List<DiagnosisCandidate> differentials = validatedDiagnosisCandidates(raw.differentialDiagnoses(), 5);
         List<RecommendedPlan> plans = validatedPlans(raw.recommendedPlans(),
                 planMatches.stream().map(ClinicalPlanRetrievalService.Match::plan).toList());
+        List<AnatomyFinding> anatomyFindings = validatedAnatomyFindings(raw.anatomyFindings());
         RecordDraft recordDraft = enrichRecordDraftFromInput(validatedRecordDraft(raw.recordDraft()), input);
         String summary = clipped(raw.summary(), 1000);
         if (blank(summary)) {
             summary = "已完成病历草稿、诊断与鉴别方向、风险和院内方案的结构化辅助分析，请逐项核对。";
         }
         SuggestionContent content = new SuggestionContent(summary, recordDraft, candidates, differentials,
-                missing, alerts, plans, MODEL_DISCLAIMER);
+                missing, alerts, plans, MODEL_DISCLAIMER, List.of(), List.of(), anatomyFindings);
         if (onStage != null) onStage.accept(new GenerationStage("DIAGNOSES", input.clientContextFingerprint().trim(), content));
         timing.treatmentIntents = raw.treatmentRecommendations().size();
         if (!raw.treatmentRecommendations().isEmpty()) {
@@ -695,7 +697,7 @@ public class ClinicalAssistantApplicationService {
             completeAlerts.addAll(treatment.alerts());
             alerts = distinctAlerts(completeAlerts, 20);
             content = new SuggestionContent(summary, recordDraft, candidates, differentials, missing,
-                    alerts, plans, MODEL_DISCLAIMER, treatment.items(), treatment.matches());
+                    alerts, plans, MODEL_DISCLAIMER, treatment.items(), treatment.matches(), anatomyFindings);
         }
         if (onStage != null) onStage.accept(new GenerationStage("TREATMENTS", input.clientContextFingerprint().trim(), content));
         String risk = alerts.stream().anyMatch(value -> "CRITICAL".equals(value.level())) ? "CRITICAL"
@@ -1060,6 +1062,74 @@ public class ClinicalAssistantApplicationService {
         return List.copyOf(result);
     }
 
+    private static final Set<String> VALID_BODY_PART_IDS = Set.of(
+            "brain", "throat", "thyroid", "lungs", "heart", "liver", "gallbladder",
+            "stomach", "spleen", "pancreas", "kidneys", "intestines", "uterus", "bladder",
+            "head", "face", "neck", "chest", "abdomen", "pelvis",
+            "upper_back", "lower_back", "gluteal", "upper_limbs", "lower_limbs");
+    private static final java.util.regex.Pattern FDI_TOOTH_ID =
+            java.util.regex.Pattern.compile("^([1-4][1-8]|[5-8][1-5])$");
+
+    private List<AnatomyFinding> validatedAnatomyFindings(List<AnatomyFinding> values) {
+        if (values == null || values.isEmpty()) return List.of();
+        Map<String, AnatomyFinding> dedup = new LinkedHashMap<>();
+        for (AnatomyFinding value : values) {
+            if (value == null) continue;
+            String rawTargetId = safe(value.targetId());
+            if (rawTargetId.isEmpty()) continue;
+            String rawType = safe(value.targetType()).toUpperCase(Locale.ROOT);
+            String targetType;
+            String targetId;
+            if ("DENTAL".equals(rawType)) {
+                String tooth = rawTargetId.startsWith("#") ? rawTargetId.substring(1).trim() : rawTargetId;
+                if (!FDI_TOOTH_ID.matcher(tooth).matches()) continue;
+                targetType = "DENTAL";
+                targetId = tooth;
+            } else if ("BODY".equals(rawType)) {
+                String part = rawTargetId.toLowerCase(Locale.ROOT);
+                if (!VALID_BODY_PART_IDS.contains(part)) continue;
+                targetType = "BODY";
+                targetId = part;
+            } else if (rawType.isEmpty()) {
+                String tooth = rawTargetId.startsWith("#") ? rawTargetId.substring(1).trim() : rawTargetId;
+                String part = rawTargetId.toLowerCase(Locale.ROOT);
+                if (FDI_TOOTH_ID.matcher(tooth).matches()) {
+                    targetType = "DENTAL";
+                    targetId = tooth;
+                } else if (VALID_BODY_PART_IDS.contains(part)) {
+                    targetType = "BODY";
+                    targetId = part;
+                } else {
+                    continue;
+                }
+            } else {
+                continue;
+            }
+            String polarity = safe(value.polarity()).toUpperCase(Locale.ROOT);
+            if (!"POSITIVE".equals(polarity) && !"NEGATIVE".equals(polarity)) continue;
+            String rawSeverity = safe(value.severity()).toUpperCase(Locale.ROOT);
+            String severity = "NEGATIVE".equals(polarity)
+                    ? "INFO"
+                    : "PRIMARY".equals(rawSeverity) ? "PRIMARY" : "SECONDARY";
+            String label = clipped(value.label(), 40);
+            if (blank(label)) continue;
+            String detail = clipped(value.detail(), 120);
+            AnatomyFinding clean = new AnatomyFinding(targetType, targetId, polarity, severity, label, detail);
+            String key = targetType + ":" + targetId;
+            AnatomyFinding existing = dedup.get(key);
+            if (existing == null || anatomyFindingRank(clean) > anatomyFindingRank(existing)) {
+                if (existing == null && dedup.size() >= 8) continue;
+                dedup.put(key, clean);
+            }
+        }
+        return List.copyOf(dedup.values());
+    }
+
+    private static int anatomyFindingRank(AnatomyFinding finding) {
+        if ("NEGATIVE".equals(finding.polarity())) return 1;
+        return "PRIMARY".equals(finding.severity()) ? 3 : 2;
+    }
+
     private List<SafetyAlert> validatedAlerts(List<SafetyAlert> values) {
         if (values == null) return List.of();
         return values.stream().filter(java.util.Objects::nonNull)
@@ -1368,7 +1438,8 @@ public class ClinicalAssistantApplicationService {
         return new Suggestion(value.id(), parentSuggestionId, status, value.contextHash(), value.clientContextFingerprint(),
                 value.providerCode(), value.modelCode(), value.promptVersion(), value.generatedAt(), value.expiresAt(), content.summary(),
                 content.recordDraft(), content.diagnosisCandidates(), content.differentialDiagnoses(),
-                content.missingInformation(), content.safetyAlerts(), content.recommendedPlans(), content.disclaimer(), content.treatmentRecommendations(), content.treatmentMatches());
+                content.missingInformation(), content.safetyAlerts(), content.recommendedPlans(), content.disclaimer(),
+                content.treatmentRecommendations(), content.treatmentMatches(), content.anatomyFindings());
     }
 
     private SuggestionContent readContent(AiSuggestion value) {

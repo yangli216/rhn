@@ -52,6 +52,30 @@ function setup() {
 }
 
 describe('clinical AI adoption boundary', () => {
+  it('reports actual changed fields, unchanged acceptance and explicit rejection independently of onApplied', () => {
+    const h = setup()
+    const onReceived = vi.fn(), onRejected = vi.fn()
+    h.rerender({ ...h.props, aiDraft: h.request({ onReceived, onRejected }) })
+    expect(onReceived).toHaveBeenLastCalledWith({ appliedFields: ['presentIllness'], appliedDiagnosisCount: 0 })
+    h.rerender({ ...h.props, aiDraft: h.request({ requestId: 'unchanged', onReceived, onRejected }) })
+    expect(onReceived).toHaveBeenLastCalledWith({ appliedFields: [], appliedDiagnosisCount: 0 })
+    h.rerender({ ...h.props, aiDraft: h.request({ requestId: 'wrong-patient', residentId: 'other', onReceived, onRejected }) })
+    expect(onReceived).toHaveBeenCalledTimes(2)
+    expect(onRejected).toHaveBeenCalledOnce()
+  })
+
+  it('accepts explicit text clears and rejects cancelled commands before changing the form', () => {
+    const h = setup()
+    const onReceived = vi.fn(), onRejected = vi.fn()
+    h.rerender({ ...h.props, aiDraft: h.request({ recordDraft: {}, clearRecordFields: ['chiefComplaint'], onReceived }) })
+    expect(h.result.current.form.getValues('chiefComplaint')).toBe('')
+    expect(onReceived).toHaveBeenCalledWith({ appliedFields: ['chiefComplaint'], appliedDiagnosisCount: 0 })
+    const controller = new AbortController()
+    controller.abort()
+    h.rerender({ ...h.props, aiDraft: h.request({ requestId: 'cancelled', signal: controller.signal, onRejected }) })
+    expect(h.result.current.form.getValues('presentIllness')).toBe('')
+    expect(onRejected).toHaveBeenCalledOnce()
+  })
   it.each(['conceptId', 'codeSystem', 'diagnosisDomain'] as const)('preserves catalog identity and rejects old advice after changing %s', (field) => {
     const h = setup()
     const diagnosis: DiagnosisInput = { conceptId: 'concept-1', codeSystem: 'TCM', diagnosisDomain: 'TCM_DISEASE',

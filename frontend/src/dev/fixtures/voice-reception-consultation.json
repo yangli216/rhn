@@ -1,0 +1,46 @@
+{
+  "description": "虚构门诊对话；macOS say 合成测试音频，不含真实患者信息。",
+  "sampleRate": 16000,
+  "channels": 1,
+  "durationSeconds": 37.38,
+  "segments": [
+    {
+      "speaker": "医生",
+      "text": "您好，请问今天哪里不舒服？",
+      "startSeconds": 1.0,
+      "endSeconds": 3.862
+    },
+    {
+      "speaker": "患者",
+      "text": "医生，我咳嗽三天了，有一点咳痰。今天体温三十七点六度。",
+      "startSeconds": 5.362,
+      "endSeconds": 11.585
+    },
+    {
+      "speaker": "医生",
+      "text": "有没有胸痛，或者呼吸困难？",
+      "startSeconds": 13.085,
+      "endSeconds": 15.945
+    },
+    {
+      "speaker": "患者",
+      "text": "没有胸痛，也没有呼吸困难。我没有药物过敏史。",
+      "startSeconds": 17.445,
+      "endSeconds": 22.115
+    },
+    {
+      "speaker": "医生",
+      "text": "现在查体，体温三十七点六度，血压一百二十八，八十二毫米汞柱，心率七十八次每分钟。双肺呼吸音清楚。",
+      "startSeconds": 23.615,
+      "endSeconds": 34.88
+    }
+  ],
+  "checkpoints": [
+    "咳嗽三天",
+    "体温37.6℃",
+    "否认胸痛和呼吸困难",
+    "无药物过敏史",
+    "血压128/82",
+    "心率78"
+  ]
+}

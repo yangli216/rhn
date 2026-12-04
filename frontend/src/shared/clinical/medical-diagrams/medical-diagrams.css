@@ -1,0 +1,491 @@
+/* RHN Clinical Diagrams — 100% 语义令牌驱动（无裸色值与超小字号） */
+.rhn-diagram {
+  --md-surface: var(--color-surface);
+  --md-surface-subtle: var(--color-surface-subtle);
+  --md-border: var(--color-border);
+  --md-text: var(--color-text-primary);
+  --md-text-muted: var(--color-text-secondary);
+  --md-primary: var(--color-info);
+  --md-accent-dental: var(--color-warning);
+  --md-danger: var(--color-danger);
+  --md-radius: var(--radius-lg);
+
+  background: var(--md-surface);
+  border: 1px solid var(--md-border);
+  border-radius: var(--md-radius);
+  color: var(--md-text);
+  overflow: hidden;
+}
+
+.rhn-diagram__toolbar {
+  padding: 10px 14px;
+  background: var(--md-surface-subtle);
+  border-bottom: 1px solid var(--md-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rhn-diagram__seg {
+  display: inline-flex;
+  background: var(--md-border);
+  padding: 3px;
+  border-radius: 10px;
+  gap: 2px;
+}
+
+.rhn-diagram__seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--md-text-muted);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.rhn-diagram__seg-btn:hover {
+  color: var(--md-text);
+}
+
+.rhn-diagram__seg-btn.is-active {
+  background: var(--md-surface);
+  color: var(--md-primary);
+  font-weight: var(--font-weight-semibold);
+  box-shadow: var(--shadow-sm);
+}
+
+.rhn-diagram__seg-btn.is-active--dental {
+  background: var(--md-surface);
+  color: var(--md-accent-dental);
+  font-weight: var(--font-weight-semibold);
+  box-shadow: var(--shadow-sm);
+}
+
+.rhn-diagram__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--font-size-small);
+  color: var(--md-text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.rhn-diagram__profile-lock {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--md-border);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-semibold);
+  color: var(--md-text-muted);
+}
+
+.rhn-diagram__stage-wrap {
+  padding: 12px;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.rhn-diagram__stage {
+  position: relative;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  user-select: none;
+  background: transparent;
+}
+
+.rhn-diagram__img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+}
+
+.rhn-diagram__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.rhn-diagram__svg * {
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.rhn-diagram__hotspot {
+  cursor: pointer;
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  transition: fill 0.18s ease, stroke 0.18s ease, filter 0.18s ease;
+}
+
+.rhn-diagram__hotspot:hover {
+  fill: color-mix(in srgb, var(--color-info) 22%, transparent);
+  stroke: color-mix(in srgb, var(--color-info) 72%, transparent);
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--color-info) 45%, transparent));
+}
+
+.rhn-diagram__hotspot.is-active {
+  fill: color-mix(in srgb, var(--color-info) 28%, transparent);
+  stroke: color-mix(in srgb, var(--color-info) 88%, transparent);
+  stroke-width: 2.8;
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--color-info) 55%, transparent));
+}
+
+.rhn-diagram__hotspot.is-marked {
+  fill: color-mix(in srgb, var(--color-danger) 22%, transparent);
+  stroke: color-mix(in srgb, var(--color-danger) 82%, transparent);
+  stroke-width: 2.6;
+}
+
+.rhn-diagram__hotspot.is-active.is-marked,
+.rhn-diagram__hotspot.is-tone-lesion {
+  fill: color-mix(in srgb, var(--color-danger) 24%, transparent);
+  stroke: color-mix(in srgb, var(--color-danger) 88%, transparent);
+  stroke-width: 2.8;
+}
+
+.rhn-diagram__hotspot.is-tone-local {
+  fill: color-mix(in srgb, var(--color-warning) 18%, transparent);
+  stroke: color-mix(in srgb, var(--color-warning) 80%, transparent);
+  stroke-width: 2.4;
+}
+
+.rhn-diagram__hotspot.is-tone-calm {
+  fill: color-mix(in srgb, var(--color-info) 16%, transparent);
+  stroke: color-mix(in srgb, var(--color-info) 72%, transparent);
+  stroke-width: 2.2;
+}
+
+.rhn-diagram__tooth.is-tone-lesion {
+  fill: color-mix(in srgb, var(--color-danger) 28%, transparent);
+  stroke: var(--color-danger);
+  stroke-width: 3.6;
+}
+
+.rhn-diagram__tooth.is-tone-local {
+  fill: color-mix(in srgb, var(--color-warning) 22%, transparent);
+  stroke: var(--color-warning);
+  stroke-width: 3.2;
+}
+
+.rhn-diagram__callout {
+  cursor: pointer;
+}
+
+.rhn-diagram__callout-line {
+  fill: none;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rhn-diagram__callout-ring {
+  fill: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  stroke-width: 2.4;
+}
+
+.rhn-diagram__callout-dot {
+  stroke: var(--color-surface);
+  stroke-width: 2;
+}
+
+.rhn-diagram__callout-box {
+  stroke-width: 2;
+}
+
+.rhn-diagram__callout-title {
+  font-size: 20px;
+  font-weight: var(--font-weight-bold);
+}
+
+.rhn-diagram__callout-sub {
+  font-size: 16px;
+  font-weight: var(--font-weight-medium);
+  fill: var(--color-text-secondary);
+}
+
+.rhn-diagram__callout--lesion .rhn-diagram__callout-line,
+.rhn-diagram__callout--lesion .rhn-diagram__callout-ring,
+.rhn-diagram__callout--lesion .rhn-diagram__callout-box {
+  stroke: var(--color-danger);
+}
+.rhn-diagram__callout--lesion .rhn-diagram__callout-dot { fill: var(--color-danger); }
+.rhn-diagram__callout--lesion .rhn-diagram__callout-box { fill: color-mix(in srgb, var(--color-danger-soft) 96%, transparent); }
+.rhn-diagram__callout--lesion .rhn-diagram__callout-title { fill: var(--color-danger-strong); }
+
+.rhn-diagram__callout--local .rhn-diagram__callout-line,
+.rhn-diagram__callout--local .rhn-diagram__callout-ring,
+.rhn-diagram__callout--local .rhn-diagram__callout-box {
+  stroke: var(--color-warning);
+}
+.rhn-diagram__callout--local .rhn-diagram__callout-dot { fill: var(--color-warning); }
+.rhn-diagram__callout--local .rhn-diagram__callout-box { fill: color-mix(in srgb, var(--color-warning-soft) 96%, transparent); }
+.rhn-diagram__callout--local .rhn-diagram__callout-title { fill: var(--color-warning-strong); }
+
+.rhn-diagram__callout--calm .rhn-diagram__callout-line,
+.rhn-diagram__callout--calm .rhn-diagram__callout-ring,
+.rhn-diagram__callout--calm .rhn-diagram__callout-box {
+  stroke: var(--color-info);
+}
+.rhn-diagram__callout--calm .rhn-diagram__callout-dot { fill: var(--color-info); }
+.rhn-diagram__callout--calm .rhn-diagram__callout-box { fill: color-mix(in srgb, var(--color-info-soft) 96%, transparent); }
+.rhn-diagram__callout--calm .rhn-diagram__callout-title { fill: var(--color-info-strong); }
+
+.rhn-diagram__callout--normal .rhn-diagram__callout-line,
+.rhn-diagram__callout--normal .rhn-diagram__callout-ring,
+.rhn-diagram__callout--normal .rhn-diagram__callout-box {
+  stroke: var(--color-border-strong);
+}
+.rhn-diagram__callout--normal .rhn-diagram__callout-dot { fill: var(--color-neutral); }
+.rhn-diagram__callout--normal .rhn-diagram__callout-box { fill: color-mix(in srgb, var(--color-surface-subtle) 96%, transparent); }
+.rhn-diagram__callout--normal .rhn-diagram__callout-title { fill: var(--color-text-primary); }
+
+.rhn-diagram__pill { cursor: pointer; }
+.rhn-diagram__pill-bg { fill: color-mix(in srgb, var(--color-surface) 94%, transparent); stroke: var(--color-border-strong); stroke-width: 2; }
+.rhn-diagram__pill-line { stroke: var(--color-text-disabled); stroke-width: 2; fill: none; }
+.rhn-diagram__pill-dot { fill: var(--md-primary); stroke: var(--color-surface); stroke-width: 2.5; }
+.rhn-diagram__pill-text { fill: var(--color-text-primary); font-size: 22px; font-weight: var(--font-weight-semibold); }
+.rhn-diagram__pill.is-active .rhn-diagram__pill-bg { fill: var(--md-primary); stroke: var(--color-info-strong); }
+.rhn-diagram__pill.is-active .rhn-diagram__pill-text { fill: var(--color-surface); }
+.rhn-diagram__pill.is-active .rhn-diagram__pill-line { stroke: var(--md-primary); stroke-width: 2.8; }
+.rhn-diagram__pill.is-marked .rhn-diagram__pill-bg { fill: var(--color-danger-soft); stroke: var(--color-danger); }
+.rhn-diagram__pill.is-marked .rhn-diagram__pill-text { fill: var(--color-danger-strong); }
+.rhn-diagram__pill.is-marked .rhn-diagram__pill-dot { fill: var(--md-danger); }
+
+.rhn-diagram__tooth {
+  cursor: pointer;
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  transition: fill 0.16s ease, stroke 0.16s ease, filter 0.16s ease;
+}
+
+.rhn-diagram__tooth:hover {
+  fill: color-mix(in srgb, var(--color-info) 28%, transparent);
+  stroke: color-mix(in srgb, var(--color-info) 85%, transparent);
+}
+
+.rhn-diagram__tooth.is-active {
+  fill: color-mix(in srgb, var(--color-warning) 34%, transparent);
+  stroke: var(--md-accent-dental);
+  stroke-width: 4;
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--color-warning) 55%, transparent));
+}
+
+.rhn-diagram__tooth.is-marked:not(.is-active) {
+  fill: color-mix(in srgb, var(--color-danger) 25%, transparent);
+  stroke: var(--md-danger);
+  stroke-width: 3.2;
+}
+
+.rhn-diagram__fdi {
+  font-size: 21px;
+  font-weight: 800;
+  fill: var(--color-text-primary);
+  paint-order: stroke;
+  stroke: color-mix(in srgb, var(--color-surface) 94%, transparent);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.rhn-diagram__fdi.is-inner { font-size: 16px; }
+.rhn-diagram__fdi.is-active { fill: var(--color-warning-strong); }
+.rhn-diagram__fdi.is-marked { fill: var(--md-danger); }
+
+.rhn-diagram__strip {
+  padding: 10px 14px;
+  border-top: 1px solid var(--md-border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rhn-diagram__chip {
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--md-border);
+  background: var(--md-surface);
+  color: var(--md-text-muted);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.rhn-diagram__chip:hover {
+  border-color: var(--md-primary);
+  color: var(--md-primary);
+}
+
+.rhn-diagram__chip.is-active {
+  background: var(--md-primary);
+  border-color: var(--md-primary);
+  color: var(--color-surface);
+}
+
+.rhn-diagram__chip.is-active--dental {
+  background: var(--md-accent-dental);
+  border-color: var(--md-accent-dental);
+  color: var(--color-surface);
+}
+
+.rhn-diagram__chip.is-marked {
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger-border);
+  color: var(--color-danger-strong);
+}
+
+/* 3D 临床数字孪生视图（RHN Light-First 浅色临床棚拍视觉） */
+.rhn-diagram-3d {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.rhn-diagram-3d__controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.rhn-diagram-3d__stage {
+  position: relative;
+  flex: 1;
+  min-height: 22rem;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 44%, var(--color-surface) 0%, var(--color-surface-subtle) 68%, var(--color-bg-subtle) 100%);
+  user-select: none;
+}
+
+.rhn-diagram-3d__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
+.rhn-diagram-3d__status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+
+.rhn-diagram-3d__overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.rhn-diagram-3d__callout-line {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rhn-diagram-3d__callout-box {
+  fill: color-mix(in srgb, var(--color-surface) 94%, transparent);
+  stroke-width: 1.2;
+}
+
+.rhn-diagram-3d__callout-title {
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-semibold);
+  fill: var(--color-text-primary);
+}
+
+.rhn-diagram-3d__callout-sub {
+  font-size: var(--font-size-small);
+  fill: var(--color-text-secondary);
+}
+
+.rhn-diagram-3d__callout.is-lesion .rhn-diagram-3d__callout-line,
+.rhn-diagram-3d__callout.is-lesion .rhn-diagram-3d__callout-box {
+  stroke: var(--color-danger);
+}
+.rhn-diagram-3d__callout.is-lesion .rhn-diagram-3d__callout-dot,
+.rhn-diagram-3d__callout.is-lesion .rhn-diagram-3d__callout-title {
+  fill: var(--color-danger-strong);
+}
+
+.rhn-diagram-3d__callout.is-local .rhn-diagram-3d__callout-line,
+.rhn-diagram-3d__callout.is-local .rhn-diagram-3d__callout-box {
+  stroke: var(--color-warning);
+}
+.rhn-diagram-3d__callout.is-local .rhn-diagram-3d__callout-dot,
+.rhn-diagram-3d__callout.is-local .rhn-diagram-3d__callout-title {
+  fill: var(--color-warning-strong);
+}
+
+.rhn-diagram-3d__callout.is-calm .rhn-diagram-3d__callout-line,
+.rhn-diagram-3d__callout.is-calm .rhn-diagram-3d__callout-box {
+  stroke: var(--color-info);
+}
+.rhn-diagram-3d__callout.is-calm .rhn-diagram-3d__callout-dot,
+.rhn-diagram-3d__callout.is-calm .rhn-diagram-3d__callout-title {
+  fill: var(--color-info-strong);
+}
+
+.rhn-diagram-3d__hover-pill {
+  position: absolute;
+  top: var(--space-2);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  border: 1px solid var(--color-border);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  pointer-events: none;
+}
+
+.rhn-diagram-3d__hint {
+  position: absolute;
+  bottom: var(--space-2);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-surface) 84%, transparent);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.rhn-diagram-3d-fallback {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}

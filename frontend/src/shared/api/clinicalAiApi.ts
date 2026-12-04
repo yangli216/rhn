@@ -148,6 +148,15 @@ export interface ClinicalAiSafetyAlert {
   detail: string
 }
 
+export interface ClinicalAiAnatomyFinding {
+  targetType: 'BODY' | 'DENTAL'
+  targetId: string
+  polarity: 'POSITIVE' | 'NEGATIVE'
+  severity: 'PRIMARY' | 'SECONDARY' | 'INFO'
+  label: string
+  detail?: string | null
+}
+
 export interface ClinicalAiRecommendedPlan {
   templateId: string
   name: string
@@ -233,6 +242,7 @@ export interface ClinicalAiTreatmentMatch {
 export interface ClinicalAiSuggestion {
   treatmentRecommendations?: ClinicalAiTreatmentRecommendation[]
   treatmentMatches?: ClinicalAiTreatmentMatch[]
+  anatomyFindings?: ClinicalAiAnatomyFinding[]
   id: string
   parentSuggestionId?: string
   status: 'GENERATED' | 'PARTIALLY_ADOPTED' | 'ADOPTED' | 'IGNORED' | 'EXPIRED' | 'FAILED'

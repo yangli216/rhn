@@ -43,6 +43,29 @@ function setup(pricePatch: Record<string, unknown> = {}, recommendationPatch: Pa
 }
 
 describe('AI order review lifecycle', () => {
+  it('receipts existing rows without inserting or falsely reporting newly accepted orders', async () => {
+    const { props } = setup()
+    props.serviceDrafts = [{ serviceType: 'LABORATORY', catalogItemId: 'lab-1' }] as typeof props.serviceDrafts
+    props.aiOrderReview!.onReceived = vi.fn()
+    renderReviewHook(props)
+    await act(async () => { await Promise.resolve() })
+    expect(props.setServiceDrafts).not.toHaveBeenCalled()
+    expect(props.aiOrderReview!.onReceived).toHaveBeenCalledWith({ acceptedKeys: [], existingKeys: ['LABORATORY:lab-1'] })
+    expect(props.aiOrderReview!.onFailed).not.toHaveBeenCalled()
+  })
+
+  it('does not insert a late catalog response after command cancellation', async () => {
+    const { props, complete } = setup()
+    const controller = new AbortController()
+    props.aiOrderReview!.signal = controller.signal
+    props.aiOrderReview!.onReceived = vi.fn()
+    renderReviewHook(props)
+    controller.abort()
+    await complete()
+    expect(props.setServiceDrafts).not.toHaveBeenCalled()
+    expect(props.aiOrderReview!.onReceived).not.toHaveBeenCalled()
+    expect(props.aiOrderReview!.onFailed).toHaveBeenCalledOnce()
+  })
   it('keeps the entire selected batch when any project fails and reports the failed preparation', async () => {
     const { props, complete } = setup()
     props.aiOrderReview!.items.push({ type: 'LABORATORY', catalogItemId: 'missing', code: 'MISSING', name: '未维护项目' })

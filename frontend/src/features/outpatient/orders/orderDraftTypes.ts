@@ -31,6 +31,10 @@ export interface AiOrderReviewCommand {
   id: string
   encounterId: string
   items: ClinicalAiTreatmentRecommendation[]
+  /** 仅写入待确认草稿，不自动弹出签署核查窗（如智能语音接诊直接回填） */
+  skipAutoReview?: boolean
   onCompleted?: (acceptedKeys: string[]) => void
   onFailed?: (message: string) => void
+  onReceived?: (receipt: { acceptedKeys: string[]; existingKeys: string[] }) => void
+  signal?: AbortSignal
 }

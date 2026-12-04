@@ -74,6 +74,57 @@ class ClinicalRealtimeSpeechServiceTest {
             assertTrue(ClinicalRealtimeSpeechService.isAvailable(settings("https://dashscope.aliyuncs.com/api")));
         } finally { service.shutdown(); }
     }
+
+    @Test void bridgesWebSocketClientFramesAndRejectsUnauthorizedAttach() {
+        var assistant = mock(ClinicalAssistantApplicationService.class);
+        var contexts = mock(ExecutionContextProvider.class);
+        var http = mock(HttpClient.class);
+        var builder = mock(WebSocket.Builder.class, RETURNS_SELF);
+        var socket = mock(WebSocket.class);
+        var listener = org.mockito.ArgumentCaptor.forClass(WebSocket.Listener.class);
+        when(http.newWebSocketBuilder()).thenReturn(builder);
+        when(builder.buildAsync(any(URI.class), listener.capture())).thenReturn(CompletableFuture.completedFuture(socket));
+        when(socket.sendText(anyString(), eq(true))).thenReturn(CompletableFuture.completedFuture(socket));
+        when(socket.sendBinary(any(), eq(true))).thenReturn(CompletableFuture.completedFuture(socket));
+        when(socket.sendClose(anyInt(), anyString())).thenReturn(CompletableFuture.completedFuture(socket));
+        when(contexts.requireCurrent()).thenReturn(context(1L));
+        when(assistant.authorizeRealtimeSpeech(7L)).thenReturn(settings());
+
+        var service = new ClinicalRealtimeSpeechService(assistant, contexts, codec(), http);
+        try {
+            String id = service.start(7L).sessionId();
+            // 提前到达的 ready 事件在桥接附着时立即回放给客户端
+            listener.getValue().onText(socket, "{\"header\":{\"event\":\"task-started\"}}", true);
+
+            // 非本人用户附着被拒绝
+            var otherBridge = mock(ClinicalRealtimeSpeechService.ClientBridge.class);
+            assertEquals("AI_REALTIME_SPEECH_SESSION_NOT_FOUND", assertThrows(BusinessException.class,
+                    () -> service.attachBridge(7L, id, 1L, 2L, otherBridge)).code());
+
+            // 本人单次附着成功并立刻收到 ready 事件
+            var bridge = mock(ClinicalRealtimeSpeechService.ClientBridge.class);
+            service.attachBridge(7L, id, 1L, 1L, bridge);
+            verify(bridge).sendEvent(eq(new ClinicalRealtimeSpeechService.RealtimeSpeechEvent("ready", "", false)), eq(false));
+
+            // 禁止二次重复附着
+            assertEquals("AI_REALTIME_SPEECH_NOT_READY", assertThrows(BusinessException.class,
+                    () -> service.attachBridge(7L, id, 1L, 1L, otherBridge)).code());
+
+            // 二进制 PCM 帧直接转发至百炼上游 WebSocket
+            service.receiveAudioFrame(7L, id, 1L, 1L, new byte[]{1, 2, 3, 4});
+            verify(socket).sendBinary(any(), eq(true));
+
+            // 上游实时吐字零延迟直推客户端桥接
+            listener.getValue().onText(socket, "{\"header\":{\"event\":\"result-generated\"},\"payload\":{\"output\":{\"sentence\":{\"text\":\"咽痛\",\"sentence_end\":true}}}}", true);
+            verify(bridge).sendEvent(eq(new ClinicalRealtimeSpeechService.RealtimeSpeechEvent("text", "咽痛", true)), eq(false));
+
+            // 客户端发送 finish 后通知百炼结束，收到 task-finished 自动推送关闭
+            service.finishFromBridge(7L, id, 1L, 1L);
+            listener.getValue().onText(socket, "{\"header\":{\"event\":\"task-finished\"}}", true);
+            verify(bridge).sendEvent(eq(new ClinicalRealtimeSpeechService.RealtimeSpeechEvent("finished", "", true)), eq(true));
+            verify(bridge).close();
+        } finally { service.shutdown(); }
+    }
     private ExecutionContext context(Long subject) {
         return new ExecutionContext(1L, subject, "doctor", "test", Set.of(), 2L, 3L, "ALL", Set.of(), Set.of(), 4L);
     }

@@ -56,7 +56,16 @@ public class ClinicalRealtimeSpeechService {
     public record RealtimeSpeechStarted(String sessionId) {}
     public record RealtimeSpeechEvent(String type, String text, boolean sentenceEnd) {}
     public record RealtimeSpeechEvents(List<RealtimeSpeechEvent> events, boolean closed) {}
-    private record Owner(Long tenant, Long user, Long organization, Long department, Long practitioner, Long encounter) {}
+    public interface ClientBridge {
+        void sendEvent(RealtimeSpeechEvent event, boolean closed);
+        void close();
+    }
+    private record Owner(Long tenant, Long user, Long organization, Long department, Long practitioner, Long encounter) {
+        boolean matchesUser(Long tenantId, Long userId, Long encounterId) {
+            return tenant != null && user != null && encounter != null
+                    && tenant.equals(tenantId) && user.equals(userId) && encounter.equals(encounterId);
+        }
+    }
 
     public RealtimeSpeechStarted start(Long encounter) {
         ClinicalAssistantSettings settings = assistant.authorizeRealtimeSpeech(encounter);
@@ -112,6 +121,80 @@ public class ClinicalRealtimeSpeechService {
         }
     }
 
+    public void attachBridge(Long encounter, String id, Long tenantId, Long userId, ClientBridge bridge) {
+        Session s = sessions.get(id);
+        if (s == null || !s.owner.matchesUser(tenantId, userId, encounter)) {
+            throw failure("AI_REALTIME_SPEECH_SESSION_NOT_FOUND", "实时语音会话不存在或已结束。", HttpStatus.NOT_FOUND);
+        }
+        List<RealtimeSpeechEvent> pending;
+        boolean alreadyClosed;
+        synchronized (s) {
+            if (s.clientBridge != null) {
+                throw failure("AI_REALTIME_SPEECH_NOT_READY", "实时语音连接已被占用。", HttpStatus.CONFLICT);
+            }
+            s.lastActivity = System.currentTimeMillis();
+            s.clientBridge = bridge;
+            pending = List.copyOf(s.events);
+            s.events.clear();
+            alreadyClosed = s.closed;
+            if (alreadyClosed) sessions.remove(id, s);
+        }
+        for (int i = 0; i < pending.size(); i++) {
+            boolean lastClosed = alreadyClosed && i == pending.size() - 1;
+            bridge.sendEvent(pending.get(i), lastClosed);
+        }
+        if (alreadyClosed) bridge.close();
+    }
+
+    public void receiveAudioFrame(Long encounter, String id, Long tenantId, Long userId, byte[] audio) {
+        Session s = sessions.get(id);
+        if (s == null || !s.owner.matchesUser(tenantId, userId, encounter)) {
+            throw failure("AI_REALTIME_SPEECH_SESSION_NOT_FOUND", "实时语音会话不存在或已结束。", HttpStatus.NOT_FOUND);
+        }
+        synchronized (s) {
+            s.lastActivity = System.currentTimeMillis();
+            if (audio == null || audio.length == 0) return;
+            if (audio.length > MAX_CHUNK || (audio.length & 1) != 0) {
+                throw failure("AI_REALTIME_SPEECH_AUDIO_INVALID", "音频数据格式或大小不正确。", HttpStatus.BAD_REQUEST);
+            }
+            if (!s.ready || s.closed || s.finishing) {
+                throw failure("AI_REALTIME_SPEECH_NOT_READY", "实时语音连接尚未就绪或已经结束。", HttpStatus.CONFLICT);
+            }
+            try { s.socket.sendBinary(ByteBuffer.wrap(audio), true).join(); }
+            catch (RuntimeException ex) { s.fail(); }
+        }
+    }
+
+    public void finishFromBridge(Long encounter, String id, Long tenantId, Long userId) {
+        Session s = sessions.get(id);
+        if (s == null || !s.owner.matchesUser(tenantId, userId, encounter)) return;
+        synchronized (s) {
+            s.lastActivity = System.currentTimeMillis();
+            if (!s.finishing && !s.closed) {
+                s.finishing = true;
+                try {
+                    s.socket.sendText(json.write(Map.of("header", Map.of("action", "finish-task", "task_id", s.taskId, "streaming", "duplex"),
+                            "payload", Map.of("input", Map.of()))), true).join();
+                } catch (RuntimeException ex) { s.fail(); }
+            }
+        }
+    }
+
+    public void detachBridge(Long encounter, String id, ClientBridge bridge) {
+        Session s = sessions.get(id);
+        if (s == null || !s.owner.encounter.equals(encounter)) return;
+        boolean shouldClose = false;
+        synchronized (s) {
+            if (s.clientBridge == bridge) {
+                s.clientBridge = null;
+                shouldClose = true;
+            }
+        }
+        if (shouldClose && sessions.remove(id, s)) {
+            s.close();
+        }
+    }
+
     public void cancel(Long encounter, String id) {
         assistant.authorizeRealtimeSpeech(encounter);
         Session s = sessions.get(id);
@@ -153,7 +236,7 @@ public class ClinicalRealtimeSpeechService {
         final String id = randomId(false); final String taskId = randomId(true);
         final Owner owner; final long created = System.currentTimeMillis(); volatile long lastActivity = created;
         final List<RealtimeSpeechEvent> events = new ArrayList<>(); final StringBuilder fragments = new StringBuilder();
-        volatile WebSocket socket; boolean ready; boolean finishing; boolean closed;
+        volatile WebSocket socket; volatile ClientBridge clientBridge; boolean ready; boolean finishing; boolean closed;
         Session(Owner owner) { this.owner = owner; }
         @Override public void onOpen(WebSocket ws) { ws.request(1); }
         @Override public synchronized java.util.concurrent.CompletionStage<?> onText(WebSocket ws, CharSequence data, boolean last) {
@@ -176,8 +259,43 @@ public class ClinicalRealtimeSpeechService {
         }
         @Override public synchronized java.util.concurrent.CompletionStage<?> onClose(WebSocket ws, int code, String reason) { if (!closed) fail(); return CompletableFuture.completedFuture(null); }
         @Override public synchronized void onError(WebSocket ws, Throwable error) { fail(); }
-        synchronized void add(RealtimeSpeechEvent e) { if (events.size() >= 256) { fail(); return; } events.add(e); }
-        synchronized void fail() { if (!closed) { closed = true; events.clear(); events.add(new RealtimeSpeechEvent("error", "实时语音连接中断，请重新开始。", false)); } if (socket != null) socket.abort(); }
-        synchronized void close() { closed = true; if (socket != null) socket.abort(); }
+        synchronized void add(RealtimeSpeechEvent e) {
+            ClientBridge bridge = clientBridge;
+            if (bridge != null) {
+                bridge.sendEvent(e, closed);
+                if (closed) {
+                    sessions.remove(id, this);
+                    clientBridge = null;
+                    bridge.close();
+                }
+                return;
+            }
+            if (events.size() >= 256) { fail(); return; }
+            events.add(e);
+        }
+        synchronized void fail() {
+            if (!closed) {
+                closed = true;
+                RealtimeSpeechEvent err = new RealtimeSpeechEvent("error", "实时语音连接中断，请重新开始。", false);
+                ClientBridge bridge = clientBridge;
+                if (bridge != null) {
+                    sessions.remove(id, this);
+                    clientBridge = null;
+                    bridge.sendEvent(err, true);
+                    bridge.close();
+                } else {
+                    events.clear();
+                    events.add(err);
+                }
+            }
+            if (socket != null) socket.abort();
+        }
+        synchronized void close() {
+            closed = true;
+            ClientBridge bridge = clientBridge;
+            clientBridge = null;
+            if (bridge != null) bridge.close();
+            if (socket != null) socket.abort();
+        }
     }
 }
