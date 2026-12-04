@@ -41,6 +41,10 @@ mkdir -p "$rhn_runtime_dir"
 if [[ ! -f "$rhn_runtime_artifact" ]]; then
   cp "$rhn_build_artifact" "$rhn_runtime_artifact"
 fi
+# A recently selected artifact must not be treated as an old cache entry by
+# another local launch. Keep open JARs and recently used JARs during cleanup.
+touch "$rhn_runtime_artifact"
+"$rhn_project_root/scripts/cleanup-runtime-jars.sh" "$rhn_runtime_dir" "$rhn_runtime_artifact"
 
 # payment-mock：确保演示密钥存在，并让 mock 放宽请求验签（幂等；mock 未启动时只警告，不阻止后端启动）。
 if [[ ",$rhn_spring_profiles," == *",payment-mock,"* ]]; then
