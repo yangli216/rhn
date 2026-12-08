@@ -30,6 +30,7 @@ import java.util.Set;
 
 import static com.rhn.shared.api.BusinessErrors.badRequest;
 import static com.rhn.shared.api.BusinessErrors.conflict;
+import static com.rhn.shared.api.BusinessErrors.forbidden;
 import static com.rhn.shared.api.BusinessErrors.notFound;
 
 @Service
@@ -138,6 +139,17 @@ public class PrintTemplateAdministrationService {
     }
 
     @Transactional
+    public void deleteDraft(Long draftId) {
+        ExecutionContext context = context();
+        PrintTemplateDraft draft = requireDraft(draftId, context.tenantId());
+        if (draft.status() != PrintTemplateDraftStatus.DRAFT && draft.status() != PrintTemplateDraftStatus.REJECTED) {
+            throw conflict("PRINT_DRAFT_DELETE_NOT_ALLOWED", "仅草稿或已退回状态的模板允许删除");
+        }
+        draftRepository.delete(draft);
+        draftRepository.flush();
+    }
+
+    @Transactional
     public DraftView publish(Long draftId, long expectedRevision) {
         ExecutionContext context = context();
         PrintTemplateDraft draft = requireDraft(draftId, context.tenantId());
@@ -207,6 +219,97 @@ public class PrintTemplateAdministrationService {
                 sampleData == null ? Map.of() : new LinkedHashMap<>(sampleData));
     }
 
+    @Transactional(readOnly = true)
+    public List<MediaProfileView> tenantMediaProfiles() {
+        ExecutionContext context = context();
+        return mediaRepository.findByTenantIdOrderByMediaKindAscMediaNameAsc(context.tenantId())
+                .stream().map(this::view).toList();
+    }
+
+    @Transactional
+    public MediaProfileView createMediaProfile(MediaProfileCommand command) {
+        ExecutionContext context = context();
+        String code = normalizeMediaCode(command.mediaCode());
+        if (mediaRepository.findByTenantIdAndMediaCode(context.tenantId(), code).isPresent()) {
+            throw conflict("PRINT_MEDIA_CODE_EXISTS", "当前租户已存在相同编码的打印介质");
+        }
+        validateMediaCommand(command);
+        PrintMediaProfile entity = new PrintMediaProfile(
+                context.tenantId(), code, requireMediaName(command.mediaName()), command.mediaKind(),
+                command.widthMm(), "CONTINUOUS".equals(command.mediaKind()) ? null : command.heightMm(),
+                command.orientation(), orZero(command.marginTopMm()), orZero(command.marginRightMm()),
+                orZero(command.marginBottomMm()), orZero(command.marginLeftMm()),
+                orZero(command.horizontalGapMm()), orZero(command.verticalGapMm()),
+                command.columns(), command.rows(), command.dpi(), command.sensorMode(), context.subjectId());
+        return view(mediaRepository.saveAndFlush(entity));
+    }
+
+    @Transactional
+    public MediaProfileView updateMediaProfile(Long mediaId, MediaProfileCommand command) {
+        ExecutionContext context = context();
+        PrintMediaProfile existing = mediaRepository.findById(mediaId)
+                .orElseThrow(() -> notFound("PRINT_MEDIA_PROFILE_NOT_FOUND", "未找到打印介质"));
+        if (existing.tenantId() == null) {
+            throw forbidden("PRINT_PLATFORM_MEDIA_IMMUTABLE", "平台预置打印介质不允许修改，请新建租户介质");
+        }
+        if (!existing.tenantId().equals(context.tenantId())) {
+            throw notFound("PRINT_MEDIA_PROFILE_NOT_FOUND", "未找到打印介质");
+        }
+        validateMediaCommand(command);
+        existing.update(command.expectedRevision(), requireMediaName(command.mediaName()), command.mediaKind(),
+                command.widthMm(), "CONTINUOUS".equals(command.mediaKind()) ? null : command.heightMm(),
+                command.orientation(), orZero(command.marginTopMm()), orZero(command.marginRightMm()),
+                orZero(command.marginBottomMm()), orZero(command.marginLeftMm()),
+                orZero(command.horizontalGapMm()), orZero(command.verticalGapMm()),
+                command.columns(), command.rows(), command.dpi(), command.sensorMode(),
+                command.active() == null || command.active(), context.subjectId());
+        return view(mediaRepository.saveAndFlush(existing));
+    }
+
+    private void validateMediaCommand(MediaProfileCommand command) {
+        if (!Set.of("SHEET", "CONTINUOUS", "LABEL").contains(command.mediaKind())) {
+            throw badRequest("PRINT_MEDIA_INVALID", "介质类型仅支持 SHEET、CONTINUOUS 或 LABEL");
+        }
+        if (!Set.of("PORTRAIT", "LANDSCAPE").contains(command.orientation())) {
+            throw badRequest("PRINT_MEDIA_INVALID", "打印方向仅支持 PORTRAIT 或 LANDSCAPE");
+        }
+        if (!Set.of("NONE", "GAP", "BLACK_MARK").contains(command.sensorMode())) {
+            throw badRequest("PRINT_MEDIA_INVALID", "传感模式仅支持 NONE、GAP 或 BLACK_MARK");
+        }
+        if (command.widthMm() == null || command.widthMm().compareTo(BigDecimal.valueOf(20)) < 0
+                || command.widthMm().compareTo(BigDecimal.valueOf(500)) > 0) {
+            throw badRequest("PRINT_MEDIA_INVALID", "纸张宽度必须在 20 到 500 毫米之间");
+        }
+        if (!"CONTINUOUS".equals(command.mediaKind())) {
+            if (command.heightMm() == null || command.heightMm().compareTo(BigDecimal.valueOf(20)) < 0
+                    || command.heightMm().compareTo(BigDecimal.valueOf(500)) > 0) {
+                throw badRequest("PRINT_MEDIA_INVALID", "非连续纸必须填写 20 到 500 毫米之间的高度");
+            }
+        }
+        if (command.columns() < 1 || command.columns() > 20 || command.rows() < 1 || command.rows() > 50
+                || command.dpi() < 72 || command.dpi() > 1200) {
+            throw badRequest("PRINT_MEDIA_INVALID", "排版行列（1-20列、1-50行）或 DPI（72-1200）超出允许范围");
+        }
+    }
+
+    private String normalizeMediaCode(String value) {
+        String code = value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
+        if (!code.matches("[A-Z][A-Z0-9_]{2,79}")) {
+            throw badRequest("PRINT_MEDIA_CODE_INVALID", "介质编码须为 3 到 80 位大写字母、数字或下划线");
+        }
+        return code;
+    }
+
+    private String requireMediaName(String value) {
+        String name = value == null ? "" : value.trim();
+        if (name.isEmpty() || name.length() > 200) throw badRequest("PRINT_MEDIA_NAME_INVALID", "介质名称不能为空且不能超过 200 字");
+        return name;
+    }
+
+    private BigDecimal orZero(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value.max(BigDecimal.ZERO);
+    }
+
     private PrintDocumentDefinition validate(PrintTemplateDraft draft, Long tenantId) {
         PrintDocumentDefinition definition = requireDefinition(draft.documentDefinitionId(), tenantId);
         PrintMediaProfile media = requireMedia(draft.mediaProfileId(), tenantId);
@@ -256,11 +359,11 @@ public class PrintTemplateAdministrationService {
                 value.layoutMode(), value.dataSchema(), value.sourceType(), value.tenantId() == null ? "PLATFORM" : "TENANT");
     }
     private MediaProfileView view(PrintMediaProfile value) {
-        return new MediaProfileView(value.id(), value.mediaCode(), value.mediaName(), value.mediaKind(),
+        return new MediaProfileView(value.id(), value.revision(), value.mediaCode(), value.mediaName(), value.mediaKind(),
                 value.widthMm(), value.heightMm(), value.orientation(), value.marginTopMm(), value.marginRightMm(),
                 value.marginBottomMm(), value.marginLeftMm(), value.horizontalGapMm(), value.verticalGapMm(),
                 value.columns(), value.rows(), value.dpi(), value.sensorMode(),
-                value.tenantId() == null ? "PLATFORM" : "TENANT");
+                value.tenantId() == null ? "PLATFORM" : "TENANT", "ACTIVE".equals(value.status()));
     }
     private DraftView view(PrintTemplateDraft value) {
         PrintDocumentDefinition definition = definitionRepository.findById(value.documentDefinitionId()).orElseThrow();
@@ -273,11 +376,16 @@ public class PrintTemplateAdministrationService {
     public record CatalogView(List<DocumentDefinitionView> documentDefinitions, List<MediaProfileView> mediaProfiles) {}
     public record DocumentDefinitionView(Long id, String documentType, String documentName, String category,
             String layoutMode, String dataSchema, String sourceType, String scope) {}
-    public record MediaProfileView(Long id, String mediaCode, String mediaName, String mediaKind,
+    public record MediaProfileView(Long id, long revision, String mediaCode, String mediaName, String mediaKind,
             BigDecimal widthMm, BigDecimal heightMm, String orientation, BigDecimal marginTopMm,
             BigDecimal marginRightMm, BigDecimal marginBottomMm, BigDecimal marginLeftMm,
             BigDecimal horizontalGapMm, BigDecimal verticalGapMm, int columns, int rows, int dpi,
-            String sensorMode, String scope) {}
+            String sensorMode, String scope, boolean active) {}
+    public record MediaProfileCommand(long expectedRevision, String mediaCode, String mediaName, String mediaKind,
+            BigDecimal widthMm, BigDecimal heightMm, String orientation, BigDecimal marginTopMm,
+            BigDecimal marginRightMm, BigDecimal marginBottomMm, BigDecimal marginLeftMm,
+            BigDecimal horizontalGapMm, BigDecimal verticalGapMm, int columns, int rows, int dpi,
+            String sensorMode, Boolean active) {}
     public record DraftView(Long id, long revision, Long templateId, Long publishedVersionId,
             String templateCode, String templateName, String status, String layoutSchema, String configJson,
             DocumentDefinitionView documentDefinition, MediaProfileView mediaProfile, Instant updatedAt,

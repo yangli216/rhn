@@ -1,0 +1,119 @@
+.print-config-body:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+
+.print-config-workspace {
+  --print-config-directory-width: clamp(13rem, 21%, 16rem);
+}
+
+.print-config-workspace > .ui-page-template__pane-frame > .ui-page-template__pane-header > .ui-panel__head {
+  min-height: calc(var(--control-height-sm) + 2 * var(--space-1) + 1px);
+}
+
+.print-config-workspace > .ui-page-template__pane-frame > .ui-page-template__pane-header .ui-panel__meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.print-config-subhead.ui-panel__head--section {
+  min-height: var(--panel-header-min-height);
+  padding-inline: 0;
+}
+
+.print-config-stack {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+}
+
+.print-config-stack > .ui-badge {
+  justify-self: start;
+}
+
+.print-config-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+}
+
+.print-config-grid--media {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.print-config-stack .ui-field {
+  min-width: 0;
+  margin: 0;
+}
+
+.print-config-stack .ui-field__control {
+  box-sizing: border-box;
+  margin-top: var(--space-1);
+}
+
+.print-config-measure {
+  max-width: 42rem;
+}
+
+.print-config-measure--media {
+  max-width: 60rem;
+}
+
+.print-config-fit-field {
+  max-width: 18rem;
+}
+
+.print-config-actions.ui-form-actions {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+}
+
+.print-media-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.print-config-directory.ui-selectable-list {
+  gap: var(--space-1);
+}
+
+.print-config-list-group {
+  display: grid;
+}
+
+.print-config-list-group h3 {
+  margin: var(--space-1) var(--space-2);
+  font-size: var(--font-size-small); /* ui-allow: 目录分类使用辅助字号 */
+  color: var(--color-text-secondary); /* ui-allow: 目录分类使用辅助色 */
+}
+
+.print-config-trace {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.print-config-trace > li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 3em minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+}
+
+.print-config-details > summary {
+  padding: var(--space-2) 0;
+  cursor: pointer;
+  font-weight: var(--font-weight-semibold); /* ui-allow: 可展开分组标题使用半粗字重 */
+}
+
+@container (max-width: 65rem) {
+  .print-config-grid--media {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

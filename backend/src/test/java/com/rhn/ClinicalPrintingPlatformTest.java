@@ -11,6 +11,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -22,7 +23,7 @@ class ClinicalPrintingPlatformTest extends RhnIntegrationTestSupport {
     @org.springframework.beans.factory.annotation.Autowired org.springframework.jdbc.core.JdbcTemplate printJdbc;
 
     @Test
-    void paper_defaults_publish_new_versions_without_rewriting_legacy_layouts() {
+    void paper_defaults_publish_new_versions_without_rewriting_legacy_layouts() throws Exception {
         assertEquals("RHN_PRINT_LAYOUT_V1", printJdbc.queryForObject(
                 "select JSON_LAYOUT_SCHEMA from RHN_META_PRINT_TMPL_VER where ID_PRINT_TMPL_VER = 270000000000011", String.class));
         assertEquals("RHN_PRINT_FLOW_V1", printJdbc.queryForObject(
@@ -30,7 +31,37 @@ class ClinicalPrintingPlatformTest extends RhnIntegrationTestSupport {
         assertEquals(5, printJdbc.queryForObject(
                 "select count(*) from RHN_META_PRINT_TMPL_VER where JSON_LAYOUT_SCHEMA = 'RHN_OUTPATIENT_DOCUMENT_V2' and CD_VER_NO = 2", Integer.class));
         assertEquals(5, printJdbc.queryForObject(
-                "select count(*) from RHN_META_PRINT_TMPL where ID_PRINT_TMPL in (270000000000001,270000000000002,270000000000006,270000000000007,270000000000008) and SN_CURRENT_VER = 2", Integer.class));
+                "select count(*) from RHN_META_PRINT_TMPL where ID_PRINT_TMPL in (270000000000001,270000000000002,270000000000006,270000000000007,270000000000008) and SN_CURRENT_VER = 3", Integer.class));
+        assertEquals(8, printJdbc.queryForObject(
+                "select count(*) from RHN_META_PRINT_TMPL where ID_PRINT_TMPL in (270000000000003,270000000000004,270000000000005,270000000000009,362387873160001,362387873160002,362387873160003,362387873160004) and SN_CURRENT_VER = 2", Integer.class));
+        assertEquals(9, printJdbc.queryForObject(
+                """
+                select count(*) from RHN_META_PRINT_TMPL t
+                join RHN_META_PRINT_TMPL_VER v on v.ID_PRINT_TMPL = t.ID_PRINT_TMPL and v.CD_VER_NO = t.SN_CURRENT_VER
+                where t.ID_TNT is null and v.JSON_LAYOUT_SCHEMA = 'RHN_PRINT_FLOW_V2'
+                """, Integer.class));
+        assertEquals(4, printJdbc.queryForObject(
+                """
+                select count(*) from RHN_META_PRINT_TMPL t
+                join RHN_META_PRINT_TMPL_VER v on v.ID_PRINT_TMPL = t.ID_PRINT_TMPL and v.CD_VER_NO = t.SN_CURRENT_VER
+                where t.ID_TNT is null and v.JSON_LAYOUT_SCHEMA = 'RHN_PRINT_CANVAS_V2'
+                """, Integer.class));
+
+        JsonNode templates = json(mockMvc.perform(get("/api/platform/printing/templates").with(rhnWorkContext()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(12, templates.size());
+        for (JsonNode tpl : templates) {
+            if (!"PLATFORM".equals(tpl.get("scope").asString())) {
+                continue;
+            }
+            String schema = tpl.get("layoutSchema").asString();
+            assertTrue("RHN_PRINT_FLOW_V2".equals(schema) || "RHN_PRINT_CANVAS_V2".equals(schema),
+                    () -> "Unexpected schema for " + tpl.get("templateCode").asString() + ": " + schema);
+            byte[] pdf = mockMvc.perform(post("/api/platform/printing/administration/templates/{id}/preview", tpl.get("id").asString())
+                            .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON).content("{\"sampleData\":{}}"))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+            assertEquals("%PDF-", new String(pdf, 0, 5, StandardCharsets.US_ASCII));
+        }
     }
 
     @Test
@@ -223,6 +254,56 @@ class ClinicalPrintingPlatformTest extends RhnIntegrationTestSupport {
         byte[] herbalPdf = herbalPreview.getResponse().getContentAsByteArray();
         assertTrue(herbalPdf.length > 1000);
         assertEquals("%PDF-", new String(herbalPdf, 0, 5, StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    void delete_draft_removes_unpublished_draft_and_blocks_in_review_or_published() throws Exception {
+        JsonNode catalog = json(mockMvc.perform(get("/api/platform/printing/administration/catalog").with(rhnWorkContext()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode definition = find(catalog.get("documentDefinitions"), "documentType", "ORAL_MEDICATION_CARD");
+        JsonNode media = find(catalog.get("mediaProfiles"), "mediaCode", "THERMAL_80_CONTINUOUS");
+        String config = """
+                {"paper":{"widthMm":80,"heightMm":55},"elements":[
+                  {"type":"text","xMm":2,"yMm":2,"widthMm":76,"heightMm":8,"text":"口服药卡","fontSize":13,"bold":true,"align":"CENTER"},
+                  {"type":"text","xMm":2,"yMm":12,"widthMm":76,"heightMm":12,"template":"{{patientName}}  {{medicationName}}","fontSize":10,"border":true},
+                  {"type":"barcode","xMm":46,"yMm":36,"widthMm":31,"heightMm":14,"path":"barcode","showText":true}
+                ]}
+                """;
+        JsonNode draftA = json(mockMvc.perform(post("/api/platform/printing/administration/drafts")
+                        .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "documentDefinitionId", definition.get("id").asString(),
+                                "mediaProfileId", media.get("id").asString(),
+                                "templateCode", "TEST_DEL_" + UUID.randomUUID().toString().substring(0, 8).replace("-", "").toUpperCase(),
+                                "templateName", "待删除草稿", "layoutSchema", "RHN_PRINT_CANVAS_V1",
+                                "configJson", config))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        String draftAId = draftA.get("id").asString();
+
+        mockMvc.perform(delete("/api/platform/printing/administration/drafts/{id}", draftAId).with(rhnWorkContext()))
+                .andExpect(status().isNoContent());
+
+        JsonNode afterDelete = json(mockMvc.perform(get("/api/platform/printing/administration/drafts").with(rhnWorkContext()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        for (JsonNode d : afterDelete) {
+            assertTrue(!draftAId.equals(d.get("id").asString()));
+        }
+
+        JsonNode draftB = json(mockMvc.perform(post("/api/platform/printing/administration/drafts")
+                        .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of(
+                                "documentDefinitionId", definition.get("id").asString(),
+                                "mediaProfileId", media.get("id").asString(),
+                                "templateCode", "TEST_LOCK_" + UUID.randomUUID().toString().substring(0, 8).replace("-", "").toUpperCase(),
+                                "templateName", "待审核草稿", "layoutSchema", "RHN_PRINT_CANVAS_V1",
+                                "configJson", config))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        String draftBId = draftB.get("id").asString();
+        transition(draftBId, "submit", 0, "IN_REVIEW");
+
+        mockMvc.perform(delete("/api/platform/printing/administration/drafts/{id}", draftBId).with(rhnWorkContext()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PRINT_DRAFT_DELETE_NOT_ALLOWED"));
     }
 
     private JsonNode update(String draftId, int revision, JsonNode definition, JsonNode media, String config,

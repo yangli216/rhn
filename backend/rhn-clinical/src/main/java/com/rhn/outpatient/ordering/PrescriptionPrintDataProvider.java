@@ -103,7 +103,7 @@ class PrescriptionPrintDataProvider implements PrintDataProvider {
             }
         }
         payload.put("diagnoses", diagnosesList);
-        payload.put("medications", medicationMaps(items));
+        payload.put("medications", toMedicationMaps(items));
         if (!items.isEmpty() && items.stream().allMatch(item -> item.totalAmount() != null)) {
             payload.put("totalAmount", items.stream().map(MedicationRequest::totalAmount)
                     .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add));
@@ -116,7 +116,7 @@ class PrescriptionPrintDataProvider implements PrintDataProvider {
                 prescription.performerDepartmentId(), fileName, payload);
     }
 
-    private List<Map<String, Object>> medicationMaps(List<MedicationRequest> medications) {
+    static List<Map<String, Object>> toMedicationMaps(List<MedicationRequest> medications) {
         List<Map<String, Object>> result = new ArrayList<>();
         medications.forEach(item -> {
             Map<String, Object> value = new LinkedHashMap<>();
@@ -139,6 +139,7 @@ class PrescriptionPrintDataProvider implements PrintDataProvider {
             value.put("frequencyCode", item.frequencyCode());
             value.put("frequencyName", item.frequencyNameSnapshot());
             value.put("instruction", item.medicationInstruction());
+            value.put("totalAmount", item.totalAmount());
             result.add(value);
         });
         return List.copyOf(result);

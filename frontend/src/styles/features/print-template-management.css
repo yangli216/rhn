@@ -1,15 +1,23 @@
 .print-template-page { height: calc(100vh - 112px); min-height: 680px; display: flex; flex-direction: column; gap: var(--space-2); padding: 0 var(--space-4) var(--space-4); }
 .print-template-actions, .print-review-actions { display: flex; align-items: center; gap: var(--space-2); }
-.print-management-tabs { min-width: 330px; }
+/* ui-allow: 打印设计页头的操作区分隔线 */
+.print-header-divider { width: 1px; height: 20px; background: var(--color-border); }
+.print-management-tabs { min-width: 312px; }
 .print-template-actions .ui-icon, .print-review-actions .ui-icon { width: 15px; height: 15px; }
-.print-template-workbench { flex: 1; min-height: 0; display: grid; grid-template-columns: 286px minmax(540px, 1fr) 318px; border: 1px solid var(--color-border); background: var(--color-surface); overflow: hidden; }
+/* ui-allow: 旧设计工作台以独立边框区分编辑区与外层页面 */
+.print-template-workbench { flex: 1; min-height: 0; display: grid; grid-template-columns: 272px minmax(540px, 1fr) 336px; border: 1px solid var(--color-border); background: var(--color-surface); overflow: hidden; }
 .print-template-list, .print-template-properties, .print-template-designer { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--color-surface); }
 .print-template-list { border-right: 1px solid var(--color-border); }
 .print-template-properties { border-left: 1px solid var(--color-border); }
-.print-pane-heading { min-height: 54px; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.print-pane-heading > div { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
-.print-pane-heading strong { font-size: var(--font-size-body); color: var(--color-text-primary); }
-.print-pane-heading span { font-size: var(--font-size-small); color: var(--color-text-disabled); }
+/* ui-allow: 固定面板标题底线区分标题与滚动正文 */
+.print-pane-heading { height: 52px; box-sizing: border-box; padding: 0 var(--space-3); border-bottom: 1px solid var(--color-border); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex: 0 0 auto; }
+.print-pane-heading > div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+/* ui-allow: 旧设计面板标题在窄栏保留省略布局和标题层级 */
+.print-pane-heading strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-body); color: var(--color-text-primary); }
+/* ui-allow: 窄栏标题旁的模板说明使用辅助文字层级 */
+.print-pane-heading span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-small); color: var(--color-text-disabled); }
+.print-pane-heading--inline { flex-direction: row; }
+.print-pane-heading .ui-tabs { width: 100%; }
 .print-template-list__scroll, .print-property-scroll { min-height: 0; overflow: auto; }
 .print-template-list__scroll section { padding: var(--space-2) var(--space-2) var(--space-1); }
 .print-template-list__scroll h2 { margin: 0 var(--space-1) var(--space-1); font-size: var(--font-size-small); font-weight: var(--font-weight-bold); color: var(--color-text-disabled); }
@@ -28,10 +36,15 @@
 .print-published-row__actions button { width: 28px; height: 28px; padding: 0; border: 0; background: transparent; color: var(--color-text-disabled); cursor: pointer; }
 .print-published-row__actions button:hover { background: var(--color-surface); color: var(--color-brand-primary); }
 .print-published-row .ui-icon { width: 15px; height: 15px; }
-.print-designer-toolbar { height: 40px; padding: var(--space-1) var(--space-3); border-bottom: 1px solid var(--color-border); display: flex; align-items: center; gap: var(--space-1); }
-.print-designer-toolbar > span { margin-left: auto; display: flex; align-items: center; gap: var(--space-1); font-size: var(--font-size-small); color: var(--color-text-disabled); }
-.print-designer-toolbar > span .ui-icon { width: 14px; height: 14px; }
-.print-field-library { flex: 0 0 auto; max-height: 126px; padding: var(--space-2) var(--space-2); border-bottom: 1px solid var(--color-border); display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-2); overflow: auto; background: var(--color-surface-subtle); }
+/* ui-allow: 编辑工具条底线区分工具和纸张预览 */
+.print-designer-toolbar { min-height: 38px; padding: var(--space-1) var(--space-3); border-bottom: 1px solid var(--color-border); display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); flex: 0 0 auto; }
+/* ui-allow: 窄工具条中区分编辑与画布操作 */
+.print-toolbar-divider { width: 1px; height: 16px; background: var(--color-border); margin: 0 var(--space-1); }
+/* ui-allow: 画布工具条的坐标与辅助说明使用次级文字 */
+.print-toolbar-meta { margin-left: auto; font-size: var(--font-size-small); color: var(--color-text-secondary); }
+.print-canvas-arrange-inline { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); }
+/* ui-allow: 可滚动字段库使用浅底和底线与纸张预览区分 */
+.print-field-library { flex: 0 0 auto; max-height: 108px; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: var(--space-2); overflow: auto; background: var(--color-surface-subtle); }
 .print-field-library__heading { padding: var(--space-1) 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .print-field-library__heading strong { font-size: var(--font-size-small); color: var(--color-text-primary); }
 .print-field-library__heading span { font-size: var(--font-size-small); color: var(--color-text-disabled); }
@@ -53,32 +66,70 @@
 .print-barcode-demo { display: block; width: 100%; height: 100%; background: repeating-linear-gradient(90deg, var(--color-text-primary) 0 2px, transparent 2px 4px, var(--color-text-primary) 4px 5px, transparent 5px 8px); }
 .print-flow-sheet { width: min(720px, 100%); min-height: 760px; padding: 44px var(--space-12); align-self: start; background: var(--color-surface); border: 1px solid var(--color-border-strong); box-shadow: var(--shadow-panel); color: var(--color-text-primary); }
 .print-flow-sheet h1 { margin: 0 0 var(--space-6); text-align: center; font-size: 24px; letter-spacing: 0; }
-.print-flow-block { margin-bottom: var(--space-4); }
+.print-flow-block { position: relative; margin-bottom: var(--space-4); }
 .print-flow-block.is-editable { padding: var(--space-1); border: 1px dashed transparent; cursor: pointer; }
 .print-flow-block.is-editable:hover { border-color: var(--color-border-strong); }
 .print-flow-block.is-selected { border-color: var(--color-brand-primary); outline: 1px solid var(--color-brand-primary); outline-offset: 1px; background: var(--color-brand-soft); }
 .print-flow-block h2 { margin: 0 0 var(--space-1); font-size: var(--font-size-body); }
+/* ui-allow: 流式块动作浮层需要不透明底板与轮廓以覆盖纸张正文 */
+.print-flow-block-actions { position: absolute; top: 2px; right: 2px; z-index: 4; display: inline-flex; align-items: center; gap: 2px; background: var(--color-surface); border: 1px solid var(--color-border); }
+/* ui-allow: 表单栅格操作栏与下方纸张内的表单内容区分 */
+.print-flow-grid-bar { margin-bottom: var(--space-2); padding: var(--space-1); border: 1px solid var(--color-border); background: var(--color-surface); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+/* ui-allow: 栅格操作栏的说明文字使用辅助层级 */
+.print-flow-grid-bar > span { font-size: var(--font-size-small); color: var(--color-text-disabled); }
+.print-flow-grid-bar__group { display: inline-flex; align-items: center; gap: 2px; }
+/* ui-allow: 纸张表单栅格边框风格（全框线/下划线/无框线）与单元格操作控件定位 */
 .print-flow-fields { display: grid; grid-template-columns: repeat(2, 1fr); border-top: 1px solid var(--color-border-strong); border-left: 1px solid var(--color-border-strong); }
-.print-flow-fields > div { display: grid; grid-template-columns: 72px 1fr; min-height: 36px; border-right: 1px solid var(--color-border-strong); border-bottom: 1px solid var(--color-border-strong); }
+/* ui-allow: 纸张表单单元格模拟实际打印分格线 */
+.print-flow-field-cell { position: relative; display: grid; grid-template-columns: 72px 1fr; min-height: 36px; border-right: 1px solid var(--color-border-strong); border-bottom: 1px solid var(--color-border-strong); }
 .print-flow-fields span, .print-flow-fields strong { padding: var(--space-2); font-size: var(--font-size-small); }
 .print-flow-fields span { background: var(--color-surface-muted); color: var(--color-text-secondary); }
+/* ui-allow: 下划线表单与无框线信息栅格的视觉模拟 */
+.print-flow-fields.is-border-underline { border-top: 0; border-left: 0; gap: 0 var(--space-2); }
+/* ui-allow: 纸张表单的下划线模式只绘制单元格下边框 */
+.print-flow-fields.is-border-underline .print-flow-field-cell { border-right: 0; border-bottom: 1px solid var(--color-border-strong); }
+.print-flow-fields.is-border-underline span { background: transparent; }
+.print-flow-fields.is-border-none { border: 0; gap: var(--space-1) var(--space-2); }
+.print-flow-fields.is-border-none .print-flow-field-cell { border: 0; }
+.print-flow-fields.is-border-none span { background: transparent; }
+/* ui-allow: 选中栅格单元格内的跨列与换位浮层 */
+.print-flow-cell-tools { position: absolute; right: 2px; top: 2px; display: none; align-items: center; gap: 1px; background: var(--color-surface); border: 1px solid var(--color-border); z-index: 3; }
+.print-flow-field-cell:hover .print-flow-cell-tools, .print-flow-field-cell:focus-within .print-flow-cell-tools { display: inline-flex; }
+/* ui-allow: 模拟流式段落的强调样式 */
+.print-flow-block.is-section.is-style-highlight p { padding: var(--space-2); border-left: 3px solid var(--color-brand-primary); background: var(--color-surface-subtle); }
 .print-flow-block table { width: 100%; border-collapse: collapse; }
 .print-flow-block th, .print-flow-block td { padding: var(--space-2); border: 1px solid var(--color-border-strong); text-align: left; font-size: var(--font-size-small); }
+/* ui-allow: 三线表、无框表头样式及列宽拖拽分割线 */
+.print-flow-table-wrap.is-border-horizontal th { border-left: 0; border-right: 0; border-top: 2px solid var(--color-text-primary); border-bottom: 1px solid var(--color-text-primary); }
+/* ui-allow: 纸张表格的横线模式以行线分隔表格内容 */
+.print-flow-table-wrap.is-border-horizontal td { border-left: 0; border-right: 0; border-bottom: 1px solid var(--color-border); }
+.print-flow-table-wrap.is-border-none th, .print-flow-table-wrap.is-border-none td { border: 0; }
+.print-flow-table-th { position: relative; }
+.print-table-col-resizer { position: absolute; right: -3px; top: 0; bottom: 0; width: 6px; cursor: col-resize; z-index: 3; }
+/* ui-allow: 悬停时标出可拖动的表格列宽边界 */
+.print-table-col-resizer:hover { background: var(--color-brand-primary); opacity: .6; }
 .print-flow-signature { display: flex; justify-content: space-between; padding-top: var(--space-6); font-size: var(--font-size-small); }
-.print-property-scroll { padding: var(--space-3); }
-.print-property-scroll .ui-field { margin-bottom: var(--space-3); }
+.print-property-scroll { flex: 1; padding: var(--space-2) var(--space-3); }
+.print-property-scroll .ui-field { margin-bottom: var(--space-2); }
 .print-property-scroll input, .print-property-scroll select, .print-property-scroll textarea { width: 100%; }
-.print-element-properties { margin: var(--space-4) -2px 0; padding: var(--space-3); border: 1px solid var(--color-border); }
+/* ui-allow: 元素属性的 fieldset 边框标示字段范围 */
+.print-element-properties { margin: var(--space-2) 0 0; padding: var(--space-2); border: 1px solid var(--color-border); }
 .print-element-properties legend { padding: 0 var(--space-1); font-size: var(--font-size-small); font-weight: var(--font-weight-bold); color: var(--color-text-primary); }
 .print-coordinate-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-2); }
-.print-format-switches { min-height: 34px; margin: var(--space-1) 0 var(--space-2); display: flex; align-items: center; gap: var(--space-4); }
+.print-bounds-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 var(--space-1); }
+.print-format-switches { min-height: 28px; margin: var(--space-1) 0 var(--space-2); display: flex; align-items: center; gap: var(--space-4); }
 .print-block-order-actions { margin: var(--space-1) 0 var(--space-2); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
 .print-block-order-actions .ui-button { justify-content: center; }
 .print-delete-element { width: 100%; justify-content: center; margin-top: var(--space-1); }
-.print-advanced-config { margin-top: var(--space-4); border-top: 1px solid var(--color-border); padding-top: var(--space-3); }
+/* ui-allow: 折叠组边线区分高级配置与基础字段 */
+.print-advanced-config { margin-top: var(--space-3); border-top: 1px solid var(--color-border); padding-top: var(--space-2); }
 .print-advanced-config summary { cursor: pointer; font-size: var(--font-size-small); font-weight: var(--font-weight-bold); color: var(--color-text-secondary); }
-.print-advanced-config textarea { height: 210px; margin-top: var(--space-2); resize: vertical; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
-.print-review-actions { position: sticky; bottom: -12px; margin: var(--space-4) -12px -12px; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--color-border); background: var(--color-surface); justify-content: flex-end; }
+.print-advanced-config textarea { height: 180px; margin-top: var(--space-2); resize: vertical; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+/* ui-allow: 预览工具区底线区分控制和预览内容 */
+.print-review-actions { flex: 0 0 auto; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--color-border); background: var(--color-surface); justify-content: space-between; }
+/* ui-allow: 预览说明采用辅助文字层级 */
+.print-review-hint { font-size: var(--font-size-small); color: var(--color-text-disabled); }
+.print-review-buttons { display: flex; align-items: center; gap: var(--space-2); }
 .print-pdf-preview { width: min(780px, 100%); height: 100%; min-height: 620px; border: 0; background: var(--color-surface); }
 .print-rx-preview-switch { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-1); }
 .print-return-designer { position: absolute; margin: var(--space-2); padding: var(--space-2) var(--space-2); border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text-secondary); cursor: pointer; }
@@ -172,3 +223,261 @@
   .print-business-resolution__body, .print-business-editor__body { padding: var(--space-3); }
 }
 @media (min-width: 1700px) { .print-business-workbench { grid-template-columns: 360px minmax(650px, 1fr) 430px; } }
+
+.print-designer-head-right { flex: 0 0 auto; display: flex; align-items: center; flex-wrap: nowrap; gap: var(--space-2); }
+/* ui-allow: 可插入字段以虚线识别必填字段 */
+.print-field-library button.is-required-field { border-style: dashed; }
+/* ui-allow: 画布包装网格含横向/纵向标尺轨道 */
+.print-canvas-wrapper { display: grid; grid-template-columns: 20px auto; grid-template-rows: 16px auto; align-items: start; gap: var(--space-1); outline: none; }
+/* ui-allow: 标尺交点的毫米单位使用辅助文字层级 */
+.print-canvas-ruler-corner { width: 20px; height: 16px; display: flex; align-items: center; justify-content: center; font-size: var(--font-size-small); color: var(--color-text-disabled); }
+/* ui-allow: 纸张横向毫米标尺的轴线 */
+.print-canvas-ruler-x { position: relative; height: 16px; border-bottom: 1px solid var(--color-border); }
+/* ui-allow: 纸张横向毫米标尺的刻度文字 */
+.print-canvas-ruler-x span { position: absolute; font-size: var(--font-size-small); color: var(--color-text-disabled); transform: translateX(-50%); }
+/* ui-allow: 纸张纵向毫米标尺定位 */
+.print-canvas-ruler-y { position: relative; width: 20px; border-right: 1px solid var(--color-border); }
+/* ui-allow: 纸张纵向刻度文字位置 */
+.print-canvas-ruler-y span { position: absolute; right: 2px; font-size: var(--font-size-small); color: var(--color-text-disabled); transform: translateY(-50%); }
+/* ui-allow: 纸张画布5mm辅助点线网格与安全边距框、智能参考线及框选提示 */
+.print-canvas.has-grid { background-image: linear-gradient(to right, var(--color-border) 1px, transparent 1px), linear-gradient(to bottom, var(--color-border) 1px, transparent 1px); background-size: var(--print-grid-step, 20px) var(--print-grid-step, 20px); }
+/* ui-allow: 纸张安全打印区虚线边框 */
+.print-canvas-safe-margin { position: absolute; pointer-events: none; border: 1px dashed var(--color-border-strong); opacity: .55; }
+/* ui-allow: 首选参考元素（等宽/等高基准）外框区分 */
+.print-canvas-element.is-key-object { outline-style: double; }
+/* ui-allow: 画布右边缘、底边缘和右下角缩放手柄 */
+.print-canvas-resize-handle.is-e { right: -3px; top: 50%; bottom: auto; transform: translateY(-50%); width: 6px; height: 14px; cursor: ew-resize; }
+/* ui-allow: 画布底边缘缩放手柄 */
+.print-canvas-resize-handle.is-s { bottom: -3px; left: 50%; right: auto; transform: translateX(-50%); width: 14px; height: 6px; cursor: ns-resize; }
+/* ui-allow: 拖拽对齐智能参考线 */
+.print-canvas-guide { position: absolute; pointer-events: none; z-index: 5; background: var(--color-brand-primary); }
+.print-canvas-guide.is-vertical { width: 1px; }
+.print-canvas-guide.is-horizontal { height: 1px; }
+/* ui-allow: 纸张中心或边距参考线使用警告色区分 */
+.print-canvas-guide.is-paper, .print-canvas-guide.is-margin { background: var(--color-warning); }
+/* ui-allow: 框选橡胶带矩形 */
+.print-canvas-marquee { position: absolute; pointer-events: none; z-index: 6; border: 1px solid var(--color-brand-primary); background: var(--color-brand-soft); opacity: .65; }
+/* ui-allow: 拖拽尺寸实时坐标浮窗 */
+.print-canvas-hud { position: absolute; right: 4px; bottom: 4px; z-index: 7; pointer-events: none; padding: 2px var(--space-2); background: var(--color-surface); border: 1px solid var(--color-border-strong); font-size: var(--font-size-small); color: var(--color-text-primary); }
+/* ui-allow: 纸张画布元素字号与粗体预览 */
+.print-canvas-element { font-size: var(--print-el-font-size, 9px); }
+/* ui-allow: 纸张元素粗体预览 */
+.print-canvas-element.is-bold, .print-flow-block p.is-bold { font-weight: var(--font-weight-bold); }
+/* ui-allow: 画布缩放手柄与几何图形预览需要独立定位与边框 */
+.print-canvas-resize-handle { position: absolute; right: -3px; bottom: -3px; width: 8px; height: 8px; background: var(--color-brand-primary); cursor: nwse-resize; }
+/* ui-allow: 画布校验高亮边框与图形元素示意 */
+.print-canvas-element.has-validation-error, .print-flow-block.has-validation-error { outline: 2px solid var(--color-danger); }
+/* ui-allow: 二维码、线条、矩形与循环列表在纸张画布上的几何渲染 */
+.print-qrcode-demo { display: block; width: 100%; height: 100%; border: 2px solid var(--color-text-primary); background: repeating-conic-gradient(var(--color-text-primary) 0 25%, transparent 0 50%) 0 0 / 8px 8px; }
+/* ui-allow: 画布线条几何示意 */
+.print-line-demo { display: block; width: 100%; height: 1px; background: var(--color-text-primary); }
+/* ui-allow: 画布矩形框几何示意 */
+.print-box-demo { display: block; width: 100%; height: 100%; border: 1px solid var(--color-text-primary); }
+/* ui-allow: 画布中的循环列表模拟打印字号 */
+.print-canvas-list-demo { display: flex; gap: var(--space-2); font-size: var(--font-size-small); }
+
+/* ui-allow: 纸张流式页眉、水印、页脚与分割线视觉预览 */
+.print-flow-org { text-align: center; font-size: var(--font-size-body); font-weight: var(--font-weight-bold); color: var(--color-brand-primary); margin-bottom: var(--space-1); }
+/* ui-allow: 模拟纸张页眉副标题与页眉横线 */
+.print-flow-subheader { display: flex; justify-content: space-between; font-size: var(--font-size-small); color: var(--color-text-secondary); margin-bottom: var(--space-3); border-bottom: 1px solid var(--color-brand-primary); padding-bottom: var(--space-1); }
+/* ui-allow: 模拟纸张上的水印字号与色调 */
+.print-flow-watermark { text-align: right; font-size: var(--font-size-small); color: var(--color-text-disabled); }
+.print-flow-repeat-grid { display: grid; gap: var(--space-2); }
+/* ui-allow: 模拟纸张上的循环列表单元格边框与字号 */
+.print-flow-repeat-cell { padding: var(--space-2); border: 1px solid var(--color-border); font-size: var(--font-size-small); }
+/* ui-allow: 模拟打印分割线 */
+.print-flow-divider { border: 0; border-top: 1px solid var(--color-border-strong); margin: var(--space-2) 0; }
+/* ui-allow: 用虚线标出画布中的分页位置 */
+.print-flow-pagebreak { text-align: center; font-size: var(--font-size-small); color: var(--color-text-disabled); border-top: 1px dashed var(--color-border); padding: var(--space-1) 0; }
+/* ui-allow: 使用虚线框示意二维码的纸张占位 */
+.print-flow-qr-preview { display: inline-block; padding: var(--space-2); border: 1px dashed var(--color-border-strong); font-size: var(--font-size-small); }
+/* ui-allow: 模拟打印页脚的横线与文字样式 */
+.print-flow-footer { margin-top: var(--space-6); padding-top: var(--space-2); border-top: 1px solid var(--color-border); display: flex; justify-content: space-between; font-size: var(--font-size-small); color: var(--color-text-disabled); }
+
+/* ui-allow: 高级字段组用细线标示展开区块 */
+.print-sub-accordion { margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--color-border); }
+/* ui-allow: 紧凑折叠标题以字重区分内含字段 */
+.print-sub-accordion summary { cursor: pointer; font-size: var(--font-size-small); font-weight: var(--font-weight-bold); color: var(--color-text-secondary); margin-bottom: var(--space-2); }
+.print-sublist { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-2) 0; }
+/* ui-allow: 多行编辑区的列标签使用辅助字号 */
+.print-sublist__head { display: flex; align-items: center; justify-content: space-between; font-size: var(--font-size-small); }
+.print-sublist__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--space-1); align-items: center; }
+.print-sublist__row.is-grid-field { grid-template-columns: minmax(0, .9fr) minmax(0, 1fr) 74px auto; }
+.print-sublist__row.is-table-col { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 56px auto; }
+
+.print-ai-panel, .print-validation-panel, .print-import-dialog-body { display: flex; flex-direction: column; gap: var(--space-3); }
+.print-ai-actions, .print-dialog-footer { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; }
+.print-ai-fallback-action { margin-top: var(--space-2); }
+/* ui-allow: AI 辅助区选区与文件说明使用辅助文字 */
+.print-ai-selection-chip, .print-ai-file-meta { font-size: var(--font-size-small); color: var(--color-text-secondary); }
+/* ui-allow: 分隔 AI 参考图输入与上方提示词输入 */
+.print-ai-vision-box { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--color-border); }
+/* ui-allow: 候选结果在预检内容中以独立背景区分 */
+.print-candidate-box { padding: var(--space-3); border: 1px solid var(--color-border); display: flex; flex-direction: column; gap: var(--space-2); background: var(--color-surface-subtle); }
+.print-candidate-box__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+/* ui-allow: 候选 PDF 的嵌入式预览需要独立边界和纸张底色 */
+.print-candidate-pdf { width: 100%; height: 380px; border: 1px solid var(--color-border); background: var(--color-surface); }
+/* ui-allow: 预检问题与修改明细以紧凑辅助字号排列 */
+.print-issue-list, .print-ai-diff-list { margin: 0; padding-left: var(--space-4); display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--font-size-small); }
+/* ui-allow: 预检问题列表用错误色标识阻断项 */
+.print-issue-list li.is-error { color: var(--color-danger); }
+/* ui-allow: 预检问题列表用警告色标识需要核对的条目 */
+.print-issue-list li.is-warning { color: var(--color-warning); }
+.print-issue-list li button { border: 0; background: transparent; padding: 0; text-align: left; color: inherit; cursor: pointer; }
+/* ui-allow: 旧介质管理面板的背景与边框沿用旧编辑器布局 */
+.print-media-workbench { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 320px minmax(0, 1fr); border: 1px solid var(--color-border); background: var(--color-surface); overflow: hidden; }
+/* ui-allow: 批量排列工具条用底线和浅底与画布分隔 */
+.print-canvas-arrange-bar { padding: var(--space-1) var(--space-3); border-bottom: 1px solid var(--color-border); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; background: var(--color-surface-subtle); }
+/* ui-allow: 批量排列工具条的选区数量使用辅助文字 */
+.print-canvas-selection-status { font-size: var(--font-size-small); color: var(--color-text-secondary); }
+.print-canvas-arrange-groups { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+/* ui-allow: 批量排列工具条用竖线区分排列、对齐与调整大小 */
+.print-canvas-arrange-group { display: inline-flex; align-items: center; gap: var(--space-1); padding-left: var(--space-2); border-left: 1px solid var(--color-border); }
+.print-canvas-arrange-group:first-child { padding-left: 0; border-left: 0; }
+.print-multi-actions-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); margin-bottom: var(--space-2); }
+
+/* ==================== Level 1: 模板中心 ==================== */
+/* ui-allow: 模板中心独立容器边框与背景容器 */
+.print-library-shell { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--color-border); background: var(--color-surface); overflow: hidden; }
+/* ui-allow: 固定的模板库筛选区与滚动卡片列表分隔 */
+.print-library-toolbar { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; flex: 0 0 auto; }
+.print-library-filters, .print-library-actions { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; }
+/* ui-allow: 模板中心与左侧树统一搜索框样式 */
+.print-library-search { display: flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text-disabled); }
+/* ui-allow: 搜索框内部无边框透明输入框 */
+.print-library-search input { border: 0; outline: none; background: transparent; font-size: var(--font-size-small); color: var(--color-text-primary); min-width: 140px; }
+.print-library-scroll { flex: 1; min-height: 0; overflow: auto; padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-4); }
+.print-library-section { display: flex; flex-direction: column; gap: var(--space-2); }
+.print-library-section__head { display: flex; align-items: center; justify-content: space-between; }
+/* ui-allow: 模板中心分区标题字体色 */
+.print-library-section__head h2 { margin: 0; font-size: var(--font-size-body); color: var(--color-text-primary); }
+/* ui-allow: 模板中心数量标签色 */
+.print-library-section__head span { font-size: var(--font-size-small); color: var(--color-text-disabled); }
+.print-library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-3); }
+/* ui-allow: 模板中心卡片容器边框与间距 */
+.print-library-card { padding: var(--space-3); border: 1px solid var(--color-border); background: var(--color-surface); display: flex; flex-direction: column; gap: var(--space-2); }
+/* ui-allow: 卡片悬浮高亮边框 */
+.print-library-card:hover { border-color: var(--color-brand-primary); }
+.print-library-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
+.print-library-card__title { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+/* ui-allow: 卡片标题防溢出 */
+.print-library-card__title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-compact); color: var(--color-text-primary); }
+/* ui-allow: 卡片编码次要色 */
+.print-library-card__title small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-small); color: var(--color-text-disabled); }
+/* ui-allow: 卡片元信息标签行 */
+.print-library-card__meta { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-size: var(--font-size-small); color: var(--color-text-secondary); }
+/* ui-allow: 卡片分隔线区分模板摘要和操作 */
+.print-library-card__foot { padding-top: var(--space-2); border-top: 1px solid var(--color-border); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+/* ui-allow: 卡片底部版本文字 */
+.print-library-card__foot small { font-size: var(--font-size-small); color: var(--color-text-disabled); }
+/* ui-allow: 正式PDF预览弹窗iframe */
+.print-library-pdf { width: 100%; height: 68vh; border: 1px solid var(--color-border); background: var(--color-surface-muted); }
+/* ui-allow: 预览加载占位居中提示 */
+.print-library-pdf-loading { flex: 1; min-height: 240px; display: grid; place-items: center; font-size: var(--font-size-small); color: var(--color-text-disabled); }
+
+/* ==================== Level 2: 钉钉式沉浸设计工作台 ==================== */
+/* ui-allow: 沉浸设计台主壳边框与底色 */
+.print-studio-shell { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--color-border); background: var(--color-surface); overflow: hidden; }
+/* ui-allow: 顶栏48px文档操作栏底边框 */
+.print-studio-topbar { min-height: 48px; padding: var(--space-1) var(--space-3); border-bottom: 1px solid var(--color-border); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; flex: 0 0 auto; }
+.print-studio-topbar__left, .print-studio-topbar__center, .print-studio-topbar__right { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; }
+/* ui-allow: 顶栏内联模板名称输入框 */
+.print-studio-name-input { min-width: 150px; max-width: 240px; padding: 2px var(--space-2); border: 1px solid transparent; background: transparent; font-size: var(--font-size-body); font-weight: var(--font-weight-bold); color: var(--color-text-primary); }
+/* ui-allow: 模板名称悬浮编辑态边框 */
+.print-studio-name-input:hover:not(:disabled), .print-studio-name-input:focus { border-color: var(--color-border-strong); background: var(--color-surface-subtle); outline: none; }
+/* ui-allow: 纸张尺寸徽标小文字 */
+.print-studio-media-pill { font-size: var(--font-size-small); color: var(--color-text-disabled); padding: 0 var(--space-1); }
+/* ui-allow: 未保存警示小标签 */
+.print-studio-dirty-tag { font-size: var(--font-size-small); color: var(--color-warning); padding: 0 var(--space-1); }
+.print-studio-view-switch { display: inline-flex; align-items: center; gap: 2px; }
+
+.print-studio-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 264px minmax(480px, 1fr) 304px; overflow: hidden; }
+.print-studio-left, .print-studio-center, .print-studio-right { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+/* ui-allow: 三栏分界线 */
+.print-studio-left { border-right: 1px solid var(--color-border); }
+/* ui-allow: 右侧属性分界线 */
+.print-studio-right { border-left: 1px solid var(--color-border); }
+/* ui-allow: 编辑器属性面板的页签与属性正文分隔 */
+.print-studio-panel-tabs { padding: 0 var(--space-2); border-bottom: 1px solid var(--color-border); flex: 0 0 auto; }
+.print-studio-left__body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.print-studio-scroll { flex: 1; min-height: 0; overflow: auto; padding: var(--space-2); }
+/* ui-allow: 固定字段搜索区与滚动字段库分隔 */
+.print-studio-field-search { padding: var(--space-2); border-bottom: 1px solid var(--color-border); display: flex; flex-direction: column; gap: var(--space-1); flex: 0 0 auto; }
+/* ui-allow: 必显字段进度胶囊 */
+.print-studio-required-pill { font-size: var(--font-size-small); color: var(--color-text-secondary); }
+.print-studio-field-group { margin-bottom: var(--space-3); }
+/* ui-allow: 字段分组标题 */
+.print-studio-field-group h3 { margin: 0 0 var(--space-1); font-size: var(--font-size-small); color: var(--color-text-disabled); }
+.print-studio-field-list { display: flex; flex-direction: column; gap: 2px; }
+/* ui-allow: 可拖拽字段行边框与悬浮状态 */
+.print-studio-field-item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); padding-right: var(--space-1); border: 1px solid transparent; cursor: grab; }
+/* ui-allow: 字段行悬浮亮边 */
+.print-studio-field-item:hover { border-color: var(--color-border); background: var(--color-surface-subtle); }
+.print-studio-field-btn { flex: 1; min-width: 0; justify-content: flex-start; }
+.print-studio-field-badges { display: inline-flex; align-items: center; gap: var(--space-1); flex: 0 0 auto; }
+/* ui-allow: 已放置字段绿色对勾 */
+.print-field-check { color: var(--color-brand-primary); display: inline-flex; align-items: center; }
+/* ui-allow: 未放必显字段警示标签 */
+.print-field-required { font-size: var(--font-size-small); color: var(--color-warning); }
+
+/* ui-allow: 组件区说明小字 */
+.print-studio-tip { margin: 0 0 var(--space-2); font-size: var(--font-size-small); color: var(--color-text-disabled); }
+.print-studio-comp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+/* ui-allow: 可拖拽组件卡片 */
+.print-studio-comp-card { padding: var(--space-2); border: 1px solid var(--color-border); display: flex; flex-direction: column; gap: var(--space-1); cursor: grab; background: var(--color-surface-subtle); }
+.print-studio-comp-btn { justify-content: center; }
+/* ui-allow: 组件卡片副说明 */
+.print-studio-comp-card small { font-size: var(--font-size-small); color: var(--color-text-disabled); text-align: center; }
+
+.print-studio-outline-list { display: flex; flex-direction: column; gap: 2px; }
+/* ui-allow: 大纲列表行 */
+.print-studio-outline-row { display: flex; align-items: center; justify-content: space-between; gap: 2px; padding-right: 2px; border-left: 2px solid transparent; }
+/* ui-allow: 大纲选中态 */
+.print-studio-outline-row.is-selected { border-left-color: var(--color-brand-primary); background: var(--color-brand-soft); }
+/* ui-allow: 大纲校验错误高亮 */
+.print-studio-outline-row.has-error { border-left-color: var(--color-danger); }
+.print-studio-outline-pick { flex: 1; min-width: 0; justify-content: flex-start; }
+.print-studio-outline-actions { display: inline-flex; align-items: center; flex: 0 0 auto; }
+
+/* ui-allow: 中间上下文属性工具带 */
+.print-studio-contextbar { min-height: 38px; padding: var(--space-1) var(--space-3); border-bottom: 1px solid var(--color-border); background: var(--color-surface); display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); flex: 0 0 auto; }
+/* ui-allow: 快捷字号徽章与提示文字 */
+.print-contextbar-chip { font-size: var(--font-size-small); color: var(--color-text-primary); padding: 0 var(--space-1); }
+/* ui-allow: 上下文工具条提示色 */
+.print-toolbar-hint { font-size: var(--font-size-small); color: var(--color-text-disabled); }
+/* ui-allow: 流式快捷样式栏 */
+.print-flow-context-controls { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; font-size: var(--font-size-small); color: var(--color-text-secondary); }
+
+.print-studio-workspace { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+.print-studio-workspace.is-view-split .print-canvas-stage { flex: 1; min-width: 0; }
+/* ui-allow: 分屏对照模式右半区真PDF面板 */
+.print-studio-workspace.is-view-split .print-studio-pdf-pane { width: 46%; border-left: 1px solid var(--color-border); }
+.print-studio-workspace.is-view-pdf .print-studio-pdf-pane { flex: 1; }
+/* ui-allow: 独立底色区分 PDF 预览与编辑区 */
+.print-studio-pdf-pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--color-surface-muted); }
+/* ui-allow: PDF对照栏顶部小条 */
+.print-studio-pdf-bar { padding: var(--space-1) var(--space-3); border-bottom: 1px solid var(--color-border); background: var(--color-surface); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+/* ui-allow: PDF标题文字 */
+.print-studio-pdf-bar strong { font-size: var(--font-size-small); color: var(--color-text-primary); }
+.print-studio-pdf-bar__actions { display: flex; align-items: center; gap: var(--space-2); }
+
+.print-studio-right__body { padding: var(--space-2) var(--space-3); }
+.print-studio-right__body .ui-field { margin-bottom: var(--space-2); }
+.print-studio-right__body input, .print-studio-right__body select, .print-studio-right__body textarea { width: 100%; }
+/* ui-allow: 返回模板库链接位于旧编辑器栏内，与栏内工具留出间距 */
+.print-studio-back-page { margin-bottom: var(--space-1); }
+.print-studio-page-props { display: flex; flex-direction: column; }
+
+/* ui-allow: 画布内联文字编辑、拖拽放置幽灵框、右键上下文菜单与流式拖拽线 */
+.print-canvas-inline-input, .print-flow-inline-input { width: 100%; border: 1px solid var(--color-brand-primary); background: var(--color-surface); font: inherit; color: var(--color-text-primary); padding: 0 2px; }
+/* ui-allow: 画布拖放时用半透明轮廓显示最终落点 */
+.print-canvas-drop-ghost { position: absolute; pointer-events: none; z-index: 6; border: 1px dashed var(--color-brand-primary); background: var(--color-brand-soft); opacity: .7; }
+/* ui-allow: 画布菜单浮层需要不透明背景和轮廓以覆盖纸张内容 */
+.print-canvas-context-menu { position: absolute; z-index: 9; display: flex; flex-direction: column; padding: var(--space-1); border: 1px solid var(--color-border-strong); background: var(--color-surface); box-shadow: var(--shadow-panel); }
+/* ui-allow: 流式块上边线标记拖放至当前项之前 */
+.print-flow-block.is-drop-before { border-top: 2px solid var(--color-brand-primary); }
+/* ui-allow: 流式块下边线标记拖放至当前项之后 */
+.print-flow-block.is-drop-after { border-bottom: 2px solid var(--color-brand-primary); }
+/* ui-allow: 突出可接收字段的目标表单格 */
+.print-flow-block.is-grid-drop-target { outline: 2px dashed var(--color-brand-primary); }
+@media (min-width: 1700px) { .print-studio-body { grid-template-columns: 280px minmax(640px, 1fr) 336px; } }

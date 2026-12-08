@@ -1,0 +1,1883 @@
+/* 打印设计：模板库与三栏沉浸设计工作台（全令牌、无核心 UI 覆写） */
+
+.pstudio-hub {
+  display: grid;
+  gap: var(--layout-section-gap);
+  align-content: start;
+}
+
+.pstudio-filter-meta {
+  font-size: var(--font-size-small); /* ui-allow: 筛选统计辅助文本 */
+  color: var(--color-text-secondary); /* ui-allow: 筛选统计弱化文本 */
+}
+
+.pstudio-section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.pstudio-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.pstudio-section-title {
+  margin: 0;
+  font-size: var(--font-size-h3); /* ui-allow: 模板分区标题字号 */
+  font-weight: var(--font-weight-semibold); /* ui-allow: 模板分区标题字重 */
+  color: var(--color-text-primary); /* ui-allow: 模板分区标题颜色 */
+}
+
+.pstudio-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
+  gap: var(--space-3);
+}
+
+.pstudio-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  overflow: hidden;
+  background: var(--color-surface); /* ui-allow: 模板卡片表面底色 */
+  border: 1px solid var(--color-border); /* ui-allow: 模板卡片边界线 */
+  border-radius: var(--radius-md); /* ui-allow: 模板卡片圆角 */
+  box-shadow: var(--shadow-sm); /* ui-allow: 模板卡片轻投影 */
+}
+
+.pstudio-card__stage {
+  display: grid;
+  place-items: center;
+  min-height: 7.25rem;
+  padding: var(--space-3);
+  background: var(--color-surface-muted); /* ui-allow: 模板缩略纸张台面背景 */
+  border-bottom: 1px solid var(--color-border); /* ui-allow: 缩略展示区底部分隔线 */
+}
+
+.pstudio-card__body {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  align-content: start;
+}
+
+.pstudio-card__title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.pstudio-card__title {
+  margin: 0;
+  font-size: var(--font-size-body); /* ui-allow: 模板卡片名称字号 */
+  font-weight: var(--font-weight-semibold); /* ui-allow: 模板卡片名称字重 */
+  color: var(--color-text-primary); /* ui-allow: 模板卡片名称主色 */
+  line-height: var(--line-height-small); /* ui-allow: 卡片双行标题行高 */
+}
+
+.pstudio-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-small); /* ui-allow: 卡片元信息辅助字号 */
+  color: var(--color-text-secondary); /* ui-allow: 卡片元信息次级色 */
+}
+
+.pstudio-card__code {
+  font-family: var(--font-family-mono); /* ui-allow: 模板编码等宽字体 */
+  font-size: var(--font-size-small); /* ui-allow: 模板编码字号 */
+  color: var(--color-text-disabled); /* ui-allow: 模板编码弱化色 */
+}
+
+.pstudio-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-top: 1px solid var(--color-border); /* ui-allow: 卡片操作栏顶部分隔线 */
+  background: var(--color-surface-subtle); /* ui-allow: 卡片操作栏底色 */
+}
+
+.pstudio-card__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.pstudio-card__preview-btn {
+  color: var(--color-text-secondary); /* ui-allow: 卡片辅助预览按钮常态弱化色 */
+}
+
+.pstudio-card__preview-btn:hover:not(:disabled) {
+  color: var(--color-brand-primary); /* ui-allow: 卡片预览按钮悬停高亮 */
+}
+
+.pstudio-card__delete-btn {
+  padding-inline: var(--space-2);
+  color: var(--color-text-secondary); /* ui-allow: 卡片删除草稿图标常态弱化色 */
+}
+
+.pstudio-card__delete-btn:hover:not(:disabled) {
+  color: var(--color-danger); /* ui-allow: 删除草稿悬停警示色 */
+  background: var(--color-danger-soft); /* ui-allow: 删除草稿悬停浅红底 */
+}
+
+.pstudio-thumb {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  overflow: hidden;
+  background: var(--color-surface); /* ui-allow: 微缩白纸表面模拟 */
+  border: 1px solid var(--color-border-strong); /* ui-allow: 微缩白纸边缘线 */
+  border-radius: var(--radius-xs); /* ui-allow: 微缩白纸圆角 */
+  box-shadow: var(--shadow-sm); /* ui-allow: 微缩白纸阴影 */
+}
+
+.pstudio-thumb__header {
+  height: 0.375rem;
+  width: 64%;
+  margin: 0 auto;
+  background: var(--color-text-primary); /* ui-allow: 缩略抬头骨架条 */
+  border-radius: var(--radius-xs); /* ui-allow: 缩略抬头圆角 */
+}
+
+.pstudio-thumb__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.pstudio-thumb__bar {
+  height: 0.25rem;
+  background: var(--color-border-strong); /* ui-allow: 缩略字段骨架条 */
+  border-radius: var(--radius-xs); /* ui-allow: 缩略字段条圆角 */
+}
+
+.pstudio-thumb__table {
+  display: grid;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--color-text-secondary); /* ui-allow: 缩略三线表模拟线 */
+}
+
+.pstudio-thumb__barcode {
+  height: 0.875rem;
+  margin-top: var(--space-1);
+  /* ui-allow: 缩略条码纹理模拟 */
+  background: repeating-linear-gradient(90deg, var(--color-text-primary) 0, var(--color-text-primary) 2px, transparent 2px, transparent 4px);
+}
+
+.pstudio-studio-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  gap: var(--layout-panel-gap);
+}
+
+.pstudio-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-surface); /* ui-allow: 工作台顶栏表面底色 */
+  border: 1px solid var(--color-border); /* ui-allow: 工作台顶栏边界线 */
+  border-radius: var(--radius-md); /* ui-allow: 工作台顶栏圆角 */
+}
+
+.pstudio-topbar__left,
+.pstudio-topbar__center,
+.pstudio-topbar__right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pstudio-topbar__name-box {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.pstudio-topbar__name-input {
+  min-width: 7.5rem;
+  max-width: 12rem;
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-body); /* ui-allow: 顶栏行内名称字号 */
+  font-weight: var(--font-weight-semibold); /* ui-allow: 顶栏行内名称字重 */
+  color: var(--color-text-primary); /* ui-allow: 顶栏行内名称主色 */
+  background: transparent; /* ui-allow: 行内标题默认透明底 */
+  border: 1px solid transparent; /* ui-allow: 行内标题悬停前透明边框 */
+  border-radius: var(--radius-sm); /* ui-allow: 行内标题圆角 */
+}
+
+.pstudio-topbar__name-input:hover,
+.pstudio-topbar__name-input:focus {
+  outline: none;
+  background: var(--color-surface-subtle); /* ui-allow: 顶栏名称激活背景 */
+  border-color: var(--color-brand-primary); /* ui-allow: 顶栏名称聚焦边框 */
+}
+
+.pstudio-topbar__divider {
+  width: 1px;
+  height: 1.25rem;
+  background: var(--color-border); /* ui-allow: 顶栏垂直分隔线 */
+}
+
+.pstudio-zoom-label {
+  min-width: 3rem;
+  text-align: center;
+  font-size: var(--font-size-small); /* ui-allow: 缩放百分比读数字号 */
+  font-family: var(--font-family-mono); /* ui-allow: 缩放百分比等宽字体 */
+  color: var(--color-text-secondary); /* ui-allow: 缩放百分比文本色 */
+}
+
+.pstudio-dirty-flag {
+  font-size: var(--font-size-small); /* ui-allow: 未保存提醒字号 */
+  color: var(--color-warning); /* ui-allow: 未保存提醒警示色 */
+}
+
+.pstudio-workspace-grid {
+  flex: 1;
+  min-height: 0;
+}
+
+.pstudio-left-box {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+
+.pstudio-readiness-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface-muted); /* ui-allow: 字段覆盖度进度摘要底色 */
+  border: 1px solid var(--color-border); /* ui-allow: 字段覆盖度摘要边框 */
+  border-radius: var(--radius-sm); /* ui-allow: 字段覆盖度摘要圆角 */
+  font-size: var(--font-size-small); /* ui-allow: 字段覆盖度文字尺寸 */
+  color: var(--color-text-secondary); /* ui-allow: 字段覆盖度文字颜色 */
+}
+
+.pstudio-group-block {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.pstudio-group-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-1) 0;
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--font-size-small); /* ui-allow: 资源分组小标题字号 */
+  font-weight: var(--font-weight-semibold); /* ui-allow: 资源分组小标题字重 */
+  color: var(--color-text-secondary); /* ui-allow: 资源分组小标题颜色 */
+}
+
+.pstudio-group-count {
+  font-size: var(--font-size-small); /* ui-allow: 字段分组数量字号 */
+  font-family: var(--font-family-mono); /* ui-allow: 字段分组数量等宽 */
+  color: var(--color-text-disabled); /* ui-allow: 字段分组数量辅助色 */
+}
+
+.pstudio-field-list,
+.pstudio-outline-list {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.pstudio-field-item {
+  min-width: 0;
+  cursor: grab;
+  background: var(--color-surface); /* ui-allow: 可拖拽数据字段白底 */
+  border: 1px solid var(--color-border); /* ui-allow: 可拖拽数据字段边框 */
+  border-radius: var(--radius-sm); /* ui-allow: 数据字段圆角 */
+}
+
+.pstudio-field-item.is-bound {
+  background: var(--color-surface-subtle); /* ui-allow: 已绑定数据字段柔和底色 */
+}
+
+.pstudio-field-item:hover {
+  border-color: var(--color-brand-primary); /* ui-allow: 字段悬停边框高亮 */
+  background: var(--color-brand-soft); /* ui-allow: 字段悬停背景高亮 */
+}
+
+.pstudio-field-item__title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  font-weight: var(--font-weight-medium); /* ui-allow: 字段名称常规半粗字重 */
+}
+
+.pstudio-field-item__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pstudio-drag-grip {
+  flex: none;
+  color: var(--color-text-disabled); /* ui-allow: 拖拽把手辅助灰标 */
+}
+
+.pstudio-field-item__add {
+  display: inline-flex;
+  align-items: center;
+  opacity: 0;
+  color: var(--color-brand-primary); /* ui-allow: 悬停插入加号引导色 */
+}
+
+.pstudio-field-item:hover .pstudio-field-item__add,
+.pstudio-field-item:focus-within .pstudio-field-item__add {
+  opacity: 1;
+}
+
+.pstudio-required-dot {
+  font-size: var(--font-size-small); /* ui-allow: 必填星标字号 */
+  color: var(--color-danger); /* ui-allow: 必填星标红点 */
+  font-weight: var(--font-weight-bold); /* ui-allow: 必填星标粗体 */
+}
+
+.pstudio-bound-mark {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-success); /* ui-allow: 字段已使用绿色标记 */
+}
+
+.pstudio-widget-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.pstudio-widget-card {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  cursor: grab;
+  background: var(--color-surface-subtle); /* ui-allow: 可拖拽组件卡片底色 */
+  border: 1px solid var(--color-border); /* ui-allow: 组件卡片边框 */
+  border-radius: var(--radius-sm); /* ui-allow: 组件卡片圆角 */
+  color: var(--color-text-primary); /* ui-allow: 组件卡片文字主色 */
+}
+
+.pstudio-widget-card:hover {
+  border-color: var(--color-brand-primary); /* ui-allow: 组件卡片悬停边框 */
+  background: var(--color-brand-soft); /* ui-allow: 组件卡片悬停底色 */
+}
+
+.pstudio-outline-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface-subtle); /* ui-allow: 大纲节点行底色 */
+  border: 1px solid var(--color-border); /* ui-allow: 大纲节点行边框 */
+  border-radius: var(--radius-sm); /* ui-allow: 大纲节点行圆角 */
+}
+
+.pstudio-outline-row.is-active {
+  background: var(--color-brand-soft); /* ui-allow: 大纲节点选中底色 */
+  border-color: var(--color-brand-primary); /* ui-allow: 大纲节点选中边框 */
+}
+
+.pstudio-stage-shell {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+.pstudio-context-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-surface-subtle); /* ui-allow: 上下文工具条底色 */
+  border-bottom: 1px solid var(--color-border); /* ui-allow: 上下文工具条底部分隔线 */
+}
+
+.pstudio-context-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.pstudio-context-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-small); /* ui-allow: 上下文组件类型标识字号 */
+  font-weight: var(--font-weight-semibold); /* ui-allow: 上下文组件类型标识字重 */
+  color: var(--color-text-secondary); /* ui-allow: 上下文组件类型标识颜色 */
+  background: var(--color-surface); /* ui-allow: 上下文组件类型标识底色 */
+  border: 1px solid var(--color-border); /* ui-allow: 上下文组件类型标识边框 */
+  border-radius: var(--radius-sm); /* ui-allow: 上下文组件类型标识圆角 */
+  white-space: nowrap;
+}
+
+.pstudio-context-hint {
+  font-size: var(--font-size-small); /* ui-allow: 纸张尺寸辅助说明字号 */
+  color: var(--color-text-secondary); /* ui-allow: 纸张尺寸辅助说明颜色 */
+}
+
+.pstudio-stage-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  height: 100%;
+}
+
+.pstudio-stage-split.is-split {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.pstudio-stage-viewport {
+  display: grid;
+  place-items: start center;
+  overflow: auto;
+  padding: var(--space-6);
+  min-width: 0;
+  min-height: 0;
+  background-color: var(--color-canvas); /* ui-allow: 设计舞台底层灰板 */
+  background-image: radial-gradient(var(--color-border-strong) 1px, transparent 1px); /* ui-allow: 专业设计画板微点阵底纹 */
+  background-size: 16px 16px; /* ui-allow: 专业设计画板微点阵间距 */
+}
+
+.pstudio-zoom-frame {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  transform-origin: top center;
+}
+
+.pstudio-flow-paper {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  font-family: var(--pstudio-paper-font, var(--font-family-sans)); /* ui-allow: 整页打印字体预览 */
+  background: var(--color-surface); /* ui-allow: 物理仿真打印纸张白底 */
+  border: 1px solid var(--color-border-strong); /* ui-allow: 物理纸张裁切边缘线 */
+  box-shadow: var(--shadow-panel); /* ui-allow: 物理纸张投影 */
+  color: var(--color-text-primary); /* ui-allow: 打印油墨深黑色 */
+}
+
+.pstudio-flow-body {
+  display: grid;
+  align-content: start;
+  gap: 0;
+  min-height: 10rem;
+}
+
+.pstudio-flow-dropzone {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  text-align: center;
+  border: 1px dashed var(--color-border); /* ui-allow: 纸张正文末尾拖放引导虚线框 */
+  border-radius: var(--radius-xs); /* ui-allow: 拖放引导框圆角 */
+  font-size: var(--font-size-small); /* ui-allow: 拖放引导提示文字大小 */
+  color: var(--color-text-disabled); /* ui-allow: 拖放引导弱化提示色 */
+}
+
+.pstudio-flow-dropzone.is-over,
+.pstudio-flow-block.is-drop-target {
+  border-color: var(--color-brand-primary); /* ui-allow: 拖放悬停目标激活边框 */
+  background: var(--color-brand-soft); /* ui-allow: 拖放悬停目标激活背景 */
+  color: var(--color-brand-strong); /* ui-allow: 拖放悬停目标文字品牌色 */
+}
+
+.pstudio-flow-header,
+.pstudio-flow-footer {
+  position: relative;
+  padding: var(--space-1) var(--space-2);
+  cursor: pointer;
+  border: 1px dashed transparent; /* ui-allow: 页眉页脚选中预览辅助边框 */
+  border-radius: var(--radius-xs); /* ui-allow: 页眉页脚高亮框圆角 */
+}
+
+.pstudio-flow-header {
+  text-align: center;
+  font-family: var(--pstudio-header-font, var(--font-family-sans)); /* ui-allow: 页眉打印字体预览 */
+}
+
+.pstudio-flow-header__org {
+  font-size: var(--pstudio-org-fs, var(--font-size-body)); /* ui-allow: 医疗机构名称抬头字号 */
+  font-weight: var(--font-weight-semibold); /* ui-allow: 医疗机构名称抬头字重 */
+  color: var(--color-text-primary); /* ui-allow: 医疗机构名称抬头主色 */
+}
+
+.pstudio-flow-header h3 {
+  margin: 0;
+  font-size: var(--pstudio-title-fs, var(--font-size-h2)); /* ui-allow: 医疗单据主标题模拟字号 */
+  font-weight: var(--font-weight-bold); /* ui-allow: 医疗单据主标题粗体 */
+}
+
+.pstudio-flow-header p,
+.pstudio-flow-footer p {
+  margin: 0;
+  font-size: var(--font-size-small); /* ui-allow: 单据副标题与页脚模拟字号 */
+  color: var(--color-text-secondary); /* ui-allow: 单据副标题与页脚颜色 */
+}
+
+.pstudio-flow-footer {
+  text-align: right;
+}
+
+.pstudio-flow-header.is-selected,
+.pstudio-flow-footer.is-selected,
+.pstudio-flow-block.is-selected {
+  border: 1px solid var(--color-brand-primary); /* ui-allow: 画布选中区块品牌色框 */
+  box-shadow: var(--shadow-focus); /* ui-allow: 画布选中区块光晕 */
+}
+
+.pstudio-flow-block {
+  position: relative;
+  padding: 0 var(--space-1);
+  cursor: pointer;
+  font-family: var(--pstudio-block-font, var(--font-family-sans)); /* ui-allow: 区块打印字体预览 */
+  border: 1px solid transparent; /* ui-allow: 区块轮廓占位边框 */
+  border-radius: var(--radius-xs); /* ui-allow: 区块高亮框圆角 */
+}
+
+.pstudio-flow-block:hover {
+  border-color: var(--color-border-strong); /* ui-allow: 区块悬停微识别线 */
+}
+
+.pstudio-block-float-bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  transform: translateY(-100%);
+  z-index: var(--z-sticky);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-1);
+  background: var(--color-surface); /* ui-allow: 区块悬浮微操作栏白底 */
+  border: 1px solid var(--color-brand-primary); /* ui-allow: 区块悬浮栏边框 */
+  border-radius: var(--radius-xs); /* ui-allow: 区块悬浮栏圆角 */
+  box-shadow: var(--shadow-sm); /* ui-allow: 区块悬浮栏投影 */
+}
+
+.pstudio-drop-slot {
+  height: 0.125rem;
+  border-radius: var(--radius-round); /* ui-allow: 拖放插入线圆角 */
+}
+
+.pstudio-page-guide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  border-top: 1px dashed var(--color-border-strong); /* ui-allow: 单页物理高度裁切参考线 */
+}
+
+.pstudio-page-guide__label {
+  position: absolute;
+  right: var(--space-2);
+  top: 0;
+  transform: translateY(-50%);
+  padding: 0 var(--space-1);
+  background: var(--color-surface); /* ui-allow: 页边界标签白底遮罩 */
+  font-size: var(--font-size-small); /* ui-allow: 页边界标签字号 */
+  color: var(--color-text-disabled); /* ui-allow: 页边界标签辅助灰 */
+}
+
+.pstudio-drop-slot.is-over {
+  height: 0.5rem;
+  background: var(--color-brand-primary); /* ui-allow: 拖放插入点品牌高亮 */
+}
+
+.pstudio-field-grid {
+  display: grid;
+}
+
+.pstudio-field-grid.is-border-box {
+  border-top: 1px solid var(--color-text-primary); /* ui-allow: 全框线栅格上边界 */
+  border-left: 1px solid var(--color-text-primary); /* ui-allow: 全框线栅格左边界 */
+}
+
+.pstudio-field-cell {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  padding: 2px var(--space-1);
+  font-size: var(--pstudio-block-fs, var(--font-size-small)); /* ui-allow: 表单栅格单元格打印字号 */
+  cursor: pointer; /* ui-allow: 信息栅格单字段可点击选中 */
+}
+
+.pstudio-field-cell.is-field-selected {
+  background: var(--color-brand-soft); /* ui-allow: 信息栅格单字段选中浅底 */
+  box-shadow: var(--shadow-selection-marker); /* ui-allow: 信息栅格单字段选中左侧高亮条 */
+}
+
+.pstudio-field-grid.is-border-box .pstudio-field-cell {
+  border-right: 1px solid var(--color-text-primary); /* ui-allow: 全框线格右边框 */
+  border-bottom: 1px solid var(--color-text-primary); /* ui-allow: 全框线格下边框 */
+}
+
+.pstudio-field-grid.is-border-underline {
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+}
+
+.pstudio-field-grid.is-border-underline .pstudio-field-cell {
+  border-bottom: 1px solid var(--color-border-strong); /* ui-allow: 处方下划线式横线 */
+}
+
+.pstudio-field-grid.is-border-divider {
+  column-gap: var(--space-2);
+}
+
+.pstudio-field-grid.is-border-divider .pstudio-field-cell {
+  border-bottom: 1px solid var(--color-border); /* ui-allow: 细分隔表单线 */
+}
+
+.pstudio-field-cell__label {
+  white-space: nowrap;
+  color: var(--color-text-secondary); /* ui-allow: 栅格标签文字颜色 */
+}
+
+.pstudio-field-cell__value {
+  flex: 1;
+  min-width: 0;
+  font-weight: var(--font-weight-medium); /* ui-allow: 栅格字段值字重 */
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pstudio-field-cell__value.is-bold {
+  font-weight: var(--font-weight-bold); /* ui-allow: 栅格字段值加粗 */
+}
+
+.pstudio-field-cell__value.is-align-left { text-align: left; }
+.pstudio-field-cell__value.is-align-center { text-align: center; }
+.pstudio-field-cell__value.is-align-right { text-align: right; }
+
+.pstudio-cell-tools {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  z-index: var(--z-sticky);
+  display: none;
+  align-items: center;
+  background: var(--color-surface); /* ui-allow: 单元格浮层操作条背景 */
+  border: 1px solid var(--color-border); /* ui-allow: 单元格浮层边框 */
+  border-radius: var(--radius-xs); /* ui-allow: 单元格浮层圆角 */
+}
+
+.pstudio-field-cell:hover .pstudio-cell-tools,
+.pstudio-field-cell:focus-within .pstudio-cell-tools {
+  display: inline-flex;
+}
+
+.pstudio-flow-table-title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--pstudio-block-fs, var(--font-size-small)); /* ui-allow: 表格标题模拟字号 */
+  font-weight: var(--font-weight-semibold); /* ui-allow: 表格标题字重 */
+}
+
+.pstudio-mock-table {
+  display: grid;
+  font-size: var(--pstudio-block-fs, var(--font-size-small)); /* ui-allow: 医疗明细表打印字号 */
+  border-top: 2px solid var(--color-text-primary); /* ui-allow: 医疗三线表顶线 */
+  border-bottom: 2px solid var(--color-text-primary); /* ui-allow: 医疗三线表底线 */
+}
+
+.pstudio-mock-thead,
+.pstudio-mock-tr {
+  display: grid;
+}
+
+.pstudio-mock-th,
+.pstudio-mock-td {
+  position: relative;
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border); /* ui-allow: 医疗明细表行分隔线 */
+}
+
+.pstudio-mock-th {
+  border-bottom: 1px solid var(--color-text-primary); /* ui-allow: 医疗三线表表头下线 */
+  font-weight: var(--font-weight-semibold); /* ui-allow: 医疗明细表表头加粗 */
+}
+
+.pstudio-mock-th.is-col-selected,
+.pstudio-mock-td.is-col-selected {
+  background: var(--color-brand-soft); /* ui-allow: 当前编辑列高亮底色 */
+}
+
+.pstudio-mock-thead.is-header-shade .pstudio-mock-th {
+  background: var(--color-surface-muted); /* ui-allow: 表头浅灰底纹 */
+}
+
+.pstudio-mock-table.is-striped .pstudio-mock-tr:nth-child(even) .pstudio-mock-td {
+  background: var(--color-surface-subtle); /* ui-allow: 隔行斑马纹底色 */
+}
+
+.pstudio-mock-table.is-border-grid {
+  border: 1px solid var(--color-text-primary); /* ui-allow: 全框线外框 */
+}
+
+.pstudio-mock-table.is-border-grid .pstudio-mock-th,
+.pstudio-mock-table.is-border-grid .pstudio-mock-td {
+  border-right: 1px solid var(--color-border-strong); /* ui-allow: 全框线竖分隔线 */
+}
+
+.pstudio-mock-table.is-border-none {
+  border-top: 0; /* ui-allow: 无边框清除顶线 */
+  border-bottom: 0; /* ui-allow: 无边框清除底线 */
+}
+
+.pstudio-mock-table.is-border-none .pstudio-mock-th,
+.pstudio-mock-table.is-border-none .pstudio-mock-td {
+  border-bottom: 0; /* ui-allow: 无边框清除单元格线 */
+}
+
+.pstudio-mock-table.is-density-compact .pstudio-mock-th,
+.pstudio-mock-table.is-density-compact .pstudio-mock-td {
+  padding: var(--space-0) var(--space-1);
+}
+
+.pstudio-mock-table.is-density-comfortable .pstudio-mock-th,
+.pstudio-mock-table.is-density-comfortable .pstudio-mock-td {
+  padding: var(--space-2) var(--space-2);
+}
+
+.pstudio-mock-td.is-bold {
+  font-weight: var(--font-weight-bold); /* ui-allow: 列文字加粗样式 */
+}
+
+.pstudio-mock-th.is-align-left,
+.pstudio-mock-td.is-align-left,
+.pstudio-table-summary.is-align-left { text-align: left; }
+.pstudio-mock-th.is-align-center,
+.pstudio-mock-td.is-align-center,
+.pstudio-table-summary.is-align-center { text-align: center; }
+.pstudio-mock-th.is-align-right,
+.pstudio-mock-td.is-align-right,
+.pstudio-table-summary.is-align-right { text-align: right; }
+
+.pstudio-table-endmarker {
+  padding: var(--space-1) var(--space-2);
+  text-align: center;
+  font-size: var(--font-size-small); /* ui-allow: 表格末尾防篡改空行标记字号 */
+  color: var(--color-text-secondary); /* ui-allow: 表格结束语弱化文本色 */
+}
+
+.pstudio-table-summary {
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface-muted); /* ui-allow: 表格合计行底纹 */
+  border-top: 1px solid var(--color-border-strong); /* ui-allow: 表格合计行顶分隔线 */
+  font-size: var(--font-size-small); /* ui-allow: 表格合计行字号 */
+  font-weight: var(--font-weight-semibold); /* ui-allow: 表格合计行字重 */
+}
+
+.pstudio-col-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 var(--space-1) 0 0;
+  background: var(--color-surface); /* ui-allow: 列清单条目白底 */
+  border: 1px solid var(--color-border); /* ui-allow: 列清单条目边框 */
+  border-left: 3px solid transparent; /* ui-allow: 列清单左侧激活指示预留位 */
+  border-radius: var(--radius-sm); /* ui-allow: 列清单条目圆角 */
+}
+
+.pstudio-col-row__btn {
+  flex: 1;
+  min-width: 0;
+}
+
+.pstudio-col-row__title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  font-weight: var(--font-weight-medium); /* ui-allow: 列名称常规半粗字重 */
+}
+
+.pstudio-col-row__idx {
+  flex: none;
+  font-size: var(--font-size-small); /* ui-allow: 列序号辅助字号 */
+  font-family: var(--font-family-mono); /* ui-allow: 列序号等宽字体 */
+  color: var(--color-text-disabled); /* ui-allow: 列序号辅助灰 */
+}
+
+.pstudio-col-row__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pstudio-col-row__weight {
+  flex: none;
+  font-size: var(--font-size-small); /* ui-allow: 列宽权重辅助字号 */
+  font-family: var(--font-family-mono); /* ui-allow: 列宽权重等宽字体 */
+  color: var(--color-text-secondary); /* ui-allow: 列宽权重次要色 */
+}
+
+.pstudio-col-row .pstudio-card__actions {
+  flex-shrink: 0;
+}
+
+.pstudio-col-row__actions {
+  opacity: 0.42;
+}
+
+.pstudio-col-row:hover .pstudio-col-row__actions,
+.pstudio-col-row.is-active .pstudio-col-row__actions,
+.pstudio-col-row:focus-within .pstudio-col-row__actions,
+.pstudio-col-row.is-hidden .pstudio-col-row__actions {
+  opacity: 1;
+}
+
+.pstudio-col-row.is-active {
+  background: var(--color-brand-soft); /* ui-allow: 当前编辑列条目高亮背景 */
+  border-color: var(--color-brand-primary); /* ui-allow: 当前编辑列条目高亮边框 */
+  border-left-color: var(--color-brand-primary); /* ui-allow: 当前编辑列左侧指示条 */
+}
+
+.pstudio-col-row.is-hidden {
+  opacity: 0.58;
+}
+
+.pstudio-col-resizer {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+}
+
+.pstudio-flow-section {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.pstudio-flow-section.is-labeled {
+  grid-template-columns: minmax(78px, auto) 1fr;
+  align-items: start;
+  column-gap: var(--space-2);
+}
+
+.pstudio-flow-section.is-inline,
+.pstudio-flow-section.is-highlight {
+  grid-template-columns: 92px 1fr;
+  align-items: stretch;
+  gap: 0;
+  border: 1px solid var(--color-border); /* ui-allow: 同行病历栏位细框线 */
+}
+
+.pstudio-flow-section.is-inline h4 {
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface-subtle); /* ui-allow: 同行标题浅灰底色 */
+  border-right: 1px solid var(--color-border); /* ui-allow: 同行标题与正文分隔线 */
+}
+
+.pstudio-flow-section.is-highlight {
+  border-color: var(--color-brand-primary); /* ui-allow: 重点诊断栏品牌色外框 */
+}
+
+.pstudio-flow-section.is-highlight h4 {
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-brand-soft); /* ui-allow: 重点诊断标题浅品牌底色 */
+  color: var(--color-brand-strong); /* ui-allow: 重点诊断标题品牌文字色 */
+  border-right: 1px solid var(--color-brand-primary); /* ui-allow: 重点诊断标题分隔线 */
+}
+
+.pstudio-flow-section.is-inline p,
+.pstudio-flow-section.is-highlight p {
+  padding: var(--space-1) var(--space-2);
+}
+
+.pstudio-flow-section.is-highlight p {
+  background: var(--color-brand-soft); /* ui-allow: 重点诊断正文浅品牌底色 */
+}
+
+.pstudio-flow-section.is-box {
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-strong); /* ui-allow: 强调说明框边界线 */
+  background: var(--color-surface-subtle); /* ui-allow: 强调说明框底色 */
+}
+
+.pstudio-flow-section h4,
+.pstudio-flow-section p {
+  margin: 0;
+  white-space: pre-line;
+  line-height: var(--line-height-display); /* ui-allow: 贴近 PDF 段落行距 */
+  font-size: var(--pstudio-block-fs, var(--font-size-small)); /* ui-allow: 段落文本打印字号 */
+}
+
+.pstudio-flow-signature {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-top: var(--space-2);
+  font-size: var(--pstudio-block-fs, var(--font-size-small)); /* ui-allow: 医疗签字栏模拟字号 */
+}
+
+.pstudio-border-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.pstudio-border-meta {
+  font-size: var(--font-size-small); /* ui-allow: 边框状态摘要辅助字号 */
+  color: var(--color-text-secondary); /* ui-allow: 边框状态摘要次要色 */
+}
+
+.pstudio-border-bar {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--color-surface-subtle); /* ui-allow: 图形化边框工具条浅底 */
+  border: 1px solid var(--color-border); /* ui-allow: 图形化边框工具条描边 */
+  border-radius: var(--radius-md); /* ui-allow: 图形化边框工具条圆角 */
+}
+
+.pstudio-border-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm); /* ui-allow: 边框图标格圆角 */
+  border: 1px solid transparent; /* ui-allow: 边框图标格默认占位描边 */
+}
+
+.pstudio-border-cell.is-active {
+  background: var(--color-surface); /* ui-allow: 已启用边框图标格白底高亮 */
+  border-color: var(--color-brand-primary); /* ui-allow: 已启用边框图标格品牌色描边 */
+  box-shadow: var(--shadow-sm); /* ui-allow: 已启用边框图标格微阴影 */
+}
+
+.pstudio-border-style__value {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+  font-weight: var(--font-weight-regular); /* ui-allow: 线条样式摘要使用常规字重 */
+}
+
+.pstudio-border-style[open] .pstudio-border-style__chevron {
+  transform: rotate(90deg);
+}
+
+.pstudio-border-style__body {
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+}
+
+.pstudio-border-inline-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5rem;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.pstudio-border-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.pstudio-border-picker {
+  flex: 0 0 calc(var(--control-height-sm) + var(--space-1));
+}
+
+.pstudio-border-inline-field > .ui-field__label-row {
+  position: absolute;
+}
+
+.pstudio-inspector .pstudio-border-inline-field > .ui-field__control {
+  margin-top: 0;
+}
+
+.pstudio-border-swatch {
+  display: inline-block;
+  background-color: var(--pstudio-swatch-color); /* ui-allow: 实际打印颜色样本 */
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-round); /* ui-allow: 边框色点圆形容器 */
+  border: 1px solid var(--color-border-strong); /* ui-allow: 边框色点外轮廓区分浅底 */
+}
+
+.pstudio-border-weight__num {
+  font-size: var(--font-size-small); /* ui-allow: 线宽阶梯磅值标签 */
+  font-family: var(--font-family-mono); /* ui-allow: 线宽阶梯数字等宽 */
+}
+
+.pstudio-border-box {
+  border-width: 0; /* ui-allow: 通用四边边框默认无边框 */
+  border-style: solid; /* ui-allow: 通用四边边框默认实线 */
+  border-color: var(--color-text-primary); /* ui-allow: 通用四边边框默认深黑 */
+}
+
+.pstudio-border-box.has-bt {
+  padding-top: var(--space-1);
+  border-top-width: var(--pstudio-border-w, 1px); /* ui-allow: 通用上边框线宽 */
+}
+
+.pstudio-border-box.has-br {
+  padding-right: var(--space-2);
+  border-right-width: var(--pstudio-border-w, 1px); /* ui-allow: 通用右边框线宽 */
+}
+
+.pstudio-border-box.has-bb {
+  padding-bottom: var(--space-1);
+  border-bottom-width: var(--pstudio-border-w, 1px); /* ui-allow: 通用下边框线宽 */
+}
+
+.pstudio-border-box.has-bl {
+  padding-left: var(--space-2);
+  border-left-width: var(--pstudio-border-w, 1px); /* ui-allow: 通用左边框线宽 */
+}
+
+.pstudio-border-box.is-bstyle-solid { border-style: solid; /* ui-allow: 通用边框实线线型 */ }
+.pstudio-border-box.is-bstyle-dashed { border-style: dashed; /* ui-allow: 通用边框虚线线型 */ }
+.pstudio-border-box.is-bstyle-dotted { border-style: dotted; /* ui-allow: 打印边框点线 */ }
+.pstudio-border-box.is-bstyle-double { border-style: double; /* ui-allow: 通用边框双线线型 */ }
+
+
+.pstudio-flow-divider {
+  margin: var(--space-1) 0;
+  height: 0;
+  border-top: var(--pstudio-rule-w, 1px) solid var(--color-text-primary); /* ui-allow: 单据横向分割线 */
+}
+
+.pstudio-flow-divider.is-divider-solid {
+  border-top-style: solid; /* ui-allow: 实线分隔线样式 */
+}
+
+.pstudio-flow-divider.is-divider-dashed {
+  border-top-style: dashed; /* ui-allow: 虚线分隔线样式 */
+}
+
+.pstudio-flow-divider.is-divider-dotted {
+  border-top-style: dotted; /* ui-allow: 打印分隔线点线 */
+}
+
+.pstudio-flow-divider.is-divider-double {
+  border-top-style: double; /* ui-allow: 双线分隔线样式 */
+  border-top-width: var(--pstudio-rule-w, var(--space-1)); /* ui-allow: 双线分隔线最小预览线宽 */
+}
+
+.pstudio-flow-pagebreak {
+  padding: var(--space-1);
+  text-align: center;
+  border-top: 1px dashed var(--color-brand-primary); /* ui-allow: 分页符虚线识别 */
+  font-size: var(--font-size-small); /* ui-allow: 分页符提示字号 */
+  color: var(--color-brand-primary); /* ui-allow: 分页符品牌提示色 */
+}
+
+.pstudio-canvas-frame {
+  display: grid;
+  grid-template-columns: 1.5rem auto;
+  grid-template-rows: 1.5rem auto;
+}
+
+.pstudio-ruler-corner,
+.pstudio-ruler-top,
+.pstudio-ruler-left {
+  position: relative;
+  background: var(--color-surface-muted); /* ui-allow: 物理标尺背景色 */
+  font-size: var(--font-size-small); /* ui-allow: 标尺毫米刻度字号 */
+  font-family: var(--font-family-mono); /* ui-allow: 标尺毫米刻度等宽字体 */
+  color: var(--color-text-secondary); /* ui-allow: 标尺刻度文本色 */
+}
+
+.pstudio-ruler-mark-x {
+  position: absolute;
+  top: 0;
+  padding-left: 2px;
+  border-left: 1px solid var(--color-border-strong); /* ui-allow: 横向标尺刻度线 */
+}
+
+.pstudio-ruler-mark-y {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  border-top: 1px solid var(--color-border-strong); /* ui-allow: 纵向标尺刻度线 */
+}
+
+.pstudio-canvas-paper {
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  background: var(--color-surface); /* ui-allow: Canvas 物理白纸底色 */
+  border: 1px solid var(--color-border-strong); /* ui-allow: Canvas 物理纸张边界线 */
+  box-shadow: var(--shadow-panel); /* ui-allow: Canvas 物理纸张投影 */
+}
+
+.pstudio-canvas-paper.is-grid {
+  /* ui-allow: Canvas 5mm 毫米级辅助网格线 */
+  background-image: linear-gradient(to right, var(--color-border) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--color-border) 1px, transparent 1px);
+  background-size: 19px 19px; /* ui-allow: 5mm 毫米网格间距 */
+}
+
+.pstudio-canvas-safe-box {
+  position: absolute;
+  pointer-events: none;
+  border: 1px dashed var(--color-border-strong); /* ui-allow: 安全边距辅助虚线框 */
+}
+
+.pstudio-canvas-node {
+  position: absolute;
+  box-sizing: border-box;
+  cursor: move;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  border: 1px dashed transparent; /* ui-allow: 画布元素默认透明辅助线 */
+  font-family: var(--pstudio-node-font, var(--font-family-sans)); /* ui-allow: 画布标签打印字体预览 */
+  font-size: var(--pstudio-node-fs, var(--font-size-small)); /* ui-allow: 画布标签默认字号 */
+}
+
+.pstudio-canvas-node.is-bold {
+  font-weight: var(--font-weight-bold); /* ui-allow: 画布文本粗体样式 */
+}
+
+.pstudio-canvas-node.is-fs-sm { font-size: var(--pstudio-node-fs, var(--font-size-small)); /* ui-allow: 小字号标签文本 */ }
+.pstudio-canvas-node.is-fs-md { font-size: var(--pstudio-node-fs, var(--font-size-compact)); /* ui-allow: 标准标签文本 */ }
+.pstudio-canvas-node.is-fs-lg { font-size: var(--pstudio-node-fs, var(--font-size-h3)); /* ui-allow: 大号标签标题 */ }
+.pstudio-canvas-node.is-fs-xl { font-size: var(--pstudio-node-fs, var(--font-size-h2)); /* ui-allow: 特大号标签主标题 */ }
+
+.pstudio-canvas-node:hover {
+  border-color: var(--color-border-strong); /* ui-allow: 画布元素悬停轮廓 */
+}
+
+.pstudio-canvas-node.is-selected {
+  border: 1px solid var(--color-brand-primary); /* ui-allow: 画布选中元素边框 */
+  box-shadow: var(--shadow-focus); /* ui-allow: 画布选中元素光晕 */
+}
+
+.pstudio-canvas-node > .pstudio-canvas-border {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  pointer-events: none;
+}
+
+.pstudio-canvas-node > .pstudio-canvas-rule {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  transform-origin: top left;
+  pointer-events: none;
+}
+
+.pstudio-canvas-inline-input {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: var(--color-surface); /* ui-allow: 双击原地编辑输入底色 */
+  border: 1px solid var(--color-brand-primary); /* ui-allow: 双击原地编辑聚焦框 */
+  color: var(--color-text-primary); /* ui-allow: 双击原地编辑文字色 */
+}
+
+.pstudio-canvas-resize-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 8px;
+  height: 8px;
+  cursor: nwse-resize;
+  background: var(--color-brand-primary); /* ui-allow: 画布元素角标缩放手柄 */
+}
+
+.pstudio-snap-line-x {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  pointer-events: none;
+  background: var(--color-danger); /* ui-allow: 智能磁吸垂直参考线 */
+}
+
+.pstudio-snap-line-y {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  pointer-events: none;
+  background: var(--color-danger); /* ui-allow: 智能磁吸水平参考线 */
+}
+
+.pstudio-marquee-box {
+  position: absolute;
+  pointer-events: none;
+  background: var(--color-brand-halo); /* ui-allow: 鼠标框选半透明填充 */
+  border: 1px solid var(--color-brand-primary); /* ui-allow: 鼠标框选边界线 */
+}
+
+.pstudio-node-barcode {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+}
+
+.pstudio-node-barcode__bars {
+  width: 100%;
+  height: 100%;
+  /* ui-allow: 一维条码竖纹预览模拟 */
+  background: repeating-linear-gradient(90deg, var(--color-text-primary) 0, var(--color-text-primary) 2px, transparent 2px, transparent 4px);
+}
+
+.pstudio-node-qrcode {
+  width: 100%;
+  height: 100%;
+  border: 2px solid var(--color-text-primary); /* ui-allow: 二维码占位外框 */
+  background: radial-gradient(var(--color-text-primary) 42%, transparent 45%) 0 0 / 5px 5px; /* ui-allow: 二维码点阵模拟 */
+}
+
+.pstudio-context-menu {
+  position: fixed;
+  z-index: var(--z-modal-popover);
+  display: grid;
+  gap: var(--space-1);
+  min-width: 9rem;
+  padding: var(--space-1);
+  background: var(--color-surface); /* ui-allow: 画布右键菜单浮层底色 */
+  border: 1px solid var(--color-border-strong); /* ui-allow: 右键菜单浮层边框 */
+  border-radius: var(--radius-md); /* ui-allow: 右键菜单浮层圆角 */
+  box-shadow: var(--shadow-modal); /* ui-allow: 右键菜单浮层阴影 */
+}
+
+.pstudio-pdf-pane {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  border-left: 1px solid var(--color-border); /* ui-allow: 双屏对照分隔线 */
+  background: var(--color-surface-muted); /* ui-allow: PDF 对照区背景 */
+}
+
+.pstudio-pdf-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-surface); /* ui-allow: PDF 工具栏白底 */
+  border-bottom: 1px solid var(--color-border); /* ui-allow: PDF 工具栏底线 */
+}
+
+.pstudio-pdf-frame {
+  width: 100%;
+  height: 100%;
+  min-height: 26rem;
+  border: 0; /* ui-allow: PDF iframe 消除默认边框 */
+}
+
+.pstudio-pdf-dialog-frame {
+  width: 100%;
+  min-height: 36rem;
+  height: 70vh; /* ui-allow: 预览弹窗真 PDF 视框高度 */
+  border: 0; /* ui-allow: 预览弹窗 iframe 消除边框 */
+  background: var(--color-surface-muted); /* ui-allow: 预览弹窗 PDF 背景 */
+}
+
+.pstudio-inspector {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pstudio-inspector .ui-field {
+  min-width: 0;
+  margin: 0;
+}
+
+.pstudio-inspector .ui-field__control {
+  margin-top: var(--space-1);
+}
+
+.pstudio-inspector input,
+.pstudio-inspector textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.pstudio-prop-section {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border); /* ui-allow: 属性分组分隔线 */
+}
+
+.pstudio-prop-section__title {
+  margin: 0;
+  font-size: var(--font-size-small); /* ui-allow: 属性分组小标题字号 */
+  font-weight: var(--font-weight-semibold); /* ui-allow: 属性分组小标题字重 */
+  color: var(--color-text-secondary); /* ui-allow: 属性分组小标题颜色 */
+}
+
+.pstudio-prop-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pstudio-prop-grid-2 > * {
+  min-width: 0;
+}
+
+.pstudio-kv-readout {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: var(--space-2);
+  background: var(--color-surface-subtle); /* ui-allow: 只读物理尺寸面板底色 */
+  border: 1px solid var(--color-border); /* ui-allow: 只读物理尺寸边框 */
+  border-radius: var(--radius-sm); /* ui-allow: 只读物理尺寸圆角 */
+  font-size: var(--font-size-small); /* ui-allow: 物理尺寸读数字号 */
+}
+
+.pstudio-json-details {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pstudio-json-textarea {
+  min-height: 10rem;
+  font-family: var(--font-family-mono); /* ui-allow: 高级源码 JSON 等宽字体 */
+  font-size: var(--font-size-small); /* ui-allow: 高级源码 JSON 字号 */
+}
+
+.pstudio-issue-list,
+.pstudio-ai-diff-list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.pstudio-issue-card {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: var(--space-2);
+  cursor: pointer;
+  background: var(--color-surface-subtle); /* ui-allow: 校验问题定位卡底色 */
+  border: 1px solid var(--color-border); /* ui-allow: 校验问题卡片边框 */
+  border-radius: var(--radius-sm); /* ui-allow: 校验问题卡片圆角 */
+}
+
+.pstudio-issue-card:hover {
+  border-color: var(--color-brand-primary); /* ui-allow: 校验问题悬停边框高亮 */
+}
+
+.pstudio-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.pstudio-switch-panel {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  min-width: 0;
+  background: var(--color-surface-subtle); /* ui-allow: 显示开关分组卡片底色 */
+  border: 1px solid var(--color-border); /* ui-allow: 显示开关分组卡片边框 */
+  border-radius: var(--radius-sm); /* ui-allow: 显示开关分组卡片圆角 */
+}
+
+.pstudio-switch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.pstudio-switch-footer {
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--color-border); /* ui-allow: 显示开关分组底行分隔线 */
+}
+
+.pstudio-switch-item {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-width: 0;
+  gap: var(--space-1);
+}
+
+.pstudio-collapse-section {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+  border: 1px solid var(--color-border); /* ui-allow: 折叠设置区外边框 */
+  border-radius: var(--radius-sm); /* ui-allow: 折叠设置区圆角 */
+  background: var(--color-surface); /* ui-allow: 折叠设置区白底 */
+}
+
+.pstudio-collapse-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--font-size-small); /* ui-allow: 折叠标题字号 */
+  font-weight: var(--font-weight-semibold); /* ui-allow: 折叠标题字重 */
+  color: var(--color-text-secondary); /* ui-allow: 折叠标题次要色 */
+}
+
+.pstudio-collapse-section__summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--font-weight-regular); /* ui-allow: 折叠摘要常规字重 */
+  color: var(--color-text-disabled); /* ui-allow: 折叠摘要辅助色 */
+}
+
+.pstudio-collapse-section__body {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2);
+  border-top: 1px solid var(--color-border); /* ui-allow: 折叠展开内部分隔线 */
+}
+
+.pstudio-col-detail-card {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--space-2);
+  background: var(--color-surface-subtle); /* ui-allow: 列属性详情微卡片底色 */
+  border: 1px solid var(--color-border); /* ui-allow: 列属性详情微卡片边框 */
+  border-radius: var(--radius-sm); /* ui-allow: 列属性详情微卡片圆角 */
+}
+
+.pstudio-field-group {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.pstudio-field-group__label {
+  display: flex;
+  align-items: center;
+  min-height: 1.25rem;
+  font-size: var(--font-size-label); /* ui-allow: 对齐分组标签字号 */
+  font-weight: var(--font-weight-semibold); /* ui-allow: 对齐分组标签字重 */
+  color: var(--color-text-primary); /* ui-allow: 对齐分组标签主色 */
+}
+
+.pstudio-ai-scope-card,
+.pstudio-ai-result-card {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2);
+  background: var(--color-surface-subtle); /* ui-allow: AI 助手分组卡底色 */
+  border: 1px solid var(--color-border); /* ui-allow: AI 助手分组卡边框 */
+  border-radius: var(--radius-sm); /* ui-allow: AI 助手分组卡圆角 */
+}
+
+.pstudio-ai-scope-row,
+.pstudio-ai-presets__head,
+.pstudio-ai-composer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pstudio-ai-scope-target {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.pstudio-ai-presets,
+.pstudio-ai-composer {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.pstudio-ai-preset__title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  font-weight: var(--font-weight-regular); /* ui-allow: 快捷指令常规字重 */
+}
+
+.pstudio-ai-preset__icon {
+  flex: none;
+  color: var(--color-brand-primary); /* ui-allow: 快捷指令闪星品牌图标色 */
+}
+
+.pstudio-ai-textarea {
+  min-height: 5rem;
+  padding: var(--space-2);
+  resize: vertical;
+}
+
+.pstudio-ai-composer__hint {
+  font-size: var(--font-size-small); /* ui-allow: AI 辅助说明字号 */
+  color: var(--color-text-secondary); /* ui-allow: AI 辅助说明次要色 */
+}
+
+.pstudio-file-input-hidden {
+  display: none;
+}
+
+.pstudio-ai-dropzone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface); /* ui-allow: 参考图拖拽区白底 */
+  border: 1px dashed var(--color-border-strong); /* ui-allow: 参考图拖拽区虚线框 */
+  border-radius: var(--radius-sm); /* ui-allow: 参考图拖拽区圆角 */
+}
+
+.pstudio-ai-dropzone.is-dragover {
+  border-color: var(--color-brand-primary); /* ui-allow: 参考图拖拽高亮边框 */
+  background: var(--color-brand-soft); /* ui-allow: 参考图拖拽高亮底色 */
+}
+
+.pstudio-ai-dropzone__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-small); /* ui-allow: 参考图引导文案字号 */
+  color: var(--color-text-secondary); /* ui-allow: 参考图引导文案次要色 */
+}
+
+.pstudio-ai-image-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface); /* ui-allow: 参考图预览卡片白底 */
+  border: 1px solid var(--color-border); /* ui-allow: 参考图预览卡片边框 */
+  border-radius: var(--radius-sm); /* ui-allow: 参考图预览卡片圆角 */
+}
+
+.pstudio-ai-image-thumb {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+  object-fit: cover;
+  border-radius: var(--radius-xs); /* ui-allow: 参考图缩略图圆角 */
+  border: 1px solid var(--color-border); /* ui-allow: 参考图缩略图描边 */
+}
+
+.pstudio-ai-image-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-small); /* ui-allow: 参考图文件名字号 */
+  color: var(--color-text-primary); /* ui-allow: 参考图文件名主色 */
+}
+
+.pstudio-ai-submit {
+  width: 100%;
+}
+
+.pstudio-ai-result-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+
+.pstudio-ai-issue-list {
+  display: grid;
+  gap: var(--space-1);
+  max-height: 11rem;
+  overflow-y: auto;
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--color-border); /* ui-allow: AI 校验提示列表顶部分隔线 */
+}
+
+.pstudio-ai-issue-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.pstudio-validate-btn {
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
+}
+
+.pstudio-validate-btn.is-warning {
+  color: var(--color-warning-strong); /* ui-allow: 版式校验警告按钮文字色 */
+  border-color: var(--color-warning-border); /* ui-allow: 版式校验警告按钮边框 */
+  background: var(--color-warning-soft); /* ui-allow: 版式校验警告按钮浅底 */
+}
+
+.pstudio-validate-btn.is-danger {
+  color: var(--color-danger-strong); /* ui-allow: 版式校验阻断按钮文字色 */
+  border-color: var(--color-danger-border); /* ui-allow: 版式校验阻断按钮边框 */
+  background: var(--color-danger-soft); /* ui-allow: 版式校验阻断按钮浅底 */
+}
+
+.pstudio-validate-btn.is-active {
+  border-color: var(--color-brand-primary); /* ui-allow: 版式校验按钮激活描边 */
+  box-shadow: var(--shadow-selection-marker); /* ui-allow: 版式校验按钮激活阴影 */
+}
+
+.pstudio-validate-btn__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  padding: 0 var(--space-1);
+  font-size: var(--font-size-small); /* ui-allow: 校验问题数字徽标字号 */
+  font-weight: var(--font-weight-semibold); /* ui-allow: 校验问题数字徽标字重 */
+  font-family: var(--font-family-mono); /* ui-allow: 校验问题数字徽标等宽 */
+  border-radius: var(--radius-round); /* ui-allow: 校验问题数字徽标圆角 */
+  background: var(--color-surface); /* ui-allow: 校验问题数字徽标白底反衬 */
+}
+
+.pstudio-dialog-stack {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.pstudio-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.pstudio-dialog-footer--split {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.pstudio-ai-create-modebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.pstudio-ai-create-meta {
+  font-size: var(--font-size-small); /* ui-allow: 创建弹窗纸张约束摘要字号 */
+  color: var(--color-text-secondary); /* ui-allow: 创建弹窗纸张约束摘要次要色 */
+}
+
+.pstudio-ai-create-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.pstudio-ai-create-preset-copy {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pstudio-ai-create-dropzone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-surface-subtle); /* ui-allow: 参考图拖拽上传区浅底 */
+  border: 1px dashed var(--color-border-strong); /* ui-allow: 参考图拖拽上传区虚线描边 */
+  border-radius: var(--radius-md); /* ui-allow: 参考图拖拽上传区圆角 */
+}
+
+.pstudio-ai-create-dropzone.is-dragover {
+  background: var(--color-brand-soft); /* ui-allow: 参考图拖拽悬停高亮底色 */
+  border-color: var(--color-brand-primary); /* ui-allow: 参考图拖拽悬停品牌描边 */
+}
+
+.pstudio-ai-create-dropzone__lead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.pstudio-ai-create-dropzone__text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1;
+}
+
+.pstudio-ai-create-dropzone__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-body); /* ui-allow: 上传区主标题字号 */
+  font-weight: var(--font-weight-medium); /* ui-allow: 上传区主标题字重 */
+  color: var(--color-text-primary); /* ui-allow: 上传区主标题颜色 */
+}
+
+.pstudio-ai-create-dropzone__sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-small); /* ui-allow: 上传区辅助说明字号 */
+  color: var(--color-text-secondary); /* ui-allow: 上传区辅助说明次要色 */
+}
+
+.pstudio-ai-create-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-subtle); /* ui-allow: 参考图已选状态卡片浅底 */
+  border: 1px solid var(--color-border); /* ui-allow: 参考图已选状态卡片边框 */
+  border-radius: var(--radius-md); /* ui-allow: 参考图已选状态卡片圆角 */
+}
+
+.pstudio-ai-create-thumb {
+  width: 4.5rem;
+  height: 4.5rem;
+  flex: none;
+  object-fit: cover;
+  border: 1px solid var(--color-border); /* ui-allow: 创建弹窗参考图缩略描边 */
+  border-radius: var(--radius-sm); /* ui-allow: 创建弹窗参考图缩略圆角 */
+}
+
+.pstudio-ops-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.pstudio-ops-summary,
+.pstudio-ops-footnote,
+.pstudio-ops-muted {
+  font-size: var(--font-size-small); /* ui-allow: 纸张与绑定弹窗统计及提示文字字号 */
+  color: var(--color-text-secondary); /* ui-allow: 纸张与绑定弹窗统计及提示文字次要色 */
+}
+
+.pstudio-ops-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface-subtle); /* ui-allow: 新增纸张介质配置卡片浅底 */
+  border: 1px solid var(--color-border); /* ui-allow: 新增纸张介质配置卡片描边 */
+  border-radius: var(--radius-md); /* ui-allow: 新增纸张介质配置卡片圆角 */
+}
+
+.pstudio-ops-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.pstudio-ops-card__title {
+  margin: 0;
+  font-size: var(--font-size-body); /* ui-allow: 新增介质卡片标题字号 */
+  font-weight: var(--font-weight-semibold); /* ui-allow: 新增介质卡片标题字重 */
+  color: var(--color-text-primary); /* ui-allow: 新增介质卡片标题主文字色 */
+}
+
+.pstudio-ops-presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.pstudio-ops-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.pstudio-ops-grid-3 > * {
+  min-width: 0;
+}
+
+.pstudio-ops-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border); /* ui-allow: 介质配置卡片底栏分割线 */
+}

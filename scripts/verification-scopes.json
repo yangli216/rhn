@@ -695,6 +695,48 @@
         "com.rhn.platform.masterdata.api.ServiceExecutionDepartmentPolicyTest",
         "OrganizationCatalogSharingIntegrationTest"
       ]
+    },
+    "printing": {
+      "coverage": [
+        "打印模板设计与管理、契约与能力目录、V2 声明式 PDF 渲染与结构校验、AI/外部智能体产物预检导入、介质与设备路由及受控临床/门诊打印"
+      ],
+      "limitations": [
+        "实体热敏/激光打印机输出、Oracle 迁移运行时及浏览器视觉需另行人工验收。"
+      ],
+      "frontend_only": false,
+      "frontend": [
+        "src/app/AppShellContext.test.ts",
+        "src/features/settings/print-studio/PrintStudioPage.test.tsx",
+        "src/features/settings/print-studio/studioModel.test.ts",
+        "src/shared/clinical/DiagnosticPrintAction.test.tsx",
+        "src/shared/api/printingApi.test.ts",
+        "src/features/settings/PrintBusinessMapping.test.tsx",
+        "src/features/settings/PrintTemplateManagement.test.tsx",
+        "src/features/settings/PrintTemplateAuthoring.test.tsx",
+        "src/features/settings/printing/canvasAlign.test.ts"
+      ],
+      "backend": [
+        "ArchitectureTest",
+        "RhnPhysicalSchemaGovernanceTest",
+        "ControlledPrintingTest",
+        "ClinicalPrintingPlatformTest",
+        "ClinicalPrintBatchTest",
+        "OutpatientRegistrationPrintTest",
+        "com.rhn.outpatient.scheduling.PatientRegistrationPrintDataProviderTest",
+        "com.rhn.platform.printing.application.DiagnosticImagePdfRendererTest",
+        "com.rhn.platform.printing.application.DiagnosticReportPdfRendererTest",
+        "com.rhn.platform.printing.application.BatchPdfComposerTest",
+        "com.rhn.platform.printing.application.ClinicalPdfRendererTest",
+        "com.rhn.platform.printing.application.OutpatientDocumentPdfRendererTest",
+        "com.rhn.platform.printing.application.PrintLayoutValidatorTest",
+        "com.rhn.platform.printing.application.PrintDataContractRegistryTest",
+        "com.rhn.platform.printing.application.ConfigurablePdfRendererV2Test",
+        "com.rhn.platform.printing.application.PrintLayoutValidatorV2Test",
+        "com.rhn.ai.application.HttpPrintTemplateAiModelGatewayTest",
+        "com.rhn.ai.application.PrintTemplateAiServiceTest",
+        "com.rhn.healthcore.clinicaldocument.ClinicalDocumentPrintDataProviderTest",
+        "PrintTemplateAuthoringIntegrationTest"
+      ]
     }
   }
 }

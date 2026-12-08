@@ -1088,6 +1088,69 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "print-template-administration-controller"
+        ],
+        "operationId": "deleteDraft",
+        "parameters": [
+          {
+            "name": "draftId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
       }
     },
     "/api/platform/practitioners/{id}": {
@@ -23643,7 +23706,7 @@
         "tags": [
           "master-data-import-controller"
         ],
-        "operationId": "preflight",
+        "operationId": "preflight_1",
         "parameters": [
           {
             "name": "importType",
@@ -49502,7 +49565,7 @@
         "tags": [
           "reconciliation-controller"
         ],
-        "operationId": "apply",
+        "operationId": "apply_1",
         "parameters": [
           {
             "name": "id",
@@ -54377,7 +54440,7 @@
         "tags": [
           "clinical-assistant-controller"
         ],
-        "operationId": "generate_2",
+        "operationId": "generate_3",
         "parameters": [
           {
             "name": "encounterId",
@@ -72451,7 +72514,7 @@
         "tags": [
           "hypertension-care-controller"
         ],
-        "operationId": "candidates_2",
+        "operationId": "candidates_3",
         "parameters": [
           {
             "name": "residentId",
@@ -80080,6 +80143,1348 @@
           }
         }
       }
+    },
+    "/api/ai/print-templates/from-image": {
+      "post": {
+        "tags": [
+          "print-template-ai-controller"
+        ],
+        "operationId": "generateFromImage",
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintAiImageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintAiGenerationResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai/print-templates/generate": {
+      "post": {
+        "tags": [
+          "print-template-ai-controller"
+        ],
+        "operationId": "generate_2",
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintAiGenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintAiGenerationResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai/print-templates/patch": {
+      "post": {
+        "tags": [
+          "print-template-ai-controller"
+        ],
+        "operationId": "patch",
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintAiPatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintAiGenerationResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai/print-templates/status": {
+      "get": {
+        "tags": [
+          "print-template-ai-controller"
+        ],
+        "operationId": "status_3",
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintAiModelStatusView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/printing/administration/authoring/candidates": {
+      "get": {
+        "tags": [
+          "print-template-authoring-controller"
+        ],
+        "operationId": "candidates_2",
+        "parameters": [
+          {
+            "name": "documentDefinitionId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PrintAuthoringCandidateView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/printing/administration/authoring/candidates/preflight": {
+      "post": {
+        "tags": [
+          "print-template-authoring-controller"
+        ],
+        "operationId": "preflight",
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintArtifactPreflightRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintAuthoringCandidateView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/printing/administration/authoring/candidates/{candidateId}": {
+      "get": {
+        "tags": [
+          "print-template-authoring-controller"
+        ],
+        "operationId": "candidate",
+        "parameters": [
+          {
+            "name": "candidateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintAuthoringCandidateView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/printing/administration/authoring/candidates/{candidateId}/apply": {
+      "post": {
+        "tags": [
+          "print-template-authoring-controller"
+        ],
+        "operationId": "apply",
+        "parameters": [
+          {
+            "name": "candidateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintApplyCandidateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintApplyCandidateResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/printing/administration/authoring/candidates/{candidateId}/preview": {
+      "post": {
+        "tags": [
+          "print-template-authoring-controller"
+        ],
+        "operationId": "previewCandidate",
+        "parameters": [
+          {
+            "name": "candidateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "sampleKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/printing/administration/authoring/context": {
+      "get": {
+        "tags": [
+          "print-template-authoring-controller"
+        ],
+        "operationId": "context",
+        "parameters": [
+          {
+            "name": "documentDefinitionId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "draftId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintAuthoringContextView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/printing/administration/authoring/design-kit": {
+      "get": {
+        "tags": [
+          "print-template-authoring-controller"
+        ],
+        "operationId": "exportDesignKit",
+        "parameters": [
+          {
+            "name": "documentDefinitionId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "mediaProfileId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "draftId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/printing/administration/authoring/drafts/{draftId}/export": {
+      "get": {
+        "tags": [
+          "print-template-authoring-controller"
+        ],
+        "operationId": "exportDraft",
+        "parameters": [
+          {
+            "name": "draftId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/printing/administration/authoring/snapshots/preview": {
+      "post": {
+        "tags": [
+          "print-template-authoring-controller"
+        ],
+        "operationId": "previewSnapshot",
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintSnapshotRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintSnapshotPreviewResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/printing/administration/authoring/snapshots/validate": {
+      "post": {
+        "tags": [
+          "print-template-authoring-controller"
+        ],
+        "operationId": "validateSnapshot",
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintSnapshotRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintValidationReportView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/printing/administration/authoring/templates/{templateId}/export": {
+      "get": {
+        "tags": [
+          "print-template-authoring-controller"
+        ],
+        "operationId": "exportPublished",
+        "parameters": [
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/printing/administration/media-profiles": {
+      "get": {
+        "tags": [
+          "print-template-administration-controller"
+        ],
+        "operationId": "tenantMediaProfiles",
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MediaProfileView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "print-template-administration-controller"
+        ],
+        "operationId": "createMediaProfile",
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMediaProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaProfileView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platform/printing/administration/media-profiles/{mediaId}": {
+      "put": {
+        "tags": [
+          "print-template-administration-controller"
+        ],
+        "operationId": "updateMediaProfile",
+        "parameters": [
+          {
+            "name": "mediaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMediaProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaProfileView"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -81821,6 +83226,13 @@
           },
           "scope": {
             "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -136239,6 +137651,919 @@
             "additionalProperties": {}
           }
         }
+      },
+      "PrintAiDiffEntry": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ADD",
+              "UPDATE",
+              "REMOVE",
+              "MOVE",
+              "HEADER",
+              "FOOTER",
+              "WATERMARK"
+            ]
+          },
+          "elementId": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          }
+        }
+      },
+      "PrintAiGenerateRequest": {
+        "type": "object",
+        "properties": {
+          "documentDefinitionId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "mediaProfileId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "baselineDraftId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 0
+          },
+          "sampleKey": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "documentDefinitionId",
+          "prompt"
+        ]
+      },
+      "PrintAiGenerationResult": {
+        "type": "object",
+        "properties": {
+          "aiRunId": {
+            "type": "string"
+          },
+          "promptVersion": {
+            "type": "string"
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/PrintAuthoringCandidateView"
+          },
+          "diffs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrintAiDiffEntry"
+            }
+          },
+          "unresolvedMappings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrintAiUnresolvedMapping"
+            }
+          },
+          "selfRepaired": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PrintAiImageRequest": {
+        "type": "object",
+        "properties": {
+          "documentDefinitionId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "mediaProfileId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "baselineDraftId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "imageMimeType": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 0
+          },
+          "imageBase64": {
+            "type": "string",
+            "maxLength": 9000000,
+            "minLength": 0
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 0
+          },
+          "sampleKey": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "documentDefinitionId",
+          "imageBase64",
+          "imageMimeType"
+        ]
+      },
+      "PrintAiModelStatusView": {
+        "type": "object",
+        "properties": {
+          "textAvailable": {
+            "type": "boolean"
+          },
+          "visionAvailable": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "PrintAiPatchRequest": {
+        "type": "object",
+        "properties": {
+          "documentDefinitionId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "draftId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "mediaProfileId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "expectedRevision": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "expectedConfigHash": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 0
+          },
+          "selectedElementId": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 0
+          },
+          "instruction": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 0
+          },
+          "templateName": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "sampleKey": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 0
+          },
+          "currentConfigJson": {
+            "type": "string",
+            "maxLength": 200000,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "documentDefinitionId",
+          "draftId",
+          "instruction"
+        ]
+      },
+      "PrintAiUnresolvedMapping": {
+        "type": "object",
+        "properties": {
+          "detectedLabel": {
+            "type": "string"
+          },
+          "suggestedPath": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "PrintApplyCandidateRequest": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "CREATE_NEW",
+              "UPDATE_CURRENT"
+            ]
+          },
+          "targetDraftId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "expectedRevision": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "expectedBaselineHash": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 0
+          },
+          "templateCode": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "templateName": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "mediaProfileId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "PrintApplyCandidateResult": {
+        "type": "object",
+        "properties": {
+          "candidateId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "draftId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "draftRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "templateCode": {
+            "type": "string"
+          },
+          "templateName": {
+            "type": "string"
+          },
+          "draftState": {
+            "type": "string"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PrintArtifactPreflightRequest": {
+        "type": "object",
+        "properties": {
+          "documentDefinitionId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "mediaProfileId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "sourceTool": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "baselineDraftId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "baselineRevision": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "baselineHash": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 0
+          },
+          "artifactJson": {
+            "type": "string",
+            "maxLength": 300000,
+            "minLength": 0
+          },
+          "sampleKey": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "artifactJson",
+          "documentDefinitionId"
+        ]
+      },
+      "PrintAuthoringCandidateView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "documentDefinitionId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "mediaProfileId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "baselineDraftId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "appliedDraftId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "taskCode": {
+            "type": "string"
+          },
+          "documentType": {
+            "type": "string"
+          },
+          "sourceKind": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "EXTERNAL_AGENT",
+              "BUILTIN_AI_TEXT",
+              "BUILTIN_AI_IMAGE",
+              "BUILTIN_AI_PATCH"
+            ]
+          },
+          "sourceTool": {
+            "type": "string"
+          },
+          "artifactVersion": {
+            "type": "string"
+          },
+          "artifactId": {
+            "type": "string"
+          },
+          "contractHash": {
+            "type": "string"
+          },
+          "configHash": {
+            "type": "string"
+          },
+          "baselineRevision": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "baselineHash": {
+            "type": "string"
+          },
+          "aiRunId": {
+            "type": "string"
+          },
+          "promptVersion": {
+            "type": "string"
+          },
+          "suggestedTemplateName": {
+            "type": "string"
+          },
+          "suggestedTemplateCode": {
+            "type": "string"
+          },
+          "layoutSchema": {
+            "type": "string"
+          },
+          "artifactJson": {
+            "type": "string"
+          },
+          "validationReport": {
+            "$ref": "#/components/schemas/PrintValidationReportView"
+          },
+          "candidateStatus": {
+            "type": "string",
+            "enum": [
+              "VALIDATED",
+              "INVALID",
+              "APPLIED",
+              "CONFLICT"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PrintAuthoringContextView": {
+        "type": "object",
+        "properties": {
+          "documentDefinitionId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "documentName": {
+            "type": "string"
+          },
+          "contract": {
+            "$ref": "#/components/schemas/PrintDataContract"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/PrintCapabilityCatalog"
+          },
+          "mediaProfiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrintAuthoringMediaView"
+            }
+          },
+          "currentDraftId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "currentDraftRevision": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "currentConfigHash": {
+            "type": "string"
+          },
+          "currentLayoutSchema": {
+            "type": "string"
+          },
+          "currentConfig": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        }
+      },
+      "PrintAuthoringMediaView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "mediaCode": {
+            "type": "string"
+          },
+          "mediaName": {
+            "type": "string"
+          },
+          "mediaKind": {
+            "type": "string"
+          },
+          "widthMm": {
+            "type": "number"
+          },
+          "heightMm": {
+            "type": "number"
+          },
+          "orientation": {
+            "type": "string"
+          },
+          "marginTopMm": {
+            "type": "number"
+          },
+          "marginRightMm": {
+            "type": "number"
+          },
+          "marginBottomMm": {
+            "type": "number"
+          },
+          "marginLeftMm": {
+            "type": "number"
+          },
+          "dpi": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PrintCapabilityCatalog": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "supportedLayoutSchemas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "flowBlockTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "canvasElementTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "formatters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "conditionOperators": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fonts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      "PrintDataContract": {
+        "type": "object",
+        "properties": {
+          "documentType": {
+            "type": "string"
+          },
+          "taskCode": {
+            "type": "string"
+          },
+          "payloadSchema": {
+            "type": "string"
+          },
+          "schemaVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sourceEntity": {
+            "type": "string"
+          },
+          "layoutMode": {
+            "type": "string"
+          },
+          "contractHash": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrintFieldDefinition"
+            }
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrintSampleScenario"
+            }
+          },
+          "starterLayoutSchema": {
+            "type": "string"
+          },
+          "starterConfig": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        }
+      },
+      "PrintFieldDefinition": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "dataType": {
+            "type": "string",
+            "enum": [
+              "STRING",
+              "DATE",
+              "DATETIME",
+              "NUMBER",
+              "AMOUNT",
+              "BOOLEAN",
+              "ENUM",
+              "BARCODE",
+              "QRCODE",
+              "IMAGE_LIST",
+              "LIST",
+              "OBJECT"
+            ]
+          },
+          "nullable": {
+            "type": "boolean"
+          },
+          "requiredInTemplate": {
+            "type": "boolean"
+          },
+          "allowedFormats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "type": "string"
+          },
+          "itemFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrintFieldDefinition"
+            }
+          }
+        }
+      },
+      "PrintSampleScenario": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        }
+      },
+      "PrintSnapshotPreviewResult": {
+        "type": "object",
+        "properties": {
+          "pdfBase64": {
+            "type": "string"
+          },
+          "pageCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "configHash": {
+            "type": "string"
+          },
+          "sampleKey": {
+            "type": "string"
+          },
+          "report": {
+            "$ref": "#/components/schemas/PrintValidationReportView"
+          }
+        }
+      },
+      "PrintSnapshotRequest": {
+        "type": "object",
+        "properties": {
+          "documentDefinitionId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "mediaProfileId": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "layoutSchema": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 0
+          },
+          "configJson": {
+            "type": "string",
+            "maxLength": 200000,
+            "minLength": 0
+          },
+          "sampleKey": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 0
+          },
+          "customSample": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "configJson",
+          "documentDefinitionId",
+          "layoutSchema",
+          "mediaProfileId"
+        ]
+      },
+      "PrintValidationIssueView": {
+        "type": "object",
+        "properties": {
+          "severity": {
+            "type": "string",
+            "enum": [
+              "ERROR",
+              "WARNING"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "elementId": {
+            "type": "string"
+          },
+          "jsonPath": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "PrintValidationReportView": {
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "pageCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "normalizedConfigJson": {
+            "type": "string"
+          },
+          "configHash": {
+            "type": "string"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrintValidationIssueView"
+            }
+          }
+        }
+      },
+      "SaveMediaProfileRequest": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "string",
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "mediaCode": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 0
+          },
+          "mediaName": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "mediaKind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "widthMm": {
+            "type": "number"
+          },
+          "heightMm": {
+            "type": "number"
+          },
+          "orientation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "marginTopMm": {
+            "type": "number"
+          },
+          "marginRightMm": {
+            "type": "number"
+          },
+          "marginBottomMm": {
+            "type": "number"
+          },
+          "marginLeftMm": {
+            "type": "number"
+          },
+          "horizontalGapMm": {
+            "type": "number"
+          },
+          "verticalGapMm": {
+            "type": "number"
+          },
+          "columns": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 20,
+            "minimum": 1
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 50,
+            "minimum": 1
+          },
+          "dpi": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 1200,
+            "minimum": 72
+          },
+          "sensorMode": {
+            "type": "string",
+            "minLength": 1
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mediaCode",
+          "mediaKind",
+          "mediaName",
+          "orientation",
+          "sensorMode",
+          "widthMm"
+        ]
       }
     },
     "securitySchemes": {

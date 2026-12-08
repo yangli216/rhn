@@ -57,8 +57,10 @@ const PaymentChannelManagement = lazy(() => import('../features/settings/Payment
   .then((module) => ({ default: module.PaymentChannelManagement })))
 const AiConfigurationManagement = lazy(() => import('../features/settings/AiConfigurationManagement')
   .then((module) => ({ default: module.AiConfigurationManagement })))
-const PrintTemplateManagement = lazy(() => import('../features/settings/PrintTemplateManagement')
-  .then((module) => ({ default: module.PrintTemplateManagement })))
+const PrintConfigurationPage = lazy(() => import('../features/settings/PrintConfigurationPage')
+  .then((module) => ({ default: module.PrintConfigurationPage })))
+const PrintStudioPage = lazy(() => import('../features/settings/print-studio/PrintStudioPage')
+  .then((module) => ({ default: module.PrintStudioPage })))
 const OrganizationsPage = lazy(() => import('../features/settings/organizations/OrganizationsPage')
   .then((module) => ({ default: module.OrganizationsPage })))
 const PersonnelPage = lazy(() => import('../features/settings/personnel/PersonnelPage')
@@ -356,7 +358,8 @@ export const NAVIGATION_NODES: NavigationNode[] = [
       { id: 'payment-channels', label: '支付渠道', icon: 'card', to: '/settings/payment-channels', requiredAuthority: 'PAYMENT_CONFIGURATION.MANAGE' },
       { id: 'business-parameters', label: '业务参数配置', icon: 'settings', to: '/settings/business-parameters', requiredAuthority: 'CONFIGURATION.ACCESS' },
       { id: 'business-numbering', label: '业务编码管理', icon: 'tasks', to: '/settings/business-numbering', requiredAuthority: 'CONFIGURATION.ACCESS' },
-      { id: 'print-templates', label: '打印模板', icon: 'print', to: '/settings/print-templates', requiredAuthority: 'CONFIGURATION.ACCESS' },
+      { id: 'print-studio', label: '打印设计', icon: 'print', to: '/settings/print-studio', requiredAuthority: 'CONFIGURATION.ACCESS' },
+      { id: 'print-config', label: '打印配置', icon: 'print', to: '/settings/print-config', requiredAuthority: 'CONFIGURATION.ACCESS' },
       { id: 'access-control', label: '角色与权限', icon: 'user', to: '/settings/access-control', requiredAuthority: 'IAM.MANAGE' },
       { id: 'announcements', label: '系统公告', icon: 'roadmap', to: '/settings/announcements', requiredAuthority: 'ANNOUNCEMENT.MANAGE' },
       { id: 'dictionaries', label: '字典管理', icon: 'database', to: '/settings/dictionaries', requiredAuthority: 'DICTIONARY.ACCESS' },
@@ -523,7 +526,8 @@ export function tabForPath(pathname: string): WorkspaceTab | null {
   if (pathname === '/settings/business-parameters') return { id: pathname, path: pathname, title: '业务参数配置', icon: 'settings', closeable: true }
   if (pathname === '/settings/system-parameters') return { id: pathname, path: pathname, title: '系统运行参数', icon: 'settings', closeable: true }
   if (pathname === '/settings/parameters') return { id: pathname, path: pathname, title: '参数管理', icon: 'settings', closeable: true }
-  if (pathname === '/settings/print-templates') return { id: pathname, path: pathname, title: '打印模板', icon: 'print', closeable: true }
+  if (pathname === '/settings/print-config') return { id: pathname, path: pathname, title: '打印配置', icon: 'print', closeable: true }
+  if (pathname === '/settings/print-studio') return { id: pathname, path: pathname, title: '打印设计', icon: 'print', closeable: true }
   if (pathname === '/settings/payment-channels') return { id: pathname, path: pathname, title: '支付渠道', icon: 'settings', closeable: true }
   if (pathname === '/settings/ai-assistant') return { id: pathname, path: pathname, title: 'AI助理配置', icon: 'sparkles', closeable: true }
   if (pathname === '/settings/dictionaries') return { id: pathname, path: pathname, title: '字典管理', icon: 'settings', closeable: true }
@@ -772,6 +776,10 @@ export function AppShell() {
 
   useEffect(() => {
     if (!authenticated) return
+    if (location.pathname === '/settings/print-templates') {
+      navigate('/settings/print-studio', { replace: true })
+      return
+    }
     if (location.pathname === '/settings') {
       navigate('/settings/business-parameters', { replace: true })
       return
@@ -1279,7 +1287,9 @@ export function AppShell() {
                     organization: tabSlot.clinicalContext.organization, department: tabSlot.clinicalContext.department,
                     userId: session.userId,
                   }} />} />
-                  <Route path="/settings/print-templates" element={<PrintTemplateManagement api={tabSlot.api} />} />
+                  <Route path="/settings/print-config" element={<PrintConfigurationPage api={tabSlot.api} />} />
+                  <Route path="/settings/print-studio" element={<PrintStudioPage api={tabSlot.api}
+                    onOpenConfiguration={() => navigate('/settings/print-config')} />} />
                   <Route path="/settings/payment-channels" element={<PaymentChannelManagement api={tabSlot.api}
                     contextKey={JSON.stringify([session.tenantId, session.userId, tabSlot.clinicalContext, [...tabAuthorities].sort()])}
                     preferredOrganizationId={tabSlot.clinicalContext.organization.id}

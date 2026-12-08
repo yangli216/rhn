@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type {
   PrintBusinessOverview, PrintBusinessTask, PrintTaskResolution, RhnApi,
 } from '../../shared/rhnApi'
-import { PrintBusinessMapping } from './PrintBusinessMapping'
+import { PrintConfigurationPage } from './PrintConfigurationPage'
 
 const taskSpecs = [
   ['OP.MEDICAL_RECORD.PRINT', '门诊病历打印', 'CLINICAL_DOCUMENT', 'ClinicalDocument', 'CLINICAL_DOCUMENT', 'RHN.PRINT.OUTPATIENT_NOTE.V1', false],
@@ -65,20 +65,26 @@ function renderMapping() {
     bindPrintImplementation,
   } } as unknown as RhnApi
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  render(<QueryClientProvider client={client}><PrintBusinessMapping api={api} /></QueryClientProvider>)
+  render(<QueryClientProvider client={client}><PrintConfigurationPage api={api} /></QueryClientProvider>)
   return { bindPrintImplementation }
 }
 
 describe('PrintBusinessMapping', () => {
   it('loads the standard task catalog and shows the effective resolution trace', async () => {
     renderMapping()
+    const user = userEvent.setup()
 
-    const catalog = await screen.findByLabelText('标准打印任务')
-    expect(within(catalog).getAllByRole('button')).toHaveLength(8)
-    expect(within(catalog).getByText('TREATMENT.INFUSION_LABEL.PRINT')).toBeInTheDocument()
+    const taskList = within(await screen.findByLabelText('标准打印任务列表'))
+    expect(taskList.getAllByRole('button')).toHaveLength(8)
+    expect(taskList.getByText('输液瓶签打印')).toBeVisible()
+    expect(taskList.queryByText('TREATMENT.INFUSION_LABEL.PRINT')).not.toBeInTheDocument()
     const effective = await screen.findByLabelText('生效配置')
     expect(await within(effective).findByText((_, node) => node?.textContent === '平台 · 门诊病历 A4 V3')).toBeInTheDocument()
     expect(within(effective).getByText('命中平台默认绑定')).toBeInTheDocument()
+
+    await user.type(screen.getByRole('searchbox', { name: '搜索打印任务' }), 'TREATMENT.INFUSION_LABEL.PRINT')
+    expect(taskList.getAllByRole('button')).toHaveLength(1)
+    expect(taskList.getByText('输液瓶签打印')).toBeVisible()
   })
 
   it('saves an organization implementation override', async () => {

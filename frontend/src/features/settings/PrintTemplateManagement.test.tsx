@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest'
 import type {
   PrintAdministrationCatalog, PrintTemplateDraft, PublishedPrintTemplate, RhnApi, SavePrintDraft,
 } from '../../shared/rhnApi'
+import { PrintStudioPage } from './print-studio/PrintStudioPage'
+import { PrintConfigurationPage } from './PrintConfigurationPage'
 import { PrintTemplateManagement } from './PrintTemplateManagement'
 
 const definition = {
@@ -40,7 +42,7 @@ const publishedTemplate: PublishedPrintTemplate = {
   layoutSchema: 'RHN_PRINT_CANVAS_V1',
 }
 
-function renderManagement(initial = draft(), published: PublishedPrintTemplate[] = [], availableCatalog = catalog) {
+function renderManagement(initial = draft(), published: PublishedPrintTemplate[] = [], availableCatalog = catalog, page: 'LEGACY' | 'STUDIO' | 'CONFIG' = 'LEGACY') {
   let current = initial
   const updateTemplateDraft = vi.fn(async (_id: string, value: Omit<SavePrintDraft, 'templateCode'> & { expectedRevision: number }) => {
     current = { ...current, revision: current.revision + 1, templateName: value.templateName, configJson: value.configJson }
@@ -63,12 +65,17 @@ function renderManagement(initial = draft(), published: PublishedPrintTemplate[]
     templateDrafts: vi.fn(async () => [current]), templates: vi.fn().mockResolvedValue(published),
     createTemplateDraft: vi.fn(), updateTemplateDraft, transitionTemplateDraft,
     clonePublishedTemplate: vi.fn(), previewTemplateDraft: vi.fn(), previewPublishedTemplate,
+    printBusinessOverview: vi.fn().mockResolvedValue({ tasks: [], bindings: [], implementations: [] }),
     clinicalPrintDeviceManagement: vi.fn().mockResolvedValue({ devices: [device], bindings: [] }),
     createClinicalPrintDevice: vi.fn(), updateClinicalPrintDevice, bindClinicalPrintDevice: vi.fn(),
   } } as unknown as RhnApi
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  render(<QueryClientProvider client={client}><PrintTemplateManagement api={api} /></QueryClientProvider>)
-  return { updateTemplateDraft, transitionTemplateDraft, updateClinicalPrintDevice, previewPublishedTemplate }
+  render(<QueryClientProvider client={client}>
+    {page === 'CONFIG' ? <PrintConfigurationPage api={api} />
+      : page === 'STUDIO' ? <PrintStudioPage api={api} onOpenConfiguration={vi.fn()} />
+        : <PrintTemplateManagement api={api} />}
+  </QueryClientProvider>)
+  return { updateTemplateDraft, transitionTemplateDraft, updateClinicalPrintDevice, previewPublishedTemplate, api }
 }
 
 describe('PrintTemplateManagement', () => {
@@ -78,20 +85,23 @@ describe('PrintTemplateManagement', () => {
     const narrowMedia = { ...media, id: 'media-58', mediaCode: 'THERMAL_58_CONTINUOUS', mediaName: '58mm 热敏连续纸', widthMm: 58 }
     const { updateTemplateDraft } = renderManagement(draft(), [], {
       documentDefinitions: [definition, ticketDefinition], mediaProfiles: [media, narrowMedia],
-    })
+    }, 'STUDIO')
+    await user.click(await screen.findByRole('button', { name: '继续设计' }))
     await user.click(await screen.findByRole('combobox', { name: '单据类型' }))
     await user.click(await screen.findByRole('option', { name: /门诊挂号凭条/ }))
+    await user.click(screen.getByRole('button', { name: '更换单据类型' }))
     const layout = () => JSON.parse((screen.getByLabelText('高级布局配置 JSON') as HTMLTextAreaElement).value)
-    expect(layout().paper).toMatchObject({ widthMm: 80, heightMm: 140 })
+    await waitFor(() => expect(layout().paper).toMatchObject({ widthMm: 80, heightMm: 140 }))
     expect(layout().elements.every((item: { yMm: number; heightMm: number }) => item.yMm + item.heightMm <= 140)).toBe(true)
-    await user.click(screen.getByRole('combobox', { name: '纸张 / 标签' }))
+    await user.click(screen.getByRole('combobox', { name: '纸张 / 标签介质' }))
     await user.click(await screen.findByRole('option', { name: /58mm 热敏连续纸/ }))
     expect(layout().paper).toMatchObject({ widthMm: 58, heightMm: 140 })
     // Return to the matching width before saving; a roll change must not shrink the canvas to 55mm.
-    await user.click(screen.getByRole('combobox', { name: '纸张 / 标签' }))
+    await user.click(screen.getByRole('combobox', { name: '纸张 / 标签介质' }))
     await user.click(await screen.findByRole('option', { name: /80mm 热敏连续纸/ }))
     await user.click(screen.getByRole('button', { name: '保存' }))
     await waitFor(() => expect(updateTemplateDraft).toHaveBeenCalledTimes(1))
+    expect(updateTemplateDraft.mock.calls[0][1].documentDefinitionId).toBe(ticketDefinition.id)
     expect(JSON.parse(updateTemplateDraft.mock.calls[0][1].configJson).paper.heightMm).toBe(140)
   })
 
@@ -100,6 +110,8 @@ describe('PrintTemplateManagement', () => {
     const { updateTemplateDraft, transitionTemplateDraft } = renderManagement()
 
     expect(await screen.findByText('病区口服药卡')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '继续设计' }))
+    await user.click(await screen.findByRole('tab', { name: '布局组件' }))
     await user.click(await screen.findByRole('button', { name: '文字' }))
     const text = screen.getByDisplayValue('新文字')
     fireEvent.change(text, { target: { value: '患者：{{patientName}}' } })
@@ -115,12 +127,14 @@ describe('PrintTemplateManagement', () => {
     await screen.findByText('草稿已保存并通过布局校验')
     await user.click(screen.getByRole('button', { name: '提交审核' }))
     await waitFor(() => expect(transitionTemplateDraft).toHaveBeenCalledWith('draft-1', 'submit', 2))
-    expect(await screen.findAllByText('待审核')).toHaveLength(2)
+    expect(await screen.findAllByText('待审核')).toHaveLength(1)
   })
 
   it('shows review actions only for an in-review draft', async () => {
+    const user = userEvent.setup()
     renderManagement(draft('IN_REVIEW', 4))
 
+    await user.click(await screen.findByRole('button', { name: '查看设计' }))
     expect(await screen.findByRole('button', { name: '发布版本' })).toBeEnabled()
     expect(screen.getByRole('button', { name: '退回' })).toBeEnabled()
     expect(screen.queryByRole('button', { name: '提交审核' })).not.toBeInTheDocument()
@@ -131,6 +145,7 @@ describe('PrintTemplateManagement', () => {
     const user = userEvent.setup()
     const { updateTemplateDraft } = renderManagement()
 
+    await user.click(await screen.findByRole('button', { name: '继续设计' }))
     await user.click(await screen.findByRole('button', { name: '药品名称' }))
     expect(screen.getByDisplayValue('药品名称：{{medicationName}}')).toBeInTheDocument()
     await user.click(screen.getByRole('switch', { name: '粗体' }))
@@ -154,10 +169,13 @@ describe('PrintTemplateManagement', () => {
     createObjectUrl.mockRestore()
   })
 
-  it('edits a local bridge device in the same print management workspace', async () => {
+  it('edits a local bridge device from print configuration without loading drafts', async () => {
     const user = userEvent.setup()
-    const { updateClinicalPrintDevice } = renderManagement()
+    const { updateClinicalPrintDevice, api } = renderManagement(draft(), [], catalog, 'CONFIG')
 
+    expect(await screen.findByRole('heading', { name: '打印配置' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: '业务映射' })).toHaveAttribute('aria-selected', 'true')
+    expect(api.printing.templateDrafts).not.toHaveBeenCalled()
     await user.click(await screen.findByRole('tab', { name: '设备与路由' }))
     await user.click(await screen.findByRole('button', { name: /治疗室标签机/ }))
     expect(await screen.findByDisplayValue('治疗室标签机')).toBeInTheDocument()
@@ -167,6 +185,23 @@ describe('PrintTemplateManagement', () => {
     await waitFor(() => expect(updateClinicalPrintDevice).toHaveBeenCalledWith('device-1', expect.objectContaining({
       expectedRevision: 2, deviceName: '门诊治疗室标签机', channel: 'LOCAL_BRIDGE', outputLanguage: 'PDF',
     })))
+  })
+
+  it('keeps a new device draft when other print configuration tabs are opened', async () => {
+    const user = userEvent.setup()
+    const { api } = renderManagement(draft(), [], catalog, 'CONFIG')
+
+    await user.click(await screen.findByRole('tab', { name: '设备与路由' }))
+    await user.click(await screen.findByRole('button', { name: '新增' }))
+    expect(screen.getByRole('heading', { name: '新增设备' })).toBeVisible()
+    const code = screen.getByRole('textbox', { name: /^设备编码/ })
+    expect(code).toBeEnabled()
+    await user.type(code, 'LAB_02')
+
+    await user.click(screen.getByRole('tab', { name: '业务映射' }))
+    await user.click(screen.getByRole('tab', { name: '设备与路由' }))
+    expect(screen.getByRole('textbox', { name: /^设备编码/ })).toHaveValue('LAB_02')
+    expect(api.printing.createClinicalPrintDevice).not.toHaveBeenCalled()
   })
 
   it('previews published prescription template with western and herbal sample data', async () => {

@@ -25,6 +25,7 @@
 | 检验/检查作业、草稿签发、标本与报告 | [医技领域边界](diagnostics.md)；features/diagnostics/ | rhn-clinical/diagnostics/；主数据、配置与打印使用平台公开 API | `./scripts/verify-scope.sh diagnostics`；接口/迁移/权限/资金扩大完整验证 |
 | 业务初始化、测试数据清理与机构生命周期 | [设计与实施记录](../architecture/业务初始化与数据清理功能设计.md)、[操作说明](../operations/业务初始化与清理操作说明.md)；features/settings/maintenance/ | rhn-platform/platform/maintenance/；各领域 `*MaintenanceContribution` 适配器 | `./scripts/verify-scope.sh maintenance`；涉及收费/库存补偿组合 billing,inventory |
 | 住院医嘱、护理、药品供应 | features/inpatient/ | rhn-clinical/inpatient/；pharmacy/ | `./scripts/verify-inpatient-main-flow.sh` |
+| 受控打印、模板设计、介质与 AI 辅助制表 | features/settings/print-studio/PrintStudioPage.tsx、features/settings/PrintConfigurationPage.tsx；shared/api/printingApi.ts | rhn-platform/platform/printing/；rhn-intelligence/ai/application/PrintTemplateAiService.java；[智能体制作SOP](../operations/打印模板智能体制作操作指南.md) | `./scripts/verify-scope.sh printing`；API 契约与迁移按流程扩大验证 |
 
 前端路径默认相对 frontend/src；表内未列出的模块用定向符号搜索定位，不能把任一 scope 当作全项目验证。
 

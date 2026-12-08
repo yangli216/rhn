@@ -87,6 +87,9 @@ final class OutpatientDocumentPdfRenderer {
         section(doc, "主诉", text(c, "chiefComplaint", "未记录"));
         section(doc, "现病史", text(c, "presentIllness", "未记录"));
         section(doc, "既往史", text(c, "medicalHistory", text(c, "pastHistory", "未记录")));
+        optionalSection(doc, "个人史", text(c, "personalHistory", ""));
+        optionalSection(doc, "家族史", text(c, "familyHistory", ""));
+        optionalSection(doc, "婚育史", text(c, "maritalHistory", ""));
         section(doc, "过敏史", text(c, "allergyHistory", "未记录"));
         optionalSection(doc, "用药史", text(c, "medicationHistory", ""));
         Map<String, Object> vitals = new LinkedHashMap<>(c);
@@ -100,6 +103,7 @@ final class OutpatientDocumentPdfRenderer {
         for (String[] f : fields) if (vitals.get(f[0]) != null) measures.add(f[1] + " " + measure(vitals.get(f[0]), f[2]));
         optionalSection(doc, "生命体征", String.join("；", measures));
         section(doc, "体格检查", text(c, "physicalExam", "未记录"));
+        optionalSection(doc, "专科检查", text(c, "specialistExam", ""));
         optionalSection(doc, "辅助检查", text(c, "auxiliaryExaminations", ""));
         section(doc, "临床诊断", diagnoses(c));
         optionalSection(doc, "处理意见", text(c, "treatmentPlan", ""));

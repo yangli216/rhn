@@ -158,7 +158,7 @@ export interface paths {
         get?: never;
         put: operations["update_2"];
         post?: never;
-        delete?: never;
+        delete: operations["deleteDraft"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3805,7 +3805,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["preflight"];
+        post: operations["preflight_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8141,7 +8141,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["apply"];
+        post: operations["apply_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9070,7 +9070,7 @@ export interface paths {
         };
         get: operations["history_5"];
         put?: never;
-        post: operations["generate_2"];
+        post: operations["generate_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12604,7 +12604,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["candidates_2"];
+        get: operations["candidates_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14134,6 +14134,278 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai/print-templates/from-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["generateFromImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/print-templates/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["generate_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/print-templates/patch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["patch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/print-templates/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["status_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/printing/administration/authoring/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["candidates_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/printing/administration/authoring/candidates/preflight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preflight"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/printing/administration/authoring/candidates/{candidateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["candidate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/printing/administration/authoring/candidates/{candidateId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/printing/administration/authoring/candidates/{candidateId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewCandidate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/printing/administration/authoring/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["context"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/printing/administration/authoring/design-kit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportDesignKit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/printing/administration/authoring/drafts/{draftId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/printing/administration/authoring/snapshots/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewSnapshot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/printing/administration/authoring/snapshots/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["validateSnapshot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/printing/administration/authoring/templates/{templateId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportPublished"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/printing/administration/media-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tenantMediaProfiles"];
+        put?: never;
+        post: operations["createMediaProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/printing/administration/media-profiles/{mediaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateMediaProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -14688,6 +14960,9 @@ export interface components {
             dpi?: number;
             sensorMode?: string;
             scope?: string;
+            active?: boolean;
+            /** Format: int64 */
+            revision?: number;
         };
         UpdateStaffRequest: {
             /** Format: int64 */
@@ -32384,6 +32659,289 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        PrintAiDiffEntry: {
+            /** @enum {string} */
+            kind?: "ADD" | "UPDATE" | "REMOVE" | "MOVE" | "HEADER" | "FOOTER" | "WATERMARK";
+            elementId?: string;
+            summary?: string;
+        };
+        PrintAiGenerateRequest: {
+            /** @example 824633720832983041 */
+            documentDefinitionId: string;
+            /** @example 824633720832983041 */
+            mediaProfileId?: string;
+            /** @example 824633720832983041 */
+            baselineDraftId?: string;
+            prompt: string;
+            sampleKey?: string;
+        };
+        PrintAiGenerationResult: {
+            aiRunId?: string;
+            promptVersion?: string;
+            candidate?: components["schemas"]["PrintAuthoringCandidateView"];
+            diffs?: components["schemas"]["PrintAiDiffEntry"][];
+            unresolvedMappings?: components["schemas"]["PrintAiUnresolvedMapping"][];
+            selfRepaired?: boolean;
+        };
+        PrintAiImageRequest: {
+            /** @example 824633720832983041 */
+            documentDefinitionId: string;
+            /** @example 824633720832983041 */
+            mediaProfileId?: string;
+            /** @example 824633720832983041 */
+            baselineDraftId?: string;
+            imageMimeType: string;
+            imageBase64: string;
+            prompt?: string;
+            sampleKey?: string;
+        };
+        PrintAiModelStatusView: {
+            textAvailable?: boolean;
+            visionAvailable?: boolean;
+            model?: string;
+            message?: string;
+        };
+        PrintAiPatchRequest: {
+            /** @example 824633720832983041 */
+            documentDefinitionId: string;
+            /** @example 824633720832983041 */
+            draftId: string;
+            /** @example 824633720832983041 */
+            mediaProfileId?: string;
+            /** @example 824633720832983041 */
+            expectedRevision?: string;
+            expectedConfigHash?: string;
+            selectedElementId?: string;
+            instruction: string;
+            templateName?: string;
+            sampleKey?: string;
+            currentConfigJson?: string;
+        };
+        PrintAiUnresolvedMapping: {
+            detectedLabel?: string;
+            suggestedPath?: string;
+            reason?: string;
+        };
+        PrintApplyCandidateRequest: {
+            /** @enum {string} */
+            mode: "CREATE_NEW" | "UPDATE_CURRENT";
+            /** @example 824633720832983041 */
+            targetDraftId?: string;
+            /** @example 824633720832983041 */
+            expectedRevision?: string;
+            expectedBaselineHash?: string;
+            templateCode?: string;
+            templateName?: string;
+            /** @example 824633720832983041 */
+            mediaProfileId?: string;
+            idempotencyKey?: string;
+        };
+        PrintApplyCandidateResult: {
+            /** @example 824633720832983041 */
+            candidateId?: string;
+            /** @example 824633720832983041 */
+            draftId?: string;
+            /** Format: int64 */
+            draftRevision?: number;
+            templateCode?: string;
+            templateName?: string;
+            draftState?: string;
+            replayed?: boolean;
+        };
+        PrintArtifactPreflightRequest: {
+            /** @example 824633720832983041 */
+            documentDefinitionId: string;
+            /** @example 824633720832983041 */
+            mediaProfileId?: string;
+            sourceTool?: string;
+            /** @example 824633720832983041 */
+            baselineDraftId?: string;
+            /** @example 824633720832983041 */
+            baselineRevision?: string;
+            baselineHash?: string;
+            artifactJson: string;
+            sampleKey?: string;
+        };
+        PrintAuthoringCandidateView: {
+            /** @example 824633720832983041 */
+            id?: string;
+            /** Format: int64 */
+            revision?: number;
+            /** @example 824633720832983041 */
+            documentDefinitionId?: string;
+            /** @example 824633720832983041 */
+            mediaProfileId?: string;
+            /** @example 824633720832983041 */
+            baselineDraftId?: string;
+            /** @example 824633720832983041 */
+            appliedDraftId?: string;
+            taskCode?: string;
+            documentType?: string;
+            /** @enum {string} */
+            sourceKind?: "MANUAL" | "EXTERNAL_AGENT" | "BUILTIN_AI_TEXT" | "BUILTIN_AI_IMAGE" | "BUILTIN_AI_PATCH";
+            sourceTool?: string;
+            artifactVersion?: string;
+            artifactId?: string;
+            contractHash?: string;
+            configHash?: string;
+            /** @example 824633720832983041 */
+            baselineRevision?: string;
+            baselineHash?: string;
+            aiRunId?: string;
+            promptVersion?: string;
+            suggestedTemplateName?: string;
+            suggestedTemplateCode?: string;
+            layoutSchema?: string;
+            artifactJson?: string;
+            validationReport?: components["schemas"]["PrintValidationReportView"];
+            /** @enum {string} */
+            candidateStatus?: "VALIDATED" | "INVALID" | "APPLIED" | "CONFLICT";
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        PrintAuthoringContextView: {
+            /** @example 824633720832983041 */
+            documentDefinitionId?: string;
+            documentName?: string;
+            contract?: components["schemas"]["PrintDataContract"];
+            capabilities?: components["schemas"]["PrintCapabilityCatalog"];
+            mediaProfiles?: components["schemas"]["PrintAuthoringMediaView"][];
+            /** @example 824633720832983041 */
+            currentDraftId?: string;
+            /** @example 824633720832983041 */
+            currentDraftRevision?: string;
+            currentConfigHash?: string;
+            currentLayoutSchema?: string;
+            currentConfig?: {
+                [key: string]: unknown;
+            };
+        };
+        PrintAuthoringMediaView: {
+            /** @example 824633720832983041 */
+            id?: string;
+            mediaCode?: string;
+            mediaName?: string;
+            mediaKind?: string;
+            widthMm?: number;
+            heightMm?: number;
+            orientation?: string;
+            marginTopMm?: number;
+            marginRightMm?: number;
+            marginBottomMm?: number;
+            marginLeftMm?: number;
+            /** Format: int32 */
+            dpi?: number;
+        };
+        PrintCapabilityCatalog: {
+            version?: string;
+            supportedLayoutSchemas?: string[];
+            flowBlockTypes?: string[];
+            canvasElementTypes?: string[];
+            formatters?: string[];
+            conditionOperators?: string[];
+            fonts?: string[];
+            limits?: {
+                [key: string]: number;
+            };
+        };
+        PrintDataContract: {
+            documentType?: string;
+            taskCode?: string;
+            payloadSchema?: string;
+            /** Format: int32 */
+            schemaVersion?: number;
+            sourceEntity?: string;
+            layoutMode?: string;
+            contractHash?: string;
+            fields?: components["schemas"]["PrintFieldDefinition"][];
+            samples?: components["schemas"]["PrintSampleScenario"][];
+            starterLayoutSchema?: string;
+            starterConfig?: {
+                [key: string]: unknown;
+            };
+        };
+        PrintFieldDefinition: {
+            path?: string;
+            label?: string;
+            group?: string;
+            /** @enum {string} */
+            dataType?: "STRING" | "DATE" | "DATETIME" | "NUMBER" | "AMOUNT" | "BOOLEAN" | "ENUM" | "BARCODE" | "QRCODE" | "IMAGE_LIST" | "LIST" | "OBJECT";
+            nullable?: boolean;
+            requiredInTemplate?: boolean;
+            allowedFormats?: string[];
+            description?: string;
+            itemFields?: components["schemas"]["PrintFieldDefinition"][];
+        };
+        PrintSampleScenario: {
+            key?: string;
+            label?: string;
+            description?: string;
+            data?: {
+                [key: string]: unknown;
+            };
+        };
+        PrintSnapshotPreviewResult: {
+            pdfBase64?: string;
+            /** Format: int32 */
+            pageCount?: number;
+            configHash?: string;
+            sampleKey?: string;
+            report?: components["schemas"]["PrintValidationReportView"];
+        };
+        PrintSnapshotRequest: {
+            /** @example 824633720832983041 */
+            documentDefinitionId: string;
+            /** @example 824633720832983041 */
+            mediaProfileId: string;
+            layoutSchema: string;
+            configJson: string;
+            sampleKey?: string;
+            customSample?: {
+                [key: string]: unknown;
+            };
+        };
+        PrintValidationIssueView: {
+            /** @enum {string} */
+            severity?: "ERROR" | "WARNING";
+            code?: string;
+            elementId?: string;
+            jsonPath?: string;
+            message?: string;
+        };
+        PrintValidationReportView: {
+            valid?: boolean;
+            /** Format: int32 */
+            pageCount?: number;
+            normalizedConfigJson?: string;
+            configHash?: string;
+            issues?: components["schemas"]["PrintValidationIssueView"][];
+        };
+        SaveMediaProfileRequest: {
+            /** @example 824633720832983041 */
+            expectedRevision?: string;
+            mediaCode: string;
+            mediaName: string;
+            mediaKind: string;
+            widthMm: number;
+            heightMm?: number;
+            orientation: string;
+            marginTopMm?: number;
+            marginRightMm?: number;
+            marginBottomMm?: number;
+            marginLeftMm?: number;
+            horizontalGapMm?: number;
+            verticalGapMm?: number;
+            /** Format: int32 */
+            columns?: number;
+            /** Format: int32 */
+            rows?: number;
+            /** Format: int32 */
+            dpi?: number;
+            sensorMode: string;
+            active?: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -32858,6 +33416,35 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["DraftView"];
                 };
+            };
+        };
+    };
+    deleteDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                draftId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -42495,7 +43082,7 @@ export interface operations {
             };
         };
     };
-    preflight: {
+    preflight_1: {
         parameters: {
             query: {
                 importType: string;
@@ -53491,7 +54078,7 @@ export interface operations {
             };
         };
     };
-    apply: {
+    apply_1: {
         parameters: {
             query?: never;
             header: {
@@ -55631,7 +56218,7 @@ export interface operations {
             };
         };
     };
-    generate_2: {
+    generate_3: {
         parameters: {
             query?: never;
             header: {
@@ -62761,7 +63348,7 @@ export interface operations {
             };
         };
     };
-    candidates_2: {
+    candidates_3: {
         parameters: {
             query?: {
                 residentId?: string;
@@ -65796,6 +66383,587 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    generateFromImage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintAiImageRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintAiGenerationResult"];
+                };
+            };
+        };
+    };
+    generate_2: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintAiGenerateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintAiGenerationResult"];
+                };
+            };
+        };
+    };
+    patch: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintAiPatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintAiGenerationResult"];
+                };
+            };
+        };
+    };
+    status_3: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintAiModelStatusView"];
+                };
+            };
+        };
+    };
+    candidates_2: {
+        parameters: {
+            query?: {
+                documentDefinitionId?: string;
+            };
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintAuthoringCandidateView"][];
+                };
+            };
+        };
+    };
+    preflight: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintArtifactPreflightRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintAuthoringCandidateView"];
+                };
+            };
+        };
+    };
+    candidate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                candidateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintAuthoringCandidateView"];
+                };
+            };
+        };
+    };
+    apply: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                candidateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintApplyCandidateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintApplyCandidateResult"];
+                };
+            };
+        };
+    };
+    previewCandidate: {
+        parameters: {
+            query?: {
+                sampleKey?: string;
+            };
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                candidateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    context: {
+        parameters: {
+            query: {
+                documentDefinitionId: string;
+                draftId?: string;
+            };
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintAuthoringContextView"];
+                };
+            };
+        };
+    };
+    exportDesignKit: {
+        parameters: {
+            query: {
+                documentDefinitionId: string;
+                mediaProfileId?: string;
+                draftId?: string;
+            };
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    exportDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                draftId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    previewSnapshot: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintSnapshotRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintSnapshotPreviewResult"];
+                };
+            };
+        };
+    };
+    validateSnapshot: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintSnapshotRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintValidationReportView"];
+                };
+            };
+        };
+    };
+    exportPublished: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    tenantMediaProfiles: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MediaProfileView"][];
+                };
+            };
+        };
+    };
+    createMediaProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveMediaProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MediaProfileView"];
+                };
+            };
+        };
+    };
+    updateMediaProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                mediaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveMediaProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MediaProfileView"];
+                };
             };
         };
     };

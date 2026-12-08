@@ -125,8 +125,17 @@ export interface PrintDocumentDefinition {
   scope: 'PLATFORM' | 'TENANT'
 }
 
+export type PrintLayoutSchema =
+  | 'RHN_PRINT_FLOW_V1'
+  | 'RHN_PRINT_CANVAS_V1'
+  | 'RHN_PRINT_FLOW_V2'
+  | 'RHN_PRINT_CANVAS_V2'
+  | 'RHN_OUTPATIENT_DOCUMENT_V2'
+  | 'RHN_PRINT_LAYOUT_V1'
+
 export interface PrintMediaProfile {
   id: string
+  revision?: number
   mediaCode: string
   mediaName: string
   mediaKind: 'SHEET' | 'CONTINUOUS' | 'LABEL'
@@ -144,6 +153,28 @@ export interface PrintMediaProfile {
   dpi: number
   sensorMode: 'NONE' | 'GAP' | 'BLACK_MARK'
   scope: 'PLATFORM' | 'TENANT'
+  active?: boolean
+}
+
+export interface SavePrintMediaProfile {
+  expectedRevision?: number
+  mediaCode: string
+  mediaName: string
+  mediaKind: 'SHEET' | 'CONTINUOUS' | 'LABEL'
+  widthMm: number
+  heightMm?: number | null
+  orientation: 'PORTRAIT' | 'LANDSCAPE'
+  marginTopMm: number
+  marginRightMm: number
+  marginBottomMm: number
+  marginLeftMm: number
+  horizontalGapMm: number
+  verticalGapMm: number
+  columns: number
+  rows: number
+  dpi: number
+  sensorMode: 'NONE' | 'GAP' | 'BLACK_MARK'
+  active?: boolean
 }
 
 export interface PrintAdministrationCatalog {
@@ -159,7 +190,7 @@ export interface PrintTemplateDraft {
   templateCode: string
   templateName: string
   status: PrintDraftStatus
-  layoutSchema: 'RHN_PRINT_FLOW_V1' | 'RHN_PRINT_CANVAS_V1'
+  layoutSchema: PrintLayoutSchema
   configJson: string
   documentDefinition: PrintDocumentDefinition
   mediaProfile: PrintMediaProfile
@@ -182,8 +213,184 @@ export interface SavePrintDraft {
   mediaProfileId: string
   templateCode: string
   templateName: string
-  layoutSchema: 'RHN_PRINT_FLOW_V1' | 'RHN_PRINT_CANVAS_V1'
+  layoutSchema: PrintLayoutSchema
   configJson: string
+}
+
+export type PrintFieldDataType =
+  | 'STRING' | 'DATE' | 'DATETIME' | 'NUMBER' | 'AMOUNT' | 'BOOLEAN' | 'ENUM'
+  | 'BARCODE' | 'QRCODE' | 'IMAGE_LIST' | 'LIST' | 'OBJECT'
+
+export interface PrintFieldDefinition {
+  path: string
+  label: string
+  group: string
+  dataType: PrintFieldDataType
+  nullable: boolean
+  requiredInTemplate: boolean
+  allowedFormats: string[]
+  description: string
+  itemFields: PrintFieldDefinition[]
+}
+
+export interface PrintSampleScenario {
+  key: string
+  label: string
+  description: string
+  data: Record<string, unknown>
+}
+
+export interface PrintDataContract {
+  documentType: string
+  taskCode: string
+  payloadSchema: string
+  schemaVersion: number
+  sourceEntity: string
+  layoutMode: PrintLayoutMode
+  contractHash: string
+  fields: PrintFieldDefinition[]
+  samples: PrintSampleScenario[]
+  starterLayoutSchema: PrintLayoutSchema
+  starterConfig: Record<string, unknown>
+}
+
+export interface PrintCapabilityCatalog {
+  version: string
+  supportedLayoutSchemas: string[]
+  flowBlockTypes: string[]
+  canvasElementTypes: string[]
+  formatters: string[]
+  conditionOperators: string[]
+  fonts: string[]
+  limits: Record<string, number>
+}
+
+export interface PrintAuthoringMediaView {
+  id: string
+  mediaCode: string
+  mediaName: string
+  mediaKind: 'SHEET' | 'CONTINUOUS' | 'LABEL'
+  widthMm: number
+  heightMm?: number | null
+  orientation: 'PORTRAIT' | 'LANDSCAPE'
+  marginTopMm: number
+  marginRightMm: number
+  marginBottomMm: number
+  marginLeftMm: number
+  dpi: number
+}
+
+export interface PrintAuthoringContext {
+  documentDefinitionId: string
+  documentName: string
+  contract: PrintDataContract
+  capabilities: PrintCapabilityCatalog
+  mediaProfiles: PrintAuthoringMediaView[]
+  currentDraftId?: string | null
+  currentDraftRevision?: number | null
+  currentConfigHash?: string | null
+  currentLayoutSchema: PrintLayoutSchema
+  currentConfig: Record<string, unknown>
+}
+
+export interface PrintValidationIssue {
+  severity: 'ERROR' | 'WARNING'
+  code: string
+  elementId: string
+  jsonPath: string
+  message: string
+}
+
+export interface PrintValidationReport {
+  valid: boolean
+  pageCount: number
+  normalizedConfigJson: string
+  configHash: string
+  issues: PrintValidationIssue[]
+}
+
+export interface PrintSnapshotPreviewResult {
+  pdfBase64: string
+  pageCount: number
+  configHash: string
+  sampleKey: string
+  report: PrintValidationReport
+}
+
+export type PrintAuthoringSourceKind =
+  | 'MANUAL'
+  | 'EXTERNAL_AGENT'
+  | 'BUILTIN_AI_TEXT'
+  | 'BUILTIN_AI_IMAGE'
+  | 'BUILTIN_AI_PATCH'
+
+export type PrintAuthoringCandidateStatus = 'VALIDATED' | 'INVALID' | 'APPLIED' | 'CONFLICT'
+
+export interface PrintAuthoringCandidate {
+  id: string
+  revision: number
+  documentDefinitionId: string
+  mediaProfileId: string
+  baselineDraftId?: string | null
+  appliedDraftId?: string | null
+  taskCode: string
+  documentType: string
+  sourceKind: PrintAuthoringSourceKind
+  sourceTool?: string | null
+  artifactVersion: string
+  artifactId: string
+  contractHash: string
+  configHash: string
+  baselineRevision?: number | null
+  baselineHash?: string | null
+  aiRunId?: string | null
+  promptVersion?: string | null
+  suggestedTemplateName: string
+  suggestedTemplateCode?: string | null
+  layoutSchema: PrintLayoutSchema
+  artifactJson: string
+  validationReport: PrintValidationReport
+  candidateStatus: PrintAuthoringCandidateStatus
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PrintApplyCandidateResult {
+  candidateId: string
+  draftId: string
+  draftRevision: number
+  templateCode: string
+  templateName: string
+  draftState: string
+  replayed: boolean
+}
+
+export interface PrintAiModelStatus {
+  textAvailable: boolean
+  visionAvailable: boolean
+  model?: string | null
+  message: string
+}
+
+export interface PrintAiDiffEntry {
+  kind: 'ADD' | 'UPDATE' | 'REMOVE' | 'MOVE' | 'HEADER' | 'FOOTER' | 'WATERMARK'
+  elementId: string
+  summary: string
+}
+
+export interface PrintAiUnresolvedMapping {
+  detectedLabel: string
+  suggestedPath: string
+  reason: string
+}
+
+export interface PrintAiGenerationResult {
+  aiRunId: string
+  promptVersion: string
+  candidate: PrintAuthoringCandidate
+  diffs: PrintAiDiffEntry[]
+  unresolvedMappings: PrintAiUnresolvedMapping[]
+  selfRepaired: boolean
 }
 
 export type PrintImplementationScope = 'PLATFORM' | 'TENANT' | 'ORGANIZATION' | 'DEPARTMENT'
@@ -441,6 +648,10 @@ export function createPrintingApi(client: ApiClient) {
       client.request<PrintTemplateDraft>(`/api/platform/printing/administration/drafts/${draftId}`, {
         method: 'PUT', body: JSON.stringify(value),
       }),
+    deleteTemplateDraft: (draftId: string) =>
+      client.request<void>(`/api/platform/printing/administration/drafts/${draftId}`, {
+        method: 'DELETE',
+      }),
     transitionTemplateDraft: (draftId: string, action: 'submit' | 'reject' | 'publish', expectedRevision: number) =>
       client.request<PrintTemplateDraft>(`/api/platform/printing/administration/drafts/${draftId}/${action}`, {
         method: 'POST', body: JSON.stringify({ expectedRevision }),
@@ -455,6 +666,116 @@ export function createPrintingApi(client: ApiClient) {
       `/api/platform/printing/administration/templates/${templateId}/preview`, {
         method: 'POST', body: JSON.stringify({ sampleData }),
       }),
+    tenantMediaProfiles: () => client.request<PrintMediaProfile[]>(
+      '/api/platform/printing/administration/media-profiles'),
+    createMediaProfile: (value: SavePrintMediaProfile) => client.request<PrintMediaProfile>(
+      '/api/platform/printing/administration/media-profiles', { method: 'POST', body: JSON.stringify(value) }),
+    updateMediaProfile: (mediaId: string, value: SavePrintMediaProfile) => client.request<PrintMediaProfile>(
+      `/api/platform/printing/administration/media-profiles/${mediaId}`, { method: 'PUT', body: JSON.stringify(value) }),
+    authoringContext: (documentDefinitionId: string, draftId?: string) => {
+      const query = new URLSearchParams({ documentDefinitionId })
+      if (draftId) query.set('draftId', draftId)
+      return client.request<PrintAuthoringContext>(`/api/platform/printing/administration/authoring/context?${query}`)
+    },
+    exportDesignKit: (documentDefinitionId: string, mediaProfileId?: string, draftId?: string) => {
+      const query = new URLSearchParams({ documentDefinitionId })
+      if (mediaProfileId) query.set('mediaProfileId', mediaProfileId)
+      if (draftId) query.set('draftId', draftId)
+      return client.download(`/api/platform/printing/administration/authoring/design-kit?${query}`)
+    },
+    exportDraftArtifact: (draftId: string) => client.download(
+      `/api/platform/printing/administration/authoring/drafts/${draftId}/export`),
+    exportPublishedArtifact: (templateId: string) => client.download(
+      `/api/platform/printing/administration/authoring/templates/${templateId}/export`),
+    validateSnapshot: (value: {
+      documentDefinitionId: string
+      mediaProfileId: string
+      layoutSchema: string
+      configJson: string
+      sampleKey?: string
+    }) => client.request<PrintValidationReport>('/api/platform/printing/administration/authoring/snapshots/validate', {
+      method: 'POST', body: JSON.stringify(value),
+    }),
+    previewSnapshot: (value: {
+      documentDefinitionId: string
+      mediaProfileId: string
+      layoutSchema: string
+      configJson: string
+      sampleKey?: string
+      customSample?: Record<string, unknown>
+    }) => client.request<PrintSnapshotPreviewResult>('/api/platform/printing/administration/authoring/snapshots/preview', {
+      method: 'POST', body: JSON.stringify(value),
+    }),
+    preflightCandidate: (value: {
+      documentDefinitionId: string
+      mediaProfileId?: string
+      sourceTool?: string
+      baselineDraftId?: string
+      baselineRevision?: number
+      baselineHash?: string
+      artifactJson: string
+      sampleKey?: string
+    }) => client.request<PrintAuthoringCandidate>('/api/platform/printing/administration/authoring/candidates/preflight', {
+      method: 'POST', body: JSON.stringify(value),
+    }),
+    candidates: (documentDefinitionId?: string) => {
+      const query = documentDefinitionId ? `?documentDefinitionId=${encodeURIComponent(documentDefinitionId)}` : ''
+      return client.request<PrintAuthoringCandidate[]>(`/api/platform/printing/administration/authoring/candidates${query}`)
+    },
+    previewCandidatePdf: (candidateId: string, sampleKey?: string) => {
+      const query = sampleKey ? `?sampleKey=${encodeURIComponent(sampleKey)}` : ''
+      return client.download(`/api/platform/printing/administration/authoring/candidates/${candidateId}/preview${query}`, {
+        method: 'POST',
+      })
+    },
+    applyCandidate: (candidateId: string, value: {
+      mode: 'CREATE_NEW' | 'UPDATE_CURRENT'
+      targetDraftId?: string
+      expectedRevision?: number
+      expectedBaselineHash?: string
+      templateCode?: string
+      templateName?: string
+      mediaProfileId?: string
+      idempotencyKey?: string
+    }) => client.request<PrintApplyCandidateResult>(
+      `/api/platform/printing/administration/authoring/candidates/${candidateId}/apply`, {
+        method: 'POST', body: JSON.stringify(value),
+      }),
+    aiStatus: () => client.request<PrintAiModelStatus>('/api/ai/print-templates/status'),
+    aiGenerate: (value: {
+      documentDefinitionId: string
+      mediaProfileId?: string
+      baselineDraftId?: string
+      prompt: string
+      sampleKey?: string
+    }) => client.request<PrintAiGenerationResult>('/api/ai/print-templates/generate', {
+      method: 'POST', body: JSON.stringify(value),
+    }),
+    aiPatch: (value: {
+      documentDefinitionId: string
+      draftId: string
+      mediaProfileId?: string
+      expectedRevision?: number
+      expectedConfigHash?: string
+      selectedElementId?: string
+      instruction: string
+      templateName?: string
+      sampleKey?: string
+      currentConfigJson?: string
+    }) => client.request<PrintAiGenerationResult>('/api/ai/print-templates/patch', {
+      method: 'POST', body: JSON.stringify(value),
+    }),
+    aiFromImage: (value: {
+      documentDefinitionId: string
+      mediaProfileId?: string
+      baselineDraftId?: string
+      imageMimeType: string
+      imageBase64: string
+      prompt?: string
+      sampleKey?: string
+    }) => client.request<PrintAiGenerationResult>('/api/ai/print-templates/from-image', {
+      method: 'POST', body: JSON.stringify(value),
+    }),
     clinicalDocument: (documentId: string, purpose: PrintPurpose = 'PATIENT_COPY', copies = 1) =>
       client.request<PrintReceipt>(`/api/clinical-documents/${documentId}/print-jobs`, {
         method: 'POST', body: JSON.stringify({ purpose, copies }),

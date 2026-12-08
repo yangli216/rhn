@@ -190,10 +190,15 @@ describe('AppShell work context routing', () => {
     expect(tabForPath('/billing/relief-roster')).toMatchObject({ title: '惠民资格名单', closeable: true })
   })
 
-  it('opens print template management in a workspace tab', () => {
-    expect(tabForPath('/settings/print-templates')).toMatchObject({
-      path: '/settings/print-templates',
-      title: '打印模板',
+  it('opens design and configuration in separate print workspace tabs', () => {
+    expect(tabForPath('/settings/print-config')).toMatchObject({
+      path: '/settings/print-config',
+      title: '打印配置',
+      icon: 'print',
+    })
+    expect(tabForPath('/settings/print-studio')).toMatchObject({
+      path: '/settings/print-studio',
+      title: '打印设计',
       icon: 'print',
     })
   })
