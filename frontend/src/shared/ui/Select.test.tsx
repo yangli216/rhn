@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { FocusLayoutContext } from '../hooks/focusLayout'
 import { Select } from './Select'
 
 describe('Select', () => {
@@ -176,5 +177,26 @@ describe('Select', () => {
 
     const trigger = screen.getByRole('combobox', { name: '层级选择' })
     expect(trigger).toHaveTextContent('抗微生物药 / 青霉素类')
+  })
+
+  it('closes open popover when its tab becomes hidden', async () => {
+    const user = userEvent.setup()
+    const setFocus = vi.fn()
+    const { rerender } = render(
+      <FocusLayoutContext.Provider value={{ tabId: 'tab-1', visible: true, setFocus }}>
+        <Select aria-label="就诊状态" value="PO" onChange={vi.fn()} options={options} />
+      </FocusLayoutContext.Provider>,
+    )
+
+    await user.click(screen.getByRole('combobox', { name: '就诊状态' }))
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+
+    rerender(
+      <FocusLayoutContext.Provider value={{ tabId: 'tab-1', visible: false, setFocus }}>
+        <Select aria-label="就诊状态" value="PO" onChange={vi.fn()} options={options} />
+      </FocusLayoutContext.Provider>,
+    )
+
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument())
   })
 })

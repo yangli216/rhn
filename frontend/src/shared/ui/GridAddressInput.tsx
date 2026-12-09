@@ -7,6 +7,7 @@ import { GRID_ADDRESS_LEVELS as LEVELS, gridAddressValueFromPath, inspectGridAdd
 import { Icon } from './Icon'
 import { pinyinInitials } from './pinyinInitials'
 import { Button } from './index'
+import { useTabVisible } from '../hooks/focusLayout'
 
 export type { GridAddressValue } from '../validation/gridAddressFacts'
 
@@ -38,6 +39,7 @@ export function GridAddressInput({ api, value = {}, onChange, levels = 5, disabl
   const popoverRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
+  const tabVisible = useTabVisible()
   const [query, setQuery] = useState('')
   const [draft, setDraft] = useState<GridAddressValue>(value)
   const [activeResult, setActiveResult] = useState(0)
@@ -67,6 +69,10 @@ export function GridAddressInput({ api, value = {}, onChange, levels = 5, disabl
   const unavailable = disabled || !ready
   const selectionIssue = ready ? selectedFacts.issue : undefined
   const valueKey = JSON.stringify(LEVELS.map(({ key }) => value[key] ?? null))
+
+  useEffect(() => {
+    if (!tabVisible && open) setOpen(false)
+  }, [tabVisible, open])
 
   useEffect(() => {
     if (!open) return
@@ -178,7 +184,7 @@ export function GridAddressInput({ api, value = {}, onChange, levels = 5, disabl
       <Button variant="secondary" disabled={disabled || queryResult.isFetching} onClick={() => void queryResult.refetch()}>重新核实地址目录</Button>
     </div>}
 
-    {open && position && !unavailable && createPortal(<div ref={popoverRef} className="ui-grid-address-input__popover"
+    {open && tabVisible && position && !unavailable && createPortal(<div ref={popoverRef} className="ui-grid-address-input__popover"
       role="dialog" aria-label="选择网格地址" data-placement={position.placement}
       style={{ top: position.top, bottom: position.bottom, left: position.left, width: position.width, maxHeight: position.maxHeight }}>
       <label className="ui-grid-address-input__search">

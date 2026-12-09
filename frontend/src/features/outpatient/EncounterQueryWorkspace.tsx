@@ -176,9 +176,11 @@ export function EncounterQueryWorkspace({ api, clinicalContext, onNavigate }: {
             placeholder="姓名、档案号、就诊号、挂号单、医生、诊断或主诉"
           />
         </FormField>
-        <Button type="submit" variant="secondary" busy={encounters.isFetching}>
-          <Icon name="search" />查询
-        </Button>
+        <div className="ui-query-filters__actions">
+          <Button type="submit" variant="secondary" busy={encounters.isFetching}>
+            <Icon name="search" />查询
+          </Button>
+        </div>
       </form>
     </Panel>
 

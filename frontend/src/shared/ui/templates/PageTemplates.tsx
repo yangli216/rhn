@@ -5,20 +5,21 @@ import './page-templates.css'
 type PageProps = ComponentProps<typeof PageHeader> & { feedback?: ReactNode }
 
 /** 固定头尾；pane 由正文滚动，content 将滚动交给内部 TableShell 等独立区域。 */
-export function WorkspacePane({ label, header, footer, children, scroll = 'pane', resetScrollKey, className = '' }: {
+export function WorkspacePane({ label, header, footer, children, scroll = 'pane', resetScrollKey, embedded = false, className = '' }: {
   label: string
   header?: ReactNode
   footer?: ReactNode
   children: ReactNode
   scroll?: 'pane' | 'content'
   resetScrollKey?: string | number
+  embedded?: boolean
   className?: string
 }) {
   const body = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (body.current) { body.current.scrollTop = 0; body.current.scrollLeft = 0 }
   }, [resetScrollKey])
-  return <Panel className={`ui-page-template__pane-frame ${className}`} aria-label={label}>
+  return <Panel embedded={embedded} className={`ui-page-template__pane-frame ${embedded ? 'ui-workspace-pane--embedded' : ''} ${className}`.trim()} aria-label={label}>
     {header && <div className="ui-page-template__pane-header">{header}</div>}
     <div ref={body} className={`ui-page-template__pane-body ${scroll === 'content' ? 'is-content-scroll' : ''}`}
       role={scroll === 'pane' ? 'region' : undefined} aria-label={scroll === 'pane' ? `${label}内容` : undefined}

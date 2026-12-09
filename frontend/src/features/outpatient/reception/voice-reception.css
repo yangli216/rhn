@@ -671,6 +671,41 @@
   background: color-mix(in srgb, var(--color-brand-soft) 35%, transparent);
 }
 
+.voice-turn-row.is-pending {
+  opacity: 0.72;
+}
+
+.voice-summary-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.voice-summary-sources {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-6);
+  /* ui-allow: 展开原话区块弱背景区分 */
+  background: var(--color-surface-subtle);
+  /* ui-allow: 展开原话区块底分隔线 */
+  border-bottom: 1px solid var(--color-border);
+}
+
+.voice-summary-source-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.voice-summary-source-text {
+  flex: 1;
+  min-width: 0;
+  /* ui-allow: 展开原话辅文字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 展开原话辅文颜色 */
+  color: var(--color-text-secondary);
+}
+
 .voice-turn-time {
   flex: none;
   /* ui-allow: 时间戳小号字体 */
@@ -834,6 +869,49 @@
   font-size: var(--font-size-small);
   /* ui-allow: 病历摘要次要色 */
   color: var(--color-text-secondary);
+}
+
+.voice-laterality-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+.voice-laterality-bar.is-conflict {
+  /* ui-allow: 患侧歧义快捷确认条浅琥珀提示底色 */
+  background: var(--color-warning-soft);
+  /* ui-allow: 患侧歧义快捷确认条警示边框 */
+  border: 1px solid color-mix(in srgb, var(--color-warning) 45%, transparent);
+}
+
+.voice-laterality-bar__icon {
+  flex: none;
+  /* ui-allow: 患侧歧义警示图标色 */
+  color: var(--color-warning-strong);
+}
+
+.voice-laterality-bar__text {
+  flex: 1;
+  min-width: 0;
+  /* ui-allow: 患侧歧义提示小字 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 患侧歧义提示文字色 */
+  color: var(--color-text-primary);
+}
+
+.voice-laterality-bar.is-confirmed {
+  padding-inline: var(--space-0);
+}
+
+.voice-laterality-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
 }
 
 .voice-record-brief strong {
@@ -1061,22 +1139,22 @@
 }
 
 .voice-followups {
+  flex: none;
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: var(--space-2);
-  padding-top: var(--space-2);
-  /* ui-allow: 建议追问区顶部分隔细线 */
-  border-top: 1px solid var(--color-border);
+  padding: var(--space-2) var(--space-3);
+  /* ui-allow: 建议追问独立固定区浅信息底色 */
+  background: var(--color-info-soft);
+  /* ui-allow: 建议追问独立固定区顶部分隔线 */
+  border-top: 1px solid color-mix(in srgb, var(--color-info) 28%, transparent);
+  /* ui-allow: 建议追问独立固定区左侧强调条 */
+  border-left: 3px solid var(--color-info);
 }
 
-.voice-followups__label {
+.voice-followups__head {
   flex: none;
-  /* ui-allow: 建议追问标题小字号 */
-  font-size: var(--font-size-small);
-  /* ui-allow: 建议追问标题加粗 */
-  font-weight: var(--font-weight-semibold);
-  /* ui-allow: 建议追问标题次要色 */
-  color: var(--color-text-secondary);
+  padding-top: 2px;
 }
 
 .voice-followups__list {
@@ -1084,28 +1162,23 @@
   min-width: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
+  gap: var(--space-1) var(--space-2);
 }
 
 .voice-followup-item {
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  /* ui-allow: 追问要点辅助字号 */
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  /* ui-allow: 追问要点卡片浅底增强辨识度 */
+  background: var(--color-surface);
+  /* ui-allow: 追问要点卡片细边框 */
+  border: 1px solid var(--color-info-border);
+  /* ui-allow: 追问要点辅文字号 */
   font-size: var(--font-size-small);
-  /* ui-allow: 追问要点次要文本色 */
-  color: var(--color-text-secondary);
+  /* ui-allow: 追问要点主文本色增强可读性 */
+  color: var(--color-text-primary);
   /* ui-allow: 追问要点紧凑行高 */
   line-height: var(--line-height-small);
-}
-
-.voice-followup-item::before {
-  content: '· ';
-  /* ui-allow: 追问要点前置轻点 */
-  color: var(--color-brand-primary);
-  /* ui-allow: 前置轻点加粗 */
-  font-weight: var(--font-weight-bold);
 }
 
 .voice-order-card {
@@ -1134,6 +1207,14 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+}
+
+.voice-order-title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 .voice-order-kind {

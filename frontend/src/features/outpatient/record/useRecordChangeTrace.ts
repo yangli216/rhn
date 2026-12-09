@@ -6,7 +6,9 @@ import { diffText, hasChanges, type DiffSegment } from '../../../shared/utils/te
 
 /** Narrative fields shown by the reading view, in the order they appear in the note. */
 export const traceableRecordFields = [
-  ['chiefComplaint', '主诉'], ['presentIllness', '现病史'], ['medicalHistory', '既往史'], ['physicalExam', '查体所见'],
+  ['chiefComplaint', '主诉'], ['presentIllness', '现病史'], ['medicalHistory', '既往史'],
+  ['personalHistory', '个人史'], ['familyHistory', '家族史'], ['maritalHistory', '婚育史'],
+  ['physicalExam', '查体所见'], ['specialistExam', '专科检查'],
   ['auxiliaryExaminations', '辅助检查结果'], ['healthEducation', '健康宣教'], ['followUp', '随访复诊'],
 ] as const
 export type TraceableRecordField = (typeof traceableRecordFields)[number][0]

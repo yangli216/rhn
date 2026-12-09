@@ -1,5 +1,6 @@
 /** Sidecar metadata. Never interpolate these objects into printed/copied clinical text. */
-export const recordTextFields = ['chiefComplaint', 'presentIllness', 'medicalHistory', 'physicalExam',
+export const recordTextFields = ['chiefComplaint', 'presentIllness', 'medicalHistory',
+  'personalHistory', 'familyHistory', 'maritalHistory', 'physicalExam', 'specialistExam',
   'allergyHistory', 'medicationHistory', 'auxiliaryExaminations', 'healthEducation', 'followUp'] as const
 export type RecordTextField = typeof recordTextFields[number]
 export type RecordText = Partial<Record<RecordTextField, string>>

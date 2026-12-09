@@ -1,6 +1,8 @@
 package com.rhn.ai.application;
 
 import com.rhn.shared.time.BusinessTime;
+import com.rhn.ai.api.ClinicalAssistantContracts.DialogueSummaryItem;
+import com.rhn.ai.api.ClinicalAssistantContracts.DialogueSummaryRequest;
 import com.rhn.ai.api.ClinicalAssistantContracts.Draft;
 import com.rhn.ai.api.ClinicalAssistantContracts.TreatmentRecommendation;
 import com.rhn.ai.api.ClinicalAssistantContracts.ReceptionScene;
@@ -24,6 +26,17 @@ public interface ClinicalAiModelGateway {
     record PlanSearchTerms(List<String> terms) {
         public PlanSearchTerms { terms = terms == null ? List.of() : terms.stream().filter(java.util.Objects::nonNull)
                 .map(String::trim).filter(term -> !term.isEmpty() && term.length() <= 80).distinct().limit(8).toList(); }
+    }
+
+    record DialogueSummaryResult(List<DialogueSummaryItem> items) {
+        public DialogueSummaryResult {
+            items = items == null ? List.of() : List.copyOf(items);
+        }
+    }
+
+    default DialogueSummaryResult summarizeDialogue(DialogueSummaryRequest request,
+                                                    ClinicalAssistantSettings runtimeSettings) {
+        return new DialogueSummaryResult(List.of());
     }
 
     /** Extracts plan intent only. Catalog identifiers and executable orders are resolved by the application. */

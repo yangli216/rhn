@@ -68,6 +68,10 @@
   row-gap: var(--space-1);
   flex: none;
 }
+.doctor-patient-workspace > .ui-context-bar:not(:has(.ui-context-bar__support)) {
+  grid-template-columns: auto fit-content(17rem) minmax(0, 1fr) auto;
+  grid-template-areas: "avatar identity facts actions";
+}
 .doctor-patient-workspace > .ui-context-bar .ui-context-bar__avatar { grid-area: avatar; width: 2.625rem; height: 2.625rem; border-radius: var(--radius-md); font-size: var(--font-size-body); }
 .doctor-patient-workspace > .ui-context-bar .ui-context-bar__identity { grid-area: identity; min-width: 0; }
 .doctor-patient-workspace > .ui-context-bar .ui-context-bar__identity h1 { margin: 0; font-size: var(--font-size-h3); overflow-wrap: anywhere; }
@@ -350,19 +354,98 @@
 .doctor-structured-note__number { display: flex; align-items: center; }
 .doctor-structured-note__number input { min-width: 0; flex: 1; border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .doctor-structured-note__number small { min-width: 3.5rem; height: var(--control-height-md); padding: 0 var(--space-2); display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--color-border-strong); border-left: 0; border-radius: 0 var(--radius-md) var(--radius-md) 0; color: var(--color-text-secondary); background: var(--color-surface-muted); font-size: var(--font-size-small); }
-.doctor-record-read { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior-y: contain; padding: var(--space-2) var(--space-4) var(--space-4); border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }
-.doctor-record-read__body { display: grid; gap: 0; }
-.doctor-record-read__body > section { padding: var(--space-1) 0; }
-.doctor-record-read__body h3 { margin: 0 0 var(--space-1); color: var(--color-text-primary); font-size: var(--font-size-body); font-weight: var(--font-weight-bold); display: inline; }
-.doctor-record-read__body h3::after { content: '：'; }
-.doctor-record-read__body p { display: inline; min-height: 1.5rem; margin: 0; color: var(--color-text-primary); font-size: var(--font-size-body); line-height: var(--line-height-body); white-space: pre-wrap; }
+.doctor-record-read { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior-y: contain; padding: var(--space-3) var(--space-4) var(--space-5); border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }
+.doctor-record-read__body { display: grid; gap: var(--space-2); }
+.doctor-record-read__body > section {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border); /* ui-allow: 门诊病历阅读态内容分节卡片边框 */
+  border-radius: var(--radius-md); /* ui-allow: 病历分节卡片圆角 */
+  background: var(--color-surface); /* ui-allow: 病历分节卡片白底容器 */
+}
+.doctor-record-read__body h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-secondary); /* ui-allow: 病历分节标题次要色层级 */
+  font-size: var(--font-size-small); /* ui-allow: 病历分节标题紧凑字号 */
+  font-weight: var(--font-weight-semibold); /* ui-allow: 病历分节标题字重 */
+}
+.doctor-record-read__body h3::before {
+  content: '';
+  width: 3px;
+  height: 0.875rem;
+  flex: none;
+  border-radius: var(--radius-round); /* ui-allow: 病历标题左侧圆角指示条 */
+  background: var(--color-brand-primary); /* ui-allow: 病历分节标题左侧主题色锚点 */
+}
+.doctor-record-read__body h3::after { content: none; }
+.doctor-record-read__body p {
+  display: block;
+  min-height: 0;
+  margin: 0;
+  color: var(--color-text-primary); /* ui-allow: 病历正文高对比主色 */
+  font-size: var(--font-size-body); /* ui-allow: 病历正文字号 */
+  line-height: var(--line-height-body); /* ui-allow: 病历正文行高 */
+  white-space: pre-wrap;
+}
+.doctor-record-read__body > section:has(> p.is-empty) {
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  border-style: dashed; /* ui-allow: 未记录病历项虚线弱化边框 */
+  background: var(--color-surface-subtle); /* ui-allow: 未记录病历项弱化衬底 */
+}
+.doctor-record-read__body > section:has(> p.is-empty) h3 { margin: 0; flex: none; min-width: 5.5rem; }
+.doctor-record-read__body > section:has(> p.is-empty) h3::before { background: var(--color-border-strong); /* ui-allow: 未记录项标题中性灰锚点 */ }
+.doctor-record-read__body > section:has(> p.is-empty) p.is-empty { font-size: var(--font-size-small); /* ui-allow: 未记录占位文案紧凑字号 */ }
 .doctor-record-read .is-empty { color: var(--color-text-disabled); }
-.doctor-record-read__vitals h3 { display: block; }
-.doctor-record-read__vitals dl { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
-.doctor-record-read__vitals dl > div { min-width: 4.5rem; display: flex; align-items: baseline; gap: var(--space-2); }
+.doctor-record-read__vitals {
+  background: var(--color-surface-subtle); /* ui-allow: 生命体征指标卡片区浅底承载 */
+}
+.doctor-record-read__vitals h3 { display: flex; }
+.doctor-record-read__vitals dl {
+  margin: var(--space-2) 0 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.doctor-record-read__vitals dl > div {
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  display: grid;
+  gap: var(--space-1);
+  border: 1px solid var(--color-border); /* ui-allow: 单项生命体征只读指标卡片边框 */
+  border-radius: var(--radius-sm); /* ui-allow: 体征指标卡片圆角 */
+  background: var(--color-surface); /* ui-allow: 体征指标卡片底色 */
+}
+.doctor-record-read__vitals dl > div:has(> dd:not(.is-empty)) {
+  border-color: color-mix(in srgb, var(--color-brand-primary) 28%, var(--color-border)); /* ui-allow: 已采集体征卡片柔和边框高亮 */
+  background: color-mix(in srgb, var(--color-brand-soft) 24%, var(--color-surface)); /* ui-allow: 已采集体征卡片浅蓝高亮衬底 */
+}
 .doctor-record-read__vitals dt { color: var(--color-text-secondary); font-size: var(--font-size-small); }
-.doctor-record-read__vitals dd { margin: 0; color: var(--color-text-primary); font-size: var(--font-size-body); font-weight: var(--font-weight-semibold); }
-.doctor-record-read__vitals dd small { margin-left: calc(var(--space-1) * 0.8); color: var(--color-text-secondary); font-size: var(--font-size-small); font-weight: var(--font-weight-regular); }
+.doctor-record-read__vitals dd {
+  margin: 0;
+  color: var(--color-text-primary); /* ui-allow: 体征数值高对比主色 */
+  font-size: var(--font-size-h3); /* ui-allow: 体征数值突出字号 */
+  font-weight: var(--font-weight-semibold); /* ui-allow: 体征数值字重 */
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-display); /* ui-allow: 紧凑指标数值行高 */
+}
+.doctor-record-read__vitals dd.is-empty {
+  color: var(--color-text-disabled); /* ui-allow: 未采集体征灰色占位 */
+  font-weight: var(--font-weight-regular); /* ui-allow: 未采集体征常规字重 */
+}
+.doctor-record-read__vitals dd small {
+  margin-left: var(--space-1);
+  color: var(--color-text-secondary); /* ui-allow: 体征单位次要色 */
+  font-size: var(--font-size-small); /* ui-allow: 体征单位紧凑字号 */
+  font-weight: var(--font-weight-regular); /* ui-allow: 体征单位常规字重 */
+}
+@media (max-width: 1360px) {
+  .doctor-record-read__vitals dl { grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); }
+}
 .doctor-structured-note-read { margin-top: var(--space-2); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
 .doctor-structured-note-read > header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
 .doctor-structured-note-read > header small { color: var(--color-text-secondary); font-size: var(--font-size-small); }
@@ -379,10 +462,12 @@
 .doctor-diagnosis-list::-webkit-scrollbar-track { background: var(--color-surface-subtle); border-radius: 0 0 var(--radius-md) var(--radius-md); }
 .doctor-diagnosis-list::-webkit-scrollbar-thumb { border-radius: var(--radius-round); background: color-mix(in srgb, var(--color-border-strong) 75%, transparent); }
 .doctor-diagnosis-list:hover::-webkit-scrollbar-thumb, .doctor-diagnosis-list:focus-within::-webkit-scrollbar-thumb { background: var(--color-brand-primary); }
-.doctor-diagnosis-head, .doctor-diagnosis-row { min-width: 40rem; display: grid; grid-template-columns: 4.5rem minmax(13rem, 3fr) 4.5rem minmax(9.5rem, 2fr) 8.5rem; align-items: center; padding: 0 var(--space-2); }
+.doctor-diagnosis-head, .doctor-diagnosis-row { min-width: 40rem; display: grid; grid-template-columns: 4.5rem minmax(13rem, 3fr) 5.5rem minmax(9.5rem, 2fr) 8.5rem; align-items: center; padding: 0 var(--space-2); }
+.doctor-diagnosis-list.is-readonly .doctor-diagnosis-head,
+.doctor-diagnosis-list.is-readonly .doctor-diagnosis-row { min-width: 32rem; grid-template-columns: 4.5rem minmax(13rem, 3fr) 5.5rem minmax(9.5rem, 2fr); }
 .doctor-diagnosis-head { min-height: 2.25rem; color: var(--color-text-secondary); background: var(--color-surface-subtle); font-size: var(--font-size-small); font-weight: var(--font-weight-semibold); border-bottom: 1px solid var(--color-border); }
 .doctor-diagnosis-head > span { padding: var(--space-1) var(--space-2); }
-.doctor-diagnosis-head > span:last-child { text-align: right; }
+.doctor-diagnosis-head > .doctor-diag-col-actions { text-align: right; }
 .doctor-diagnosis-row { min-height: 3.25rem; border-top: 1px solid var(--color-border); font-size: var(--font-size-body); transition: background-color var(--motion-fast); }
 .doctor-diagnosis-row:first-of-type { border-top: 0; }
 .doctor-diagnosis-row:hover { background: var(--color-surface-subtle); }
@@ -684,27 +769,31 @@
 .doctor-unified-draft-editor-wrap {
   display: flex;
   flex-direction: column;
-  min-width: 72rem;
+  min-width: 58rem;
   width: 100%;
 }
 .doctor-unified-order-head, .doctor-unified-order-row, .doctor-unified-inline-composer {
-  min-width: 74.5rem;
+  min-width: 58rem;
   width: 100%;
   display: grid;
-  grid-template-columns: 4.8rem minmax(12rem, 1.8fr) minmax(22rem, 2.6fr) 4.2rem minmax(5.5rem, 0.8fr) minmax(6rem, 1fr) 4.5rem 4.8rem minmax(6.5rem, 7.5rem);
+  grid-template-columns: 4.5rem minmax(10rem, 1.8fr) minmax(14rem, 2.5fr) 3.8rem minmax(5rem, 0.8fr) minmax(5.5rem, 1fr) 4.2rem 4.5rem minmax(6rem, 7rem);
   align-items: center;
   padding: 0 var(--space-2);
   box-sizing: border-box;
 }
 .doctor-unified-orders.is-readonly .doctor-unified-order-head,
 .doctor-unified-orders.is-readonly .doctor-unified-order-row {
-  min-width: 67.5rem;
+  min-width: 50rem;
   width: 100%;
-  grid-template-columns: 4.8rem minmax(12rem, 1.8fr) minmax(22rem, 2.6fr) 4.2rem minmax(5.5rem, 0.8fr) minmax(6rem, 1fr) 4.5rem 4.8rem;
+  grid-template-columns: 4.5rem minmax(9.5rem, 1.8fr) minmax(13rem, 2.5fr) 3.8rem minmax(5rem, 0.8fr) minmax(5rem, 1fr) 4.2rem 4.5rem;
   box-sizing: border-box;
 }
+.doctor-unified-orders.is-readonly .doctor-unified-order-list.is-empty .doctor-unified-order-head {
+  min-width: 100%;
+  grid-template-columns: 3.2rem minmax(4.5rem, 1.6fr) minmax(6.5rem, 2.2fr) 3rem minmax(4rem, 0.8fr) minmax(4rem, 1fr) 3rem 3.2rem;
+}
 .doctor-unified-order-head { min-height: 2.25rem; color: var(--color-text-secondary); background: var(--color-surface-subtle); font-size: var(--font-size-small); font-weight: var(--font-weight-semibold); border-bottom: 1px solid var(--color-border); }
-.doctor-unified-order-head > span { padding: var(--space-1) var(--space-2); }
+.doctor-unified-order-head > span { padding: var(--space-1) var(--space-2); white-space: nowrap; }
 .doctor-unified-order-head > span:last-child { text-align: right; }
 .doctor-unified-order-row { min-height: 3.25rem; border-top: 1px solid var(--color-border); background: var(--color-surface); font-size: var(--font-size-body); transition: background-color var(--motion-fast); }
 .doctor-unified-order-row:first-of-type { border-top: 0; }
@@ -1598,7 +1687,10 @@
 .doctor-trace-bar__legend { display: flex; gap: var(--space-2); }
 .doctor-record-trace ins, .doctor-trace-bar__legend ins { padding: 0 var(--space-1); border-radius: var(--radius-sm); background: var(--color-success-soft); color: var(--color-success-strong); text-decoration: none; }
 .doctor-record-trace del, .doctor-trace-bar__legend del { padding: 0 var(--space-1); border-radius: var(--radius-sm); background: var(--color-danger-soft); color: var(--color-danger-strong); text-decoration: line-through; }
-.doctor-record-read__body > .doctor-record-read__amending h3 { display: block; }
+.doctor-record-read__body > .doctor-record-read__amending {
+  border-color: var(--color-brand-primary); /* ui-allow: 病历更正编辑分节高亮边框 */
+}
+.doctor-record-read__body > .doctor-record-read__amending h3 { display: flex; }
 .doctor-record-read__body > .doctor-record-read__amending h3::after { content: none; }
 .doctor-record-read__amending textarea { width: 100%; }
 .doctor-record-read__amending textarea { min-height: 3.5rem; resize: vertical; }

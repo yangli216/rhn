@@ -473,7 +473,11 @@ public class EncounterService implements EncounterDirectory {
         noteContent.put("chiefComplaint", request.chiefComplaint().trim());
         noteContent.put("presentIllness", clinicalText(request.presentIllness()));
         noteContent.put("medicalHistory", clinicalText(request.medicalHistory()));
+        noteContent.put("personalHistory", clinicalText(request.personalHistory()));
+        noteContent.put("familyHistory", clinicalText(request.familyHistory()));
+        noteContent.put("maritalHistory", clinicalText(request.maritalHistory()));
         noteContent.put("physicalExam", clinicalText(request.physicalExam()));
+        noteContent.put("specialistExam", clinicalText(request.specialistExam()));
         noteContent.put("treatmentPlan", "诊疗计划引用本次就诊的结构化医嘱。");
         noteContent.put("clinicalReferences", Map.of("encounterId", encounter.id(), "orderSource", "OUTPATIENT_STRUCTURED_ORDERS"));
         noteContent.put("allergyHistory", clinicalText(request.allergyHistory()));

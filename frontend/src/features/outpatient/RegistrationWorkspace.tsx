@@ -1072,11 +1072,11 @@ export function OutpatientRegistrationWorkspace({ api, clinicalContext, onNaviga
   return <>
     <PageHeader compact eyebrow="门诊医疗 · 窗口业务" title="门诊挂号"
       description="检索居民、选择今日排班并确认挂号；成功后自动生成候诊号并进入接诊队列。"
-      actions={<><Button variant="secondary" onClick={() => setShowQuickCreate(true)}><Icon name="add" />快速建档 (F2)</Button>
-        <Button variant="secondary" onClick={() => onNavigate('/outpatient/triage')}>预检分诊</Button>
-        <Button variant="secondary" onClick={() => onNavigate('/outpatient/registration-query')}>挂号查询</Button>
-        <Button variant="secondary" onClick={() => onNavigate('/outpatient/appointments')}>预约管理</Button>
-        <Button variant="secondary" onClick={() => onNavigate('/outpatient/scheduling')}>排班与号源</Button>
+      actions={<><Button variant="soft" onClick={() => setShowQuickCreate(true)}><Icon name="add" />快速建档 (F2)</Button>
+        <Button variant="text" onClick={() => onNavigate('/outpatient/triage')}>预检分诊</Button>
+        <Button variant="text" onClick={() => onNavigate('/outpatient/registration-query')}>挂号查询</Button>
+        <Button variant="text" onClick={() => onNavigate('/outpatient/appointments')}>预约管理</Button>
+        <Button variant="text" onClick={() => onNavigate('/outpatient/scheduling')}>排班与号源</Button>
         <Button variant="secondary" onClick={() => void Promise.all([schedules.refetch(), todayQueue.refetch()])}>
           <Icon name="refresh" />刷新</Button></>} />
 

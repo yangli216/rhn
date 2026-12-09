@@ -15,7 +15,8 @@ import { type HistoryRecordField, type HistoryCopyField, type HistoryCopyDraft, 
 import { printPurposeLabel, ControlledPrintDialog, HistoricalReprintDialog } from '../printing/EncounterPrintPanel'
 
 export const defaultHistoryRecordFields: HistoryRecordField[] = [
-  'chiefComplaint', 'presentIllness', 'medicalHistory', 'physicalExam',
+  'chiefComplaint', 'presentIllness', 'medicalHistory', 'personalHistory', 'familyHistory', 'maritalHistory',
+  'physicalExam', 'specialistExam',
   'allergyHistory', 'medicationHistory', 'auxiliaryExaminations', 'healthEducation', 'followUp',
 ]
 
@@ -159,7 +160,11 @@ export function HistoryPanel({ encounters, currentEncounter, api, copyDisabled =
     { key: 'chiefComplaint', label: '主诉', value: selected.chiefComplaint ?? '' },
     { key: 'presentIllness', label: '现病史', value: note?.content.presentIllness ?? '' },
     { key: 'medicalHistory', label: '既往史', value: note?.content.medicalHistory ?? '' },
+    { key: 'personalHistory', label: '个人史', value: note?.content.personalHistory ?? '' },
+    { key: 'familyHistory', label: '家族史', value: note?.content.familyHistory ?? '' },
+    { key: 'maritalHistory', label: '婚育史', value: note?.content.maritalHistory ?? '' },
     { key: 'physicalExam', label: '查体所见', value: note?.content.physicalExam ?? '' },
+    { key: 'specialistExam', label: '专科检查', value: note?.content.specialistExam ?? '' },
     { key: 'allergyHistory', label: '过敏史补充', value: note?.content.allergyHistory ?? '' },
     { key: 'medicationHistory', label: '用药史', value: note?.content.medicationHistory ?? '' },
     { key: 'auxiliaryExaminations', label: '辅助检查结果', value: note?.content.auxiliaryExaminations ?? '' },
@@ -196,7 +201,11 @@ export function HistoryPanel({ encounters, currentEncounter, api, copyDisabled =
     if (checked.has('chiefComplaint') && selected.chiefComplaint) record.chiefComplaint = selected.chiefComplaint
     if (checked.has('presentIllness') && note?.content.presentIllness) record.presentIllness = note.content.presentIllness
     if (checked.has('medicalHistory') && note?.content.medicalHistory) record.medicalHistory = note.content.medicalHistory
+    if (checked.has('personalHistory') && note?.content.personalHistory) record.personalHistory = note.content.personalHistory
+    if (checked.has('familyHistory') && note?.content.familyHistory) record.familyHistory = note.content.familyHistory
+    if (checked.has('maritalHistory') && note?.content.maritalHistory) record.maritalHistory = note.content.maritalHistory
     if (checked.has('physicalExam') && note?.content.physicalExam) record.physicalExam = note.content.physicalExam
+    if (checked.has('specialistExam') && note?.content.specialistExam) record.specialistExam = note.content.specialistExam
     if (checked.has('allergyHistory') && note?.content.allergyHistory) record.allergyHistory = note.content.allergyHistory
     if (checked.has('medicationHistory') && note?.content.medicationHistory) record.medicationHistory = note.content.medicationHistory
     if (checked.has('auxiliaryExaminations') && note?.content.auxiliaryExaminations) record.auxiliaryExaminations = note.content.auxiliaryExaminations

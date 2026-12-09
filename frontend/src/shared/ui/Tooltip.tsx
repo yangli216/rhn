@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { useTabVisible } from '../hooks/focusLayout'
 
 type TooltipPlacement = 'top' | 'bottom'
 
@@ -44,6 +45,7 @@ export function Tooltip({ children, content, placement = 'top', openDelayMs = 80
   const openTimerRef = useRef<number | null>(null)
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState<TooltipPosition | null>(null)
+  const tabVisible = useTabVisible()
 
   const clearOpenTimer = () => {
     if (openTimerRef.current === null) return
@@ -70,6 +72,16 @@ export function Tooltip({ children, content, placement = 'top', openDelayMs = 80
   }
 
   useEffect(() => () => clearOpenTimer(), [])
+
+  useEffect(() => {
+    if (!tabVisible) {
+      clearOpenTimer()
+      if (open) {
+        setOpen(false)
+        setPosition(null)
+      }
+    }
+  }, [tabVisible, open])
 
   useEffect(() => {
     if (!open) return
@@ -144,7 +156,7 @@ export function Tooltip({ children, content, placement = 'top', openDelayMs = 80
     >
       {control}
     </span>
-    {open && createPortal(
+    {open && tabVisible && createPortal(
       <div
         ref={tooltipRef}
         id={tooltipId}

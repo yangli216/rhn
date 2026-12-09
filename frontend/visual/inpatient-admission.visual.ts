@@ -41,7 +41,7 @@ for (const width of widths) {
     for (const [label, option] of [['入院类型', '一般入院'], ['入院来源', '门诊建议入院'], ['入院方式', '步行'],
       ['入院病情', '一般'], ['入院科室', '内科'], ['入院病区', '内一病区'], ['床位', '301 · 2床'],
       ['护理级别', '二级护理'], ['付费方式', '基本医疗保险']]) await pick(page, label, option)
-    await page.getByRole('textbox', { name: '快捷预交金（选填）' }).fill('2000')
+    await page.getByLabel('快捷预交金', { exact: true }).fill('2000')
     await expect(page.getByRole('button', { name: '确认入院登记' })).toBeEnabled()
     await expectNoOverflow(page)
     await expect.soft(page).toHaveScreenshot(`inpatient-admission-insurance-${width}.png`)

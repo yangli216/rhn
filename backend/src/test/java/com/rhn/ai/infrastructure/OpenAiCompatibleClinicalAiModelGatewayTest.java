@@ -927,6 +927,38 @@ class OpenAiCompatibleClinicalAiModelGatewayTest {
         assertEquals("DENTAL", parsed.anatomyFindings().get(1).targetType());
     }
 
+    @Test
+    void summarizeDialogueSendsIncrementalPayloadAndParsesStructuredItems() throws Exception {
+        AtomicReference<String> requestBody = new AtomicReference<>();
+        startServer(exchange -> {
+            requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            String content = jsonCodec.write(Map.of("items", List.of(
+                    Map.of("speaker", "DOCTOR", "summary", "询问疼痛部位及是否伴麻木", "sourceTurnIds", List.of("t1")),
+                    Map.of("speaker", "PATIENT", "summary", "右侧臀部疼痛放射至右下肢伴轻度麻木3～4天", "sourceTurnIds", List.of("t1"))
+            )));
+            String response = jsonCodec.write(Map.of("choices", List.of(Map.of("message", Map.of("content", content)))));
+            byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        });
+
+        var req = new com.rhn.ai.api.ClinicalAssistantContracts.DialogueSummaryRequest(
+                List.of(),
+                List.of(new com.rhn.ai.api.ClinicalAssistantContracts.DialogueSummaryInputTurn(
+                        "t1", "UNKNOWN", "右边啊，右这屁股这里，一直到腿上脚上都胀，麻不麻？麻有一点，就这三四天", "00:24")));
+        var result = new OpenAiCompatibleClinicalAiModelGateway(settings(null), jsonCodec)
+                .summarizeDialogue(req, settings(null));
+
+        assertEquals(2, result.items().size());
+        assertEquals("DOCTOR", result.items().get(0).speaker());
+        assertEquals("PATIENT", result.items().get(1).speaker());
+        assertEquals(List.of("t1"), result.items().get(1).sourceTurnIds());
+        JsonNode sent = jsonCodec.readTree(requestBody.get());
+        assertTrue(sent.get("messages").get(0).get("content").asString().contains("严守事实"));
+        assertTrue(sent.get("messages").get(1).get("content").asString().contains("t1"));
+    }
+
     private void startServer(com.sun.net.httpserver.HttpHandler handler) throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/chat/completions", handler);

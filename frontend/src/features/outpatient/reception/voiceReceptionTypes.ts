@@ -13,6 +13,7 @@ export type ReceptionMode = 'STANDARD' | 'VOICE'
 
 export type TwinFocusMode = 'body' | 'dental'
 export type VoiceSpeaker = 'DOCTOR' | 'PATIENT' | 'UNKNOWN'
+export type ConfirmedLaterality = 'left' | 'right' | 'bilateral'
 
 export interface VoiceDialogueTurn {
   id: string
@@ -21,6 +22,14 @@ export interface VoiceDialogueTurn {
   timestamp: string
   text: string
   tags?: string[]
+}
+
+export interface VoiceDialogueSummaryItem {
+  id: string
+  speaker: VoiceSpeaker
+  summary: string
+  sourceTurnIds: string[]
+  timestamp: string
 }
 
 export interface VoiceDifferentialDiagnosis {
@@ -54,6 +63,8 @@ export interface VoiceRecommendedOrder {
   kind: 'LABORATORY' | 'EXAMINATION' | 'MEDICATION'
   categoryLabel: string
   title: string
+  /** 检查项目解析后的部位摘要（复用 examinationSiteSummary 或检查意图部位） */
+  siteSummary?: string
   rationale: string
   checked: boolean
   /** 后台目录匹配到的真实推荐项目 */
@@ -104,12 +115,15 @@ export interface VoiceReceptionState {
   bodyGlows: DiagramLesionGlow[]
   bodyCallouts: DiagramClinicalCallout[]
   bodyFindings3D?: Diagram3DFinding[]
+  /** 医生一键核对确认的患侧；设置后优先级高于自动提取，并消除左右侧别冲突提醒 */
+  confirmedLaterality?: ConfirmedLaterality
   lesionToothIds: string[]
   localToothIds: string[]
   dentalGlows: DiagramLesionGlow[]
   dentalCallouts: DiagramClinicalCallout[]
   vitals: VoiceVitalState
   turns: VoiceDialogueTurn[]
+  dialogueSummaries?: VoiceDialogueSummaryItem[]
   differentials: VoiceDifferentialDiagnosis[]
   riskLevel: 'UNASSESSED' | 'LOW' | 'MEDIUM' | 'HIGH'
   riskSummary: string

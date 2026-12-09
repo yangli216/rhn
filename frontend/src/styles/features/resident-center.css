@@ -22,8 +22,10 @@
 .resident-cell-name strong { font-weight: var(--font-weight-bold); font-size: var(--font-size-body); }
 .resident-cell-name .resident-avatar { flex-shrink: 0; }
 .resident-birth-sub { display: block; color: var(--color-text-secondary); font-size: var(--font-size-small); }
+.resident-birth-sub { white-space: nowrap; }
+.resident-cell-nowrap { white-space: nowrap; }
 .resident-cell-muted { color: var(--color-text-disabled); font-size: var(--font-size-small); }
-.resident-cell-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.resident-cell-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); white-space: nowrap; }
 .resident-table-footer { width: 100%; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-4); flex-wrap: wrap; }
 .resident-table-page-size { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text-secondary); font-size: var(--font-size-small); }
 .resident-table-page-size select { height: var(--control-height-sm); padding: 0 var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text-primary); }

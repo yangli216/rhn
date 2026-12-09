@@ -33,7 +33,11 @@ public record RecordClinicalDataRequest(
         @Size(max = 4000) String auxiliaryExaminations,
         @Size(max = 4000) String healthEducation,
         @Size(max = 4000) String followUp,
-        @Size(max = 200) List<com.rhn.outpatient.api.RecordAnnotation> annotations
+        @Size(max = 200) List<com.rhn.outpatient.api.RecordAnnotation> annotations,
+        @Size(max = 4000) String personalHistory,
+        @Size(max = 4000) String familyHistory,
+        @Size(max = 4000) String maritalHistory,
+        @Size(max = 4000) String specialistExam
 ) {
     public record DiagnosisInput(
             Long conceptId,

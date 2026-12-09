@@ -1,9 +1,11 @@
 import type {
   ClinicalAiAnatomyFinding,
   ClinicalAiDraftContext,
+  ClinicalAiExaminationIntent,
   ClinicalAiSuggestion,
   ClinicalAiTreatmentRecommendation,
 } from '../../../shared/api/clinicalAiApi'
+import { examinationSiteSummary } from '../ai/examinationSiteSummary'
 import type { AllergyIntolerance } from '../../../shared/api/residentsApi'
 import {
   ADULT_ORGANS_GEOM,
@@ -22,6 +24,7 @@ import {
 import type { Encounter } from '../../../shared/model'
 import type { VitalsSummary } from '../waiting/queueTypes'
 import type {
+  ConfirmedLaterality,
   TwinFocusMode,
   VoiceDifferentialDiagnosis,
   VoiceDialogueTurn,
@@ -99,11 +102,42 @@ const MIDLINE_PART_IDS = new Set([
 ])
 const SCIATIC_RADIATION_RE = /坐骨神经|(?:臀部|屁股).*(?:放射|拉着|扯着|连着|腿|脚|麻)|(?:放射|拉着|扯着).*(?:腿|脚|下肢)/
 
+/** 侧别询问（“左边还是右边”“哪边”）或否定侧别（“左侧无不适”“左边不疼”）不能作为患侧证据。 */
+const LATERALITY_QUESTION_CLAUSE_RE = /还是|哪(?:边|侧|一边|一侧|条|只)|[？?]$|(?:吗|呢)$/
+const LATERALITY_NEGATED_CLAUSE_RE = /(?:无|没有?|未|不)(?:疼|痛|麻|肿|胀|酸|不适|异常|明显|症状)|正常|没事|还好/
+
+function lateralityEvidenceText(corpus: string): string {
+  return corpus
+    .replace(/([？?])/g, '$1\n')
+    .split(/[，,。；;！!\n]+/)
+    .map((clause) => clause.trim())
+    .filter((clause) => clause && !LATERALITY_QUESTION_CLAUSE_RE.test(clause) && !LATERALITY_NEGATED_CLAUSE_RE.test(clause))
+    .join('。')
+}
+
+/**
+ * 按优先级依次尝试多个语料，返回第一个明确提及左/右侧的结果。
+ * AI 结构化主诉/现病史已综合医患纠正，优先于未区分角色的 ASR 原文（后者常把“这边”误识为“左边”）。
+ */
+export function resolveLateralityFromSources(sources: Array<string | undefined>): {
+  laterality: AnatomyLaterality
+  conflict: boolean
+} {
+  let fallback: { laterality: AnatomyLaterality; conflict: boolean } | null = null
+  for (const source of sources) {
+    if (!source?.trim()) continue
+    const info = extractLateralityInfo(source)
+    if (info.laterality === 'left' || info.laterality === 'right') return info
+    fallback ??= info
+  }
+  return fallback ?? { laterality: 'bilateral', conflict: false }
+}
+
 export function extractLateralityInfo(corpus: string): {
   laterality: AnatomyLaterality
   conflict: boolean
 } {
-  const sanitized = corpus
+  const sanitized = lateralityEvidenceText(corpus)
     .replace(/双?肺呼吸音清[^，,。；;\n]*/g, '')
     .replace(/(?:无|未见|否认|未闻及)[^，,。；;\n]*/g, '')
   let lastLeftIndex = -1
@@ -264,8 +298,9 @@ export function buildRealGuardrails(params: {
   vitals: VoiceVitalState
   turns: VoiceDialogueTurn[]
   aiAlerts?: ClinicalAiSuggestion['safetyAlerts']
+  confirmedLaterality?: ConfirmedLaterality
 }): VoiceSafetyGuardrail[] {
-  const { allergies, vitals, turns, aiAlerts } = params
+  const { allergies, vitals, turns, aiAlerts, confirmedLaterality } = params
   const result: VoiceSafetyGuardrail[] = []
 
   const activeAllergies = allergies.filter((a) => a.assertionType === 'ALLERGY')
@@ -314,7 +349,7 @@ export function buildRealGuardrails(params: {
   }
 
   const turnsText = turns.filter((t) => t.kind !== 'QUESTION').map((t) => t.text).join('。')
-  if (turnsText && extractLateralityInfo(turnsText).conflict) {
+  if (!confirmedLaterality && turnsText && extractLateralityInfo(turnsText).conflict) {
     result.push({
       id: 'guard-laterality-conflict',
       severity: 'WARNING',
@@ -517,10 +552,15 @@ function buildBodyFindings3D(params: {
   calmBodyIds: string[]
   bodyCallouts: DiagramClinicalCallout[]
   corpus: string
-  lateralityCorpus?: string
+  /** 按优先级排列的侧别语料；首个明确左/右侧的语料胜出，全部缺省时回退 corpus。 */
+  lateralitySources?: Array<string | undefined>
+  /** 医生一键核对确认的患侧，优先级最高。 */
+  confirmedLaterality?: ConfirmedLaterality
 }): Diagram3DFinding[] {
-  const { lesionBodyIds, localBodyIds, calmBodyIds, bodyCallouts, corpus, lateralityCorpus } = params
-  const latInfo = extractLateralityInfo(lateralityCorpus?.trim() ? lateralityCorpus : corpus)
+  const { lesionBodyIds, localBodyIds, calmBodyIds, bodyCallouts, corpus, lateralitySources, confirmedLaterality } = params
+  const latInfo = confirmedLaterality
+    ? { laterality: confirmedLaterality as AnatomyLaterality, conflict: false }
+    : resolveLateralityFromSources([...(lateralitySources ?? []), corpus])
   const hasSciaticRadiation = SCIATIC_RADIATION_RE.test(corpus)
   const findings: Diagram3DFinding[] = []
   const seen = new Set<string>()
@@ -529,6 +569,11 @@ function buildBodyFindings3D(params: {
     if (MIDLINE_PART_IDS.has(partId)) return 'midline'
     return latInfo.laterality === 'midline' ? 'bilateral' : latInfo.laterality
   }
+
+  const radiationLaterality: 'left' | 'right' | 'bilateral' =
+    latInfo.laterality === 'right' || latInfo.laterality === 'left'
+      ? latInfo.laterality
+      : 'bilateral'
 
   const pushFinding = (partId: string, tone: DiagramFindingTone) => {
     if (seen.has(partId)) return
@@ -547,6 +592,7 @@ function buildBodyFindings3D(params: {
       targetId: partId,
       tone,
       laterality: resolveLaterality(partId),
+      ...(radiationPath ? { radiationLaterality } : {}),
       title: callout?.title ?? label,
       subtitle: tone === 'calm' ? '实时查体平稳 / 已排除' : (callout?.subtitle ?? '实时语音与病历特征定位'),
       ...(radiationPath ? { radiationPath } : {}),
@@ -848,6 +894,7 @@ export function createInitialVoiceState(params: {
     dentalCallouts: dentalOverlay.dentalCallouts,
     vitals,
     turns: [],
+    dialogueSummaries: [],
     differentials: existingDiagnoses,
     riskLevel: 'UNASSESSED',
     riskSummary: '尚无语音或结构化推理输入；开启语音拾音或录入医患对话后，系统将结合患者分诊与过敏档案实时评估风险。',
@@ -1019,7 +1066,8 @@ export function applyUtteranceToState(params: {
       calmBodyIds,
       bodyCallouts: bodyOverlay.bodyCallouts,
       corpus: fullCorpus,
-      lateralityCorpus: nextTurns.filter((t) => t.kind !== 'QUESTION').map((t) => t.text).join('。'),
+      lateralitySources: [nextTurns.filter((t) => t.kind !== 'QUESTION').map((t) => t.text).join('。')],
+      confirmedLaterality: current.confirmedLaterality,
     }),
     lesionToothIds: dentalOverlay.lesionToothIds,
     localToothIds: dentalOverlay.localToothIds,
@@ -1028,7 +1076,12 @@ export function applyUtteranceToState(params: {
     vitals,
     turns: nextTurns,
     structuredDraft: nextDraft,
-    guardrails: buildRealGuardrails({ allergies, vitals, turns: nextTurns }),
+    guardrails: buildRealGuardrails({
+      allergies,
+      vitals,
+      turns: nextTurns,
+      confirmedLaterality: current.confirmedLaterality,
+    }),
   })
 }
 
@@ -1045,7 +1098,51 @@ export function preserveVoiceFields(current: VoiceReceptionState, next: VoiceRec
   }
   next.vitals = evaluateVitalsPresentation(next.vitals)
   next.protectedFields = current.protectedFields
+  if (current.confirmedLaterality && !next.confirmedLaterality) {
+    next.confirmedLaterality = current.confirmedLaterality
+  }
   return next
+}
+
+/** 医生一键核对患侧后，立即同步 3D 病灶/放射路径并解除侧别冲突提醒。 */
+export function applyConfirmedLateralityToState(params: {
+  current: VoiceReceptionState
+  laterality: ConfirmedLaterality | undefined
+  allergies: AllergyIntolerance[]
+  aiAlerts?: ClinicalAiSuggestion['safetyAlerts']
+}): VoiceReceptionState {
+  const { current, laterality, allergies, aiAlerts } = params
+  const turnsText = current.turns.filter((t) => t.kind !== 'QUESTION').map((t) => t.text).join('。')
+  const draftCorpus = [
+    current.structuredDraft.chiefComplaint,
+    current.differentials.map((d) => d.display).join('。'),
+    current.structuredDraft.presentIllness,
+    current.structuredDraft.physicalExam,
+  ].filter(Boolean).join('。')
+  const sciaticCorpus = [draftCorpus, turnsText].filter(Boolean).join('。')
+  return {
+    ...current,
+    confirmedLaterality: laterality,
+    bodyFindings3D: buildBodyFindings3D({
+      lesionBodyIds: current.lesionBodyIds,
+      localBodyIds: current.localBodyIds,
+      calmBodyIds: current.calmBodyIds,
+      bodyCallouts: current.bodyCallouts,
+      corpus: sciaticCorpus,
+      lateralitySources: [
+        [current.structuredDraft.chiefComplaint, current.structuredDraft.presentIllness].filter(Boolean).join('。'),
+        turnsText,
+      ],
+      confirmedLaterality: laterality,
+    }),
+    guardrails: buildRealGuardrails({
+      allergies,
+      vitals: current.vitals,
+      turns: current.turns,
+      aiAlerts,
+      confirmedLaterality: laterality,
+    }),
+  }
 }
 
 /** Rebuild derived drafts from corrected source, discarding suggestions based on old text. */
@@ -1135,15 +1232,33 @@ export function applyAiSuggestionToState(params: {
   // 从 treatmentRecommendations 与 treatmentMatches 中提取真实目录推荐
   const seenKeys = new Set<string>()
   const realOrders: VoiceRecommendedOrder[] = []
-  const pushRec = (rec: ClinicalAiTreatmentRecommendation) => {
+  const intentExamByKey = new Map<string, ClinicalAiExaminationIntent>()
+  for (const match of suggestion.treatmentMatches ?? []) {
+    const chosen = match.decisionReview?.suggestedItem ?? match.candidates?.[0]
+    if (chosen && match.intent?.examination) {
+      intentExamByKey.set(`${chosen.type}:${chosen.catalogItemId}`, match.intent.examination)
+    }
+  }
+  const formatIntentSites = (exam?: ClinicalAiExaminationIntent | null): string | undefined => {
+    const sites = (exam?.bodySites ?? []).map((s) => s.trim()).filter(Boolean)
+    if (sites.length === 0) return undefined
+    const latPrefix = exam?.laterality === 'LEFT' ? '左侧' : exam?.laterality === 'RIGHT' ? '右侧' : exam?.laterality === 'BILATERAL' ? '双侧' : ''
+    const rendered = sites.map((s) => (latPrefix && !/^(?:左|右|双)/.test(s) ? `${latPrefix}${s}` : s))
+    return `建议部位：${rendered.join('、')}`
+  }
+  const pushRec = (rec: ClinicalAiTreatmentRecommendation, examIntent?: ClinicalAiExaminationIntent | null) => {
     const key = `${rec.type}:${rec.catalogItemId}`
     if (seenKeys.has(key)) return
     seenKeys.add(key)
+    const siteSummary = rec.type === 'EXAMINATION'
+      ? (examinationSiteSummary(rec.examinationSites) ?? formatIntentSites(examIntent ?? intentExamByKey.get(key)))
+      : undefined
     realOrders.push({
       id: key,
       kind: rec.type,
       categoryLabel: rec.type === 'MEDICATION' ? '用药' : rec.type === 'LABORATORY' ? '检验' : '检查',
       title: rec.name,
+      ...(siteSummary ? { siteSummary } : {}),
       rationale: rec.rationale || rec.purpose || 'AI 结合本次主诉与辅助检查特征推荐（可取消勾选）',
       checked: current.orders.find((existing) => existing.id === key)?.checked ?? true,
       resolvedRecommendation: rec,
@@ -1155,7 +1270,7 @@ export function applyAiSuggestionToState(params: {
   }
   for (const match of suggestion.treatmentMatches ?? []) {
     const chosen = match.decisionReview?.suggestedItem ?? match.candidates?.[0]
-    if (chosen) pushRec(chosen)
+    if (chosen) pushRec(chosen, match.intent?.examination)
   }
 
   const followUps: VoiceFollowUpQuestion[] = (suggestion.missingInformation ?? [])
@@ -1274,7 +1389,11 @@ export function applyAiSuggestionToState(params: {
       calmBodyIds,
       bodyCallouts,
       corpus: sciaticCorpus,
-      lateralityCorpus: turnsLateralityCorpus || corpus,
+      lateralitySources: [
+        [nextDraft.chiefComplaint, nextDraft.presentIllness].filter(Boolean).join('。'),
+        turnsLateralityCorpus,
+      ],
+      confirmedLaterality: current.confirmedLaterality,
     }),
     lesionToothIds,
     localToothIds,
@@ -1292,6 +1411,7 @@ export function applyAiSuggestionToState(params: {
       vitals,
       turns: current.turns,
       aiAlerts: suggestion.safetyAlerts,
+      confirmedLaterality: current.confirmedLaterality,
     }),
     aiStatusMessage: `已同步实时临床推理（${suggestion.model ?? suggestion.provider}）`,
   })

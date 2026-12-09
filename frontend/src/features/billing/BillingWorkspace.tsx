@@ -1107,9 +1107,9 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
             )}
           </div>} />
         {!selected ? (
-          <EmptyState icon="billing" title="请选择待收费患者" copy="在左侧待收费列表中选择患者后查看费用明细及办理结算。" />
+          <EmptyState icon="file-text" title="请选择待收费患者" copy="在左侧待收费列表中选择患者后查看费用明细及办理结算。" />
         ) : !selected.accountId ? (
-          <EmptyState icon="billing" title="尚未形成费用账户"
+          <EmptyState icon="billing" tone="warning" title="尚未形成费用账户"
             copy="同步本次就诊的收费来源后即可结算。"
             action={<Button onClick={() => synchronize.mutate()} busy={synchronize.isPending}>生成收费事项</Button>} />
         ) : statement.isLoading ? (
@@ -1119,7 +1119,8 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
         ) : statement.data && documentGroups.length === 0 ? (
           <>
             <EmptyState
-              icon="billing"
+              icon="success"
+              tone="success"
               title="本次就诊费用已全部结清"
               copy="当前无未结或待缴款项目。可在下方“结算与支付记录”中查看明细、原件及开具财政电子票据。"
             />
@@ -1303,9 +1304,9 @@ export function BillingWorkspace({ api, clinicalContext, authorities = [], usern
           settlementSummary ? <SettlementSummaryCard api={api} summary={settlementSummary}
             onReceipt={(value) => { void openRecentReceipt({ id: value.settlementId, residentName: value.residentName }) }}
             onCopy={copySettlementNo} />
-            : <EmptyState icon="billing" title="请先选择患者" copy="选定患者并确认费用明细后在此办理结算与支付。" />
+            : <EmptyState icon="card" tone="neutral" title="请先选择患者" copy="选定患者并确认费用明细后在此办理结算与支付。" />
         ) : !selected.accountId ? (
-          <EmptyState icon="billing" title="等待生成收费事项" copy="请先在费用明细面板中同步计费以生成费用账户。" />
+          <EmptyState icon="billing" tone="neutral" title="等待生成收费事项" copy="请先在费用明细面板中同步计费以生成费用账户。" />
         ) : (
           <>
             <div className="billing-action-form">

@@ -746,4 +746,73 @@ describe('VoiceReceptionWorkspace (Real Mode)', () => {
     expect(onExitToStandard).toHaveBeenCalledTimes(1)
     expect(sessionStorage.length).toBe(0)
   })
+
+  it('defaults to dialogue summary view, expands linked raw turns, and switches to raw transcript view', async () => {
+    const api = mockApi(true)
+    const summarizeDialogue = vi.fn().mockImplementation(async (_encId: string, req: { newTurns: Array<{ id: string; timestamp?: string }> }) => ({
+      provider: 'openai-compatible',
+      model: 'qwen-plus',
+      items: [
+        {
+          speaker: 'DOCTOR',
+          summary: '询问疼痛部位及伴随症状',
+          sourceTurnIds: [req.newTurns[0].id],
+          timestamp: req.newTurns[0].timestamp,
+        },
+        {
+          speaker: 'PATIENT',
+          summary: '右侧臀部疼痛放射至右下肢伴轻度麻木3～4天',
+          sourceTurnIds: [req.newTurns[0].id],
+          timestamp: req.newTurns[0].timestamp,
+        },
+      ],
+    }))
+    api.clinicalAi.summarizeDialogue = summarizeDialogue
+
+    renderWorkspace({ aiDebounceMs: 10 }, api)
+    await waitFor(() => expect(api.clinicalAi.capabilities).toHaveBeenCalled())
+
+    fireEvent.change(screen.getByPlaceholderText(/输入实际对话内容/), {
+      target: { value: '右边啊，右这屁股这里一直到腿上脚上都胀，麻有一点，就这三四天' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '记为患者口述' }))
+
+    await waitFor(() => expect(summarizeDialogue).toHaveBeenCalledTimes(1))
+    expect(await screen.findByText('右侧臀部疼痛放射至右下肢伴轻度麻木3～4天')).toBeInTheDocument()
+    expect(screen.getByText('询问疼痛部位及伴随症状')).toBeInTheDocument()
+    // 原话默认收起
+    expect(screen.queryByText(/右边啊，右这屁股这里/)).toBeNull()
+
+    // 展开原话
+    const expandButtons = screen.getAllByRole('button', { name: '原话' })
+    fireEvent.click(expandButtons[0])
+    expect(screen.getByText(/右边啊，右这屁股这里/)).toBeInTheDocument()
+
+    // 切换到原始转写视图
+    fireEvent.click(screen.getByRole('radio', { name: '原始转写' }))
+    expect(screen.queryByText('右侧臀部疼痛放射至右下肢伴轻度麻木3～4天')).toBeNull()
+    expect(screen.getByText(/右边啊，右这屁股这里/)).toBeInTheDocument()
+  })
+
+  it('offers one-click laterality confirmation when dialogue mentions both left and right sides', async () => {
+    const api = mockApi(false)
+    renderWorkspace({}, api)
+
+    fireEvent.change(screen.getByPlaceholderText(/输入实际对话内容/), {
+      target: { value: '右边屁股疼，就左边这半边拉着痛' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '记为患者口述' }))
+
+    const confirmGroup = await screen.findByRole('group', { name: '患侧歧义快捷确认' })
+    expect(within(confirmGroup).getByRole('button', { name: '左侧' })).toBeInTheDocument()
+    expect(within(confirmGroup).getByRole('button', { name: '右侧' })).toBeInTheDocument()
+    expect(within(confirmGroup).getByRole('button', { name: '双侧' })).toBeInTheDocument()
+
+    fireEvent.click(within(confirmGroup).getByRole('button', { name: '右侧' }))
+    expect(screen.queryByRole('group', { name: '患侧歧义快捷确认' })).toBeNull()
+    expect(screen.getByText('已确认患侧：右侧')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '重选' }))
+    expect(screen.getByRole('group', { name: '患侧歧义快捷确认' })).toBeInTheDocument()
+  })
 })

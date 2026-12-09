@@ -113,6 +113,20 @@ describe('LoginScreen', () => {
     expect(cancel).toHaveBeenCalled()
   })
 
+  it('toggles password visibility when clicking the reveal button', async () => {
+    const user = userEvent.setup()
+    render(<LoginScreen onLogin={vi.fn()} error="" />)
+
+    const passwordInput = screen.getByLabelText('密码') as HTMLInputElement
+    expect(passwordInput.type).toBe('password')
+
+    await user.click(screen.getByRole('button', { name: '显示密码' }))
+    expect(passwordInput.type).toBe('text')
+
+    await user.click(screen.getByRole('button', { name: '隐藏密码' }))
+    expect(passwordInput.type).toBe('password')
+  })
+
   it('validates empty username and password', async () => {
     const user = userEvent.setup()
     const handleLogin = vi.fn()

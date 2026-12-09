@@ -313,7 +313,7 @@ export function LaboratoryWorkspace({
                 />
               </FormField>
               <div className="ui-query-filters__actions">
-                <Button onClick={applyFilters}>
+                <Button variant="secondary" onClick={applyFilters}>
                   查询
                 </Button>
                 <Button variant="secondary" onClick={resetFilters}>
@@ -367,13 +367,14 @@ export function LaboratoryWorkspace({
             <LoadingState label="正在加载检验申请队列…" />
           ) : worklist.isError ? (
             <EmptyState
-              icon="clinical"
+              icon="error"
+              tone="danger"
               title="检验队列加载失败"
               copy="请重新读取后继续操作。"
               action={<Button onClick={() => void refresh()}>重新读取队列</Button>}
             />
           ) : tasks.length === 0 ? (
-            <EmptyState icon="clinical" title="暂无待检标本与任务" copy="调整筛选条件，或等待门诊/住院开单放行。" />
+            <EmptyState icon="tasks" tone="neutral" title="暂无待检标本与任务" copy="调整筛选条件，或等待门诊/住院开单放行。" />
           ) : (
             <DiagnosticQueue
               api={api}
@@ -389,7 +390,7 @@ export function LaboratoryWorkspace({
         referenceLabel="标本规范与报告质控"
         reference={
           !selected ? (
-            <EmptyState icon="clinical" title="标本耗材与质控指南" copy="选中检验申请后查看标准耗材规格与质控历史。" />
+            <EmptyState icon="book-open" tone="neutral" title="标本耗材与质控指南" copy="选中检验申请后查看标准耗材规格与质控历史。" />
           ) : (
             <div className="diagnostic-scroll" tabIndex={0} role="region" aria-label="辅助参考与质控信息">
               {referenceTubes.map((recommendedTube) => (
@@ -471,7 +472,7 @@ export function LaboratoryWorkspace({
       >
         {!selected ? (
           <EmptyState
-            icon="clinical"
+            icon="flask"
             title="请选择检验申请"
             copy="从左侧待检队列中选择患者或扫描标本条码开始作业。"
           />

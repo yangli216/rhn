@@ -172,9 +172,9 @@ export function BillingQueue({
       </div>
     )}
     {!items.length ? (
-      <EmptyState icon="billing" title={emptyTitle} copy={emptyCopy} />
+      <EmptyState icon="tasks" tone="neutral" title={emptyTitle} copy={emptyCopy} />
     ) : !filteredItems.length ? (
-      <EmptyState icon="billing" title="无匹配患者" copy="未找到匹配该关键字的待收费记录。" />
+      <EmptyState icon="search" tone="neutral" title="无匹配患者" copy="未找到匹配该关键字的待收费记录。" />
     ) : (
       <>
       {openOnDoubleClick && <p className="billing-queue-hint">双击患者行调入</p>}

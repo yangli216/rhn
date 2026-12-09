@@ -81485,6 +81485,88 @@
           }
         }
       }
+    },
+    "/api/ai/clinical-assistant/encounters/{encounterId}/dialogue-summary": {
+      "post": {
+        "tags": [
+          "clinical-assistant-controller"
+        ],
+        "operationId": "summarizeDialogue",
+        "parameters": [
+          {
+            "name": "encounterId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "description": "当前县域医共体租户标识",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "description": "调用链关联号；未提供时由服务端生成",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "X-Organization-Id",
+            "in": "header",
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "X-Department-Id",
+            "in": "header",
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DialogueSummaryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DialogueSummaryResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -94966,6 +95048,26 @@
             },
             "maxItems": 200,
             "minItems": 0
+          },
+          "personalHistory": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 0
+          },
+          "familyHistory": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 0
+          },
+          "maritalHistory": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 0
+          },
+          "specialistExam": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 0
           }
         },
         "required": [
@@ -138564,6 +138666,95 @@
           "sensorMode",
           "widthMm"
         ]
+      },
+      "DialogueSummaryInputTurn": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 0
+          },
+          "speaker": {
+            "type": "string",
+            "pattern": "DOCTOR|PATIENT|UNKNOWN"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 0
+          },
+          "timestamp": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ]
+      },
+      "DialogueSummaryRequest": {
+        "type": "object",
+        "properties": {
+          "contextTurns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DialogueSummaryInputTurn"
+            },
+            "maxItems": 6,
+            "minItems": 0
+          },
+          "newTurns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DialogueSummaryInputTurn"
+            },
+            "maxItems": 20,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "newTurns"
+        ]
+      },
+      "DialogueSummaryItem": {
+        "type": "object",
+        "properties": {
+          "speaker": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "sourceTurnIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "timestamp": {
+            "type": "string"
+          }
+        }
+      },
+      "DialogueSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DialogueSummaryItem"
+            }
+          },
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        }
       }
     },
     "securitySchemes": {

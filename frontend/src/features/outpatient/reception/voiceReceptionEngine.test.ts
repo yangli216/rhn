@@ -3,9 +3,11 @@ import type { ClinicalAiDraftContext, ClinicalAiSuggestion } from '../../../shar
 import type { Encounter } from '../../../shared/model'
 import {
   applyAiSuggestionToState,
+  applyConfirmedLateralityToState,
   applyUtteranceToState,
   createInitialVoiceState,
   evaluateVitalsPresentation,
+  extractLateralityInfo,
   rebuildVoiceTurns,
 } from './voiceReceptionEngine'
 
@@ -307,5 +309,123 @@ describe('voice source correction and ownership', () => {
       laterality: 'left',
     })
     expect(state.bodyFindings3D?.[0]?.radiationPath).toEqual(['gluteal', 'lower_limbs'])
+  })
+
+  it('prefers AI chief complaint laterality over misrecognized raw dialogue and keeps the conflict warning', () => {
+    const withDialogue = applyUtteranceToState({
+      encounter,
+      allergies: [],
+      current: initial(),
+      text: '右边啊，右这屁股这里，一直到腿上脚上都胀麻，就左边这半边拉着痛',
+      speaker: 'UNKNOWN',
+      timestampLabel: '00:24',
+    })
+    const state = applyAiSuggestionToState({
+      current: withDialogue,
+      allergies: [],
+      suggestion: {
+        diagnosisCandidates: [{ code: 'M54.3', display: '坐骨神经痛', type: 'PRIMARY', confidence: 0.7 }],
+        recordDraft: {
+          chiefComplaint: '右侧臀部疼痛伴右下肢放射痛、麻木3～4天',
+          presentIllness: '患者右臀部疼痛，左侧无不适',
+        },
+      } as ClinicalAiSuggestion,
+    })
+    expect(state.bodyFindings3D?.find((f) => f.targetId === 'gluteal')?.laterality).toBe('right')
+    expect(state.guardrails.some((g) => g.id === 'guard-laterality-conflict')).toBe(true)
+  })
+
+  it('ignores laterality questions and negated sides', () => {
+    expect(extractLateralityInfo('左边还是右边？右边臀部疼，左边不疼')).toEqual({ laterality: 'right', conflict: false })
+    expect(extractLateralityInfo('右侧臀部疼痛，左侧无不适')).toEqual({ laterality: 'right', conflict: false })
+  })
+
+  it('sets radiationLaterality to right on midline lower_back sciatica and lets doctor quick-confirm laterality', () => {
+    const withAmbiguousDialogue = applyUtteranceToState({
+      encounter,
+      allergies: [],
+      current: initial(),
+      text: '右边屁股疼放射到脚，就左边这半边拉着痛',
+      speaker: 'UNKNOWN',
+      timestampLabel: '00:24',
+    })
+    const aiState = applyAiSuggestionToState({
+      current: withAmbiguousDialogue,
+      allergies: [],
+      suggestion: {
+        diagnosisCandidates: [{ code: 'M54.3', display: '坐骨神经痛', type: 'PRIMARY', confidence: 0.7 }],
+        recordDraft: {
+          chiefComplaint: '右臀部至下肢胀痛伴麻木3～4天',
+          presentIllness: '患者3～4天前出现右侧臀部疼痛，沿右下肢向下放射至足部',
+        },
+        anatomyFindings: [
+          { targetType: 'BODY', targetId: 'lower_back', polarity: 'POSITIVE', severity: 'PRIMARY', label: '右臀部放射痛', detail: '右臀部胀痛沿右下肢放射至足部' },
+          { targetType: 'BODY', targetId: 'lower_limbs', polarity: 'POSITIVE', severity: 'SECONDARY', label: '右下肢麻木', detail: '右下肢及足部轻度麻木' },
+        ],
+      } as ClinicalAiSuggestion,
+    })
+    const lumbarFinding = aiState.bodyFindings3D?.find((f) => f.targetId === 'lower_back')
+    expect(lumbarFinding?.laterality).toBe('midline')
+    expect(lumbarFinding?.radiationPath).toEqual(['lower_back', 'gluteal', 'lower_limbs'])
+    expect(lumbarFinding?.radiationLaterality).toBe('right')
+    expect(aiState.guardrails.some((g) => g.id === 'guard-laterality-conflict')).toBe(true)
+
+    const confirmed = applyConfirmedLateralityToState({
+      current: aiState,
+      laterality: 'left',
+      allergies: [],
+    })
+    expect(confirmed.confirmedLaterality).toBe('left')
+    expect(confirmed.guardrails.some((g) => g.id === 'guard-laterality-conflict')).toBe(false)
+    expect(confirmed.bodyFindings3D?.find((f) => f.targetId === 'lower_back')?.radiationLaterality).toBe('left')
+    expect(confirmed.bodyFindings3D?.find((f) => f.targetId === 'lower_limbs')?.laterality).toBe('left')
+  })
+
+  it('populates examination body site summary from resolved examinationSites and intent fallback', () => {
+    const result = applyAiSuggestionToState({
+      current: initial(),
+      allergies: [],
+      suggestion: {
+        diagnosisCandidates: [{ code: 'M54.3', display: '坐骨神经痛', type: 'PRIMARY', confidence: 0.7 }],
+        recordDraft: { chiefComplaint: '右臀部至下肢胀痛3天' },
+        treatmentRecommendations: [
+          {
+            type: 'EXAMINATION',
+            catalogItemId: 'exam-mri',
+            code: 'MRI01',
+            name: 'MRI平扫',
+            rationale: '评估腰椎间盘突出',
+            examinationSites: {
+              resolution: 'MATCHED',
+              bodySites: [{ code: 'LUMBAR', name: '腰椎', requiresReview: false }],
+              unresolvedSites: [],
+            },
+          },
+        ],
+        treatmentMatches: [
+          {
+            key: 'dr-1',
+            status: 'MATCHED',
+            reason: 'matched',
+            intent: {
+              type: 'EXAMINATION',
+              name: 'DR摄影',
+              examination: { modality: 'DR', bodySites: ['髋关节'], laterality: 'RIGHT' },
+            },
+            candidates: [
+              {
+                type: 'EXAMINATION',
+                catalogItemId: 'exam-dr',
+                code: 'DR01',
+                name: 'DR摄影',
+                rationale: '排查髋关节骨性病变',
+              },
+            ],
+          },
+        ],
+      } as unknown as ClinicalAiSuggestion,
+    })
+    expect(result.orders.find((o) => o.title === 'MRI平扫')?.siteSummary).toBe('部位：腰椎')
+    expect(result.orders.find((o) => o.title === 'DR摄影')?.siteSummary).toBe('建议部位：右侧髋关节')
   })
 })

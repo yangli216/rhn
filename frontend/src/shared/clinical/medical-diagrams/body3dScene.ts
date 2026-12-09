@@ -758,34 +758,43 @@ export class BodyDigitalTwinScene {
       }
 
       if (f.radiationPath?.length) {
-        const side: 'left' | 'right' = f.laterality === 'right' ? 'right' : 'left';
+        const explicitLat = f.radiationLaterality ?? f.laterality;
+        const siblingSide = findings.find((item) => item.laterality === 'right' || item.laterality === 'left')?.laterality;
+        const resolvedLat = explicitLat === 'midline' && siblingSide ? siblingSide : explicitLat;
+        const sides: Array<'left' | 'right'> = resolvedLat === 'right'
+          ? ['right']
+          : resolvedLat === 'left'
+            ? ['left']
+            : ['left', 'right'];
         const includeLumbar = f.radiationPath.includes('lower_back');
-        const pts = buildSciaticCurvePoints(side, includeLumbar, this.profile).map((p) => new THREE.Vector3(...p));
-        const curve = new THREE.CatmullRomCurve3(pts);
+        for (const side of sides) {
+          const pts = buildSciaticCurvePoints(side, includeLumbar, this.profile).map((p) => new THREE.Vector3(...p));
+          const curve = new THREE.CatmullRomCurve3(pts);
 
-        const glowGeo = new THREE.TubeGeometry(curve, 40, 0.0125, 10, false);
-        const glowMat = new THREE.MeshBasicMaterial({
-          color: 0xf87171,
-          transparent: true,
-          opacity: 0.22,
-          depthWrite: false,
-        });
-        this.markersGroup.add(new THREE.Mesh(glowGeo, glowMat));
+          const glowGeo = new THREE.TubeGeometry(curve, 40, 0.0125, 10, false);
+          const glowMat = new THREE.MeshBasicMaterial({
+            color: 0xf87171,
+            transparent: true,
+            opacity: 0.22,
+            depthWrite: false,
+          });
+          this.markersGroup.add(new THREE.Mesh(glowGeo, glowMat));
 
-        const tubeGeo = new THREE.TubeGeometry(curve, 40, 0.0055, 10, false);
-        const tubeMat = new THREE.MeshBasicMaterial({
-          color: 0xef4444,
-          transparent: true,
-          opacity: 0.88,
-        });
-        this.markersGroup.add(new THREE.Mesh(tubeGeo, tubeMat));
-        this.dynamicDisposables.push(glowGeo, glowMat, tubeGeo, tubeMat);
+          const tubeGeo = new THREE.TubeGeometry(curve, 40, 0.0055, 10, false);
+          const tubeMat = new THREE.MeshBasicMaterial({
+            color: 0xef4444,
+            transparent: true,
+            opacity: 0.88,
+          });
+          this.markersGroup.add(new THREE.Mesh(tubeGeo, tubeMat));
+          this.dynamicDisposables.push(glowGeo, glowMat, tubeGeo, tubeMat);
 
-        const beadMat = new THREE.MeshBasicMaterial({ color: 0xfef2f2 });
-        const bead = new THREE.Mesh(beadGeo, beadMat);
-        this.markersGroup.add(bead);
-        this.flowBeads.push({ mesh: bead, curve });
-        this.dynamicDisposables.push(beadMat);
+          const beadMat = new THREE.MeshBasicMaterial({ color: 0xfef2f2 });
+          const bead = new THREE.Mesh(beadGeo, beadMat);
+          this.markersGroup.add(bead);
+          this.flowBeads.push({ mesh: bead, curve });
+          this.dynamicDisposables.push(beadMat);
+        }
       }
     }
 

@@ -125,6 +125,12 @@ class ClinicalAssistantController {
         return realtimeSpeech.start(encounterId);
     }
 
+    @PostMapping("/encounters/{encounterId}/dialogue-summary")
+    DialogueSummaryResponse summarizeDialogue(@PathVariable Long encounterId,
+                                              @Valid @RequestBody DialogueSummaryRequest input) {
+        return service.summarizeDialogue(encounterId, input);
+    }
+
     @PostMapping("/encounters/{encounterId}/realtime-speech/{sessionId}/audio")
     com.rhn.ai.application.ClinicalRealtimeSpeechService.RealtimeSpeechEvents realtimeAudio(@PathVariable Long encounterId,
             @PathVariable String sessionId, @Valid @RequestBody RealtimeAudioRequest input) {

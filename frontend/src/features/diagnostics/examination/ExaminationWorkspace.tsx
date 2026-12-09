@@ -320,7 +320,7 @@ export function ExaminationWorkspace({
                 />
               </FormField>
               <div className="ui-query-filters__actions">
-                <Button onClick={applyFilters}>
+                <Button variant="secondary" onClick={applyFilters}>
                   查询
                 </Button>
                 <Button variant="secondary" onClick={resetFilters}>
@@ -375,13 +375,14 @@ export function ExaminationWorkspace({
             <LoadingState label="正在加载检查申请队列…" />
           ) : worklist.isError ? (
             <EmptyState
-              icon="clinical"
+              icon="error"
+              tone="danger"
               title="检查队列加载失败"
               copy="请重新读取后继续操作。"
               action={<Button onClick={() => void refresh()}>重新读取队列</Button>}
             />
           ) : tasks.length === 0 ? (
-            <EmptyState icon="clinical" title="暂无待检项目与任务" copy="调整筛选条件，或等待门诊/住院开单放行。" />
+            <EmptyState icon="tasks" tone="neutral" title="暂无待检项目与任务" copy="调整筛选条件，或等待门诊/住院开单放行。" />
           ) : (
             <ul aria-label="检查申请队列" className="diagnostic-queue-list">
               {tasks.map((task) => {
@@ -436,7 +437,7 @@ export function ExaminationWorkspace({
         referenceLabel="影像规范与报告质控"
         reference={
           !selected ? (
-            <EmptyState icon="clinical" title="影像设备与质控指南" copy="选中检查申请后查看设备准备规范与质控要求。" />
+            <EmptyState icon="book-open" tone="neutral" title="影像设备与质控指南" copy="选中检查申请后查看设备准备规范与质控要求。" />
           ) : (
             <div className="diagnostic-scroll" tabIndex={0} role="region" aria-label="辅助参考与质控信息">
               {currentModalityStandard && (
@@ -499,7 +500,7 @@ export function ExaminationWorkspace({
       >
         {!selected ? (
           <EmptyState
-            icon="clinical"
+            icon="scan"
             title="请选择检查申请"
             copy="从左侧待检队列中选择患者开始作业。"
           />
@@ -655,7 +656,7 @@ export function ExaminationWorkspace({
                 </div>
               ) : selected.status === 'CANCELLED' ? (
                 <div className="diagnostic-scroll diagnostic-operation-body" role="region" aria-label="当前作业内容" tabIndex={0}>
-                  <EmptyState icon="clinical" title="申请已取消" copy="可查看申请记录和历史报告。" />
+                  <EmptyState icon="warning" tone="warning" title="申请已取消" copy="可查看申请记录和历史报告。" />
                 </div>
               ) : (
                 /* IN_PROGRESS or COMPLETED */
@@ -663,7 +664,8 @@ export function ExaminationWorkspace({
                   <LoadingState label="正在读取报告草稿…" />
                 ) : draft.isError ? (
                   <EmptyState
-                    icon="clinical"
+                    icon="error"
+                    tone="danger"
                     title="草稿加载失败"
                     copy="为避免覆盖已有内容，请重新读取。"
                     action={<Button onClick={() => void draft.refetch()}>重新读取草稿</Button>}

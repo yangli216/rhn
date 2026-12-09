@@ -152,8 +152,11 @@ export function IconActionGroup({ children, className = '' }: PropsWithChildren<
   return <div className={`ui-icon-action-group ${className}`}>{children}</div>
 }
 
-export function Panel({ children, className = '', ...props }: PropsWithChildren<HTMLAttributes<HTMLElement>>) {
-  return <section className={`ui-panel ${className}`} {...props}>{children}</section>
+export function Panel({ children, className = '', embedded = false, ...props }: PropsWithChildren<HTMLAttributes<HTMLElement> & {
+  /** 嵌入已提供外框的父级容器（如工作区详情面板）时，省略重复的外框、圆角与阴影。 */
+  embedded?: boolean
+}>) {
+  return <section className={`ui-panel ${embedded ? 'ui-panel--embedded' : ''} ${className}`.trim()} {...props}>{children}</section>
 }
 
 export function PageHeader({ eyebrow, title, description, actions, compact = false }: {
@@ -272,7 +275,9 @@ export function Pagination({
   </nav>
 }
 
-export function EmptyState({ icon, glyph, title, copy, action, size = 'default' }: {
+export type EmptyStateTone = 'brand' | 'neutral' | 'warning' | 'danger' | 'success'
+
+export function EmptyState({ icon, glyph, title, copy, action, size = 'default', tone = 'brand' }: {
   icon?: IconName
   /** 无合适图标时用的单字符标记，如校验通过的“✓”。 */
   glyph?: string
@@ -281,9 +286,11 @@ export function EmptyState({ icon, glyph, title, copy, action, size = 'default' 
   action?: ReactNode
   /** inline 为图标在左、文字在右的横排紧凑块，用于面板内的“已通过/无差异”等结论；compact 为无最小高度的小块提示，用于侧栏/卡片里的一两行说明。 */
   size?: 'default' | 'inline' | 'compact'
+  /** 按业务场景区分图标语义色：brand 为当前焦点引导，neutral 为静默辅助/无数据，warning/danger/success 对应提示、错误与完成。 */
+  tone?: EmptyStateTone
 }) {
   const mark = icon ? <Icon name={icon} /> : glyph
-  return <div className={`ui-empty-state ${size !== 'default' ? `ui-empty-state--${size}` : ''}`.trim()}>
+  return <div className={`ui-empty-state ${size !== 'default' ? `ui-empty-state--${size}` : ''} ${tone !== 'brand' ? `ui-empty-state--${tone}` : ''}`.trim()}>
     {mark && <span className="ui-empty-state__icon" aria-hidden={glyph ? true : undefined}>{mark}</span>}
     {size !== 'default' ? <div><strong>{title}</strong>{copy && <p>{copy}</p>}</div> : <>
       <strong>{title}</strong>
@@ -803,6 +810,7 @@ export * from './DateRangePicker'
 export * from '../utils/dateRange'
 export * from './Switch'
 export * from './UnitNumberInput'
+export { PasswordInput, type PasswordInputProps } from './PasswordInput'
 export * from './BodySiteSelect'
 export * from './DatePicker'
 export * from './DateTimePicker'

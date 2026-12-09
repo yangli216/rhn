@@ -63,7 +63,8 @@ export interface ClinicalAiPreview {
   diagnosisCandidates?: ClinicalAiSuggestion['diagnosisCandidates']
   treatmentRecommendations?: ClinicalAiSuggestion['treatmentRecommendations']
 }
-const fields = new Set(['chiefComplaint', 'presentIllness', 'medicalHistory', 'physicalExam', 'treatmentPlan',
+const fields = new Set(['chiefComplaint', 'presentIllness', 'medicalHistory',
+  'personalHistory', 'familyHistory', 'maritalHistory', 'physicalExam', 'specialistExam', 'treatmentPlan',
   'allergyHistory', 'medicationHistory', 'auxiliaryExaminations', 'healthEducation', 'followUp'])
 
 interface InterimDiagnosis {

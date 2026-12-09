@@ -33,6 +33,17 @@ public class ClinicalRealtimeSpeechService {
     private static final int MAX_CHUNK = 32000;
     private static final long IDLE_MILLIS = 30_000;
     private static final long MAX_MILLIS = 10 * 60_000;
+    /**
+     * 门诊医患对话交替频繁、停顿短，显式启用 VAD 断句并将静音阈值调至 450ms（百炼有效区间 200~6000ms），
+     * 避免默认较长静音阈值把多轮医患问答合并成一条长句。
+     */
+    private static final int DEFAULT_MAX_SENTENCE_SILENCE_MS = 450;
+    private static final Map<String, Object> REALTIME_ASR_PARAMETERS = Map.of(
+            "format", "pcm",
+            "sample_rate", 16000,
+            "heartbeat", true,
+            "semantic_punctuation_enabled", false,
+            "max_sentence_silence", DEFAULT_MAX_SENTENCE_SILENCE_MS);
     private final ClinicalAssistantApplicationService assistant;
     private final ExecutionContextProvider contexts;
     private final JsonCodec json;
@@ -87,7 +98,7 @@ public class ClinicalRealtimeSpeechService {
                     .header("Authorization", "Bearer " + settings.apiKey()).buildAsync(uri, session).join();
             session.socket.sendText(json.write(Map.of("header", Map.of("action", "run-task", "task_id", session.taskId, "streaming", "duplex"),
                     "payload", Map.of("task_group", "audio", "task", "asr", "function", "recognition",
-                            "model", realtimeModel, "parameters", Map.of("format", "pcm", "sample_rate", 16000, "heartbeat", true), "input", Map.of()))), true).join();
+                            "model", realtimeModel, "parameters", REALTIME_ASR_PARAMETERS, "input", Map.of()))), true).join();
             return new RealtimeSpeechStarted(session.id);
         } catch (RuntimeException ex) {
             sessions.remove(session.id); session.close();
@@ -282,7 +293,7 @@ public class ClinicalRealtimeSpeechService {
             ws.sendText(json.write(Map.of(
                     "header", Map.of("action", "run-task", "task_id", taskId, "streaming", "duplex"),
                     "payload", Map.of("task_group", "audio", "task", "asr", "function", "recognition",
-                            "model", model, "parameters", Map.of("format", "pcm", "sample_rate", 16000, "heartbeat", true),
+                            "model", model, "parameters", REALTIME_ASR_PARAMETERS,
                             "input", Map.of()))), true).get(timeoutSec, TimeUnit.SECONDS);
             String res = outcome.get(timeoutSec, TimeUnit.SECONDS);
             long latencyMs = (System.nanoTime() - start) / 1_000_000;

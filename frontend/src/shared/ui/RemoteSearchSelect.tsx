@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom'
 import { Icon } from './Icon'
 import { Button } from './index'
 import { errorMessage } from '../api/httpClient'
+import { useTabVisible } from '../hooks/focusLayout'
 
 export interface RemoteSearchOption<T = unknown> {
   value: string
@@ -105,6 +106,7 @@ export function RemoteSearchSelect<T>({
   const isControlledOpen = controlledOpen !== undefined
   const [internalOpen, setInternalOpen] = useState(defaultOpen && !value)
   const open = isControlledOpen ? Boolean(controlledOpen) : internalOpen
+  const tabVisible = useTabVisible()
 
   const setOpen = useCallback((nextOpen: boolean) => {
     if (!isControlledOpen) {
@@ -112,6 +114,10 @@ export function RemoteSearchSelect<T>({
     }
     onOpenChange?.(nextOpen)
   }, [isControlledOpen, onOpenChange])
+
+  useEffect(() => {
+    if (!tabVisible && open) setOpen(false)
+  }, [tabVisible, open, setOpen])
 
   const prevValueRef = useRef(value)
   useEffect(() => {
@@ -360,7 +366,7 @@ export function RemoteSearchSelect<T>({
       {value && showCode && <code>{value.code}</code>}
       <Icon name="search" />
     </button>
-    {open && !disabled && popoverPosition && createPortal(<div
+    {open && tabVisible && !disabled && popoverPosition && createPortal(<div
       ref={popoverRef}
       className="ui-remote-search__popover"
       data-placement={popoverPosition.placement}

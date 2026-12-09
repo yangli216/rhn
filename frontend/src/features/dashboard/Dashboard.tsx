@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { RhnApi } from '../../shared/rhnApi'
 import { errorMessage } from '../../shared/rhnApi'
-import { Button, EmptyState, Icon, type IconName, LoadingState, Panel, PanelHead } from '../../shared/ui'
+import { Button, EmptyState, Icon, type IconName, LoadingState, Panel, PanelHead, Tooltip } from '../../shared/ui'
 import '../../styles/features/dashboard-analytics.css'
 import { requirePortalSummary } from './portalSummary'
 import { formatDateTimeParts } from '../../shared/format'
@@ -25,6 +25,21 @@ export function Dashboard({ api, contextKey, onStart, onOpenTasks, onNavigate }:
 }) {
   const summary = useQuery({ queryKey: ['portal-summary', contextKey], queryFn: async () => requirePortalSummary(await api.portal.summary()), refetchInterval: 60_000 })
   const todayText = formatDateTimeParts(new Date(), { month: 'long', day: 'numeric', weekday: 'long' })
+  const scopeTooltipContent = (
+    <div className="portal-scope-tooltip">
+      <p><strong>活跃居民：</strong>当前租户内启用的居民档案。</p>
+      <p><strong>挂号与接诊：</strong>当前机构、科室的就诊记录；“今日”按机构时区统计，未单独设置时使用租户时区。</p>
+      <p><strong>待办与通知：</strong>当前账号可见范围内的工作任务和消息。</p>
+      <p>摘要每分钟刷新；待办处理结果请在对应业务中核实。</p>
+    </div>
+  )
+  const completedCount = summary.data?.completedToday ?? 0
+  const registeredCount = summary.data?.registeredToday ?? 0
+  const completionRate = registeredCount > 0 ? Math.min(100, Math.round((completedCount / registeredCount) * 100)) : 0
+  const totalNotifications = summary.data?.notifications.total ?? 0
+  const unreadNotifications = summary.data?.notifications.unread ?? 0
+  const readNotifications = Math.max(0, totalNotifications - unreadNotifications)
+  const notificationReadRate = totalNotifications > 0 ? Math.min(100, Math.round((readNotifications / totalNotifications) * 100)) : 100
 
   return (
     <div className="dashboard-container">
@@ -59,7 +74,7 @@ export function Dashboard({ api, contextKey, onStart, onOpenTasks, onNavigate }:
       </section>
 
       {(summary.isPending || summary.isFetching) && <LoadingState label="正在汇总工作台数据…" />}
-      {summary.isError && <Panel><EmptyState icon="tasks" title="工作台摘要加载失败" copy={errorMessage(summary.error)}
+      {summary.isError && <Panel><EmptyState icon="error" tone="danger" title="工作台摘要加载失败" copy={errorMessage(summary.error)}
         action={<Button variant="secondary" onClick={() => void summary.refetch()}>重新加载摘要</Button>} /></Panel>}
       {summary.isSuccess && !summary.isFetching && <>
         <section className="metric-grid" aria-label="今日业务摘要">
@@ -75,53 +90,97 @@ export function Dashboard({ api, contextKey, onStart, onOpenTasks, onNavigate }:
 
         <section className="dashboard-grid">
           <Panel className="journey-panel">
-            <PanelHead title="今日工作队列" meta={`${summary.data.tasks.totalOpen} 项待处理`} />
+            <PanelHead
+              title="今日工作队列"
+              meta={`${summary.data.tasks.totalOpen} 项待处理`}
+              actions={
+                <Tooltip content={scopeTooltipContent} openDelayMs={80}>
+                  <Button variant="text" size="sm" className="portal-scope-trigger">
+                    <Icon name="info" />统计范围
+                  </Button>
+                </Tooltip>
+              }
+            />
             <div className="journey-grid">
-              <button className="journey-card" type="button" onClick={onOpenTasks}>
+              <Button variant="secondary" className={`journey-card ${summary.data.tasks.ready > 0 ? 'is-active' : ''}`} onClick={onOpenTasks}>
                 <div className="journey-card__header">
                   <span className="journey-card__tag">待认领工单</span>
                   <Icon name="chevron-right" />
                 </div>
                 <div className="journey-card__value">{summary.data.tasks.ready} <small>项</small></div>
                 <div className="journey-card__desc">等待分派或认领处置</div>
-              </button>
+              </Button>
 
-              <button className="journey-card is-active" type="button" onClick={onOpenTasks}>
+              <Button variant="secondary" className={`journey-card ${summary.data.tasks.inProgress > 0 ? 'is-active' : ''}`} onClick={onOpenTasks}>
                 <div className="journey-card__header">
                   <span className="journey-card__tag">正在处理中</span>
                   <Icon name="chevron-right" />
                 </div>
                 <div className="journey-card__value">{summary.data.tasks.inProgress} <small>项</small></div>
                 <div className="journey-card__desc">当前正在推进跟进</div>
-              </button>
+              </Button>
 
-              <button className={`journey-card ${summary.data.tasks.overdue > 0 ? 'is-overdue' : ''}`} type="button" onClick={onOpenTasks}>
+              <Button variant="secondary" className={`journey-card ${summary.data.tasks.overdue > 0 ? 'is-overdue' : ''}`} onClick={onOpenTasks}>
                 <div className="journey-card__header">
                   <span className="journey-card__tag">已逾期任务</span>
                   <Icon name="chevron-right" />
                 </div>
                 <div className="journey-card__value">{summary.data.tasks.overdue} <small>项</small></div>
                 <div className="journey-card__desc">{summary.data.tasks.overdue > 0 ? '需优先紧急处理' : '无逾期滞留任务'}</div>
-              </button>
+              </Button>
 
-              <button className="journey-card" type="button" onClick={onOpenTasks}>
+              <Button variant="secondary" className={`journey-card ${summary.data.notifications.unread > 0 ? 'is-active' : ''}`} onClick={onOpenTasks}>
                 <div className="journey-card__header">
                   <span className="journey-card__tag">未读通知消息</span>
                   <Icon name="chevron-right" />
                 </div>
                 <div className="journey-card__value">{summary.data.notifications.unread} <small>条</small></div>
                 <div className="journey-card__desc">危急值与业务提醒</div>
-              </button>
+              </Button>
             </div>
           </Panel>
 
-          <Panel className="portal-summary-scope">
-            <PanelHead title="统计范围" />
-            <div className="portal-summary-scope__body">
-              <p><strong>活跃居民：</strong>当前租户内启用的居民档案。</p>
-              <p><strong>挂号与接诊：</strong>当前机构、科室的就诊记录；“今日”按机构时区统计，机构未单独设置时使用租户时区。</p>
-              <p><strong>待办与通知：</strong>当前账号可见范围内的工作任务和消息。</p>
-              <p>摘要每分钟刷新；待办处理结果请在对应业务中核实。</p>
+          <Panel className="portal-progress-panel">
+            <PanelHead title="今日运转进展" meta="每分钟自动刷新" />
+            <div className="portal-progress-body">
+              <div className="portal-progress-item">
+                <div className="portal-progress-item__head">
+                  <span>门诊接诊完结率</span>
+                  <strong>{registeredCount > 0 ? `${completionRate}%` : '暂无挂号'}</strong>
+                </div>
+                <progress
+                  className="portal-progress-bar"
+                  value={completedCount}
+                  max={Math.max(1, registeredCount)}
+                  aria-label="门诊接诊完结率"
+                />
+                <small>已完成 {completedCount} / {registeredCount} 人次 · 正在接诊 {summary.data.inProgress} 人</small>
+              </div>
+
+              <div className="portal-progress-item">
+                <div className="portal-progress-item__head">
+                  <span>消息通知处理进度</span>
+                  <strong>{totalNotifications > 0 ? `${notificationReadRate}%` : '暂无消息'}</strong>
+                </div>
+                <progress
+                  className="portal-progress-bar portal-progress-bar--violet"
+                  value={totalNotifications > 0 ? readNotifications : 1}
+                  max={Math.max(1, totalNotifications)}
+                  aria-label="消息通知处理进度"
+                />
+                <small>已读 {readNotifications} / {totalNotifications} 条 · 待处理通知 {unreadNotifications} 条</small>
+              </div>
+
+              <div className="portal-progress-foot">
+                {summary.data.tasks.overdue > 0 ? (
+                  <>
+                    <span className="portal-progress-foot__alert">存在 {summary.data.tasks.overdue} 项逾期工单，建议立即跟进</span>
+                    <Button variant="soft" size="sm" onClick={onOpenTasks}>优先处理</Button>
+                  </>
+                ) : (
+                  <span className="portal-progress-foot__ok">今日各项队列运行平稳，按优先级有序处理待办</span>
+                )}
+              </div>
             </div>
           </Panel>
         </section>

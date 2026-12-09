@@ -19,7 +19,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: var(--layout-workspace-gutter);
+  padding: 0 var(--layout-workspace-gutter) var(--layout-workspace-gutter);
 }
 
 .pharmacy-dispense-workbench {
@@ -63,6 +63,7 @@
 .pharmacy-window-select {
   width: 7.5rem;
   min-width: 6.5rem;
+  flex-shrink: 0;
 }
 
 .pharmacy-auto-call-toggle {
@@ -73,6 +74,8 @@
   user-select: none;
   font-size: var(--font-size-body);
   color: var(--color-text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .pharmacy-auto-call-toggle input[type="checkbox"] {
@@ -114,8 +117,9 @@
 }
 
 .pharmacy-scan-search {
-  width: min(28rem, 43vw);
-  min-width: 19rem;
+  flex: 0 1 28rem;
+  width: min(28rem, 100%);
+  min-width: 15rem;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -511,6 +515,7 @@
   align-items: center;
   gap: var(--space-2);
   flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .pharmacy-dispense-topbar__right .ui-button {

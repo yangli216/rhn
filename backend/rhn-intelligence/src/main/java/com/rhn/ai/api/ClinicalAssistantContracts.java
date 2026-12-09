@@ -561,4 +561,40 @@ public final class ClinicalAssistantContracts {
             @Size(max = 500) String path,
             @Size(max = 50) String type
     ) {}
+
+    public record DialogueSummaryInputTurn(
+            @NotBlank @Size(max = 64) String id,
+            @jakarta.validation.constraints.Pattern(regexp = "DOCTOR|PATIENT|UNKNOWN") String speaker,
+            @NotBlank @Size(max = 2000) String text,
+            @Size(max = 32) String timestamp
+    ) {}
+
+    public record DialogueSummaryRequest(
+            @Size(max = 6) List<@jakarta.validation.constraints.NotNull @Valid DialogueSummaryInputTurn> contextTurns,
+            @jakarta.validation.constraints.NotEmpty @Size(max = 20)
+            List<@jakarta.validation.constraints.NotNull @Valid DialogueSummaryInputTurn> newTurns
+    ) {}
+
+    public record DialogueSummaryItem(
+            String speaker,
+            String summary,
+            List<String> sourceTurnIds,
+            String timestamp
+    ) {
+        public DialogueSummaryItem {
+            speaker = (speaker == null || speaker.isBlank()) ? "UNKNOWN" : speaker;
+            summary = summary == null ? "" : summary.trim();
+            sourceTurnIds = sourceTurnIds == null ? List.of() : List.copyOf(sourceTurnIds);
+        }
+    }
+
+    public record DialogueSummaryResponse(
+            List<DialogueSummaryItem> items,
+            String provider,
+            String model
+    ) {
+        public DialogueSummaryResponse {
+            items = items == null ? List.of() : List.copyOf(items);
+        }
+    }
 }

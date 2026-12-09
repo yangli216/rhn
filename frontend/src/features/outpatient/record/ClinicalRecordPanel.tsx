@@ -49,7 +49,7 @@ import { ControlledPrintDialog } from '../printing/EncounterPrintPanel'
 import { templateApiScope } from '../templates/templateApplicationReceipt'
 
 export type AmendmentDraft = Pick<RecordForm,
-  'chiefComplaint' | 'presentIllness' | 'medicalHistory' | 'physicalExam' | 'allergyHistory' | 'medicationHistory' | 'auxiliaryExaminations' | 'healthEducation' | 'followUp'>
+  'chiefComplaint' | 'presentIllness' | 'medicalHistory' | 'personalHistory' | 'familyHistory' | 'maritalHistory' | 'physicalExam' | 'specialistExam' | 'allergyHistory' | 'medicationHistory' | 'auxiliaryExaminations' | 'healthEducation' | 'followUp'>
 
 export function ClinicalRecordPanel({ encounter, allergies, allergyState, api, historyCopy, onHistoryCopyConsumed,
   aiDraft, onAiDraftConsumed, onRegisterAiPlan, onAiContextChange, onDraftStateChange, onRegisterSaveDraft, onSaveDraftNotice,
@@ -123,7 +123,7 @@ export function ClinicalRecordPanel({ encounter, allergies, allergyState, api, h
   const [tracing, setTracing] = useState(false)
   const [amendmentReason, setAmendmentReason] = useState('')
   const [amendmentDraft, setAmendmentDraft] = useState<AmendmentDraft>({
-    chiefComplaint: '', presentIllness: '', medicalHistory: '', physicalExam: '', allergyHistory: '', medicationHistory: '', auxiliaryExaminations: '', healthEducation: '', followUp: '',
+    chiefComplaint: '', presentIllness: '', medicalHistory: '', personalHistory: '', familyHistory: '', maritalHistory: '', physicalExam: '', specialistExam: '', allergyHistory: '', medicationHistory: '', auxiliaryExaminations: '', healthEducation: '', followUp: '',
   })
   const [selectedNoteFormId, setSelectedNoteFormId] = useState('')
   const [structuredValues, setStructuredValues] = useState<Record<string, unknown>>({})
@@ -140,7 +140,7 @@ export function ClinicalRecordPanel({ encounter, allergies, allergyState, api, h
   const recordSchema = useMemo(() => createRecordSchema(bloodPressureDraftRequired), [bloodPressureDraftRequired])
   const form = useForm<RecordForm>({
     resolver: zodResolver(recordSchema),
-    defaultValues: { chiefComplaint: '', presentIllness: '', medicalHistory: '', physicalExam: '', treatmentPlan: '', allergyHistory: '', medicationHistory: '', auxiliaryExaminations: '', healthEducation: '', followUp: '',
+    defaultValues: { chiefComplaint: '', presentIllness: '', medicalHistory: '', personalHistory: '', familyHistory: '', maritalHistory: '', physicalExam: '', specialistExam: '', treatmentPlan: '', allergyHistory: '', medicationHistory: '', auxiliaryExaminations: '', healthEducation: '', followUp: '',
       systolic: undefined, diastolic: undefined, temperature: undefined, pulseRate: undefined,
       respiratoryRate: undefined, heightCm: undefined, weightKg: undefined, oxygenSaturation: undefined },
   })
@@ -220,7 +220,11 @@ export function ClinicalRecordPanel({ encounter, allergies, allergyState, api, h
         chiefComplaint: form.chiefComplaint,
         presentIllness: form.presentIllness,
         medicalHistory: form.medicalHistory,
+        personalHistory: form.personalHistory,
+        familyHistory: form.familyHistory,
+        maritalHistory: form.maritalHistory,
         physicalExam: form.physicalExam,
+        specialistExam: form.specialistExam,
         treatmentPlan: '',
         allergyHistory: form.allergyHistory,
         medicationHistory: form.medicationHistory,
@@ -282,7 +286,11 @@ export function ClinicalRecordPanel({ encounter, allergies, allergyState, api, h
     || (getValues().chiefComplaint?.trim() ?? '') !== (encounter.chiefComplaint?.trim() ?? '')
     || (getValues().presentIllness?.trim() ?? '') !== (document?.content.presentIllness?.trim() ?? '')
     || (getValues().medicalHistory?.trim() ?? '') !== (document?.content.medicalHistory?.trim() ?? '')
+    || (getValues().personalHistory?.trim() ?? '') !== (document?.content.personalHistory?.trim() ?? '')
+    || (getValues().familyHistory?.trim() ?? '') !== (document?.content.familyHistory?.trim() ?? '')
+    || (getValues().maritalHistory?.trim() ?? '') !== (document?.content.maritalHistory?.trim() ?? '')
     || (getValues().physicalExam?.trim() ?? '') !== (document?.content.physicalExam?.trim() ?? '')
+    || (getValues().specialistExam?.trim() ?? '') !== (document?.content.specialistExam?.trim() ?? '')
     || (getValues().allergyHistory?.trim() ?? '') !== (document?.content.allergyHistory?.trim() ?? '')
     || (getValues().medicationHistory?.trim() ?? '') !== (document?.content.medicationHistory?.trim() ?? '')
     || (getValues().auxiliaryExaminations?.trim() ?? '') !== (document?.content.auxiliaryExaminations?.trim() ?? '')
@@ -296,7 +304,12 @@ export function ClinicalRecordPanel({ encounter, allergies, allergyState, api, h
     if (!serverStateInitialized.current && documents.isPending) return
 
     reset({ annotations: document?.content.annotations ?? [], chiefComplaint: encounter.chiefComplaint ?? '', presentIllness: document?.content.presentIllness ?? '',
-      medicalHistory: document?.content.medicalHistory ?? '', physicalExam: document?.content.physicalExam ?? '',
+      medicalHistory: document?.content.medicalHistory ?? '',
+      personalHistory: document?.content.personalHistory ?? '',
+      familyHistory: document?.content.familyHistory ?? '',
+      maritalHistory: document?.content.maritalHistory ?? '',
+      physicalExam: document?.content.physicalExam ?? '',
+      specialistExam: document?.content.specialistExam ?? '',
       treatmentPlan: '', allergyHistory: document?.content.allergyHistory ?? '', medicationHistory: document?.content.medicationHistory ?? '', auxiliaryExaminations: document?.content.auxiliaryExaminations ?? '', healthEducation: document?.content.healthEducation ?? '', followUp: document?.content.followUp ?? '',  systolic: encounter.systolic, diastolic: encounter.diastolic,
       temperature: document?.content.vitalSigns?.temperature, pulseRate: document?.content.vitalSigns?.pulseRate,
       respiratoryRate: document?.content.vitalSigns?.respiratoryRate, heightCm: document?.content.vitalSigns?.heightCm,
@@ -489,7 +502,11 @@ export function ClinicalRecordPanel({ encounter, allergies, allergyState, api, h
       chiefComplaint: document?.content.chiefComplaint ?? encounter.chiefComplaint ?? '',
       presentIllness: document?.content.presentIllness ?? '',
       medicalHistory: document?.content.medicalHistory ?? '',
+      personalHistory: document?.content.personalHistory ?? '',
+      familyHistory: document?.content.familyHistory ?? '',
+      maritalHistory: document?.content.maritalHistory ?? '',
       physicalExam: document?.content.physicalExam ?? '',
+      specialistExam: document?.content.specialistExam ?? '',
       allergyHistory: document?.content.allergyHistory ?? '', medicationHistory: document?.content.medicationHistory ?? '', auxiliaryExaminations: document?.content.auxiliaryExaminations ?? '', healthEducation: document?.content.healthEducation ?? '', followUp: document?.content.followUp ?? '',
     })
     setTracing(false)
@@ -656,11 +673,23 @@ export function ClinicalRecordPanel({ encounter, allergies, allergyState, api, h
         <FormField appearance="document" className="doctor-record-narrative doctor-record-field--history" label="既往史" error={formState.errors.medicalHistory?.message}>
           <AnnotatedRecordField {...annotatedField('medicalHistory', '既往史')} {...streamingField('medicalHistory')} disabled={signed} placeholder="既往疾病、手术、过敏及长期用药" rows={2} />
         </FormField>
+        <FormField appearance="document" className="doctor-record-narrative doctor-record-writing-field" label="个人史" error={formState.errors.personalHistory?.message}>
+          <AnnotatedRecordField {...annotatedField('personalHistory', '个人史')} {...streamingField('personalHistory')} disabled={signed} placeholder="居住职业、生活习惯及烟酒嗜好（无特殊可留空）" rows={1} />
+        </FormField>
+        <FormField appearance="document" className="doctor-record-narrative doctor-record-writing-field" label="家族史" error={formState.errors.familyHistory?.message}>
+          <AnnotatedRecordField {...annotatedField('familyHistory', '家族史')} {...streamingField('familyHistory')} disabled={signed} placeholder="家族遗传病及同类疾病史（无特殊可留空）" rows={1} />
+        </FormField>
+        <FormField appearance="document" className="doctor-record-narrative doctor-record-writing-field" label="婚育史" error={formState.errors.maritalHistory?.message}>
+          <AnnotatedRecordField {...annotatedField('maritalHistory', '婚育史')} {...streamingField('maritalHistory')} disabled={signed} placeholder="婚姻及生育史（无特殊可留空）" rows={1} />
+        </FormField>
         <ClinicalVitalsFields api={api} encounterId={encounter.id} historyEncounters={historyEncounters}
           triageVitals={triageVitals} form={form} recordValues={recordValues} bmi={bmi}
           signed={signed} bloodPressureRequired={bloodPressureRequired} />
         <FormField appearance="document" className="doctor-record-narrative doctor-record-field--exam" label="查体所见" error={formState.errors.physicalExam?.message}>
           <AnnotatedRecordField {...annotatedField('physicalExam', '查体所见')} {...streamingField('physicalExam')} disabled={signed} placeholder="阳性体征及必要的阴性体征" rows={3} />
+        </FormField>
+        <FormField appearance="document" className="doctor-record-narrative doctor-record-writing-field" label="专科检查" error={formState.errors.specialistExam?.message}>
+          <AnnotatedRecordField {...annotatedField('specialistExam', '专科检查')} {...streamingField('specialistExam')} disabled={signed} placeholder="神经、精神、五官及妇科等专科体格检查所见（选填）" rows={2} />
         </FormField>
         {/* Clinical scores are written here through the AI adoption channel, so the doctor must see and edit it. */}
         <FormField appearance="document" className="doctor-record-narrative doctor-record-writing-field" label="辅助检查结果" error={formState.errors.auxiliaryExaminations?.message}>

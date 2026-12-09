@@ -8,7 +8,8 @@ import java.util.Set;
 /** Non-clinical sidecar metadata; the saved text is always the authoritative document. */
 public record RecordAnnotation(String field, String text, Integer start, String source, String kind,
                                String binding, String label, String sourceQuote, String reason, Boolean confirmed) {
-    private static final Set<String> FIELDS = Set.of("chiefComplaint", "presentIllness", "medicalHistory", "physicalExam",
+    private static final Set<String> FIELDS = Set.of("chiefComplaint", "presentIllness", "medicalHistory",
+            "personalHistory", "familyHistory", "maritalHistory", "physicalExam", "specialistExam",
             "allergyHistory", "medicationHistory", "auxiliaryExaminations", "healthEducation", "followUp");
     private static final Set<String> SOURCES = Set.of("TEMPLATE", "VOICE", "CONTEXT", "DOCTOR", "AI");
     private static final Set<String> KINDS = Set.of("PRESET", "VARIABLE", "IMPORTANT", "FACT", "CONFLICT");

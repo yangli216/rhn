@@ -158,6 +158,13 @@ describe('PharmacyWorkspace (Dispensing Mode)', () => {
         }),
         allergies: vi.fn().mockResolvedValue([]),
       },
+      printing: {
+        prescription: vi.fn().mockResolvedValue({
+          jobId: 'rx-job-1',
+          downloadUrl: '/api/platform/printing/jobs/rx-job-1/pdf',
+        }),
+        printPdf: vi.fn().mockResolvedValue(undefined),
+      },
     } as unknown as RhnApi
 
     const queryClient = new QueryClient({
@@ -277,6 +284,27 @@ describe('PharmacyWorkspace (Dispensing Mode)', () => {
     await userEvent.click(screen.getByRole('button', { name: '配药' }))
     expect(await screen.findByText('所选处方均已完成配药，无需重复配药')).toBeInTheDocument()
     expect(api.pharmacy.dispense).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: '关闭提示' }))
+
+    // Test controlled printing menu ("打印处方笺" & "打印发药单")
+    const windowPrintSpy = vi.spyOn(window, 'print').mockImplementation(() => {})
+    await userEvent.click(screen.getByRole('button', { name: '打印' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: '打印处方笺' }))
+    await waitFor(() => {
+      expect(api.printing.prescription).toHaveBeenCalledWith('enc-1', 'rx-1', 'PATIENT_COPY', 1)
+      expect(api.printing.printPdf).toHaveBeenCalledWith('/api/platform/printing/jobs/rx-job-1/pdf')
+    })
+    expect(await screen.findByText('已生成 1 份处方笺受控打印 PDF。')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '关闭提示' }))
+
+    await userEvent.click(screen.getByRole('button', { name: '打印' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: '打印发药单' }))
+    await waitFor(() => {
+      expect(api.printing.prescription).toHaveBeenCalledWith('enc-1', 'rx-1', 'CLINICAL_USE', 1)
+    })
+    expect(await screen.findByText('已生成 1 份发药单受控打印 PDF。')).toBeInTheDocument()
+    expect(windowPrintSpy).not.toHaveBeenCalled()
+    windowPrintSpy.mockRestore()
     await userEvent.click(screen.getByRole('button', { name: '关闭提示' }))
 
     // 8. Test F4 Dispense Button
@@ -407,6 +435,13 @@ describe('PharmacyWorkspace (Dispensing Mode)', () => {
         get: vi.fn().mockResolvedValue({ id: 'res-1', fullName: '晓康' }),
         profile: vi.fn().mockResolvedValue({ resident: { id: 'res-1', fullName: '晓康' } }),
         allergies: vi.fn().mockResolvedValue([]),
+      },
+      printing: {
+        prescription: vi.fn().mockResolvedValue({
+          jobId: 'rx-job-1',
+          downloadUrl: '/api/platform/printing/jobs/rx-job-1/pdf',
+        }),
+        printPdf: vi.fn().mockResolvedValue(undefined),
       },
     } as unknown as RhnApi
 
@@ -583,6 +618,13 @@ describe('PharmacyWorkspace (Dispensing Mode)', () => {
         get: vi.fn().mockResolvedValue({ id: 'res-multi', fullName: '多方患者' }),
         profile: vi.fn().mockResolvedValue({ resident: { id: 'res-multi', fullName: '多方患者' } }),
         allergies: vi.fn().mockResolvedValue([]),
+      },
+      printing: {
+        prescription: vi.fn().mockResolvedValue({
+          jobId: 'rx-job-1',
+          downloadUrl: '/api/platform/printing/jobs/rx-job-1/pdf',
+        }),
+        printPdf: vi.fn().mockResolvedValue(undefined),
       },
     } as unknown as RhnApi
 
@@ -909,6 +951,13 @@ describe('PharmacyWorkspace (Dispensing Mode)', () => {
         }),
         allergies: vi.fn().mockResolvedValue([]),
       },
+      printing: {
+        prescription: vi.fn().mockResolvedValue({
+          jobId: 'rx-job-1',
+          downloadUrl: '/api/platform/printing/jobs/rx-job-1/pdf',
+        }),
+        printPdf: vi.fn().mockResolvedValue(undefined),
+      },
     } as unknown as RhnApi
 
     const queryClient = new QueryClient({
@@ -1064,6 +1113,13 @@ describe('PharmacyWorkspace (Dispensing Mode)', () => {
           employments: [],
         }),
         allergies: vi.fn().mockResolvedValue([]),
+      },
+      printing: {
+        prescription: vi.fn().mockResolvedValue({
+          jobId: 'rx-job-1',
+          downloadUrl: '/api/platform/printing/jobs/rx-job-1/pdf',
+        }),
+        printPdf: vi.fn().mockResolvedValue(undefined),
       },
     } as unknown as RhnApi
 
@@ -1234,6 +1290,13 @@ describe('PharmacyWorkspace (Dispensing Mode)', () => {
           employments: [],
         }),
         allergies: vi.fn().mockResolvedValue([]),
+      },
+      printing: {
+        prescription: vi.fn().mockResolvedValue({
+          jobId: 'rx-job-1',
+          downloadUrl: '/api/platform/printing/jobs/rx-job-1/pdf',
+        }),
+        printPdf: vi.fn().mockResolvedValue(undefined),
       },
     } as unknown as RhnApi
 

@@ -68,7 +68,7 @@ export function InpatientNursingWorkspace({ api, episode }: { api: RhnApi; episo
     setFormOpen(false)
   }
 
-  return <Panel className="inpatient-nursing" aria-label="护理评估与记录">
+  return <Panel embedded className="inpatient-nursing" aria-label="护理评估与记录">
     <PanelHead title="护理评估与记录"
       meta={readOnly ? <StatusBadge tone="neutral">出院只读</StatusBadge> : undefined}
       actions={<div className="inpatient-nursing__actions">

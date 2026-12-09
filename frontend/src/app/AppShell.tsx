@@ -2,7 +2,7 @@ import { ChunkLoadBoundary } from '../shared/ui/ChunkLoadBoundary'
 import { FontSizeControl } from '../shared/ui/FontSizeControl'
 import { useFontSizePreference } from '../shared/preferences/useFontSizePreference'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { ModuleSearch } from './ModuleSearch'
@@ -187,6 +187,7 @@ interface NavigationNodeBase {
   icon?: IconName
   badge?: string
   muted?: boolean
+  sectionBreak?: boolean
   requiredAuthority?: string
 }
 
@@ -257,7 +258,7 @@ export const NAVIGATION_NODES: NavigationNode[] = [
   { id: 'home', label: '工作台', icon: 'home', to: '/', end: true, requiredAuthority: 'PORTAL.ACCESS' },
   { id: 'tasks', label: '任务中心', icon: 'tasks', to: '/tasks', requiredAuthority: 'TASK.READ' },
   {
-    id: 'outpatient-front', label: '门诊前台', icon: 'residents', children: [
+    id: 'outpatient-front', label: '门诊前台', icon: 'calendar', sectionBreak: true, children: [
       { id: 'outpatient-triage', label: '预检分诊', icon: 'emergency', to: '/outpatient/triage', requiredAuthority: 'OUTPATIENT_REGISTRATION.ACCESS' },
       { id: 'outpatient-flow', label: '门诊流转', icon: 'refresh', to: '/outpatient/flow', requiredAuthority: 'OUTPATIENT_RECEPTION.ACCESS' },
       { id: 'outpatient-registration', label: '门诊挂号', icon: 'residents', to: '/outpatient/registration', requiredAuthority: 'OUTPATIENT_REGISTRATION.ACCESS' },
@@ -267,7 +268,7 @@ export const NAVIGATION_NODES: NavigationNode[] = [
     ],
   },
   {
-    id: 'outpatient-services', label: '门诊诊疗', icon: 'clinical', children: [
+    id: 'outpatient-services', label: '门诊诊疗', icon: 'stethoscope', children: [
       { id: 'outpatient-reception', label: '门诊医生站', icon: 'stethoscope', to: '/outpatient/reception', requiredAuthority: 'OUTPATIENT_RECEPTION.ACCESS' },
       { id: 'outpatient-encounter-query', label: '就诊查询', icon: 'search', to: '/outpatient/encounter-query', requiredAuthority: 'OUTPATIENT_RECEPTION.ACCESS' },
       { id: 'outpatient-plan-templates', label: '临床模板库', icon: 'sparkles', to: '/outpatient/plan-templates', requiredAuthority: 'OUTPATIENT_RECEPTION.ACCESS' },
@@ -293,7 +294,7 @@ export const NAVIGATION_NODES: NavigationNode[] = [
     ],
   },
   {
-    id: 'billing-management', label: '收费管理', icon: 'billing', children: [
+    id: 'billing-management', label: '收费管理', icon: 'billing', sectionBreak: true, children: [
       { id: 'billing-settlement', label: '收费结算', icon: 'billing', to: '/billing/settlement', requiredAuthority: 'BILLING.ACCESS' },
       { id: 'billing-exceptions', label: '异常待处理', icon: 'warning', to: '/billing/exceptions', requiredAuthority: 'BILLING.ACCESS' },
       { id: 'billing-query', label: '收费查询', icon: 'search', to: '/billing/query', requiredAuthority: 'BILLING.ACCESS' },
@@ -314,7 +315,7 @@ export const NAVIGATION_NODES: NavigationNode[] = [
     ],
   },
   {
-    id: 'pharmacy-management', label: '药事管理', icon: 'pharmacy', children: [
+    id: 'pharmacy-management', label: '药事管理', icon: 'pill', children: [
       { id: 'pharmacy', label: '门诊发药', icon: 'pharmacy', to: '/pharmacy', end: true, requiredAuthority: 'PHARMACY.ACCESS' },
       { id: 'pharmacy-cancel-dispense', label: '取消发药', icon: 'pharmacy', to: '/pharmacy/cancel-dispense', requiredAuthority: 'PHARMACY.ACCESS' },
       { id: 'pharmacy-review', label: '处方审方', icon: 'pharmacy', to: '/pharmacy/review', requiredAuthority: 'PHARMACY.ACCESS' },
@@ -325,14 +326,14 @@ export const NAVIGATION_NODES: NavigationNode[] = [
     ],
   },
   {
-    id: 'analytics-management', label: '统计分析', icon: 'roadmap', children: [
+    id: 'analytics-management', label: '统计分析', icon: 'file-text', children: [
       { id: 'analytics-registration', label: '门诊挂号统计', icon: 'residents', to: '/analytics/registration', requiredAuthority: 'PORTAL.ACCESS' },
       { id: 'analytics-workload', label: '门诊就诊工作量', icon: 'clinical', to: '/analytics/workload', requiredAuthority: 'PORTAL.ACCESS' },
       { id: 'analytics-explore', label: 'AI 智能探索分析', icon: 'sparkles', to: '/analytics/explore', requiredAuthority: 'PORTAL.ACCESS' },
     ],
   },
   {
-    id: 'center-master-data', label: '中心主数据', icon: 'database', children: [
+    id: 'center-master-data', label: '中心主数据', icon: 'database', sectionBreak: true, children: [
       { id: 'medications', label: '药品知识与目录', icon: 'pill', to: '/settings/medications', requiredAuthority: 'MASTER_DATA.MANAGE' },
       { id: 'services', label: '诊疗服务目录', icon: 'clinical', to: '/settings/services', requiredAuthority: 'MASTER_DATA.MANAGE' },
       { id: 'standard-mappings', label: '标准映射管理', icon: 'roadmap', to: '/settings/standard-mappings', requiredAuthority: 'MASTER_DATA.MANAGE' },
@@ -344,7 +345,7 @@ export const NAVIGATION_NODES: NavigationNode[] = [
     ],
   },
   {
-    id: 'organization-operations', label: '机构运营维护', icon: 'roadmap', children: [
+    id: 'organization-operations', label: '机构运营维护', icon: 'organization', children: [
       { id: 'organization-catalog', label: '机构项目管理', icon: 'card', to: '/settings/organization-catalog', requiredAuthority: 'ORG_CATALOG.ACCESS' },
       { id: 'organizations', label: '机构与科室', icon: 'organization', to: '/settings/organizations', requiredAuthority: 'ORGANIZATION.ACCESS' },
       { id: 'personnel', label: '人员管理', icon: 'residents', to: '/settings/personnel', requiredAuthority: 'ORGANIZATION.ACCESS' },
@@ -1076,7 +1077,7 @@ export function AppShell() {
             openCollapsedDirectoryId={collapsedDirectory?.node.id}
             onHover={handleCollapsedNavigationHover} onHoverEnd={handleCollapsedNavigationHoverEnd} />
         </nav>
-        <div className="sidebar-foot"><span className="status-dot" aria-hidden="true" /><div><strong>Foundation 1.2</strong><span>工作门户底座</span></div></div>
+        <div className="sidebar-foot" title="Foundation 1.2 · 工作门户底座"><span className="status-dot" aria-hidden="true" /><div><strong>Foundation 1.2</strong><span>工作门户底座</span></div></div>
       </aside>
 
       {collapsedNavigation && hoveredNavigation && !collapsedDirectory && hoveredNavigation.node.to && createPortal(
@@ -1110,13 +1111,17 @@ export function AppShell() {
             onClose={closeTab} onManage={manageTabs} />
           <div className="top-actions">
             <ModuleSearch nodes={visibleNavigation} onNavigate={(path) => { closeNavigationAfterNavigate(); navigate(path) }} />
-            <CriticalValueCenter api={activeSlot.api} contextKey={activeContextKey}
-              workContextType={activeSlot.option.workContextType}
-              onNavigate={(path) => navigate(path)} />
-            {activeAuthorities.has('ANNOUNCEMENT.READ') && <AnnouncementCenter api={activeSlot.api}
-              contextKey={activeContextKey} />}
-            <NotificationCenter api={activeSlot.api} contextKey={activeContextKey}
-              onNavigate={(path) => navigate(path)} />
+            <span className="top-actions__divider" aria-hidden="true" />
+            <div className="top-actions__group">
+              <CriticalValueCenter api={activeSlot.api} contextKey={activeContextKey}
+                workContextType={activeSlot.option.workContextType}
+                onNavigate={(path) => navigate(path)} />
+              {activeAuthorities.has('ANNOUNCEMENT.READ') && <AnnouncementCenter api={activeSlot.api}
+                contextKey={activeContextKey} />}
+              <NotificationCenter api={activeSlot.api} contextKey={activeContextKey}
+                onNavigate={(path) => navigate(path)} />
+            </div>
+            <span className="top-actions__divider" aria-hidden="true" />
             <FullscreenButton />
             <UserAccountMenu api={activeSlot.api} session={session} activeContexts={activeContexts}
               activeContextType={activeSlot.option.workContextType}
@@ -2116,12 +2121,14 @@ function NavigationTree({ nodes, pathname, collapsed, expandedDirectories, onTog
   const depthClass = `nav-depth-${Math.min(depth, 2)}`
 
   return <>
-    {nodes.map((node) => {
+    {nodes.map((node, index) => {
       const directory = Boolean(node.children?.length)
       const active = navigationNodeMatchesPath(node, pathname)
       const expanded = directory && expandedDirectories.has(node.id)
       const flyoutOpen = collapsed && openCollapsedDirectoryId === node.id
       const itemClass = `nav-item ${depthClass} ${active ? 'active' : ''} ${node.muted ? 'muted' : ''} ${flyoutOpen ? 'flyout-open' : ''}`
+      const divider = depth === 0 && index > 0 && node.sectionBreak
+        ? <div className="nav-section-divider" role="separator" /> : null
       const hoverProps = {
         onMouseEnter: (event: React.MouseEvent<HTMLElement>) => onHover(node, event.currentTarget),
         onMouseLeave: () => onHoverEnd(node),
@@ -2135,37 +2142,43 @@ function NavigationTree({ nodes, pathname, collapsed, expandedDirectories, onTog
           <span className="nav-label">{node.label}</span>
           {(node.id === 'billing-settlement' || node.id === 'billing-exceptions') && <BillingExceptionNavBadge />}
         </>
-        return <div className="nav-node" key={node.id}>
-          {node.fullPageNavigation
-            ? <a href={node.to} className={itemClass} aria-label={node.label}
-              title={collapsed ? undefined : node.label} onClick={onNavigate} {...hoverProps}>{content}</a>
-            : <NavLink to={node.to} end={node.end} className={itemClass} aria-label={node.label}
-              title={collapsed ? undefined : node.label} onClick={onNavigate} {...hoverProps}>{content}</NavLink>}
-        </div>
+        return <Fragment key={node.id}>
+          {divider}
+          <div className="nav-node">
+            {node.fullPageNavigation
+              ? <a href={node.to} className={itemClass} aria-label={node.label}
+                title={collapsed ? undefined : node.label} onClick={onNavigate} {...hoverProps}>{content}</a>
+              : <NavLink to={node.to} end={node.end} className={itemClass} aria-label={node.label}
+                title={collapsed ? undefined : node.label} onClick={onNavigate} {...hoverProps}>{content}</NavLink>}
+          </div>
+        </Fragment>
       }
 
       const childrenOpen = !collapsed && expanded
-      return <div className="nav-node nav-directory" key={node.id}>
-        <button type="button" className={itemClass} aria-label={node.label}
-          aria-expanded={collapsed ? flyoutOpen : childrenOpen}
-          aria-controls={`navigation-directory-${node.id}`} title={collapsed ? undefined : node.label}
-          onClick={(event) => collapsed ? onCollapsedDirectory(node, event.currentTarget) : onToggleDirectory(node.id)}
-          {...hoverProps}>
-          <NavigationGlyph node={node} />
-          <span className="nav-label">{node.label}</span>
-          <Icon className="nav-directory-chevron" name={childrenOpen ? 'chevron-down' : 'chevron-right'} />
-        </button>
-        <div id={`navigation-directory-${node.id}`} className={`nav-children ${childrenOpen ? 'open' : ''}`}
-          aria-hidden={!childrenOpen}>
-          <div className="nav-children__inner" inert={!childrenOpen || undefined}>
-            <NavigationTree nodes={node.children ?? []} pathname={pathname} collapsed={collapsed}
-              expandedDirectories={expandedDirectories} onToggleDirectory={onToggleDirectory}
-              onCollapsedDirectory={onCollapsedDirectory} onNavigate={onNavigate}
-              onHover={onHover} onHoverEnd={onHoverEnd} openCollapsedDirectoryId={openCollapsedDirectoryId}
-              depth={depth + 1} />
+      return <Fragment key={node.id}>
+        {divider}
+        <div className="nav-node nav-directory">
+          <button type="button" className={itemClass} aria-label={node.label}
+            aria-expanded={collapsed ? flyoutOpen : childrenOpen}
+            aria-controls={`navigation-directory-${node.id}`} title={collapsed ? undefined : node.label}
+            onClick={(event) => collapsed ? onCollapsedDirectory(node, event.currentTarget) : onToggleDirectory(node.id)}
+            {...hoverProps}>
+            <NavigationGlyph node={node} />
+            <span className="nav-label">{node.label}</span>
+            <Icon className="nav-directory-chevron" name={childrenOpen ? 'chevron-down' : 'chevron-right'} />
+          </button>
+          <div id={`navigation-directory-${node.id}`} className={`nav-children ${childrenOpen ? 'open' : ''}`}
+            aria-hidden={!childrenOpen}>
+            <div className="nav-children__inner" inert={!childrenOpen || undefined}>
+              <NavigationTree nodes={node.children ?? []} pathname={pathname} collapsed={collapsed}
+                expandedDirectories={expandedDirectories} onToggleDirectory={onToggleDirectory}
+                onCollapsedDirectory={onCollapsedDirectory} onNavigate={onNavigate}
+                onHover={onHover} onHoverEnd={onHoverEnd} openCollapsedDirectoryId={openCollapsedDirectoryId}
+                depth={depth + 1} />
+            </div>
           </div>
         </div>
-      </div>
+      </Fragment>
     })}
   </>
 }

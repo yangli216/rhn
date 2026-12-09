@@ -14406,6 +14406,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai/clinical-assistant/encounters/{encounterId}/dialogue-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["summarizeDialogue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -18670,6 +18686,10 @@ export interface components {
             healthEducation?: string;
             followUp?: string;
             annotations?: components["schemas"]["RecordAnnotation"][];
+            personalHistory?: string;
+            familyHistory?: string;
+            maritalHistory?: string;
+            specialistExam?: string;
         };
         DiagnosisResponse: {
             /** @example 824633720832983041 */
@@ -32941,6 +32961,27 @@ export interface components {
             dpi?: number;
             sensorMode: string;
             active?: boolean;
+        };
+        DialogueSummaryInputTurn: {
+            id: string;
+            speaker?: string;
+            text: string;
+            timestamp?: string;
+        };
+        DialogueSummaryRequest: {
+            contextTurns?: components["schemas"]["DialogueSummaryInputTurn"][];
+            newTurns: components["schemas"]["DialogueSummaryInputTurn"][];
+        };
+        DialogueSummaryItem: {
+            speaker?: string;
+            summary?: string;
+            sourceTurnIds?: string[];
+            timestamp?: string;
+        };
+        DialogueSummaryResponse: {
+            items?: components["schemas"]["DialogueSummaryItem"][];
+            provider?: string;
+            model?: string;
         };
     };
     responses: never;
@@ -66963,6 +67004,41 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MediaProfileView"];
+                };
+            };
+        };
+    };
+    summarizeDialogue: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                encounterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DialogueSummaryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DialogueSummaryResponse"];
                 };
             };
         };

@@ -13,6 +13,7 @@ import {
 import { createPortal } from 'react-dom'
 import { Button, type ButtonVariant } from './index'
 import { Icon } from './Icon'
+import { useTabVisible } from '../hooks/focusLayout'
 
 export interface PopconfirmProps {
   title: ReactNode
@@ -41,6 +42,7 @@ export function Popconfirm({
 }: PopconfirmProps) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const tabVisible = useTabVisible()
   const [position, setPosition] = useState<{
     top?: number
     bottom?: number
@@ -70,6 +72,13 @@ export function Popconfirm({
       setBusy(false)
     }
   }
+
+  useEffect(() => {
+    if (!tabVisible && open) {
+      setOpen(false)
+      setBusy(false)
+    }
+  }, [tabVisible, open])
 
   // Click outside to close & Escape key
   useEffect(() => {
@@ -183,6 +192,7 @@ export function Popconfirm({
     <>
       {trigger}
       {open &&
+        tabVisible &&
         createPortal(
           <div
             ref={popoverRef}

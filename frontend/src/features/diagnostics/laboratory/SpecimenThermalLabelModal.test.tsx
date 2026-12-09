@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { DiagnosticExecutionTask, DiagnosticSpecimen } from '../../../shared/api/diagnosticsApi'
@@ -6,9 +6,26 @@ import type { RhnApi } from '../../../shared/rhnApi'
 import { SpecimenThermalLabelModal } from './SpecimenThermalLabelModal'
 
 describe('SpecimenThermalLabelModal', () => {
+  const recordsBySource = vi.fn().mockResolvedValue([])
+  const submitTask = vi.fn().mockResolvedValue({
+    jobId: 'job-1',
+    downloadUrl: '/api/platform/printing/jobs/job-1/pdf',
+  })
+  const reprint = vi.fn().mockResolvedValue({
+    jobId: 'job-2',
+    downloadUrl: '/api/platform/printing/jobs/job-2/pdf',
+  })
+  const printPdf = vi.fn().mockResolvedValue(undefined)
+
   const mockApi = {
     diagnostics: {
       print: vi.fn(),
+    },
+    printing: {
+      recordsBySource,
+      submitTask,
+      reprint,
+      printPdf,
     },
   } as unknown as RhnApi
 
@@ -71,7 +88,11 @@ describe('SpecimenThermalLabelModal', () => {
     expect(screen.getByText('单号: REQ-2026-0001')).toBeInTheDocument()
   })
 
-  it('triggers window.print when print button is clicked', () => {
+  it('triggers controlled PDF printing when print button is clicked', async () => {
+    recordsBySource.mockClear()
+    submitTask.mockClear()
+    reprint.mockClear()
+    printPdf.mockClear()
     const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {})
     renderModal(
       <SpecimenThermalLabelModal
@@ -85,8 +106,18 @@ describe('SpecimenThermalLabelModal', () => {
     const printBtn = screen.getByText('一键热敏打印 (60×40mm)')
     fireEvent.click(printBtn)
 
-    expect(printSpy).toHaveBeenCalled()
-    expect(screen.getByText(/已发送至热敏打印机/)).toBeInTheDocument()
+    await waitFor(() => {
+      expect(recordsBySource).toHaveBeenCalledWith('ENC-001', 'DiagnosticSpecimen', 'spec-888')
+      expect(submitTask).toHaveBeenCalledWith({
+        taskCode: 'DIAGNOSTICS.SPECIMEN.LABEL.PRINT',
+        source: { sourceType: 'DiagnosticSpecimen', sourceId: 'spec-888', encounterId: 'ENC-001' },
+        purpose: 'CLINICAL_USE',
+        copies: 1,
+      })
+      expect(printPdf).toHaveBeenCalledWith('/api/platform/printing/jobs/job-1/pdf')
+      expect(screen.getByText(/已生成受控热敏标签 PDF 并拉起打印/)).toBeInTheDocument()
+    })
+    expect(printSpy).not.toHaveBeenCalled()
     printSpy.mockRestore()
   })
 

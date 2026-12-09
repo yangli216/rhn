@@ -72,7 +72,7 @@ export function InpatientTemperatureChartPanel({ api, episode }: { api: RhnApi; 
   const ended = episode.status !== 'ADMITTED'
   const readOnly = ended || chart?.readOnly === true
 
-  return <Panel className="inpatient-temperature-panel" aria-label="体温单">
+  return <Panel embedded className="inpatient-temperature-panel" aria-label="体温单">
     <PanelHead title="体温单"
       meta={readOnly ? <StatusBadge tone="neutral">{ended ? '出院只读' : '已锁定'}</StatusBadge> : undefined}
       actions={<div className="inpatient-temperature-head__actions">
@@ -92,7 +92,7 @@ export function InpatientTemperatureChartPanel({ api, episode }: { api: RhnApi; 
             onRecordVital={(input) => vitalMutation.mutateAsync(input)}
             onRecordEvent={(input) => eventMutation.mutateAsync(input)}
           />}
-      </> : !chartQuery.error && <EmptyState icon="clinical" title="暂无体温单" copy="选择日期后新增首条生命体征记录。" />}
+      </> : !chartQuery.error && <EmptyState icon="calendar" tone="neutral" title="暂无体温单" copy="选择日期后新增首条生命体征记录。" />}
     </PaneBody>
   </Panel>
 }

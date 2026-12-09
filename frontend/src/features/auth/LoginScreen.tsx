@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { defaultCredentials, type CaLoginApi, type CaLoginOptions, type Credentials } from '../../shared/rhnApi'
-import { Alert, Button, FormField, Icon, Tabs } from '../../shared/ui'
+import { Alert, Button, FormField, Icon, PasswordInput, Tabs } from '../../shared/ui'
 import { CaLoginPanel, type CaLoginMethod } from './CaLoginPanel'
 
 type LoginForm = Credentials
@@ -83,8 +83,7 @@ export function LoginScreen({ onLogin, error, caLogin, onCaLoginConfirmed, secon
                 />
               </FormField>
               <FormField label="密码" error={formState.errors.password?.message}>
-                <input
-                  type="password"
+                <PasswordInput
                   {...register('password', {
                     required: '请输入密码',
                   })}

@@ -94,16 +94,24 @@ export function ClinicalRecordReadView({ value, bmi, structuredForm, structuredV
   amendment?: RecordAmendmentEditing
   changes?: RecordChanges
 }) {
-  const sections: Array<{ label: string; field: TraceableRecordField; value?: string }> = [
+  const preVitalSections: Array<{ label: string; field: TraceableRecordField; value?: string; optional?: boolean }> = [
     { label: '主诉', field: 'chiefComplaint', value: value.chiefComplaint },
     { label: '现病史', field: 'presentIllness', value: value.presentIllness },
     { label: '既往史', field: 'medicalHistory', value: value.medicalHistory },
+    { label: '个人史', field: 'personalHistory', value: value.personalHistory, optional: true },
+    { label: '家族史', field: 'familyHistory', value: value.familyHistory, optional: true },
+    { label: '婚育史', field: 'maritalHistory', value: value.maritalHistory, optional: true },
+  ]
+  const postVitalSections: Array<{ label: string; field: TraceableRecordField; value?: string; optional?: boolean }> = [
     { label: '查体所见', field: 'physicalExam', value: value.physicalExam },
+    { label: '专科检查', field: 'specialistExam', value: value.specialistExam, optional: true },
     { label: '辅助检查结果', field: 'auxiliaryExaminations', value: value.auxiliaryExaminations },
     { label: '健康宣教', field: 'healthEducation', value: value.healthEducation },
     { label: '随访复诊', field: 'followUp', value: value.followUp },
   ]
-  const renderSection = (section: (typeof sections)[number]) => <RecordReadSection key={section.label}
+  const visibleSection = (section: { field: TraceableRecordField; value?: string; optional?: boolean }) =>
+    !section.optional || Boolean(section.value?.trim()) || Boolean(amendment) || Boolean(changes?.[section.field])
+  const renderSection = (section: (typeof preVitalSections)[number]) => <RecordReadSection key={section.label}
     {...section} amendment={amendment} changes={changes} />
 
   const vitals = [
@@ -118,7 +126,7 @@ export function ClinicalRecordReadView({ value, bmi, structuredForm, structuredV
   ]
   return <article className="doctor-record-read" aria-label="门诊病历阅读内容">
     <div className="doctor-record-read__body">
-      {sections.slice(0, 3).map(renderSection)}
+      {preVitalSections.filter(visibleSection).map(renderSection)}
       <section className="doctor-record-read__vitals">
         <h3>生命体征</h3>
         <dl>{vitals.map((item) => <div key={item.label}>
@@ -127,7 +135,7 @@ export function ClinicalRecordReadView({ value, bmi, structuredForm, structuredV
           </dd>
         </div>)}</dl>
       </section>
-      {sections.slice(3).map(renderSection)}
+      {postVitalSections.filter(visibleSection).map(renderSection)}
     </div>
     {structuredForm && <StructuredNoteReadView form={structuredForm} values={structuredValues} />}
   </article>

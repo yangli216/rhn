@@ -100,7 +100,7 @@ export function DiagnosisPanel({ encounterId, api, diagnoses, setDiagnoses, edit
     <PanelHead title="诊断" meta={`${diagnoses.length} 项`} actions={actions} />
     <div className="doctor-diagnosis-content">
       <div className="doctor-table-wrap">
-        <div className={`doctor-diagnosis-list ${diagnoses.length === 0 ? 'is-empty' : ''}`} role="table" aria-label="本次诊断连续录入列表">
+        <div className={`doctor-diagnosis-list ${diagnoses.length === 0 ? 'is-empty' : ''} ${!editing || signed ? 'is-readonly' : ''}`} role="table" aria-label="本次诊断连续录入列表">
           <div className="doctor-diagnosis-head" role="row">
             <span className="doctor-diag-col-type">类型</span>
             <span className="doctor-diag-col-main">诊断（ICD）</span>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, type PropsWithChildren, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
+import { useTabVisible } from '../hooks/focusLayout'
 
 /** Nonmodal reference surface. Business content owns its heading and close action. */
 export function AnchoredPanel({ label, anchorRect, anchorElement, onClose, className = '', width = 450, children }: PropsWithChildren<{
@@ -10,8 +11,12 @@ export function AnchoredPanel({ label, anchorRect, anchorElement, onClose, class
   const surface = useRef<HTMLDivElement>(null)
   const close = useRef(onClose)
   const anchor = useRef(anchorElement)
+  const tabVisible = useTabVisible()
   useEffect(() => { anchor.current = anchorElement }, [anchorElement])
   useEffect(() => { close.current = onClose }, [onClose])
+  useEffect(() => {
+    if (!tabVisible) close.current()
+  }, [tabVisible])
   useEffect(() => {
     const outside = (event: MouseEvent) => {
       if (surface.current && !surface.current.contains(event.target as Node)
@@ -36,6 +41,7 @@ export function AnchoredPanel({ label, anchorRect, anchorElement, onClose, class
     top: window.innerHeight - anchorRect.bottom < 250 && anchorRect.top > 250
       ? Math.max(margin, anchorRect.top - 340) : anchorRect.bottom + 6,
   } : { position: 'fixed', top: '15%', left: '50%', transform: 'translate(-50%, 0)' }
+  if (!tabVisible) return null
   return createPortal(<div ref={surface} role="dialog" aria-modal="false" aria-label={label}
     className={className} style={position}>{children}</div>, document.body)
 }

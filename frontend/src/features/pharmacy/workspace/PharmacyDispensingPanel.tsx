@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { DataTable as UiDataTable } from '../../../shared/ui'
 import { formatDoseWithMinimumUnit, formatFrequencyName, recordedMedicationAmount, displayRecordedAmount, formatRecordedDuration } from "../medicationDisplay";
 import { formatTime } from "../../../shared/format";
@@ -9,6 +9,43 @@ import { parseTraceCodeBatch, genderText, ageText, requestPackageUnit, patientQu
 
 export function PharmacyDispensingPanel({ model }: { model: ReturnType<typeof usePharmacyWorkspace> }) {
  const { actionNotice, setActionNotice, error, selectedWindow, setSelectedWindow, autoCall, setAutoCall, scanInputRef, scanKeyword, setScanKeyword, scanPending, queuedTraceCount, enqueueTraceCodes, handleScanOrSearch, setShowQueueScreenModal, batchDispensing, handleBatchDispenseF4, batchPicking, handleBatchPicking, showActionNotice, setShowSettingsModal, expiryDaysFilter, setExpiryDaysFilter, refresh, filteredPatientGroups, appliedSearchKeyword, activePatient, setSelectedResidentId, handleCallPatient, pFullName, pGender, pAge, pEthnicity, pCoverage, pNationalId, pPhone, pAddress, activeDrugAllergies, setShowAllergyModal, prescriptionCards, checkedPrescriptionKeys, togglePrescriptionCheck, setActiveHistorySummary, itemRequiresTrace, getItemScannedCount, lastScannedRequestId, clearItemScans, westernAmount, chineseAmount, selectedTotalAmount, patientTotalAmount, activeHistorySummary, showAllergyModal, hasNoKnownDrugAllergy, showQueueScreenModal, showSettingsModal } = model
+ const [printing, setPrinting] = useState(false)
+
+ const handleControlledPrint = async (purpose: 'PATIENT_COPY' | 'CLINICAL_USE', label: string) => {
+   if (printing) return
+   const selectedCards = checkedPrescriptionKeys.size > 0
+     ? prescriptionCards.filter((card) => checkedPrescriptionKeys.has(card.key))
+     : prescriptionCards
+   const seen = new Set<string>()
+   const targets: { encounterId: string; prescriptionId: string }[] = []
+   for (const card of selectedCards) {
+     const first = card.items[0]?.request
+     const encounterId = first?.encounterId
+     const prescriptionId = first?.prescriptionId
+     if (!encounterId || !prescriptionId) continue
+     const dedupeKey = `${encounterId}:${prescriptionId}`
+     if (!seen.has(dedupeKey)) {
+       seen.add(dedupeKey)
+       targets.push({ encounterId, prescriptionId })
+     }
+   }
+   if (targets.length === 0) {
+     showActionNotice('warning', '当前无可打印处方，请先选择待发药处方。')
+     return
+   }
+   setPrinting(true)
+   try {
+     for (const target of targets) {
+       const receipt = await model.api.printing.prescription(target.encounterId, target.prescriptionId, purpose, 1)
+       await model.api.printing.printPdf(receipt.downloadUrl)
+     }
+     showActionNotice('success', `已生成 ${targets.length} 份${label}受控打印 PDF。`)
+   } catch (err) {
+     showActionNotice('error', errorMessage(err))
+   } finally {
+     setPrinting(false)
+   }
+ }
 
 
   // =========================================================================
@@ -107,8 +144,8 @@ export function PharmacyDispensingPanel({ model }: { model: ReturnType<typeof us
           配药
         </Button>
         <ActionMenu label="打印" items={[
-          { key: 'dispense', label: '打印发药单', onSelect: () => window.print() },
-          { key: 'prescription', label: '打印处方笺', onSelect: () => window.print() },
+          { key: 'dispense', label: '打印发药单', onSelect: () => void handleControlledPrint('CLINICAL_USE', '发药单') },
+          { key: 'prescription', label: '打印处方笺', onSelect: () => void handleControlledPrint('PATIENT_COPY', '处方笺') },
           { key: 'labels', label: '打印药袋标签', onSelect: () => showActionNotice('info', '正在打印药袋标签…') },
         ]} />
         <Button

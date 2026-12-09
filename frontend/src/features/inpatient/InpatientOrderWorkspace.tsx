@@ -155,6 +155,7 @@ export function InpatientOrderWorkspace({ api, episode, fixedWorkbench, nurseAre
     <div className="inpatient-orders__content" role={fixedWorkbench ? undefined : 'tabpanel'}>
       {(ordersQuery.isPending || tasksQuery.isPending || wardDeliveriesQuery.isPending) ? <LoadingState label="正在加载住院医嘱…" /> : workbench === 'DOCTOR'
         ? <DoctorOrderWorkbench api={api} episode={episode} orders={orders} readOnly={readOnly} busy={busy}
+          embedded={fixedWorkbench === 'DOCTOR'}
           statusBadge={statusBadge}
           deliveries={wardDeliveries} allergies={allergiesQuery.data ?? []}
           allergyLoading={allergiesQuery.isPending} allergyError={allergiesQuery.error}
@@ -179,6 +180,7 @@ export function InpatientOrderWorkspace({ api, episode, fixedWorkbench, nurseAre
           onPlan={(order, times) => plan.mutateAsync({ order, times })}
           onStop={(order, reason) => stop.mutateAsync({ order, reason })} />
         : <NurseOrderWorkbench api={api} episode={episode} orders={pendingVerification} tasks={tasks}
+          embedded={fixedWorkbench === 'NURSE'}
           statusBadge={statusBadge}
           deliveries={wardDeliveries} readOnly={readOnly} busy={busy} area={nurseArea ?? 'ALL'}
           onVerify={(order) => verify.mutateAsync(order)}
@@ -190,7 +192,7 @@ export function InpatientOrderWorkspace({ api, episode, fixedWorkbench, nurseAre
 }
 
 export function DoctorOrderWorkbench({ api, episode, orders, deliveries, allergies, allergyLoading, allergyError,
-  readOnly, busy, statusBadge, onCreate, onSign, onPlan, onStop }: {
+  readOnly, busy, embedded = false, statusBadge, onCreate, onSign, onPlan, onStop }: {
   api: RhnApi
   episode: InpatientEpisode
   orders: InpatientOrder[]
@@ -200,6 +202,7 @@ export function DoctorOrderWorkbench({ api, episode, orders, deliveries, allergi
   allergyError: unknown
   readOnly: boolean
   busy: boolean
+  embedded?: boolean
   statusBadge?: ReactNode
   onCreate: (input: InpatientOrderDraftInput) => Promise<unknown>
   onSign: (order: InpatientOrder, allergyReviewConfirmed?: boolean,
@@ -210,7 +213,7 @@ export function DoctorOrderWorkbench({ api, episode, orders, deliveries, allergi
   const [composerOpen, setComposerOpen] = useState(false)
   const columnCount = readOnly ? 4 : 5
   return <WorkspaceColumns columns="minmax(0, 1fr)" label="住院医嘱">
-    <WorkspacePane label="患者医嘱" scroll="content" header={<PanelHead title="患者医嘱" meta={`${orders.length} 条`}
+    <WorkspacePane embedded={embedded} label="患者医嘱" scroll="content" header={<PanelHead title="患者医嘱" meta={`${orders.length} 条`}
       actions={<>{statusBadge}{!readOnly && <Button size="sm" onClick={() => setComposerOpen((value) => !value)}>
         {composerOpen ? '收起开立' : '开立医嘱'}</Button>}</>} />}>
       {composerOpen && !readOnly && <OrderComposer api={api} episode={episode} busy={busy}
@@ -551,7 +554,7 @@ function formatClosureQuantity(value?: number, unitCode?: string) {
 }
 
 
-export function NurseOrderWorkbench({ api, episode, orders, tasks, deliveries, readOnly, busy, area, statusBadge,
+export function NurseOrderWorkbench({ api, episode, orders, tasks, deliveries, readOnly, busy, embedded = false, area, statusBadge,
   onVerify, onExecute, onExecuteMany, onSkip }: {
   api: RhnApi
   episode: InpatientEpisode
@@ -560,6 +563,7 @@ export function NurseOrderWorkbench({ api, episode, orders, tasks, deliveries, r
   deliveries: WardDelivery[]
   readOnly: boolean
   busy: boolean
+  embedded?: boolean
   area: InpatientNurseArea | 'ALL'
   statusBadge?: ReactNode
   onVerify: (order: InpatientOrder) => Promise<unknown>
@@ -626,7 +630,7 @@ export function NurseOrderWorkbench({ api, episode, orders, tasks, deliveries, r
           </DataTable>
         </TableShell>
       </WorkspacePane>}
-      <WorkspacePane label="执行任务" scroll="content" header={<>
+      <WorkspacePane embedded={embedded && orders.length === 0} label="执行任务" scroll="content" header={<>
         <PanelHead title="执行任务" meta={`${pendingTaskCount} 项待执行`}
           actions={<>{statusBadge}<SegmentedControl<TaskFilter> label="执行任务范围" value={filter} onChange={setFilter} items={[
             { value: 'PLANNED', label: '待执行' }, { value: 'ALL', label: '全部' }]} /></>} />

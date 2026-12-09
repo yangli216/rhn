@@ -58,7 +58,7 @@ export function InpatientAdmissionDiagnosisPanel({ api, episode, variant = 'edit
     setSelected(undefined)
   }
   const summary = variant === 'summary'
-  return <Panel className={`inpatient-station-panel inpatient-admission-diagnoses ${summary ? 'is-summary' : ''}`}
+  return <Panel embedded={!summary} className={`inpatient-station-panel inpatient-admission-diagnoses ${summary ? 'is-summary' : ''}`}
     aria-label="入院诊断">
     <PanelHead title="入院诊断" meta={summary ? '主要诊断与确认状态' : undefined}
       actions={<>
@@ -75,7 +75,7 @@ export function InpatientAdmissionDiagnosisPanel({ api, episode, variant = 'edit
           onChange={setSelected} aria-label="搜索入院诊断" placeholder="疾病名称、ICD 编码或拼音码" />
         <Button variant="secondary" aria-label="添加诊断" disabled={!selected} onClick={addSelected}>添加</Button>
       </div>}
-      {diagnoses.length === 0 ? <EmptyState icon="clinical" title="尚未记录入院诊断"
+      {diagnoses.length === 0 ? <EmptyState icon="stethoscope" tone="neutral" title="尚未记录入院诊断"
         copy={readOnly ? '本次住院未留下结构化入院诊断。' : '先检索疾病，首条诊断会自动设为主要诊断。'} />
         : <div className="inpatient-admission-diagnoses__list">{diagnoses.map((diagnosis) => <article key={diagnosis.code}>
           <span><StatusBadge tone={diagnosis.diagnosisType === 'PRIMARY' ? 'info' : 'neutral'}>

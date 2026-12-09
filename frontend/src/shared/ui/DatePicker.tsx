@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom'
 import { Icon } from './Icon'
 import { useEditableRowScope } from './EditableTable'
 import { businessToday } from '../businessTime'
+import { useTabVisible } from '../hooks/focusLayout'
 
 export interface DatePickerProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> {
   value?: string // YYYY-MM-DD
@@ -118,6 +119,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
   const inputRef = useRef<HTMLInputElement>(null)
   const popoverId = useId()
   const editableRowScope = useEditableRowScope()
+  const tabVisible = useTabVisible()
   const [popoverPosition, setPopoverPosition] = useState<CSSProperties>()
   useImperativeHandle(forwardedRef, () => inputRef.current as HTMLInputElement)
 
@@ -154,6 +156,10 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
 
   const containsTarget = (target: EventTarget | null) => target instanceof Node
     && Boolean(containerRef.current?.contains(target) || popoverRef.current?.contains(target))
+
+  useEffect(() => {
+    if (!tabVisible && isOpen) setIsOpen(false)
+  }, [tabVisible, isOpen])
 
   // Portal avoids clipping by scrolling tables and dialogs, and follows its field on scroll.
   useLayoutEffect(() => {
@@ -422,7 +428,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
         </button>
       </div>
 
-      {isOpen && createPortal(
+      {isOpen && tabVisible && createPortal(
         <div ref={popoverRef} id={popoverId} data-editable-row={editableRowScope}
           className="ui-date-picker__popover" style={{ ...popoverPosition, visibility: popoverPosition ? 'visible' : 'hidden' }}
           role="dialog" aria-modal="false" aria-label="日历选择"

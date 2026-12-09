@@ -8,7 +8,11 @@ export interface OutpatientNoteTemplateContent {
   chiefComplaint?: string
   presentIllness?: string
   medicalHistory?: string
+  personalHistory?: string
+  familyHistory?: string
+  maritalHistory?: string
   physicalExam?: string
+  specialistExam?: string
   treatmentPlan?: string
   allergyHistory?: string
   medicationHistory?: string

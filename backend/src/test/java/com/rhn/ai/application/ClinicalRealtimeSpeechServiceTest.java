@@ -36,6 +36,13 @@ class ClinicalRealtimeSpeechServiceTest {
         var service = new ClinicalRealtimeSpeechService(assistant, contexts, codec(), http);
         try {
             String id = service.start(7L).sessionId();
+            var runTaskPayload = org.mockito.ArgumentCaptor.forClass(String.class);
+            verify(socket).sendText(runTaskPayload.capture(), eq(true));
+            JsonNode runTaskParams = new ObjectMapper().readTree(runTaskPayload.getValue())
+                    .path("payload").path("parameters");
+            assertEquals(16000, runTaskParams.path("sample_rate").asInt());
+            assertFalse(runTaskParams.path("semantic_punctuation_enabled").asBoolean(true));
+            assertEquals(450, runTaskParams.path("max_sentence_silence").asInt());
             listener.getValue().onText(socket, "{\"header\":{\"event\":\"task-started\"}}", true);
             var ready = service.exchange(7L, id, new byte[]{1, 2}, false);
             assertEquals("ready", ready.events().getFirst().type());

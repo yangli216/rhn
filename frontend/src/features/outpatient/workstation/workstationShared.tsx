@@ -76,12 +76,24 @@ export type WorkTool = 'assistant' | 'knowledge' | 'plans' | 'history' | 'result
 
 export type GuardedPatientAction = 'queue' | 'switch' | 'suspend' | 'complete' | 'terminate'
 
-export type HistoryRecordField = 'chiefComplaint' | 'presentIllness' | 'medicalHistory' | 'physicalExam' | 'allergyHistory' | 'medicationHistory' | 'auxiliaryExaminations' | 'healthEducation' | 'followUp'
+export type HistoryRecordField =
+  | 'chiefComplaint'
+  | 'presentIllness'
+  | 'medicalHistory'
+  | 'personalHistory'
+  | 'familyHistory'
+  | 'maritalHistory'
+  | 'physicalExam'
+  | 'specialistExam'
+  | 'allergyHistory'
+  | 'medicationHistory'
+  | 'auxiliaryExaminations'
+  | 'healthEducation'
+  | 'followUp'
 
 export type HistoryCopyField = HistoryRecordField | `diagnosis:${string}`
 
-export type HistoryCopyRecord = Partial<Pick<ClinicalRecordInput,
-  'chiefComplaint' | 'presentIllness' | 'medicalHistory' | 'physicalExam' | 'allergyHistory' | 'medicationHistory' | 'auxiliaryExaminations' | 'healthEducation' | 'followUp'>>
+export type HistoryCopyRecord = Partial<Pick<ClinicalRecordInput, HistoryRecordField>>
 
 export interface HistoryCopyDraft {
   targetEncounterId?: string

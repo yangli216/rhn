@@ -33,7 +33,7 @@ export function InpatientDiagnosticResults({ api, episode }: { api: RhnApi; epis
   const reportsAvailable = reports.isSuccess && !reports.isFetching
   const values = reportsAvailable ? reports.data : []
   const activeCriticalValues = criticalValues.isSuccess && !criticalValues.isFetching ? criticalValues.data : []
-  return <Panel className="inpatient-station-panel inpatient-diagnostic-results" aria-label="检查检验结果">
+  return <Panel embedded className="inpatient-station-panel inpatient-diagnostic-results" aria-label="检查检验结果">
     <PanelHead title="检查检验结果" meta={reportsAvailable ? `${values.length} 份报告` : '报告数量待核实'} />
     <div className="inpatient-station-panel__body">
     {(criticalValues.isPending || criticalValues.isFetching) && <LoadingState label="正在核实住院危急值…" />}
@@ -46,7 +46,7 @@ export function InpatientDiagnosticResults({ api, episode }: { api: RhnApi; epis
     </section>}
     {reports.isPending || reports.isFetching ? <LoadingState label="正在读取检查检验报告…" />
       : reports.error ? <Alert>{errorMessage(reports.error)}</Alert>
-        : values.length === 0 ? <EmptyState icon="clinical" title="暂无检查检验报告"
+        : values.length === 0 ? <EmptyState icon="file-text" tone="neutral" title="暂无检查检验报告"
           copy="住院诊疗医嘱在医技科室完成后，报告会显示在这里。" />
           : <div className="inpatient-diagnostic-results__list">{values.map((report) =>
             <DiagnosticReportViewer key={report.id} api={api} report={report} historical={values.some((other) => other.replacesReportId === report.id)}

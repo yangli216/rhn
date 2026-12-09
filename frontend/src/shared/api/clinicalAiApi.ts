@@ -97,7 +97,11 @@ export interface ClinicalAiRecordText {
   chiefComplaint?: string
   presentIllness?: string
   medicalHistory?: string
+  personalHistory?: string
+  familyHistory?: string
+  maritalHistory?: string
   physicalExam?: string
+  specialistExam?: string
   treatmentPlan?: string
   allergyHistory?: string
   medicationHistory?: string
@@ -264,6 +268,31 @@ export interface ClinicalAiSuggestion {
 }
 
 export type ReceptionSceneType = 'FIRST_VISIT' | 'CHRONIC_REFILL' | 'REPORT_FOLLOW_UP'
+
+export interface ClinicalAiDialogueSummaryInputTurn {
+  id: string
+  speaker: 'DOCTOR' | 'PATIENT' | 'UNKNOWN'
+  text: string
+  timestamp?: string
+}
+
+export interface ClinicalAiDialogueSummaryRequest {
+  contextTurns?: ClinicalAiDialogueSummaryInputTurn[]
+  newTurns: ClinicalAiDialogueSummaryInputTurn[]
+}
+
+export interface ClinicalAiDialogueSummaryItem {
+  speaker: 'DOCTOR' | 'PATIENT' | 'UNKNOWN'
+  summary: string
+  sourceTurnIds: string[]
+  timestamp?: string
+}
+
+export interface ClinicalAiDialogueSummaryResponse {
+  items: ClinicalAiDialogueSummaryItem[]
+  provider: string
+  model?: string
+}
 /** RECORD_EXPANSION expands a short chief complaint into record sections only (no diagnoses or orders). */
 export type ClinicalAiGenerationIntent = NonNullable<components['schemas']['ClinicalAssistantGenerateRequest']['intent']>
 
@@ -393,6 +422,11 @@ export function createClinicalAiApi(client: ApiClient) {
           signal, undefined, { method: 'POST', body: JSON.stringify(input) }), onDelta, onStage),
     startRealtimeSpeech: (encounterId: string) => client.request<{ sessionId: string }>(
       `/api/ai/clinical-assistant/encounters/${encounterId}/realtime-speech`, { method: 'POST' }),
+    summarizeDialogue: (encounterId: string, input: ClinicalAiDialogueSummaryRequest, signal?: AbortSignal) =>
+      client.request<ClinicalAiDialogueSummaryResponse>(
+        `/api/ai/clinical-assistant/encounters/${encounterId}/dialogue-summary`,
+        { method: 'POST', body: JSON.stringify(input), signal },
+      ),
     realtimeSpeechAudio: (encounterId: string, sessionId: string, audio: string, finish = false) =>
       client.request<{ events: { type: string; text: string; sentenceEnd: boolean }[]; closed: boolean }>(
         `/api/ai/clinical-assistant/encounters/${encounterId}/realtime-speech/${sessionId}/audio`,

@@ -207,6 +207,12 @@
   display: grid;
   grid-template-columns: 1.55fr 0.85fr;
   gap: var(--space-5);
+  align-items: stretch;
+}
+@media (max-width: 1180px) {
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
 }
 .journey-grid {
   padding: var(--space-5);
@@ -226,6 +232,25 @@
   text-align: left;
   cursor: pointer;
   transition: all var(--motion-fast) var(--ease-standard);
+}
+.journey-grid .journey-card {
+  height: auto;
+  min-width: 0;
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  justify-items: stretch;
+  text-align: left;
+}
+.journey-grid .journey-card .ui-button__label {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  justify-items: stretch;
+  text-align: left;
 }
 .journey-card:hover, .journey-card:focus-visible {
   border-color: color-mix(in srgb, var(--color-brand-primary) 40%, var(--color-border));
@@ -274,23 +299,105 @@
 .journey-card__desc {
   color: var(--color-text-secondary);
   font-size: var(--font-size-small);
+  font-weight: var(--font-weight-regular); /* ui-allow: 卡片副文案与数值拉开字重层级，不继承Button的semibold */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* Portal summary scope */
-.portal-summary-scope {
+/* Portal summary scope tooltip & today progress panel */
+.portal-scope-trigger {
+  flex: none;
+}
+.portal-scope-tooltip {
+  max-width: 22rem;
+  display: grid;
+  gap: var(--space-1);
+}
+.portal-scope-tooltip p {
+  margin: 0;
+  line-height: var(--line-height-small);
+}
+.portal-progress-panel {
   display: flex;
   flex-direction: column;
 }
-.portal-summary-scope__body {
-  padding: var(--space-3) var(--space-4);
-  font-size: var(--font-size-body);
-  line-height: var(--line-height-body);
+.portal-progress-body {
+  flex: 1;
+  padding: var(--space-4) var(--space-5);
+  display: grid;
+  align-content: space-between;
+  gap: var(--space-4);
 }
-.portal-summary-scope__body p {
-  margin: 0 0 var(--space-3);
+.portal-progress-item {
+  display: grid;
+  gap: var(--space-1);
+}
+.portal-progress-item__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.portal-progress-item__head span {
+  color: var(--color-text-secondary); /* ui-allow: 进度项副标题语义次要色 */
+  font-size: var(--font-size-small); /* ui-allow: 进度项标签字号 */
+  font-weight: var(--font-weight-medium); /* ui-allow: 进度项标签字重 */
+}
+.portal-progress-item__head strong {
+  color: var(--color-text-primary); /* ui-allow: 百分比数值高对比主色 */
+  font-size: var(--font-size-body); /* ui-allow: 百分比数值字号 */
+  font-variant-numeric: tabular-nums;
+}
+.portal-progress-item small {
+  color: var(--color-text-secondary); /* ui-allow: 进度明细辅助说明色 */
+  font-size: var(--font-size-small); /* ui-allow: 进度明细字号 */
+  font-variant-numeric: tabular-nums;
+}
+.portal-progress-bar {
+  width: 100%;
+  height: 0.5rem;
+  display: block;
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-round); /* ui-allow: 原生进度条胶囊圆角 */
+  overflow: hidden;
+  background: var(--color-surface-muted); /* ui-allow: 原生进度条轨道底色 */
+}
+.portal-progress-bar::-webkit-progress-bar {
+  border-radius: var(--radius-round); /* ui-allow: WebKit进度条轨道圆角 */
+  background: var(--color-surface-muted); /* ui-allow: WebKit进度条轨道底色 */
+}
+.portal-progress-bar::-webkit-progress-value {
+  border-radius: var(--radius-round); /* ui-allow: WebKit进度条填充圆角 */
+  background: linear-gradient(90deg, var(--color-brand-primary), var(--color-brand-highlight)); /* ui-allow: 接诊完结率主题填充渐变 */
+}
+.portal-progress-bar::-moz-progress-bar {
+  border-radius: var(--radius-round); /* ui-allow: Firefox进度条填充圆角 */
+  background: linear-gradient(90deg, var(--color-brand-primary), var(--color-brand-highlight)); /* ui-allow: 接诊完结率主题填充渐变 */
+}
+.portal-progress-bar--violet::-webkit-progress-value {
+  background: linear-gradient(90deg, var(--color-violet), var(--color-brand-primary)); /* ui-allow: 通知进度紫蓝渐变填充 */
+}
+.portal-progress-bar--violet::-moz-progress-bar {
+  background: linear-gradient(90deg, var(--color-violet), var(--color-brand-primary)); /* ui-allow: 通知进度紫蓝渐变填充 */
+}
+.portal-progress-foot {
+  padding-top: var(--space-3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  border-top: 1px dashed var(--color-border); /* ui-allow: 进展面板底部分隔虚线 */
+}
+.portal-progress-foot__alert {
+  color: var(--color-warning-strong); /* ui-allow: 逾期预警强调色 */
+  font-size: var(--font-size-small); /* ui-allow: 底部提示字号 */
+  font-weight: var(--font-weight-medium); /* ui-allow: 底部警示字重 */
+}
+.portal-progress-foot__ok {
+  color: var(--color-text-secondary); /* ui-allow: 平稳运行状态说明色 */
+  font-size: var(--font-size-small); /* ui-allow: 底部状态字号 */
 }
 
 /* Quick Access Capabilities Cards */
@@ -387,6 +494,7 @@
 .task-card__title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .task-card__main p { margin: var(--space-2) 0; color: var(--color-text-secondary); }
 .task-card__main small { color: var(--color-text-secondary); }
+.task-card__meta { margin-top: var(--space-1); display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); }
 .task-card__actions { display: flex; align-items: center; flex: none; gap: var(--space-2); }
 
 .pharmacy-workspace { min-width: 68rem; display: grid; grid-template-columns: minmax(20rem, .7fr) minmax(42rem, 1.5fr); align-items: stretch; gap: var(--space-3); }
@@ -531,16 +639,65 @@
 .visual-content h1 { margin: 5.625rem 0 var(--space-5); font-size: clamp(2.25rem, 4vw, 3.625rem); line-height: 1.16; letter-spacing: -0.04em; }
 .visual-content > p { color: var(--color-sidebar-text); font-size: var(--font-size-body); }
 .visual-flow { margin-top: 5.625rem; display: flex; align-items: center; }
-.visual-flow > div { min-width: 6rem; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-sidebar-border); border-radius: var(--radius-lg); background: var(--color-sidebar-hover); backdrop-filter: blur(7px); }
+.visual-flow > div {
+  min-width: 7.5rem;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-text-inverse) 22%, transparent); /* ui-allow: 登录页深色展示区玻璃节点边框 */
+  border-radius: var(--radius-lg); /* ui-allow: 流程节点圆角 */
+  background: color-mix(in srgb, var(--color-text-inverse) 8%, transparent); /* ui-allow: 流程节点半透明玻璃填充 */
+  box-shadow: var(--shadow-sm); /* ui-allow: 流程节点微浮层阴影 */
+  backdrop-filter: blur(8px);
+}
 .visual-flow strong, .visual-flow span { display: block; font-size: var(--font-size-small); }
 .visual-flow span { margin-top: var(--space-1); color: var(--color-sidebar-text-muted); }
-.visual-flow i { width: 2.125rem; height: 1px; background: var(--color-sidebar-border); }
-.login-panel { display: grid; place-items: center; padding: var(--space-12); }
-.login-card { width: min(25.625rem, 100%); }
+.visual-flow i {
+  position: relative;
+  width: 2.75rem;
+  height: 2px;
+  flex: none;
+  background: linear-gradient(90deg, var(--color-brand-highlight), color-mix(in srgb, var(--color-text-inverse) 70%, transparent), var(--color-brand-highlight)); /* ui-allow: 连续照护流程节点连接光轨 */
+}
+.visual-flow i::before,
+.visual-flow i::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  transform: translateY(-50%);
+  border-radius: var(--radius-round); /* ui-allow: 连接光轨端点圆点 */
+  background: var(--color-brand-highlight); /* ui-allow: 连接光轨高亮端点色 */
+}
+.visual-flow i::before { left: 0; }
+.visual-flow i::after { right: 0; }
+.login-panel {
+  display: grid;
+  place-items: center;
+  padding: var(--space-12);
+  background: radial-gradient(circle at 80% 12%, var(--color-brand-soft) 0%, transparent 45%), var(--color-canvas); /* ui-allow: 登录页右侧表单区柔和画布衬底 */
+}
+.login-card {
+  width: min(27.5rem, 100%);
+  padding: var(--space-8) var(--space-8) var(--space-6);
+  border: 1px solid var(--color-border); /* ui-allow: 登录卡片柔和边框 */
+  border-radius: var(--radius-xl); /* ui-allow: 登录卡片大圆角轮廓 */
+  background: var(--color-surface); /* ui-allow: 登录卡片纯白载体 */
+  box-shadow: var(--shadow-panel); /* ui-allow: 登录卡片浮层弥散阴影 */
+}
 .login-card h2 { margin: var(--space-2) 0 var(--space-1); font-size: 1.75rem; letter-spacing: -0.025em; }
 .subtle { margin: 0 0 var(--space-6); color: var(--color-text-secondary); font-size: var(--font-size-small); }
 .login-card .ui-button { margin-top: var(--space-2); }
-.security-note { display: flex; align-items: center; justify-content: center; gap: var(--space-2); color: var(--color-text-secondary); font-size: var(--font-size-small); }
+.security-note {
+  margin: var(--space-5) 0 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border); /* ui-allow: 安全提示底部分隔线 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary); /* ui-allow: 安全提示次要文本色 */
+  font-size: var(--font-size-small); /* ui-allow: 安全提示辅助字号 */
+}
 .mobile-brand { display: none; }
 .login-card .ui-tabs { margin-bottom: var(--space-4); }
 .ca-login-panel { display: grid; gap: var(--space-3); margin-bottom: var(--space-3); }

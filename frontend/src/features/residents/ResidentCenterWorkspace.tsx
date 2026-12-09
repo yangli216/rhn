@@ -252,14 +252,14 @@ export function ResidentCenterWorkspace({ api, onNavigate }: { api: RhnApi; onNa
                         <strong>{resident.fullName}</strong>
                       </div>
                     </td>
-                    <td>
+                    <td className="resident-cell-nowrap">
                       <span>{resident.genderText ?? '未知'} · {age(resident.birthDate)} 岁</span>
                       <small className="resident-birth-sub">{resident.birthDate}</small>
                     </td>
-                    <td>
+                    <td className="resident-cell-nowrap">
                       <code>{resident.healthRecordNo}</code>
                     </td>
-                    <td>
+                    <td className="resident-cell-nowrap">
                       {resident.maskedNationalId ? (
                         <span>{resident.maskedNationalId}</span>
                       ) : primaryIdentifier ? (
@@ -268,7 +268,7 @@ export function ResidentCenterWorkspace({ api, onNavigate }: { api: RhnApi; onNa
                         <span className="resident-cell-muted">未登记</span>
                       )}
                     </td>
-                    <td>
+                    <td className="resident-cell-nowrap">
                       {resident.phone ? <span>{resident.phone}</span> : <span className="resident-cell-muted">未登记</span>}
                     </td>
                     <td className={tableCellClass('status')}>
@@ -276,12 +276,12 @@ export function ResidentCenterWorkspace({ api, onNavigate }: { api: RhnApi; onNa
                         {residentStatusPresentation(resident).label}
                       </StatusBadge>
                     </td>
-                    <td>
+                    <td className="resident-cell-nowrap">
                       <span>{formatTime(resident.createdAt)}</span>
                     </td>
                     <td className={tableCellClass('actions')}>
                       <div className="resident-cell-actions">
-                        <Button size="sm" variant="secondary" onClick={() => setSelected(resident)}>
+                        <Button size="sm" variant="text" onClick={() => setSelected(resident)}>
                           <Icon name="search" />查看档案
                         </Button>
                         {resident.status === 'ACTIVE' && !resident.deceased && (

@@ -42,14 +42,18 @@ import {
 } from './VoiceReceptionHeaderControls'
 import {
   applyAiSuggestionToState,
+  applyConfirmedLateralityToState,
   applyUtteranceToState,
   buildRealGuardrails,
+  extractLateralityInfo,
   hasClinicalInputForAutoAi,
   rebuildVoiceTurns,
   recommendedBodyLayerForFindings,
 } from './voiceReceptionEngine'
 import type {
+  ConfirmedLaterality,
   TwinFocusMode,
+  VoiceDialogueSummaryItem,
   VoiceDirectWriteBackSummary,
   VoiceReceptionState,
   VoiceSpeaker,
@@ -145,6 +149,9 @@ function VoiceReceptionWorkspaceContent({
   const [dentition, setDentition] = useState<DentalDentition>(defaultDentition)
   const [replayResetSignal, setReplayResetSignal] = useState(0)
   const [guardrailsOpen, setGuardrailsOpen] = useState(false)
+  const [dialogueView, setDialogueView] = useState<'SUMMARY' | 'RAW'>('SUMMARY')
+  const [expandedSummaryIds, setExpandedSummaryIds] = useState<Record<string, boolean>>({})
+  const [dialogueSummarizing, setDialogueSummarizing] = useState(false)
   const timelineFeedRef = useRef<HTMLDivElement | null>(null)
   const guardrailAnchorRef = useRef<HTMLDivElement | null>(null)
   const announcedCriticalIdsRef = useRef<Set<string>>(new Set())
@@ -188,7 +195,27 @@ function VoiceReceptionWorkspaceContent({
   const latestContextRef = useRef(aiContext)
   latestContextRef.current = aiContext
   const analyzedTranscriptRef = useRef('')
+  const summaryTimerRef = useRef<number | null>(null)
+  const summaryAbortRef = useRef<AbortController | null>(null)
+  const summaryQueuedRef = useRef(false)
+  const summaryGenerationRef = useRef(0)
+  const summarizedTurnIdsRef = useRef<Set<string>>(
+    new Set((state.dialogueSummaries ?? []).flatMap((item) => item.sourceTurnIds)),
+  )
+  const summarySeqRef = useRef(state.dialogueSummaries?.length ?? 0)
   const transcriptKey = (turns: VoiceReceptionState['turns']) => JSON.stringify(turns.map(t => [t.id, t.speaker, t.text]))
+
+  const cancelPendingDialogueSummary = useCallback(() => {
+    if (summaryTimerRef.current !== null) {
+      window.clearTimeout(summaryTimerRef.current)
+      summaryTimerRef.current = null
+    }
+    summaryQueuedRef.current = false
+    summaryAbortRef.current?.abort()
+    summaryAbortRef.current = null
+    summaryGenerationRef.current += 1
+    setDialogueSummarizing(false)
+  }, [])
 
   const cancelPendingAi = useCallback(() => {
     if (aiDebounceTimerRef.current !== null) {
@@ -200,7 +227,8 @@ function VoiceReceptionWorkspaceContent({
     aiAbortRef.current = null
     aiGenerationRef.current += 1
     setAiSyncing(false)
-  }, [])
+    cancelPendingDialogueSummary()
+  }, [cancelPendingDialogueSummary])
 
   const capabilities = useQuery({
     queryKey: ['clinical-ai-capabilities'],
@@ -232,11 +260,14 @@ function VoiceReceptionWorkspaceContent({
     setEditingTurnId(null)
     setRecordEditorOpen(false)
     setGuardrailsOpen(false)
+    setExpandedSummaryIds({})
+    summarizedTurnIdsRef.current = new Set((session.state.dialogueSummaries ?? []).flatMap((item) => item.sourceTurnIds))
+    summarySeqRef.current = session.state.dialogueSummaries?.length ?? 0
     announcedCriticalIdsRef.current.clear()
     setAiError('')
     setStatusError('')
     setSpeechInterim('')
-  }, [encounter, departmentName, allergies, aiContext, cancelPendingAi, session.startedAt, receptionIdentity, defaultDentition])
+  }, [encounter, departmentName, allergies, aiContext, cancelPendingAi, session.startedAt, session.state.dialogueSummaries, receptionIdentity, defaultDentition])
 
   // 离开页面或卸载时停止浏览器语音捕获与在途 AI 推理
   useEffect(() => {
@@ -276,11 +307,23 @@ function VoiceReceptionWorkspaceContent({
       setAiError('')
       setStatusError('')
       try {
-        const transcriptText = turnsSnapshot
+        const current = stateRef.current
+        const baseTranscript = turnsSnapshot
           .map((t) => `${voiceSpeakerLabel(t.speaker)}${t.kind === 'QUESTION' ? '（提问）' : ''}：${t.text}`)
           .join('\n')
+        const confirmedLabel = current.confirmedLaterality === 'left'
+          ? '左侧'
+          : current.confirmedLaterality === 'right'
+            ? '右侧'
+            : current.confirmedLaterality === 'bilateral'
+              ? '双侧'
+              : ''
+        const transcriptText = confirmedLabel
+          ? [baseTranscript, `接诊医师（核对确认）：本次患侧已确认为${confirmedLabel}，请以${confirmedLabel}为准生成主诉、现病史与检查部位。`]
+              .filter(Boolean)
+              .join('\n')
+          : baseTranscript
         const baseDraft = clinicalAiDraftInput(aiContext)
-        const current = stateRef.current
         const hasSceneContext = sceneAssessment.matchedConditions.length > 0 || sceneAssessment.selectedReportIds.length > 0
         const suggestion = await api.clinicalAi.generate(
           encounter.id,
@@ -389,6 +432,116 @@ function VoiceReceptionWorkspaceContent({
     [capabilities.data?.available, aiContext, aiDebounceMs, runRealAiReasoning]
   )
 
+  const runDialogueSummary = useCallback(async () => {
+    if (!capabilities.data?.available || typeof api.clinicalAi.summarizeDialogue !== 'function') return
+    if (completingRef.current) return
+    const currentTurns = stateRef.current.turns
+    const unsummarized = currentTurns.filter(
+      (turn) => turn.kind !== 'QUESTION' && !summarizedTurnIdsRef.current.has(turn.id),
+    )
+    if (unsummarized.length === 0) return
+
+    const batch = unsummarized.slice(0, 12)
+    const existingSummaries = stateRef.current.dialogueSummaries ?? []
+    const contextTurns = existingSummaries.length > 0
+      ? existingSummaries.slice(-2).map((item) => ({
+          id: item.id,
+          speaker: item.speaker,
+          text: item.summary,
+          timestamp: item.timestamp,
+        }))
+      : currentTurns
+          .filter((turn) => turn.kind !== 'QUESTION' && summarizedTurnIdsRef.current.has(turn.id))
+          .slice(-2)
+          .map((turn) => ({
+            id: turn.id,
+            speaker: turn.speaker,
+            text: turn.text,
+            timestamp: turn.timestamp,
+          }))
+
+    const controller = new AbortController()
+    const requestIdentity = receptionIdentity
+    const generation = ++summaryGenerationRef.current
+    summaryAbortRef.current = controller
+    summaryQueuedRef.current = false
+    setDialogueSummarizing(true)
+
+    try {
+      const response = await api.clinicalAi.summarizeDialogue(
+        encounter.id,
+        {
+          contextTurns,
+          newTurns: batch.map((turn) => ({
+            id: turn.id,
+            speaker: turn.speaker,
+            text: turn.text,
+            timestamp: turn.timestamp,
+          })),
+        },
+        controller.signal,
+      )
+      if (controller.signal.aborted || identityRef.current !== requestIdentity || summaryGenerationRef.current !== generation) {
+        return
+      }
+      const turnById = new Map(batch.map((turn) => [turn.id, turn]))
+      batch.forEach((turn) => summarizedTurnIdsRef.current.add(turn.id))
+      const appended: VoiceDialogueSummaryItem[] = (response.items ?? [])
+        .filter((item) => item.summary.trim().length > 0)
+        .map((item) => {
+          const validIds = (item.sourceTurnIds ?? []).filter((id) => turnById.has(id))
+          const sourceTurnIds = validIds.length > 0 ? validIds : batch.map((turn) => turn.id)
+          const timestamp = item.timestamp || turnById.get(sourceTurnIds[0])?.timestamp || batch[0].timestamp
+          return {
+            id: `sum-${++summarySeqRef.current}`,
+            speaker: item.speaker,
+            summary: item.summary.trim(),
+            sourceTurnIds,
+            timestamp,
+          }
+        })
+      if (appended.length > 0) {
+        setState((prev) => {
+          const next = { ...prev, dialogueSummaries: [...(prev.dialogueSummaries ?? []), ...appended] }
+          stateRef.current = next
+          return next
+        })
+      }
+    } catch {
+      // 要点整理失败时静默保留原始转写兜底，不阻塞接诊流程
+    } finally {
+      if (summaryAbortRef.current === controller) {
+        summaryAbortRef.current = null
+        setDialogueSummarizing(false)
+        const hasMore = stateRef.current.turns.some(
+          (turn) => turn.kind !== 'QUESTION' && !summarizedTurnIdsRef.current.has(turn.id),
+        )
+        if ((summaryQueuedRef.current || hasMore) && !completingRef.current && identityRef.current === requestIdentity) {
+          summaryQueuedRef.current = false
+          summaryTimerRef.current = window.setTimeout(() => {
+            summaryTimerRef.current = null
+            void runDialogueSummary()
+          }, Math.min(aiDebounceMs, 450))
+        }
+      }
+    }
+  }, [api.clinicalAi, capabilities.data?.available, encounter.id, receptionIdentity, setState, aiDebounceMs])
+
+  const scheduleDialogueSummary = useCallback(() => {
+    if (!capabilities.data?.available || typeof api.clinicalAi.summarizeDialogue !== 'function') return
+    if (summaryAbortRef.current) {
+      summaryQueuedRef.current = true
+      return
+    }
+    if (summaryTimerRef.current !== null) {
+      window.clearTimeout(summaryTimerRef.current)
+    }
+    summaryTimerRef.current = window.setTimeout(() => {
+      summaryTimerRef.current = null
+      void runDialogueSummary()
+    }, Math.min(aiDebounceMs, 450))
+  }, [api.clinicalAi, capabilities.data?.available, aiDebounceMs, runDialogueSummary])
+
   const handleRecognizedUtterance = useCallback(
     (text: string, speaker: VoiceSpeaker) => {
       if (!text.trim()) return
@@ -410,9 +563,10 @@ function VoiceReceptionWorkspaceContent({
       if (next.recommendedDentition) setDentition(next.recommendedDentition)
       if (next.turns.length > 0) {
         scheduleAiReasoning(next.turns)
+        scheduleDialogueSummary()
       }
     },
-    [encounter, departmentName, allergies, scheduleAiReasoning, setState, bodyProfile, defaultDentition, setBodyLayer]
+    [encounter, departmentName, allergies, scheduleAiReasoning, scheduleDialogueSummary, setState, bodyProfile, defaultDentition, setBodyLayer]
   )
 
   const { state: bailianState, toggle: toggleBailianSpeech, supported: bailianSupported, getInputLevel,
@@ -642,7 +796,7 @@ function VoiceReceptionWorkspaceContent({
     if (el) {
       el.scrollTop = el.scrollHeight
     }
-  }, [state.turns.length])
+  }, [state.turns.length, state.dialogueSummaries?.length, dialogueView])
 
   useEffect(() => {
     if (state.guardrails.length === 0) {
@@ -678,6 +832,47 @@ function VoiceReceptionWorkspaceContent({
     if (!autoListen || !anySpeechSupported || editing || completing || busy || speechActive) return
     startSpeechRef.current()
   }, [receptionIdentity, capabilities.isPending, autoListen, anySpeechSupported, editing, completing, busy, speechActive])
+
+  const handleConfirmLaterality = useCallback(
+    (side: ConfirmedLaterality) => {
+      const next = applyConfirmedLateralityToState({
+        current: stateRef.current,
+        laterality: side,
+        allergies,
+        aiAlerts: latestSuggestionRef.current?.safetyAlerts,
+      })
+      stateRef.current = next
+      setState(next)
+      const draftLaterality = extractLateralityInfo(
+        [next.structuredDraft.chiefComplaint, next.structuredDraft.presentIllness].filter(Boolean).join('。'),
+      ).laterality
+      if (draftLaterality !== side && capabilities.data?.available && aiContext && !editing && !completing) {
+        analyzedTranscriptRef.current = ''
+        void runRealAiReasoning(next.turns)
+      }
+    },
+    [allergies, capabilities.data?.available, aiContext, editing, completing, runRealAiReasoning, setState],
+  )
+
+  const handleResetLateralityConfirmation = useCallback(() => {
+    const next = applyConfirmedLateralityToState({
+      current: stateRef.current,
+      laterality: undefined,
+      allergies,
+      aiAlerts: latestSuggestionRef.current?.safetyAlerts,
+    })
+    stateRef.current = next
+    setState(next)
+  }, [allergies, setState])
+
+  const hasLateralityConflict = state.guardrails.some((g) => g.id === 'guard-laterality-conflict')
+  const confirmedLateralityText = state.confirmedLaterality === 'left'
+    ? '左侧'
+    : state.confirmedLaterality === 'right'
+      ? '右侧'
+      : state.confirmedLaterality === 'bilateral'
+        ? '双侧'
+        : ''
 
   const canEditSource = !completing && !speechActive
   const adoptedCount = state.differentials.filter((d) => d.adopted).length
@@ -843,6 +1038,19 @@ function VoiceReceptionWorkspaceContent({
                           <strong>{g.title}</strong>
                         </div>
                         <p>{g.detail}</p>
+                        {g.id === 'guard-laterality-conflict' && (
+                          <div className="voice-laterality-actions">
+                            <Button size="sm" variant="secondary" disabled={completing} onClick={() => handleConfirmLaterality('left')}>
+                              确认左侧
+                            </Button>
+                            <Button size="sm" variant="secondary" disabled={completing} onClick={() => handleConfirmLaterality('right')}>
+                              确认右侧
+                            </Button>
+                            <Button size="sm" variant="secondary" disabled={completing} onClick={() => handleConfirmLaterality('bilateral')}>
+                              双侧
+                            </Button>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -869,6 +1077,31 @@ function VoiceReceptionWorkspaceContent({
                   <p className="voice-record-brief" title={state.structuredDraft.presentIllness}>
                     <strong>现病史：</strong>{state.structuredDraft.presentIllness}
                   </p>
+                )}
+                {hasLateralityConflict && (
+                  <div className="voice-laterality-bar is-conflict" role="group" aria-label="患侧歧义快捷确认">
+                    <IconAlertTriangle size={14} stroke={2} aria-hidden="true" className="voice-laterality-bar__icon" />
+                    <span className="voice-laterality-bar__text">对话先后提及左/右侧，请快捷确认患侧：</span>
+                    <div className="voice-laterality-actions">
+                      <Button size="sm" variant="secondary" disabled={completing} onClick={() => handleConfirmLaterality('left')}>
+                        左侧
+                      </Button>
+                      <Button size="sm" variant="secondary" disabled={completing} onClick={() => handleConfirmLaterality('right')}>
+                        右侧
+                      </Button>
+                      <Button size="sm" variant="secondary" disabled={completing} onClick={() => handleConfirmLaterality('bilateral')}>
+                        双侧
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                {!hasLateralityConflict && confirmedLateralityText && (
+                  <div className="voice-laterality-bar is-confirmed">
+                    <Tag tone="success">{`已确认患侧：${confirmedLateralityText}`}</Tag>
+                    <Button size="sm" variant="text" disabled={completing} onClick={handleResetLateralityConfirmation}>
+                      重选
+                    </Button>
+                  </div>
                 )}
                 {state.structuredDraft.physicalExam && (
                   <p className="voice-record-brief" title={state.structuredDraft.physicalExam}>
@@ -929,20 +1162,21 @@ function VoiceReceptionWorkspaceContent({
                   记录患者症状并触发临床 AI 分析后，此处展示鉴别诊断供勾选采纳。
                 </div>
               )}
-
-              {state.followUps.length > 0 && (
-                <div className="voice-followups" aria-label="建议追问参考">
-                  <span className="voice-followups__label">建议追问</span>
-                  <div className="voice-followups__list">
-                    {state.followUps.map((f) => (
-                      <span key={f.id} className="voice-followup-item" title={f.question}>
-                        {f.question}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
+            {state.followUps.length > 0 && (
+              <div className="voice-followups" aria-label="建议追问参考">
+                <div className="voice-followups__head">
+                  <Tag tone="info">建议追问</Tag>
+                </div>
+                <div className="voice-followups__list">
+                  {state.followUps.map((f) => (
+                    <span key={f.id} className="voice-followup-item" title={f.question}>
+                      {f.question}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </Panel>
 
           <Panel className={`voice-orders-panel ${state.orders.length === 0 ? 'is-empty' : ''}`.trim()}>
@@ -956,26 +1190,40 @@ function VoiceReceptionWorkspaceContent({
                 state.orders.map((order) => (
                   <div key={order.id} className={`voice-order-card ${order.checked ? 'is-checked' : ''}`}>
                     <div className="voice-order-top">
-                      <Button
-                        size="sm"
-                        variant="text"
-                        className={`voice-select-toggle ${order.checked ? 'is-selected' : ''}`}
-                        aria-pressed={order.checked}
-                        disabled={completing}
-                        onClick={() =>
-                          setState((prev) => ({
-                            ...prev,
-                            orders: prev.orders.map((o) =>
-                              o.id === order.id ? { ...o, checked: !o.checked } : o
-                            ),
-                          }))
-                        }
-                      >
-                        {order.checked
-                          ? <IconSquareCheckFilled size={16} className="voice-select-icon is-checked" aria-hidden="true" />
-                          : <IconSquare size={16} stroke={1.7} className="voice-select-icon" aria-hidden="true" />}
-                        <span className="voice-select-label">{order.title}</span>
-                      </Button>
+                      <div className="voice-order-title-group">
+                        <Button
+                          size="sm"
+                          variant="text"
+                          className={`voice-select-toggle ${order.checked ? 'is-selected' : ''}`}
+                          aria-pressed={order.checked}
+                          disabled={completing}
+                          onClick={() =>
+                            setState((prev) => ({
+                              ...prev,
+                              orders: prev.orders.map((o) =>
+                                o.id === order.id ? { ...o, checked: !o.checked } : o
+                              ),
+                            }))
+                          }
+                        >
+                          {order.checked
+                            ? <IconSquareCheckFilled size={16} className="voice-select-icon is-checked" aria-hidden="true" />
+                            : <IconSquare size={16} stroke={1.7} className="voice-select-icon" aria-hidden="true" />}
+                          <span className="voice-select-label">{order.title}</span>
+                        </Button>
+                        {order.siteSummary && (
+                          <Tag
+                            tone={
+                              order.resolvedRecommendation?.examinationSites?.resolution === 'UNRESOLVED'
+                              || order.resolvedRecommendation?.examinationSites?.resolution === 'PARTIAL'
+                                ? 'warning'
+                                : 'info'
+                            }
+                          >
+                            {order.siteSummary}
+                          </Tag>
+                        )}
+                      </div>
                       <span className={`voice-order-kind is-${order.kind.toLowerCase()}`}>
                         {order.categoryLabel}
                       </span>
@@ -995,10 +1243,25 @@ function VoiceReceptionWorkspaceContent({
             <PanelHead
               level="section"
               title="实时问诊对话"
-              meta={listening && speechInterim ? `实时识别：${speechInterim}` : `${state.turns.length} 条`}
-              actions={bailianAvailable && (
+              meta={
+                listening && speechInterim
+                  ? `实时识别：${speechInterim}`
+                  : dialogueView === 'SUMMARY' && (state.dialogueSummaries?.length ?? 0) > 0
+                    ? `${state.dialogueSummaries?.length ?? 0} 条要点 · ${state.turns.length} 条原话`
+                    : `${state.turns.length} 条`
+              }
+              actions={(
                 <div className="voice-panel-actions">
-                  {DevVoiceReplayPanel && (
+                  <SegmentedControl
+                    label="对话视图切换"
+                    value={dialogueView}
+                    onChange={(next) => setDialogueView(next as 'SUMMARY' | 'RAW')}
+                    items={[
+                      { value: 'SUMMARY', label: '对话要点' },
+                      { value: 'RAW', label: '原始转写' },
+                    ]}
+                  />
+                  {bailianAvailable && DevVoiceReplayPanel && (
                     <Suspense fallback={null}>
                       <DevVoiceReplayPanel
                         state={bailianState}
@@ -1014,14 +1277,16 @@ function VoiceReceptionWorkspaceContent({
                       />
                     </Suspense>
                   )}
-                  <VoiceMicrophoneSettings
-                    value={microphoneId}
-                    onChange={setMicrophoneId}
-                    active={speechActive}
-                    getInputLevel={getInputLevel}
-                    autoListen={autoListen}
-                    onAutoListenChange={handleAutoListenChange}
-                  />
+                  {bailianAvailable && (
+                    <VoiceMicrophoneSettings
+                      value={microphoneId}
+                      onChange={setMicrophoneId}
+                      active={speechActive}
+                      getInputLevel={getInputLevel}
+                      autoListen={autoListen}
+                      onAutoListenChange={handleAutoListenChange}
+                    />
+                  )}
                 </div>
               )}
             />
@@ -1033,6 +1298,115 @@ function VoiceReceptionWorkspaceContent({
                   title="暂无实时对话记录"
                   copy="请点击右上角「开始拾音」，或在下方补充患者口述或查体信息（如：咳嗽三天伴发热 38.2℃）。"
                 />
+              ) : dialogueView === 'SUMMARY' ? (
+                <>
+                  {(state.dialogueSummaries ?? []).map((item) => {
+                    const linkedTurns = item.sourceTurnIds
+                      .map((id) => state.turns.find((t) => t.id === id))
+                      .filter((t): t is NonNullable<typeof t> => Boolean(t))
+                    const expanded = Boolean(expandedSummaryIds[item.id])
+                    return (
+                      <div key={item.id} className={`voice-summary-item is-${item.speaker.toLowerCase()}`}>
+                        <div className={`voice-turn-row is-${item.speaker.toLowerCase()}`}>
+                          <span className="voice-turn-time">{item.timestamp}</span>
+                          {item.speaker === 'UNKNOWN' ? (
+                            <span className="voice-turn-role">未区分</span>
+                          ) : (
+                            <Tag tone={item.speaker === 'DOCTOR' ? 'info' : 'neutral'}>
+                              {voiceSpeakerLabel(item.speaker)}
+                            </Tag>
+                          )}
+                          <div className="voice-turn-content">
+                            <span className="voice-turn-text">{item.summary}</span>
+                          </div>
+                          {linkedTurns.length > 0 && (
+                            <Button
+                              size="sm"
+                              variant="text"
+                              className="voice-turn-edit"
+                              aria-expanded={expanded}
+                              onClick={() =>
+                                setExpandedSummaryIds((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
+                              }
+                            >
+                              {expanded ? '收起' : '原话'}
+                            </Button>
+                          )}
+                        </div>
+                        {expanded && linkedTurns.length > 0 && (
+                          <div className="voice-summary-sources">
+                            {linkedTurns.map((sourceTurn) => {
+                              const turnIndex = state.turns.findIndex((t) => t.id === sourceTurn.id)
+                              return (
+                                <div key={sourceTurn.id} className="voice-summary-source-row">
+                                  <span className="voice-turn-time">{sourceTurn.timestamp}</span>
+                                  <span className="voice-summary-source-text">{sourceTurn.text}</span>
+                                  <Button
+                                    size="sm"
+                                    variant="text"
+                                    className="voice-turn-edit"
+                                    disabled={!canEditSource}
+                                    aria-label={`修订第 ${turnIndex + 1} 条转写`}
+                                    onClick={() => { cancelPendingAi(); setEditingTurnId(sourceTurn.id) }}
+                                  >
+                                    修订
+                                  </Button>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                  {state.turns
+                    .filter((turn) => !summarizedTurnIdsRef.current.has(turn.id))
+                    .map((turn) => {
+                      const turnIndex = state.turns.findIndex((t) => t.id === turn.id)
+                      return (
+                        <div
+                          key={turn.id}
+                          className={`voice-turn-row is-${turn.speaker.toLowerCase()}${dialogueSummarizing ? ' is-pending' : ''}`}
+                        >
+                          <span className="voice-turn-time">{turn.timestamp}</span>
+                          {turn.speaker === 'UNKNOWN' ? (
+                            <span className="voice-turn-role">未区分</span>
+                          ) : (
+                            <Tag tone={turn.speaker === 'DOCTOR' ? 'info' : 'neutral'}>
+                              {voiceSpeakerLabel(turn.speaker)}
+                            </Tag>
+                          )}
+                          <div className="voice-turn-content">
+                            <span className="voice-turn-text">{turn.text}</span>
+                            {dialogueSummarizing && (
+                              <span className="voice-turn-tags">
+                                <Tag tone="neutral">整理中</Tag>
+                              </span>
+                            )}
+                            {!dialogueSummarizing && turn.tags && turn.tags.length > 0 && (
+                              <span className="voice-turn-tags">
+                                {turn.tags.map((tag) => (
+                                  <Tag key={tag} tone={tag.includes('过敏') ? 'danger' : 'info'}>
+                                    {tag}
+                                  </Tag>
+                                ))}
+                              </span>
+                            )}
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="text"
+                            className="voice-turn-edit"
+                            disabled={!canEditSource}
+                            aria-label={`修订第 ${turnIndex + 1} 条转写`}
+                            onClick={() => { cancelPendingAi(); setEditingTurnId(turn.id) }}
+                          >
+                            修订
+                          </Button>
+                        </div>
+                      )
+                    })}
+                </>
               ) : (
                 state.turns.map((turn, idx) => (
                   <div key={turn.id} className={`voice-turn-row is-${turn.speaker.toLowerCase()}`}>
@@ -1109,8 +1483,15 @@ function VoiceReceptionWorkspaceContent({
           cancelPendingAi()
           const turns = stateRef.current.turns.map(turn => turn.id === editingTurnId
             ? { ...turn, text, speaker, kind: speaker === 'DOCTOR' ? turn.kind : undefined } : turn)
-          const next = rebuildVoiceTurns({ initial: session.initial, current: stateRef.current, turns,
+          const editedIdx = turns.findIndex((t) => t.id === editingTurnId)
+          const invalidatedTurnIds = new Set(editedIdx >= 0 ? turns.slice(editedIdx).map((t) => t.id) : [editingTurnId])
+          const keptSummaries = (stateRef.current.dialogueSummaries ?? []).filter(
+            (item) => !item.sourceTurnIds.some((id) => invalidatedTurnIds.has(id)),
+          )
+          summarizedTurnIdsRef.current = new Set(keptSummaries.flatMap((item) => item.sourceTurnIds))
+          const rebuilt = rebuildVoiceTurns({ initial: session.initial, current: stateRef.current, turns,
             encounter, departmentName, allergies, bodyProfile, defaultDentition })
+          const next = { ...rebuilt, dialogueSummaries: keptSummaries }
           stateRef.current = next; setState(next)
           if (next.recommendedBodyLayer) setBodyLayer(next.recommendedBodyLayer)
           if (next.recommendedDentition) setDentition(next.recommendedDentition)
@@ -1118,6 +1499,7 @@ function VoiceReceptionWorkspaceContent({
           latestSuggestionRef.current = null; setLatestSuggestion(null)
           setEditingTurnId(null)
           scheduleAiReasoning(next.turns)
+          scheduleDialogueSummary()
         }} />}
       {recordEditorOpen && <VoiceRecordDraftDialog state={state} onClose={() => setRecordEditorOpen(false)}
         onSave={(structuredDraft, vitals, protectedFields) => {
@@ -1131,6 +1513,7 @@ function VoiceReceptionWorkspaceContent({
               vitals,
               turns: stateRef.current.turns,
               aiAlerts: latestSuggestionRef.current?.safetyAlerts,
+              confirmedLaterality: stateRef.current.confirmedLaterality,
             }),
           }
           stateRef.current = next; setState(next)

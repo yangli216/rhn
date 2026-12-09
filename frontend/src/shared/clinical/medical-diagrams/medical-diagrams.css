@@ -454,6 +454,62 @@
   fill: var(--color-info-strong);
 }
 
+.rhn-diagram-3d__callout-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.rhn-diagram-3d__callout-card {
+  position: absolute;
+  box-sizing: border-box;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-surface) 95%, transparent);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rhn-diagram-3d__callout-card-title {
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-small);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.rhn-diagram-3d__callout-card-sub {
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.rhn-diagram-3d__callout-card.is-lesion {
+  border-color: var(--color-danger);
+}
+.rhn-diagram-3d__callout-card.is-lesion .rhn-diagram-3d__callout-card-title {
+  color: var(--color-danger-strong);
+}
+
+.rhn-diagram-3d__callout-card.is-local {
+  border-color: var(--color-warning);
+}
+.rhn-diagram-3d__callout-card.is-local .rhn-diagram-3d__callout-card-title {
+  color: var(--color-warning-strong);
+}
+
+.rhn-diagram-3d__callout-card.is-calm {
+  border-color: var(--color-info);
+}
+.rhn-diagram-3d__callout-card.is-calm .rhn-diagram-3d__callout-card-title {
+  color: var(--color-info-strong);
+}
+
 .rhn-diagram-3d__hover-pill {
   position: absolute;
   top: var(--space-2);

@@ -155,7 +155,9 @@ export function BodyDigitalTwin3D({
   }, [activeProfile, value, effectiveFindings, xrayOverride, viewPreset, focusTrigger]);
 
   // 新病灶到来时自动切回“自动运镜”与自动透视策略，保证语音驱动焦点即时可见
-  const findingsSignature = effectiveFindings.map((f) => `${f.targetId}:${f.laterality}:${f.tone}`).join('|');
+  const findingsSignature = effectiveFindings
+    .map((f) => `${f.targetId}:${f.laterality}:${f.radiationLaterality ?? ''}:${f.tone}`)
+    .join('|');
   useEffect(() => {
     if (findingsSignature) {
       setViewPreset('auto');
@@ -251,43 +253,41 @@ export function BodyDigitalTwin3D({
         )}
 
         {placedCallouts.length > 0 && (
-          <svg
-            className="rhn-diagram-3d__overlay"
-            viewBox={`0 0 ${stageWidth} ${stageHeight}`}
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            {placedCallouts.map((c) => {
-              const shelfX = c.side === 'left' ? c.boxX + c.boxWidth : c.boxX;
-              const midY = c.boxY + 22;
-              const bendX = c.side === 'left' ? Math.min(c.anchorX, shelfX + 18) : Math.max(c.anchorX, shelfX - 18);
-              const pts = `${c.anchorX},${c.anchorY} ${bendX},${midY} ${shelfX},${midY}`;
-              const latPrefix = LATERALITY_LABEL[c.laterality];
-              const subText = [latPrefix, c.subtitle].filter(Boolean).join(' · ');
-              return (
-                <g key={c.id} className={`rhn-diagram-3d__callout is-${c.tone}`}>
-                  <polyline className="rhn-diagram-3d__callout-line" points={pts} />
-                  <circle className="rhn-diagram-3d__callout-dot" cx={c.anchorX} cy={c.anchorY} r={4.5} />
-                  <rect
-                    className="rhn-diagram-3d__callout-box"
-                    x={c.boxX}
-                    y={c.boxY}
-                    width={c.boxWidth}
-                    height={subText ? 44 : 28}
-                    rx={6}
-                  />
-                  <text className="rhn-diagram-3d__callout-title" x={c.boxX + 10} y={c.boxY + 18}>
-                    {c.title.length > 13 ? `${c.title.slice(0, 13)}…` : c.title}
-                  </text>
-                  {subText && (
-                    <text className="rhn-diagram-3d__callout-sub" x={c.boxX + 10} y={c.boxY + 34}>
-                      {subText.length > 18 ? `${subText.slice(0, 18)}…` : subText}
-                    </text>
+          <>
+            <svg
+              className="rhn-diagram-3d__overlay"
+              viewBox={`0 0 ${stageWidth} ${stageHeight}`}
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              {placedCallouts.map((c) => {
+                const shelfX = c.side === 'left' ? c.boxX + c.boxWidth : c.boxX;
+                const midY = c.boxY + Math.min(20, c.boxHeight / 2);
+                const bendX = c.side === 'left' ? Math.min(c.anchorX, shelfX + 16) : Math.max(c.anchorX, shelfX - 16);
+                const pts = `${c.anchorX},${c.anchorY} ${bendX},${midY} ${shelfX},${midY}`;
+                return (
+                  <g key={c.id} className={`rhn-diagram-3d__callout is-${c.tone}`}>
+                    <polyline className="rhn-diagram-3d__callout-line" points={pts} />
+                    <circle className="rhn-diagram-3d__callout-dot" cx={c.anchorX} cy={c.anchorY} r={4.5} />
+                  </g>
+                );
+              })}
+            </svg>
+            <div className="rhn-diagram-3d__callout-layer" aria-hidden="true">
+              {placedCallouts.map((c) => (
+                <div
+                  key={c.id}
+                  className={`rhn-diagram-3d__callout-card is-${c.tone}`}
+                  style={{ left: `${c.boxX}px`, top: `${c.boxY}px`, width: `${c.boxWidth}px` }}
+                >
+                  <div className="rhn-diagram-3d__callout-card-title">{c.title}</div>
+                  {c.subText && (
+                    <div className="rhn-diagram-3d__callout-card-sub">{c.subText}</div>
                   )}
-                </g>
-              );
-            })}
-          </svg>
+                </div>
+              ))}
+            </div>
+          </>
         )}
 
         {hoverLabel && (
@@ -306,6 +306,15 @@ interface PlacedCallout extends ProjectedCallout3D {
   boxX: number;
   boxY: number;
   boxWidth: number;
+  boxHeight: number;
+  subText: string;
+}
+
+function estimateCalloutHeight(title: string, subText: string, boxWidth: number): number {
+  const charsPerLine = Math.max(8, Math.floor((boxWidth - 20) / 12));
+  const titleLines = Math.max(1, Math.ceil(title.length / charsPerLine));
+  const subLines = subText ? Math.max(1, Math.ceil(subText.length / charsPerLine)) : 0;
+  return 16 + titleLines * 18 + (subLines > 0 ? 4 + subLines * 17 : 0);
 }
 
 function layoutProjectedCallouts(
@@ -315,34 +324,46 @@ function layoutProjectedCallouts(
 ): PlacedCallout[] {
   const visible = items.filter((item) => item.visible && item.tone !== 'calm');
   if (!visible.length || width < 180 || height < 180) return [];
-  const boxWidth = Math.min(182, Math.max(132, Math.floor(width * 0.34)));
-  const minGap = 54;
-  let lastLeftY = 12;
-  let lastRightY = 12;
+  const boxWidth = Math.min(224, Math.max(156, Math.floor(width * 0.30)));
+  // 紧贴人体轮廓外侧摆放，既不遮挡 3D 人体也不远飘到画布最边缘
+  const bodyClearance = Math.min(108, Math.max(62, Math.round(width * 0.14)));
+  const minVerticalGap = 10;
+  let lastLeftBottom = 12;
+  let lastRightBottom = 12;
 
   return visible
     .slice()
     .sort((a, b) => a.y - b.y)
     .map((item) => {
-      const side: 'left' | 'right' = item.x <= width * 0.5 ? 'left' : 'right';
-      const boxX = side === 'left' ? 10 : width - boxWidth - 10;
-      const desiredY = Math.max(14, Math.min(height - 76, item.y - 22));
+      const anchorX = Math.max(8, Math.min(width - 8, item.x));
+      const anchorY = Math.max(8, Math.min(height - 8, item.y));
+      const side: 'left' | 'right' = anchorX <= width * 0.5 ? 'left' : 'right';
+      const boxX = side === 'left'
+        ? Math.max(12, Math.min(Math.round(width * 0.5) - bodyClearance - boxWidth, Math.round(anchorX) - 52 - boxWidth))
+        : Math.min(width - boxWidth - 12, Math.max(Math.round(width * 0.5) + bodyClearance, Math.round(anchorX) + 52));
+      const latPrefix = LATERALITY_LABEL[item.laterality];
+      const subText = [latPrefix, item.subtitle].filter(Boolean).join(' · ');
+      const boxHeight = estimateCalloutHeight(item.title, subText, boxWidth);
+      const maxTop = Math.max(12, height - boxHeight - 36);
+      const desiredY = Math.max(12, Math.min(maxTop, anchorY - Math.min(20, boxHeight / 2)));
       let boxY: number;
       if (side === 'left') {
-        boxY = Math.max(desiredY, lastLeftY);
-        lastLeftY = boxY + minGap;
+        boxY = Math.min(maxTop, Math.max(desiredY, lastLeftBottom));
+        lastLeftBottom = boxY + boxHeight + minVerticalGap;
       } else {
-        boxY = Math.max(desiredY, lastRightY);
-        lastRightY = boxY + minGap;
+        boxY = Math.min(maxTop, Math.max(desiredY, lastRightBottom));
+        lastRightBottom = boxY + boxHeight + minVerticalGap;
       }
       return {
         ...item,
-        anchorX: Math.max(8, Math.min(width - 8, item.x)),
-        anchorY: Math.max(8, Math.min(height - 8, item.y)),
+        anchorX,
+        anchorY,
         side,
         boxX,
-        boxY: Math.min(height - 54, boxY),
+        boxY,
         boxWidth,
+        boxHeight,
+        subText,
       };
     });
 }

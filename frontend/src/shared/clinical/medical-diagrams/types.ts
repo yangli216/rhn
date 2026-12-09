@@ -103,6 +103,8 @@ export interface Diagram3DFinding {
   targetId: string;
   tone: DiagramFindingTone;
   laterality: AnatomyLaterality;
+  /** 中线锚点（如腰骶 lower_back）附带单侧放射路径时，显式指定放射侧别，避免默认落到左侧 */
+  radiationLaterality?: 'left' | 'right' | 'bilateral';
   title: string;
   subtitle?: string;
   radiationPath?: string[];

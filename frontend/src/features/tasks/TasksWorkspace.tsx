@@ -24,10 +24,10 @@ export function TasksWorkspace({ api, contextKey, onNavigate }: { api: RhnApi; c
   return <>
     <PageHeader eyebrow="个人工作门户" title="任务中心" description="按当前机构、科室和用户数据范围汇总待办工作。" />
     {(claim.error || complete.error) && <Alert duration={null}>{errorMessage(claim.error || complete.error)}</Alert>}
-    {tasks.isError && <Panel><EmptyState icon="tasks" title="任务队列加载失败" copy={errorMessage(tasks.error)}
+    {tasks.isError && <Panel><EmptyState icon="error" tone="danger" title="任务队列加载失败" copy={errorMessage(tasks.error)}
       action={<Button variant="secondary" onClick={() => void tasks.refetch()}>重新加载任务</Button>} /></Panel>}
     {(tasks.isPending || tasks.isFetching) && <LoadingState label="正在加载任务队列…" />}
-    {tasks.isSuccess && !tasks.isFetching && tasks.data.length === 0 && <Panel><EmptyState icon="tasks" title="当前没有待办任务"
+    {tasks.isSuccess && !tasks.isFetching && tasks.data.length === 0 && <Panel><EmptyState icon="success" tone="success" title="当前没有待办任务"
       copy="新的门诊挂号和后续业务事件会自动生成任务。" /></Panel>}
     {tasks.isSuccess && !tasks.isFetching && tasks.data.length > 0 && <Panel className="task-queue-panel">
       <PanelHead title="我的工作队列" meta={`${tasks.data.length} 项`} />
@@ -37,15 +37,19 @@ export function TasksWorkspace({ api, contextKey, onNavigate }: { api: RhnApi; c
           const priority = workTaskPriorityPresentation(task.priority)
           const businessAction = workTaskBusinessAction(task.taskType)
           const open = task.status === 'READY' || task.status === 'IN_PROGRESS'
+          const summaryText = task.summary?.trim()
+          const showSummary = Boolean(summaryText && summaryText !== task.title.trim())
           return <article className="task-card" key={task.id}>
           <div className="task-card__main">
             <div className="task-card__title"><strong>{task.title}</strong>
               <StatusBadge tone={priority.tone}>{priority.label}</StatusBadge>
               <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
             </div>
-            <p>{task.summary || '未提供任务摘要'}</p>
-            {businessAction && <small>{businessAction}</small>}
-            <small>创建于 {formatTime(task.createdAt)}{task.dueAt ? ` · 截止 ${formatTime(task.dueAt)}` : ' · 未提供截止时间'}</small>
+            {showSummary && <p>{summaryText}</p>}
+            <div className="task-card__meta">
+              {businessAction && <small>{businessAction} · </small>}
+              <small>创建于 {formatTime(task.createdAt)}{task.dueAt ? ` · 截止 ${formatTime(task.dueAt)}` : ' · 未提供截止时间'}</small>
+            </div>
           </div>
           <div className="task-card__actions">
             {task.routePath && <Button variant="text" size="sm" onClick={() => onNavigate(task.routePath!)}>查看业务</Button>}

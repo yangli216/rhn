@@ -6,7 +6,7 @@ import {
   findSpecimenTubeByCode,
 } from '../../../shared/clinical/specimenTubeStandards'
 import { DiagnosticPrintAction } from '../../../shared/clinical/DiagnosticPrintAction'
-import type { RhnApi } from '../../../shared/rhnApi'
+import { errorMessage, type RhnApi } from '../../../shared/rhnApi'
 import './specimen-thermal-label.css'
 
 export interface SpecimenThermalLabelModalProps {
@@ -31,12 +31,35 @@ export function SpecimenThermalLabelModal({
   organizationName = '临床检验中心',
   onClose,
 }: SpecimenThermalLabelModalProps) {
+  const [printing, setPrinting] = useState(false)
   const [printSuccess, setPrintSuccess] = useState(false)
+  const [printError, setPrintError] = useState<string | null>(null)
   const tube = findSpecimenTubeByCode(specimen.containerCode, specimen.containerName)
 
-  const handlePrint = () => {
-    window.print()
-    setPrintSuccess(true)
+  const handlePrint = async () => {
+    if (printing) return
+    setPrinting(true)
+    setPrintError(null)
+    setPrintSuccess(false)
+    try {
+      const records = await api.printing.recordsBySource(task.encounterId, 'DiagnosticSpecimen', specimen.id)
+      const existing = records.find((record) => record.taskCode === 'DIAGNOSTICS.SPECIMEN.LABEL.PRINT')
+      const existingJobId = existing?.jobs?.[0]?.jobId
+      const receipt = existingJobId
+        ? await api.printing.reprint(existingJobId, 1, '检验标本热敏标签补打')
+        : await api.printing.submitTask({
+            taskCode: 'DIAGNOSTICS.SPECIMEN.LABEL.PRINT',
+            source: { sourceType: 'DiagnosticSpecimen', sourceId: specimen.id, encounterId: task.encounterId },
+            purpose: 'CLINICAL_USE',
+            copies: 1,
+          })
+      await api.printing.printPdf(receipt.downloadUrl)
+      setPrintSuccess(true)
+    } catch (err) {
+      setPrintError(errorMessage(err))
+    } finally {
+      setPrinting(false)
+    }
   }
 
   // 生成代表性的 Code128 模拟条码线（纯 CSS/SVG，无锯齿矢量渲染）
@@ -60,16 +83,21 @@ export function SpecimenThermalLabelModal({
             taskCode="DIAGNOSTICS.SPECIMEN.LABEL.PRINT"
             label
           />
-          <Button variant="primary" onClick={handlePrint}>
+          <Button variant="primary" busy={printing} onClick={() => void handlePrint()}>
             一键热敏打印 (60×40mm)
           </Button>
         </>
       }
     >
       <div className="specimen-thermal-modal-body">
+        {printError && (
+          <Alert tone="error" placement="inline">
+            {printError}
+          </Alert>
+        )}
         {printSuccess && (
           <Alert tone="success" placement="inline">
-            已发送至热敏打印机。若打印机未吐纸，请检查热敏打印机连接或使用 PDF 备份下载。
+            已生成受控热敏标签 PDF 并拉起打印，若未弹出请使用“下载/查看打印历史”获取文档。
           </Alert>
         )}
 
@@ -123,8 +151,8 @@ export function SpecimenThermalLabelModal({
 
         <div className="specimen-thermal-guidance">
           <p>
-            <strong>热敏打印指引：</strong>已预置 <code>60mm × 40mm</code> 标准页边距；请在浏览器打印对话框中将纸张尺寸选为{' '}
-            <code>60mm × 40mm</code> 或 <code>2.36 x 1.57 in</code>，页边距选为 <code>无</code>。
+            <strong>受控打印指引：</strong>已接入平台受控 PDF 打印服务，按 <code>60mm × 40mm</code>{' '}
+            标本标签模板（V2）生成标准 PDF，并记录审计与补打次数，无需依赖浏览器页边距设置。
           </p>
         </div>
       </div>

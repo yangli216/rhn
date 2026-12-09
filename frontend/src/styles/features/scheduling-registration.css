@@ -1907,8 +1907,12 @@
 .encounter-query-filter-panel { margin-bottom: var(--space-4); flex: none; }
 .encounter-query-filter-form {
   padding: var(--space-3) var(--space-4);
-
-
+}
+.encounter-query-filter-form.ui-query-filters > .ui-query-filter--keyword {
+  flex: 1 1 12rem;
+  min-width: 11rem;
+  max-width: var(--layout-query-keyword-width);
+  width: auto;
 }
 .encounter-query-filter-form > .ui-field > input,
 .encounter-query-filter-form input:not(.ui-date-range-input) {
@@ -1928,12 +1932,12 @@
   box-shadow: var(--focus-ring);
 }
 
-.encounter-today-list { min-width: 76rem; }
+.encounter-today-list { min-width: 68rem; }
 .encounter-today-list__head, .encounter-today-list article {
   min-height: 4.25rem;
   padding: 0 var(--space-4);
   display: grid;
-  grid-template-columns: minmax(10.5rem, 1.05fr) minmax(10rem, 1fr) minmax(10rem, 1fr) minmax(9rem, 0.9fr) minmax(8rem, 0.8fr) minmax(13.5rem, 1.35fr) minmax(9.5rem, 0.95fr) 5.5rem 6.5rem;
+  grid-template-columns: minmax(9.5rem, 1.05fr) minmax(9rem, 1fr) minmax(8.5rem, 1fr) minmax(8.5rem, 0.9fr) minmax(7rem, 0.8fr) minmax(11rem, 1.35fr) minmax(9rem, 0.95fr) 5.2rem 5.5rem;
   align-items: center;
   gap: var(--space-2);
   border-bottom: 1px solid var(--color-border);

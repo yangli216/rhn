@@ -67,7 +67,8 @@ it('allows switching seamlessly between readiness and clinical rules views', asy
   )
 
   expect(await screen.findByText('药品主档标准关联情况')).toBeInTheDocument()
-  expect(await screen.findByText('全量统计，筛选不改变分母')).toBeInTheDocument()
+  await userEvent.hover(await screen.findByRole('button', { name: '统计口径' }))
+  expect(await screen.findByText(/全量统计，筛选不改变分母/)).toBeInTheDocument()
   expect(screen.queryByText('频次标准 (1)')).not.toBeInTheDocument()
 
   // 切换到临床规则基准
@@ -75,10 +76,11 @@ it('allows switching seamlessly between readiness and clinical rules views', asy
   expect(await screen.findByText('频次标准 (1)')).toBeInTheDocument()
   expect(screen.getByText('给药途径 (1)')).toBeInTheDocument()
   expect(screen.getByText('剂量单位 (1)')).toBeInTheDocument()
-  expect(screen.queryByText('全量统计，筛选不改变分母')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '统计口径' })).not.toBeInTheDocument()
 
   // 切回药品标准建设
   await userEvent.click(screen.getByRole('tab', { name: /主档标准关联/ }))
   expect(await screen.findByText('药品主档标准关联情况')).toBeInTheDocument()
-  expect(await screen.findByText('全量统计，筛选不改变分母')).toBeInTheDocument()
+  await userEvent.hover(await screen.findByRole('button', { name: '统计口径' }))
+  expect(await screen.findByText(/全量统计，筛选不改变分母/)).toBeInTheDocument()
 })

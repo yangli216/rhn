@@ -1,10 +1,13 @@
 /* 医生站/护士站外壳：骨架、滚动与间距由 shared/ui/templates 提供，这里只放患者池与上下文条的布局。 */
 
 /* 患者池 */
+.ui-page-template__toolbar:has(.inpatient-pool-search) {
+  align-items: center;
+}
 .inpatient-pool-search {
   min-width: 0;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--space-2);
 }
 

@@ -73,7 +73,9 @@ export function clinicalAiDraftInput(value: ClinicalAiDraftContext): ClinicalAiD
   return {
     annotations: anchorAnnotations(value, value.annotations),
     chiefComplaint: value.chiefComplaint, presentIllness: value.presentIllness,
-    medicalHistory: value.medicalHistory, physicalExam: value.physicalExam,
+    medicalHistory: value.medicalHistory, personalHistory: value.personalHistory,
+    familyHistory: value.familyHistory, maritalHistory: value.maritalHistory,
+    physicalExam: value.physicalExam, specialistExam: value.specialistExam,
     allergyHistory: value.allergyHistory, medicationHistory: value.medicationHistory, auxiliaryExaminations: value.auxiliaryExaminations, healthEducation: value.healthEducation, followUp: value.followUp,  systolic: value.systolic, diastolic: value.diastolic,
     temperature: value.temperature, pulseRate: value.pulseRate,
     respiratoryRate: value.respiratoryRate, oxygenSaturation: value.oxygenSaturation,
@@ -131,7 +133,10 @@ export function canApplyClinicalAiSuggestion(suggestion: ClinicalAiSuggestion,
 }
 
 export const recordDraftFields = [
-  'chiefComplaint', 'presentIllness', 'medicalHistory', 'physicalExam', 'allergyHistory', 'medicationHistory', 'auxiliaryExaminations', 'healthEducation', 'followUp',
+  'chiefComplaint', 'presentIllness', 'medicalHistory',
+  'personalHistory', 'familyHistory', 'maritalHistory',
+  'physicalExam', 'specialistExam',
+  'allergyHistory', 'medicationHistory', 'auxiliaryExaminations', 'healthEducation', 'followUp',
 ] as const
 
 export const vitalDraftFields = [
@@ -174,7 +179,8 @@ export function formatAiRecordDraftValue(field: AiRecordDraftField, value: unkno
 
 export const recordDraftFieldLabels: Record<AiRecordDraftField, string> = {
   chiefComplaint: '主诉', presentIllness: '现病史', medicalHistory: '既往史',
-  physicalExam: '查体所见', allergyHistory: '过敏史补充', medicationHistory: '用药史', auxiliaryExaminations: '辅助检查结果', healthEducation: '健康宣教', followUp: '随访复诊',
+  personalHistory: '个人史', familyHistory: '家族史', maritalHistory: '婚育史',
+  physicalExam: '查体所见', specialistExam: '专科检查', allergyHistory: '过敏史补充', medicationHistory: '用药史', auxiliaryExaminations: '辅助检查结果', healthEducation: '健康宣教', followUp: '随访复诊',
   temperature: '体温', pulseRate: '脉搏', respiratoryRate: '呼吸', systolic: '收缩压', diastolic: '舒张压',
   oxygenSaturation: '血氧', heightCm: '身高', weightKg: '体重',
 }

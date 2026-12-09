@@ -41,12 +41,12 @@ class ChargeClassificationTruthTest {
         var service=mock(BillingApplicationService.class,CALLS_REAL_METHODS);var directory=mock(MedicationRequestDirectory.class);
         ReflectionTestUtils.setField(service,"medicationRequestDirectory",directory);
         var failure=new IllegalStateException("request unavailable");when(directory.requireForPharmacy(7L)).thenThrow(failure);
-        assertSame(failure,assertThrows(IllegalStateException.class,()->ReflectionTestUtils.invokeMethod(service,"resolveMedicationCategory",7L)));
+        assertSame(failure,assertThrows(IllegalStateException.class,()->ReflectionTestUtils.invokeMethod(service,"resolveMedicationCategory",7L,Map.of())));
     }
     @Test void missing_request_cannot_certify_a_category() {
         var service=mock(BillingApplicationService.class,CALLS_REAL_METHODS);var directory=mock(MedicationRequestDirectory.class);
         ReflectionTestUtils.setField(service,"medicationRequestDirectory",directory);
-        assertThrows(com.rhn.shared.api.BusinessException.class,()->ReflectionTestUtils.invokeMethod(service,"resolveMedicationCategory",7L));
+        assertThrows(com.rhn.shared.api.BusinessException.class,()->ReflectionTestUtils.invokeMethod(service,"resolveMedicationCategory",7L,Map.of()));
     }
     Map<String,Object> payload() {
         var data=new HashMap<String,Object>();data.put("encounterId",4L);data.put("residentId",3L);data.put("encounterOrganizationId",1L);data.put("encounterDepartmentId",1L);

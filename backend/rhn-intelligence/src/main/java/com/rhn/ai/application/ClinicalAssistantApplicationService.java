@@ -8,6 +8,10 @@ import com.rhn.ai.api.ClinicalAssistantContracts.TreatmentMatch;
 import com.rhn.ai.api.ClinicalAssistantContracts.TreatmentMatchRequest;
 import com.rhn.ai.api.ClinicalAssistantContracts.TreatmentRecommendation;
 import com.rhn.ai.api.ClinicalAssistantContracts.DiagnosisCandidate;
+import com.rhn.ai.api.ClinicalAssistantContracts.DialogueSummaryInputTurn;
+import com.rhn.ai.api.ClinicalAssistantContracts.DialogueSummaryItem;
+import com.rhn.ai.api.ClinicalAssistantContracts.DialogueSummaryRequest;
+import com.rhn.ai.api.ClinicalAssistantContracts.DialogueSummaryResponse;
 import com.rhn.ai.api.ClinicalAssistantContracts.DiagnosisInput;
 import com.rhn.ai.api.ClinicalAssistantContracts.Draft;
 import com.rhn.ai.api.ClinicalAssistantContracts.GenerationIntent;
@@ -267,6 +271,83 @@ public class ClinicalAssistantApplicationService {
                         clipped(value.resourcePosition(), 500)))
                 .toList();
         return new KnowledgeSearch(query, runtime.provider(), results, Instant.now());
+    }
+
+    public DialogueSummaryResponse summarizeDialogue(Long encounterId, DialogueSummaryRequest input) {
+        Access access = requireAccess(encounterId, true);
+        ClinicalAssistantSettings runtime = runtimePolicy.current(access.context());
+        requireAvailable(runtime, access.context());
+        List<DialogueSummaryInputTurn> contextTurns = input.contextTurns() == null ? List.of() : input.contextTurns().stream()
+                .filter(java.util.Objects::nonNull)
+                .map(t -> new DialogueSummaryInputTurn(clipped(t.id(), 64), normalizeSpeaker(t.speaker()),
+                        clipped(t.text(), 1000), clipped(t.timestamp(), 32)))
+                .filter(t -> !blank(t.id()) && !blank(t.text()))
+                .limit(6)
+                .toList();
+        List<DialogueSummaryInputTurn> newTurns = input.newTurns().stream()
+                .filter(java.util.Objects::nonNull)
+                .map(t -> new DialogueSummaryInputTurn(clipped(t.id(), 64), normalizeSpeaker(t.speaker()),
+                        clipped(t.text(), 2000), clipped(t.timestamp(), 32)))
+                .filter(t -> !blank(t.id()) && !blank(t.text()))
+                .limit(20)
+                .toList();
+        if (newTurns.isEmpty()) {
+            return new DialogueSummaryResponse(List.of(), runtime.provider(), runtime.model());
+        }
+        var turnById = new java.util.LinkedHashMap<String, DialogueSummaryInputTurn>();
+        for (var turn : newTurns) turnById.put(turn.id(), turn);
+        if (runtime.mode() != ClinicalAssistantSettings.Mode.MODEL) {
+            return new DialogueSummaryResponse(mockSummarizeDialogue(newTurns), runtime.provider(), runtime.model());
+        }
+        var sanitized = new DialogueSummaryRequest(contextTurns, newTurns);
+        ClinicalAiModelGateway.DialogueSummaryResult result;
+        try {
+            result = modelGateway.summarizeDialogue(sanitized, runtime);
+        } catch (ClinicalAiModelException ex) {
+            throw new BusinessException("AI_DIALOGUE_SUMMARY_UNAVAILABLE",
+                    "对话要点整理暂时不可用，已保留原始转写。", HttpStatus.BAD_GATEWAY);
+        }
+        List<DialogueSummaryItem> normalized = new java.util.ArrayList<>();
+        List<String> fallbackIds = List.copyOf(turnById.keySet());
+        if (result != null && result.items() != null) {
+            for (var item : result.items()) {
+                if (item == null || blank(item.summary())) continue;
+                List<String> ids = item.sourceTurnIds() == null ? List.of() : item.sourceTurnIds().stream()
+                        .filter(turnById::containsKey).distinct().toList();
+                if (ids.isEmpty()) ids = fallbackIds;
+                String timestamp = turnById.get(ids.getFirst()).timestamp();
+                normalized.add(new DialogueSummaryItem(
+                        normalizeSpeaker(item.speaker()),
+                        clipped(item.summary(), 300),
+                        ids,
+                        timestamp));
+                if (normalized.size() >= 30) break;
+            }
+        }
+        return new DialogueSummaryResponse(normalized, runtime.provider(), runtime.model());
+    }
+
+    private static String normalizeSpeaker(String speaker) {
+        if ("DOCTOR".equals(speaker) || "PATIENT".equals(speaker)) return speaker;
+        return "UNKNOWN";
+    }
+
+    private static List<DialogueSummaryItem> mockSummarizeDialogue(List<DialogueSummaryInputTurn> turns) {
+        List<DialogueSummaryItem> out = new java.util.ArrayList<>();
+        for (var turn : turns) {
+            String cleaned = turn.text()
+                    .replaceAll("^(?:嗯+|啊+|哦+|呃+|那个|就是)[，,。、\\s]*", "")
+                    .replaceAll("[，,。、\\s]*(?:嗯+|啊+|哦+|呃+)$", "")
+                    .trim();
+            if (cleaned.isEmpty()) continue;
+            String speaker = turn.speaker();
+            if ("UNKNOWN".equals(speaker)) {
+                speaker = (cleaned.endsWith("？") || cleaned.endsWith("?") || cleaned.contains("有没有") || cleaned.contains("吗？"))
+                        ? "DOCTOR" : "PATIENT";
+            }
+            out.add(new DialogueSummaryItem(speaker, clipped(cleaned, 300), List.of(turn.id()), turn.timestamp()));
+        }
+        return out;
     }
 
     public List<TreatmentMatch> resolveTreatments(Long encounterId, TreatmentMatchRequest input) {

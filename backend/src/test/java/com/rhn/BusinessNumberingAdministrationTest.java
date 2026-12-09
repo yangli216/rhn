@@ -26,7 +26,10 @@ class BusinessNumberingAdministrationTest extends RhnIntegrationTestSupport {
         for (int i = 0; i < 2; i++) {
             var rows = json(mockMvc.perform(get("/api/platform/business-numbering/rules").with(rhnWorkContext()).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("doctor").authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("CONFIGURATION.ACCESS"))))
                     .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-            assertThat(rows.size()).isEqualTo(37);
+            var codes = new java.util.HashSet<String>();
+            rows.forEach(value -> codes.add(value.path("businessCode").asString()));
+            assertThat(rows.size()).isEqualTo(codes.size());
+            assertThat(codes).containsExactlyInAnyOrderElementsOf(numbers.rules().keySet());
             var row = java.util.stream.StreamSupport.stream(rows.spliterator(), false)
                     .filter(value -> "outpatient-encounter".equals(value.path("businessCode").asString())).findFirst().orElseThrow();
             assertThat(row.path("sequence").path("nextNumber").asString()).isEqualTo(before.nextNumber());

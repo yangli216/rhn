@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom'
 import { Icon, type IconName } from './Icon'
 import { pinyinInitials } from './pinyinInitials'
 import { useEditableRowScope } from './EditableTable'
+import { useTabVisible } from '../hooks/focusLayout'
 
 export interface SelectOption {
   value: string
@@ -68,6 +69,7 @@ export type SelectProps = SelectSingleProps | SelectMultipleProps
 
 export function Select(props: SelectProps) {
   const editableRowScope = useEditableRowScope()
+  const tabVisible = useTabVisible()
   const {
     id,
     name,
@@ -157,6 +159,10 @@ export function Select(props: SelectProps) {
       return changed ? next : current
     })
   }, [hierarchical, open, options, values.join('\u0000')])
+
+  useEffect(() => {
+    if (!tabVisible && open) setOpen(false)
+  }, [tabVisible, open])
 
   useEffect(() => {
     if (!open) return
@@ -405,7 +411,7 @@ export function Select(props: SelectProps) {
       {multiple && selectedOptions.length > 0 && <span className="ui-select__count">{selectedOptions.length}</span>}
       {loading ? <span className="ui-spinner" aria-hidden="true" /> : <Icon name="chevron-down" />}
     </button>
-    {open && popoverPosition && createPortal(<div ref={popoverRef} className="ui-select__popover" data-editable-row={editableRowScope}
+    {open && tabVisible && popoverPosition && createPortal(<div ref={popoverRef} className="ui-select__popover" data-editable-row={editableRowScope}
       data-dialog-owner={rootRef.current?.closest('[data-dialog-id]')?.getAttribute('data-dialog-id') || undefined}
       data-placement={popoverPosition.placement} style={{ top: popoverPosition.top, bottom: popoverPosition.bottom,
         left: popoverPosition.left, width: popoverPosition.width, maxHeight: popoverPosition.maxHeight }}>
