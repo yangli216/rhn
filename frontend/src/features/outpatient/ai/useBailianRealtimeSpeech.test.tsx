@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RhnApi } from '../../../shared/rhnApi'
-import { useBailianRealtimeSpeech } from './useBailianRealtimeSpeech'
+import { isVoiceReplayEnabled, useBailianRealtimeSpeech } from './useBailianRealtimeSpeech'
 class FakeAudioContext { static processor: { connect: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn>; onaudioprocess?: (event: unknown) => void }; sampleRate = 16000; destination = {}; createMediaStreamSource() { return { connect: vi.fn() } }; createScriptProcessor() { FakeAudioContext.processor = { connect: vi.fn(), disconnect: vi.fn() }; return FakeAudioContext.processor }; close() { return Promise.resolve() } }
 beforeEach(() => { vi.stubGlobal('WebSocket', undefined) })
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); vi.restoreAllMocks() })
@@ -338,5 +338,19 @@ describe('百炼实时语音', () => {
     expect(realtimeSpeechAudio).toHaveBeenCalled()
     expect(onError).not.toHaveBeenCalled()
     unmount()
+  })
+
+  it('enables voice replay in dev, via explicit env flag, or on the 34 demo host', () => {
+    try {
+      vi.stubEnv('DEV', false)
+      vi.stubEnv('VITE_VOICE_REPLAY_ENABLED', '')
+      expect(isVoiceReplayEnabled('prod.hospital.local')).toBe(false)
+      expect(isVoiceReplayEnabled('10.19.16.34')).toBe(true)
+
+      vi.stubEnv('VITE_VOICE_REPLAY_ENABLED', 'true')
+      expect(isVoiceReplayEnabled('prod.hospital.local')).toBe(true)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })

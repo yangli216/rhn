@@ -30,7 +30,7 @@ import {
   type ClinicalAiDraftRequest,
 } from '../ai/aiDraftAdapter'
 import { assessReceptionScene } from '../ai/receptionSceneAssessment'
-import { useBailianRealtimeSpeech } from '../ai/useBailianRealtimeSpeech'
+import { isVoiceReplayEnabled, useBailianRealtimeSpeech } from '../ai/useBailianRealtimeSpeech'
 import { outpatientReportQueries } from '../outpatientReportQueries'
 import type { AiOrderReviewCommand } from '../orders/orderDraftTypes'
 import type { VitalsSummary } from '../waiting/queueTypes'
@@ -73,7 +73,7 @@ import './voice-reception.css'
 const DEFAULT_AI_DEBOUNCE_MS = 1200
 const MIN_AI_FIRST_CHARS = 4
 const MIN_AI_DELTA_CHARS = 6
-const DevVoiceReplayPanel = import.meta.env.DEV ? lazy(() => import('../../../dev/VoiceReceptionReplayPanel')) : null
+const DevVoiceReplayPanel = lazy(() => import('../../../dev/VoiceReceptionReplayPanel'))
 
 function VoiceReceptionWorkspaceContent({
   encounter,
@@ -1261,7 +1261,7 @@ function VoiceReceptionWorkspaceContent({
                       { value: 'RAW', label: '原始转写' },
                     ]}
                   />
-                  {bailianAvailable && DevVoiceReplayPanel && (
+                  {bailianAvailable && isVoiceReplayEnabled() && (
                     <Suspense fallback={null}>
                       <DevVoiceReplayPanel
                         state={bailianState}

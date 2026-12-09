@@ -54,6 +54,15 @@ function drainQueuedSamples(s: Session, maxSamples = MAX_CHUNK_SAMPLES): Int16Ar
 }
 
 /** Keeps capture and late network events scoped to the encounter that started them. */
+const DEMO_REPLAY_HOSTS = new Set(['10.19.16.34'])
+
+export function isVoiceReplayEnabled(
+  hostname = typeof window !== 'undefined' ? window.location.hostname : '',
+): boolean {
+  if (import.meta.env.DEV || import.meta.env.VITE_VOICE_REPLAY_ENABLED === 'true') return true
+  return DEMO_REPLAY_HOSTS.has(hostname)
+}
+
 export function useBailianRealtimeSpeech(api: RhnApi, encounter: string,
   onText: (text: string, final: boolean) => void, onError: (message: string) => void, deviceId?: string) {
   const [state, setState] = useState<'idle' | 'starting' | 'recording' | 'finishing'>('idle')
@@ -406,7 +415,7 @@ export function useBailianRealtimeSpeech(api: RhnApi, encounter: string,
   }, [])
   const toggle = async () => { if (current.current) pause(); else await start() }
   const startReplay = async (audio: Int16Array, seconds = 0) => {
-    if (!import.meta.env.DEV) return
+    if (!isVoiceReplayEnabled()) return
     if (!audio.length) { callbacks.current.onError('录音文件没有可回放的音频。'); return }
     await start({ audio, cursor: Math.min(audio.length, Math.max(0, Math.round(seconds * SPEECH_SAMPLE_RATE))) })
   }

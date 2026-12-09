@@ -30,7 +30,7 @@ docker run --rm --cpus="${RHN_BUILD_CPUS:-4}" --memory="${RHN_BUILD_MEMORY:-8g}"
 <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"><mirrors><mirror><id>rhn-nexus</id><mirrorOf>*</mirrorOf><url>https://dmznexus.bsoft.com.cn/nexus/repository/public/</url></mirror></mirrors></settings>
 XML
   export npm_config_registry=https://dmznexus.bsoft.com.cn/nexus/repository/bnpm/ PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
-  (cd frontend; node -e '\''const fs=require("fs"),p="package-lock.json"; fs.writeFileSync(p,fs.readFileSync(p,"utf8").replaceAll("https://registry.npmmirror.com/",process.env.npm_config_registry))'\''; npm ci --no-audit --no-fund; npm run build)
+  (cd frontend; node -e '\''const fs=require("fs"),p="package-lock.json"; fs.writeFileSync(p,fs.readFileSync(p,"utf8").replaceAll("https://registry.npmmirror.com/",process.env.npm_config_registry))'\''; npm ci --no-audit --no-fund; VITE_VOICE_REPLAY_ENABLED=true npm run build)
   (cd backend; mvn --batch-mode -DskipTests package)
   cp backend/rhn-app/target/rhn-application-0.1.0-SNAPSHOT.jar /output/rhn.jar
   tar -C frontend/dist -czf /output/web.tar.gz .

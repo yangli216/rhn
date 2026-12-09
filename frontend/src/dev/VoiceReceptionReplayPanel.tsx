@@ -171,7 +171,7 @@ export default function VoiceReceptionReplayPanel({
     {open && (
       <Dialog
         title="录音回放（开发）"
-        eyebrow="开发演示工具 · 仅本地环境可见"
+        eyebrow="开发与演示工具"
         description="支持 WAV 或浏览器可解码的音频文件，按原速送入实时 ASR 且不启用麦克风；再次播放会追加转写，刷新后需重新选择文件。"
         onClose={() => setOpen(false)}
         footer={<>
