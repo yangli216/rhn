@@ -1466,7 +1466,7 @@
   color: var(--color-text-primary);
 }
 
-.voice-hidden-record-host {
+.doctor-workspace-main.voice-hidden-record-host {
   display: none;
 }
 
