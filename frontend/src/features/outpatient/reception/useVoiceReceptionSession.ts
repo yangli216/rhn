@@ -97,10 +97,16 @@ export function useVoiceReceptionSession(encounter: Encounter, context: Clinical
       const state = structuredClone(prev.state)
       const source = structuredClone(prev.initial)
       for (const field of changed) {
+        const nextValue = baseline[field]
+        const isEmpty = nextValue == null || nextValue === ''
         for (const target of [state, source]) {
-          if (field in target.structuredDraft) target.structuredDraft[field as keyof VoiceStructuredRecordDraft] = String(baseline[field] ?? '')
-          else Object.assign(target.vitals, { [field]: baseline[field] })
-          if (!target.protectedFields.includes(field)) target.protectedFields.push(field)
+          if (field in target.structuredDraft) target.structuredDraft[field as keyof VoiceStructuredRecordDraft] = String(nextValue ?? '')
+          else Object.assign(target.vitals, { [field]: nextValue })
+          if (prev.active || !isEmpty) {
+            if (!target.protectedFields.includes(field)) target.protectedFields.push(field)
+          } else {
+            target.protectedFields = target.protectedFields.filter(item => item !== field)
+          }
         }
       }
       const nextBaseline = { ...prev.baseline }

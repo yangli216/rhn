@@ -25,6 +25,13 @@ describe('BodyDigitalTwin3D & anatomy map', () => {
     expect(leftCurve.every((pt) => pt[0] > 0)).toBe(true);
     expect(rightCurve.every((pt) => pt[0] < 0)).toBe(true);
     expect(leftCurve[0][2]).toBeLessThan(0);
+
+    // Sub-site refinement places plantar/foot findings on the foot rather than the knee
+    const rightFoot = resolveAnatomy3DAnchor('lower_limbs', 'right', 'female', '右足脱皮伴瘙痒 右足底、足后跟及足趾间脱皮伴瘙痒');
+    const rightKnee = resolveAnatomy3DAnchor('lower_limbs', 'right', 'female', '右膝关节疼痛');
+    expect(rightFoot[0]).toBeLessThan(0);
+    expect(rightFoot[1]).toBeLessThan(0.1);
+    expect(rightKnee[1]).toBeCloseTo(0.48, 2);
   });
 
   it('falls back seamlessly to 2D BodyDiagramSelector in headless environments without WebGL', () => {

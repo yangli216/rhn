@@ -45,9 +45,20 @@ describe('same-tab voice reception recovery', () => {
   it('protects edits and deliberate clears made in the standard chart while the voice session is parked', () => {
     const context = { encounterId: encounter.id, chiefComplaint: '原主诉', physicalExam: '原查体' } as ClinicalAiDraftContext
     const h = mount(context)
+    act(() => h.result.current.setDraftUtterance('暂存语音会话'))
     h.rerender({ value: encounter, context: { ...context, chiefComplaint: '医生修改的主诉', physicalExam: '' } })
     expect(h.result.current.state.structuredDraft).toMatchObject({ chiefComplaint: '医生修改的主诉', physicalExam: '' })
     expect(h.result.current.state.protectedFields).toEqual(expect.arrayContaining(['chiefComplaint', 'physicalExam']))
+  })
+
+  it('releases protection when chart fields are cleared while no voice session is active so a fresh voice run can fill them', () => {
+    const context = { encounterId: encounter.id, chiefComplaint: '上一轮主诉', presentIllness: '上一轮现病史' } as ClinicalAiDraftContext
+    const h = mount(context)
+    expect(h.result.current.state.protectedFields).toEqual(expect.arrayContaining(['chiefComplaint', 'presentIllness']))
+    h.rerender({ value: encounter, context: { ...context, chiefComplaint: '', presentIllness: '' } })
+    expect(h.result.current.state.structuredDraft).toMatchObject({ chiefComplaint: '', presentIllness: '' })
+    expect(h.result.current.state.protectedFields).not.toContain('chiefComplaint')
+    expect(h.result.current.state.protectedFields).not.toContain('presentIllness')
   })
 
   it('restores unsaved standard-chart edits after the editor reloads with empty saved values', () => {

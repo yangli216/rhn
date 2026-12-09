@@ -683,6 +683,7 @@ export class BodyDigitalTwinScene {
         primary.laterality,
         this.profile,
         Boolean(primary.radiationPath?.length),
+        `${primary.title} ${primary.subtitle ?? ''}`,
       );
       this.setPresetCamera(cam);
     } else if (params.selectedPartId) {
@@ -724,7 +725,12 @@ export class BodyDigitalTwinScene {
     for (const f of findings) {
       const meta = BODY_3D_ANATOMY_MAP[f.targetId];
       const color = TONE_HEX_COLOR[f.tone];
-      const positions = resolveAnatomy3DHotspotPositions(f.targetId, f.laterality, this.profile);
+      const positions = resolveAnatomy3DHotspotPositions(
+        f.targetId,
+        f.laterality,
+        this.profile,
+        `${f.title} ${f.subtitle ?? ''}`,
+      );
       const firstPos = positions[0];
       if (firstPos) {
         this.markerAnchors.push({ finding: f, worldPos: new THREE.Vector3(...firstPos) });

@@ -275,22 +275,62 @@ export const BODY_3D_ANATOMY_MAP: Record<string, Anatomy3DTargetMeta> = {
   },
 };
 
+interface LimbSubSiteOverride {
+  anchor: [number, number, number];
+  sideOffsetX: number;
+  cameraTargetY: number;
+  cameraDistance: number;
+}
+
+function resolveLimbSubSiteOverride(partId: string, subSiteText?: string): LimbSubSiteOverride | null {
+  const text = (subSiteText ?? '').trim();
+  if (!text) return null;
+  if (partId === 'lower_limbs') {
+    if (/(?:足底|足跟|脚后跟|脚底|脚心|足趾|脚趾|足背|脚面|脚掌|足癣|脚癣|脚气|足部|右足|左足|双足|右脚|左脚|双脚|脚[痒痛麻肿脱])/.test(text)) {
+      return { anchor: [0, 0.048, 0.062], sideOffsetX: 0.115, cameraTargetY: 0.36, cameraDistance: 2.55 };
+    }
+    if (/(?:脚踝|踝关节|外踝|内踝|跟腱|踝部)/.test(text)) {
+      return { anchor: [0, 0.105, 0.032], sideOffsetX: 0.112, cameraTargetY: 0.42, cameraDistance: 2.65 };
+    }
+    if (/(?:小腿|腓肠肌|胫骨|胫前)/.test(text)) {
+      return { anchor: [0, 0.27, 0.024], sideOffsetX: 0.108, cameraTargetY: 0.52, cameraDistance: 2.75 };
+    }
+    if (/(?:大腿|股骨|股四头肌|髋关节|髋部|腹股沟)/.test(text)) {
+      return { anchor: [0, 0.68, 0.03], sideOffsetX: 0.105, cameraTargetY: 0.78, cameraDistance: 2.75 };
+    }
+  } else if (partId === 'upper_limbs') {
+    if (/(?:手指|手掌|手背|手心|指尖|手部|右手|左手|双手|手腕|腕关节|腕部)/.test(text)) {
+      return { anchor: [0, 0.86, 0.03], sideOffsetX: 0.275, cameraTargetY: 0.96, cameraDistance: 2.45 };
+    }
+    if (/(?:前臂|尺骨|桡骨)/.test(text)) {
+      return { anchor: [0, 1.00, 0.02], sideOffsetX: 0.25, cameraTargetY: 1.06, cameraDistance: 2.50 };
+    }
+    if (/(?:肩关节|肩部|肩膀|肩周|右肩|左肩|双肩)/.test(text)) {
+      return { anchor: [0, 1.38, 0.015], sideOffsetX: 0.185, cameraTargetY: 1.34, cameraDistance: 2.45 };
+    }
+  }
+  return null;
+}
+
 /** 计算考虑左右侧别（left:+X, right:-X）后的 3D 锚点；双侧默认先锚在患者右侧或主侧 */
 export function resolveAnatomy3DAnchor(
   partId: string,
   laterality: AnatomyLaterality,
   profile: BodyProfile = 'male',
+  subSiteText?: string,
 ): [number, number, number] {
   const meta = BODY_3D_ANATOMY_MAP[partId];
   const scale = profile === 'child' ? 0.86 : 1;
   if (!meta) return [0, 0.9 * scale, 0];
-  const [ax, ay, az] = meta.anchor;
+  const override = resolveLimbSubSiteOverride(partId, subSiteText);
+  const [ax, ay, az] = override ? override.anchor : meta.anchor;
+  const sideOffsetX = override ? override.sideOffsetX : meta.sideOffsetX;
   const effLat = laterality === 'midline' ? meta.defaultLaterality : laterality;
   let dx = 0;
-  if (meta.sideOffsetX > 0) {
-    if (effLat === 'left') dx = meta.sideOffsetX;
-    else if (effLat === 'right') dx = -meta.sideOffsetX;
-    else if (effLat === 'bilateral') dx = meta.sideOffsetX;
+  if (sideOffsetX > 0) {
+    if (effLat === 'left') dx = sideOffsetX;
+    else if (effLat === 'right') dx = -sideOffsetX;
+    else if (effLat === 'bilateral') dx = sideOffsetX;
   }
   return [(ax + dx) * scale, ay * scale, az * scale];
 }
@@ -300,19 +340,22 @@ export function resolveAnatomy3DHotspotPositions(
   partId: string,
   laterality: AnatomyLaterality,
   profile: BodyProfile = 'male',
+  subSiteText?: string,
 ): Array<[number, number, number]> {
   const meta = BODY_3D_ANATOMY_MAP[partId];
   const scale = profile === 'child' ? 0.86 : 1;
   if (!meta) return [[0, 0.9 * scale, 0]];
-  const [ax, ay, az] = meta.anchor;
+  const override = resolveLimbSubSiteOverride(partId, subSiteText);
+  const [ax, ay, az] = override ? override.anchor : meta.anchor;
+  const sideOffsetX = override ? override.sideOffsetX : meta.sideOffsetX;
   const effLat = laterality === 'midline' ? meta.defaultLaterality : laterality;
-  if (meta.sideOffsetX > 0 && effLat === 'bilateral') {
+  if (sideOffsetX > 0 && effLat === 'bilateral') {
     return [
-      [(ax + meta.sideOffsetX) * scale, ay * scale, az * scale],
-      [(ax - meta.sideOffsetX) * scale, ay * scale, az * scale],
+      [(ax + sideOffsetX) * scale, ay * scale, az * scale],
+      [(ax - sideOffsetX) * scale, ay * scale, az * scale],
     ];
   }
-  return [resolveAnatomy3DAnchor(partId, effLat, profile)];
+  return [resolveAnatomy3DAnchor(partId, effLat, profile, subSiteText)];
 }
 
 /** 构造背面坐骨神经单侧放射路径控制点（腰骶 -> 臀部 -> 大腿后侧 -> 腘窝 -> 小腿后外侧 -> 足外侧） */
@@ -346,11 +389,17 @@ export function resolveAnatomy3DCamera(
   laterality: AnatomyLaterality = 'bilateral',
   profile: BodyProfile = 'male',
   hasRadiationPath = false,
+  subSiteText?: string,
 ): Anatomy3DCameraPreset {
   const scale = profile === 'child' ? 0.86 : 1;
   const base = partId && BODY_3D_ANATOMY_MAP[partId]
     ? { ...BODY_3D_ANATOMY_MAP[partId].camera }
     : { ...FULL_BODY_CAMERA_PRESET };
+  const override = partId && !hasRadiationPath ? resolveLimbSubSiteOverride(partId, subSiteText) : null;
+  if (override) {
+    base.targetY = override.cameraTargetY;
+    base.distance = override.cameraDistance;
+  }
 
   if (partId && (partId === 'gluteal' || partId === 'lower_limbs' || partId === 'lower_back') && hasRadiationPath) {
     base.azimuth = laterality === 'left' ? Math.PI - 0.18 : Math.PI + 0.18;
