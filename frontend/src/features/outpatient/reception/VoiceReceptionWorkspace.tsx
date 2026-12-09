@@ -70,9 +70,13 @@ import {
 } from './VoiceMicrophoneSettings'
 import './voice-reception.css'
 
-const DEFAULT_AI_DEBOUNCE_MS = 1200
-const MIN_AI_FIRST_CHARS = 4
-const MIN_AI_DELTA_CHARS = 6
+const DEFAULT_AI_DEBOUNCE_MS = 3500
+const MANUAL_AI_DEBOUNCE_CAP_MS = 1200
+const FINALIZE_AI_DEBOUNCE_CAP_MS = 500
+const MIN_AI_FIRST_CHARS_MANUAL = 4
+const MIN_AI_DELTA_CHARS_MANUAL = 6
+const MIN_AI_FIRST_CHARS_LIVE = 20
+const MIN_AI_DELTA_CHARS_LIVE = 30
 const DevVoiceReplayPanel = lazy(() => import('../../../dev/VoiceReceptionReplayPanel'))
 
 function VoiceReceptionWorkspaceContent({
@@ -195,6 +199,8 @@ function VoiceReceptionWorkspaceContent({
   const latestContextRef = useRef(aiContext)
   latestContextRef.current = aiContext
   const analyzedTranscriptRef = useRef('')
+  const bailianStateRef = useRef<'idle' | 'starting' | 'recording' | 'finishing'>('idle')
+  const prevBailianStateRef = useRef<'idle' | 'starting' | 'recording' | 'finishing'>('idle')
   const summaryTimerRef = useRef<number | null>(null)
   const summaryAbortRef = useRef<AbortController | null>(null)
   const summaryQueuedRef = useRef(false)
@@ -374,8 +380,15 @@ function VoiceReceptionWorkspaceContent({
         const targetLayer = recommendedBodyLayerForFindings(suggestion.anatomyFindings) ?? next.recommendedBodyLayer
         if (targetLayer) setBodyLayer(targetLayer)
         if (next.recommendedDentition) setDentition(next.recommendedDentition)
-        shouldFollowUp = aiQueuedFollowUpRef.current
-          && transcriptKey(stateRef.current.turns) !== analyzedTranscriptRef.current
+        const currentTurns = stateRef.current.turns
+        const hasUnanalyzedTurns = transcriptKey(currentTurns) !== analyzedTranscriptRef.current
+        const totalChars = currentTurns.reduce((sum, t) => sum + t.text.length, 0)
+        const deltaChars = totalChars - lastAnalyzedCharsRef.current
+        const speechState = bailianStateRef.current
+        const liveNeedsFollowUp = speechState === 'recording'
+          ? deltaChars >= MIN_AI_DELTA_CHARS_LIVE
+          : speechState === 'idle'
+        shouldFollowUp = aiQueuedFollowUpRef.current && hasUnanalyzedTurns && liveNeedsFollowUp
         return true
       } catch (error) {
         if ((error as Error)?.name === 'AbortError' || controller.signal.aborted) {
@@ -394,10 +407,13 @@ function VoiceReceptionWorkspaceContent({
           setAiSyncing(false)
           if (shouldFollowUp && !completingRef.current && identityRef.current === receptionIdentity) {
             aiQueuedFollowUpRef.current = false
+            const followUpDelay = bailianStateRef.current === 'idle'
+              ? Math.min(aiDebounceMs, FINALIZE_AI_DEBOUNCE_CAP_MS)
+              : aiDebounceMs
             aiDebounceTimerRef.current = window.setTimeout(() => {
               aiDebounceTimerRef.current = null
               void runRealAiReasoning(stateRef.current.turns)
-            }, aiDebounceMs)
+            }, followUpDelay)
           }
         }
       }
@@ -408,13 +424,24 @@ function VoiceReceptionWorkspaceContent({
   )
 
   const scheduleAiReasoning = useCallback(
-    (turnsSnapshot: VoiceReceptionState['turns']) => {
+    (turnsSnapshot: VoiceReceptionState['turns'], source: 'live' | 'manual' | 'finalize' = 'manual') => {
       if (!capabilities.data?.available || !aiContext) return
       if (!hasClinicalInputForAutoAi(turnsSnapshot, stateRef.current.structuredDraft)) return
+      if (source === 'live' && bailianStateRef.current === 'finishing') {
+        // ASR 正在排空收齐尾句：先挂起，待切换回 idle 后合并为最终定稿推理
+        aiQueuedFollowUpRef.current = true
+        return
+      }
       const totalChars = turnsSnapshot.reduce((sum, t) => sum + t.text.length, 0)
       const deltaChars = totalChars - lastAnalyzedCharsRef.current
-      if (totalChars < MIN_AI_FIRST_CHARS) return
-      if (lastAnalyzedCharsRef.current > 0 && deltaChars < MIN_AI_DELTA_CHARS) return
+      if (source !== 'finalize') {
+        const minFirst = source === 'live' ? MIN_AI_FIRST_CHARS_LIVE : MIN_AI_FIRST_CHARS_MANUAL
+        const minDelta = source === 'live' ? MIN_AI_DELTA_CHARS_LIVE : MIN_AI_DELTA_CHARS_MANUAL
+        if (totalChars < minFirst) return
+        if (lastAnalyzedCharsRef.current > 0 && deltaChars < minDelta) return
+      } else if (transcriptKey(turnsSnapshot) === analyzedTranscriptRef.current) {
+        return
+      }
 
       // Single-flight trailing throttle: let an active live request finish instead of aborting every sentence.
       if (aiAbortRef.current) {
@@ -424,10 +451,15 @@ function VoiceReceptionWorkspaceContent({
       if (aiDebounceTimerRef.current !== null) {
         window.clearTimeout(aiDebounceTimerRef.current)
       }
+      const delay = source === 'finalize'
+        ? Math.min(aiDebounceMs, FINALIZE_AI_DEBOUNCE_CAP_MS)
+        : source === 'manual'
+          ? Math.min(aiDebounceMs, MANUAL_AI_DEBOUNCE_CAP_MS)
+          : aiDebounceMs
       aiDebounceTimerRef.current = window.setTimeout(() => {
         aiDebounceTimerRef.current = null
         void runRealAiReasoning(stateRef.current.turns)
-      }, aiDebounceMs)
+      }, delay)
     },
     [capabilities.data?.available, aiContext, aiDebounceMs, runRealAiReasoning]
   )
@@ -543,7 +575,7 @@ function VoiceReceptionWorkspaceContent({
   }, [api.clinicalAi, capabilities.data?.available, aiDebounceMs, runDialogueSummary])
 
   const handleRecognizedUtterance = useCallback(
-    (text: string, speaker: VoiceSpeaker) => {
+    (text: string, speaker: VoiceSpeaker, source: 'live' | 'manual' = 'manual') => {
       if (!text.trim()) return
       const elapsed = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000))
       const next = applyUtteranceToState({
@@ -562,7 +594,7 @@ function VoiceReceptionWorkspaceContent({
       if (next.recommendedBodyLayer) setBodyLayer(next.recommendedBodyLayer)
       if (next.recommendedDentition) setDentition(next.recommendedDentition)
       if (next.turns.length > 0) {
-        scheduleAiReasoning(next.turns)
+        scheduleAiReasoning(next.turns, source)
         scheduleDialogueSummary()
       }
     },
@@ -582,7 +614,7 @@ function VoiceReceptionWorkspaceContent({
         }
         if (isFinal) {
           setSpeechInterim('')
-          handleRecognizedUtterance(text, 'UNKNOWN')
+          handleRecognizedUtterance(text, 'UNKNOWN', 'live')
         } else {
           setSpeechInterim(text)
         }
@@ -594,6 +626,18 @@ function VoiceReceptionWorkspaceContent({
   const bailianAvailable = Boolean(bailianSupported && capabilities.data?.features?.includes('REALTIME_SPEECH'))
   const webSpeechAvailable = Boolean(speechRecognitionConstructor())
   const anySpeechSupported = bailianAvailable || webSpeechAvailable
+
+  useEffect(() => {
+    const prev = prevBailianStateRef.current
+    bailianStateRef.current = bailianState
+    prevBailianStateRef.current = bailianState
+    if ((prev === 'recording' || prev === 'finishing') && bailianState === 'idle' && !completingRef.current) {
+      const turns = stateRef.current.turns
+      if (turns.length > 0 && transcriptKey(turns) !== analyzedTranscriptRef.current) {
+        scheduleAiReasoning(turns, 'finalize')
+      }
+    }
+  }, [bailianState, scheduleAiReasoning])
 
   const startSpeech = () => {
     if (bailianAvailable) {
@@ -638,7 +682,7 @@ function VoiceReceptionWorkspaceContent({
         }
         if (finalChunk.trim()) {
           setSpeechInterim('')
-          handleRecognizedUtterance(finalChunk.trim(), 'UNKNOWN')
+          handleRecognizedUtterance(finalChunk.trim(), 'UNKNOWN', 'live')
         } else {
           setSpeechInterim(interimChunk)
         }

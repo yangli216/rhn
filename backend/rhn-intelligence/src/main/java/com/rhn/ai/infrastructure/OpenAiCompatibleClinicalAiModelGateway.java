@@ -932,7 +932,7 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
     private static final class ModelTiming {
         final long started;
         final String correlationId;
-        long promptTokens = -1, completionTokens = -1, totalTokens = -1, reasoningTokens = -1;
+        long promptTokens = -1, cachedTokens = -1, completionTokens = -1, totalTokens = -1, reasoningTokens = -1;
         long firstContentMs = -1, outputChars;
         String outcome = "FAILED";
         ModelTiming(long started, String correlationId) { this.started = started; this.correlationId = correlationId; }
@@ -940,6 +940,9 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
             JsonNode usage = chunk.path("usage");
             // Providers may omit usage or repeat cumulative values; retain the last reported count, never sum frames.
             promptTokens = count(usage.path("prompt_tokens"), promptTokens);
+            long hitTokens = count(usage.path("prompt_tokens_details").path("cached_tokens"), -1);
+            if (hitTokens < 0) hitTokens = count(usage.path("prompt_cache_hit_tokens"), -1);
+            if (hitTokens >= 0) cachedTokens = hitTokens;
             completionTokens = count(usage.path("completion_tokens"), completionTokens);
             totalTokens = count(usage.path("total_tokens"), totalTokens);
             reasoningTokens = count(usage.path("completion_tokens_details").path("reasoning_tokens"), reasoningTokens);
@@ -951,11 +954,11 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
             long totalMs = (System.nanoTime() - started) / 1_000_000;
             double tokensPerSecond = completionTokens < 0 || totalMs <= 0 ? -1 : completionTokens * 1000.0 / totalMs;
             log.info("clinical_ai_model_timing correlationId={} requestKind={} model={} streaming={} outcome={} "
-                            + "promptTokens={} completionTokens={} totalTokens={} reasoningTokens={} usageReported={} "
-                            + "firstContentMs={} outputChars={} totalMs={} completionTokensPerSecond={}",
-                    correlationId, requestKind, active.model(), streaming, outcome, promptTokens, completionTokens,
-                    totalTokens, reasoningTokens, promptTokens >= 0 || completionTokens >= 0, firstContentMs,
-                    outputChars, totalMs, Math.round(tokensPerSecond * 100.0) / 100.0);
+                            + "promptTokens={} cachedTokens={} completionTokens={} totalTokens={} reasoningTokens={} "
+                            + "usageReported={} firstContentMs={} outputChars={} totalMs={} completionTokensPerSecond={}",
+                    correlationId, requestKind, active.model(), streaming, outcome, promptTokens, cachedTokens,
+                    completionTokens, totalTokens, reasoningTokens, promptTokens >= 0 || completionTokens >= 0,
+                    firstContentMs, outputChars, totalMs, Math.round(tokensPerSecond * 100.0) / 100.0);
         }
     }
 
@@ -969,10 +972,21 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
             JsonNode usage = jsonCodec.readTree(responseBody).get("usage");
             if (usage == null || !usage.isObject()) return;
             recordToken(usage, "prompt_tokens", "prompt", active);
+            recordCachedToken(usage, active);
             recordToken(usage, "completion_tokens", "completion", active);
             recordToken(usage, "total_tokens", "total", active);
         } catch (RuntimeException ignored) {
             // Provider usage metadata is optional and must never invalidate a clinical result.
+        }
+    }
+
+    private void recordCachedToken(JsonNode usage, ClinicalAssistantSettings active) {
+        JsonNode value = usage.path("prompt_tokens_details").path("cached_tokens");
+        if (!value.isIntegralNumber() || !value.canConvertToLong() || value.asLong() < 0) {
+            value = usage.path("prompt_cache_hit_tokens");
+        }
+        if (value.isIntegralNumber() && value.canConvertToLong() && value.asLong() >= 0) {
+            metrics.recordProviderTokens(active.provider(), active.model(), "cached", value.asLong());
         }
     }
 
@@ -1015,16 +1029,14 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
     }
 
     private Map<String, Object> modelContext(ModelRequest request) {
+        // Keep session-stable fields before turn-volatile fields so provider implicit prompt caching can reuse the prefix.
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("promptVersion", request.promptVersion());
         context.put("generationStage", request.generationStage());
-        context.put("availableTreatments", request.availableTreatments());
-        context.put("question", request.question());
-        context.put("receptionScene", request.receptionScene());
         context.put("careContext", Map.of("setting", "OUTPATIENT", "visitPhase", "IN_PROGRESS",
                 "followUpScope", "AFTER_CURRENT_ASSESSMENT"));
+        context.put("receptionScene", request.receptionScene());
         context.put("receptionSceneContext", request.receptionSceneContext());
-        context.put("voiceTranscript", nullable(request.voiceTranscript()));
         var temporal = request.temporalContext();
         Map<String, Object> patient = new LinkedHashMap<>();
         patient.put("gender", nullable(request.resident().gender()));
@@ -1042,14 +1054,6 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
             patient.put("birthDateStatus", "FUTURE_OR_UNAVAILABLE_ON_CURRENT_DATE");
         }
         context.put("patient", patient);
-        context.put("temporalContext", Map.of(
-                "currentDate", temporal.currentDate(),
-                "currentTime", temporal.currentTime(),
-                "encounterDate", temporal.encounterDate() == null ? "" : temporal.encounterDate()));
-        context.put("draft", request.draft().evidence());
-        context.put("writingDraft", request.draft().writingFields());
-        context.put("writingAnnotations", com.rhn.outpatient.api.RecordAnnotation.anchored(
-                request.draft().annotations(), request.draft().writingFields(), null));
         context.put("allergies", request.allergies().stream().map(value -> Map.of(
                 "category", nullable(value.categoryCode()),
                 "criticality", nullable(value.criticalityCode()),
@@ -1068,9 +1072,20 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
                 "medications", value.medications().stream().map(this::medicationFact).toList(),
                 "services", value.services().stream().map(this::serviceFact).toList(),
                 "tasks", value.tasks())).toList());
+        context.put("availableTreatments", request.availableTreatments());
         context.put("diagnosticReports", request.diagnosticReports().stream().map(this::reportFact).toList());
         context.put("clinicalHistory", request.clinicalHistory().stream().map(this::historyFact).toList());
+        context.put("temporalContext", Map.of(
+                "currentDate", temporal.currentDate(),
+                "currentTime", temporal.currentTime(),
+                "encounterDate", temporal.encounterDate() == null ? "" : temporal.encounterDate()));
         context.put("priorSuggestion", request.priorSuggestion() == null ? Map.of() : request.priorSuggestion());
+        context.put("question", request.question());
+        context.put("draft", request.draft().evidence());
+        context.put("writingDraft", request.draft().writingFields());
+        context.put("writingAnnotations", com.rhn.outpatient.api.RecordAnnotation.anchored(
+                request.draft().annotations(), request.draft().writingFields(), null));
+        context.put("voiceTranscript", nullable(request.voiceTranscript()));
         return context;
     }
 
