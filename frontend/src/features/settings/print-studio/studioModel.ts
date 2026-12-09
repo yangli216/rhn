@@ -197,6 +197,8 @@ export function blockTypeLabel(type: string): string {
 
 export function canvasNodeTypeLabel(type: string): string {
   switch (type) {
+    case 'list':
+      return '明细表格'
     case 'text':
       return '文本字段'
     case 'barcode':

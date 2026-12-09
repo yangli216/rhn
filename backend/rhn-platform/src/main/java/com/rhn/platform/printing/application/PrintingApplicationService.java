@@ -1,5 +1,7 @@
 package com.rhn.platform.printing.application;
 
+import com.rhn.platform.printing.api.FixedOrderSheetLayout;
+import com.rhn.platform.printing.api.OrderSheetPrinting;
 import com.rhn.platform.printing.api.PrintContent;
 import com.rhn.platform.printing.api.PrintDataProvider;
 import com.rhn.platform.printing.api.PrintDataRequest;
@@ -51,7 +53,7 @@ import static com.rhn.shared.api.BusinessErrors.forbidden;
 import static com.rhn.shared.api.BusinessErrors.notFound;
 
 @Service
-public class PrintingApplicationService implements PrintingService {
+public class PrintingApplicationService implements PrintingService, OrderSheetPrinting {
     private static final Set<String> PURPOSES = Set.of("CLINICAL_USE", "PATIENT_COPY", "ARCHIVE_COPY");
     private final PrintTemplateRepository templateRepository;
     private final PrintTemplateVersionRepository versionRepository;
@@ -61,6 +63,7 @@ public class PrintingApplicationService implements PrintingService {
     private final PrintDeviceBindingRepository bindingRepository;
     private final PrintDeviceRepository deviceRepository;
     private final ClinicalPdfRenderer renderer;
+    private final OrderSheetPrintScope orderSheetScope;
     private final JsonCodec jsonCodec;
     private final ExecutionContextProvider contextProvider;
     private final PrintTaskResolutionService taskResolutionService;
@@ -78,7 +81,7 @@ public class PrintingApplicationService implements PrintingService {
                                       PrintDeliveryRepository deliveryRepository,
                                       PrintDeviceBindingRepository bindingRepository,
                                       PrintDeviceRepository deviceRepository,
-                                      ClinicalPdfRenderer renderer, JsonCodec jsonCodec,
+                                      ClinicalPdfRenderer renderer, OrderSheetPrintScope orderSheetScope, JsonCodec jsonCodec,
                                       ExecutionContextProvider contextProvider,
                                       PrintTaskResolutionService taskResolutionService,
                                       PrintImplementationRepository implementationRepository,
@@ -91,7 +94,7 @@ public class PrintingApplicationService implements PrintingService {
         this.templateRepository = templateRepository; this.versionRepository = versionRepository;
         this.outputRepository = outputRepository; this.jobRepository = jobRepository;
         this.deliveryRepository = deliveryRepository; this.bindingRepository = bindingRepository;
-        this.deviceRepository = deviceRepository; this.renderer = renderer;
+        this.deviceRepository = deviceRepository; this.renderer = renderer; this.orderSheetScope = orderSheetScope;
         this.jsonCodec = jsonCodec; this.contextProvider = contextProvider;
         this.taskResolutionService = taskResolutionService;
         this.implementationRepository = implementationRepository;
@@ -143,6 +146,57 @@ public class PrintingApplicationService implements PrintingService {
         return generateResolved(context, resolved, data, request.purpose(), request.copies());
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public OrderSheetPrinting.Version selectOrderSheetVersion(String taskCode, String purpose) {
+        requireOrderSheetTask(taskCode);
+        var selected = taskResolutionService.resolve(taskCode, purpose, requireContext());
+        var version = selected.version();
+        if (!ConfigurablePdfRenderer.CANVAS_V2_SCHEMA.equals(version.layoutSchema())) {
+            throw badRequest("PRINT_ORDER_SHEET_TEMPLATE_INVALID", "医嘱单须使用固定表格模板");
+        }
+        return new OrderSheetPrinting.Version(taskCode, version.id(), version.versionNo(), selected.binding().id(),
+                selected.implementation().id(), version.configJson());
+    }
+
+    @Override
+    @Transactional
+    public PrintReceipt generateOrderSheetPage(OrderSheetPrinting.Version selected, PrintDataSnapshot data,
+                                               String purpose, FixedOrderSheetLayout.Slice slice,
+                                               Long originalJobId, String reprintReason) {
+        requireOrderSheetTask(selected.taskCode());
+        ExecutionContext context = requireContext();
+        orderSheetScope.require(context, data.organizationId(), data.departmentId());
+        var resolved = taskResolutionService.frozen(selected.taskCode(), selected.templateVersionId(),
+                selected.bindingId(), selected.implementationId(), purpose);
+        byte[] pdf = renderer.renderOrderSheetPage(resolved.version().configJson(), data.payload(), slice);
+        return storeGenerated(context, resolved, data, purpose, 1, data.payload(), pdf, originalJobId, reprintReason);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PrintReceipt orderSheetReceipt(Long jobId) {
+        ExecutionContext context = requireContext();
+        PrintJob job = jobRepository.findByIdAndTenantId(jobId, context.tenantId())
+                .orElseThrow(() -> notFound("PRINT_JOB_NOT_FOUND", "打印任务不存在"));
+        PrintOutput output = outputRepository.findByIdAndTenantId(job.outputId(), context.tenantId())
+                .orElseThrow(() -> notFound("PRINT_OUTPUT_NOT_FOUND", "打印文件不存在"));
+        requireOrderSheetTask(output.taskCode());
+        requireOutputScope(context, output);
+        PrintTemplate template = templateRepository.findById(output.templateId()).orElseThrow();
+        PrintTemplateVersion version = versionRepository.findById(output.templateVersionId()).orElseThrow();
+        var implementation = implementationRepository.findById(output.implementationId()).orElseThrow();
+        var delivery = deliveryRepository.findByTenantIdAndJobId(context.tenantId(), job.id()).orElseThrow();
+        return receipt(job, output, template, version, delivery, implementation.implementationCode(), "FROZEN");
+    }
+
+    private void requireOrderSheetTask(String taskCode) {
+        if (!PrintTaskCodes.INPATIENT_LONG_TERM_ORDER_SHEET.equals(taskCode)
+                && !PrintTaskCodes.INPATIENT_TEMPORARY_ORDER_SHEET.equals(taskCode)) {
+            throw badRequest("PRINT_ORDER_SHEET_TASK_INVALID", "打印任务不是住院医嘱单");
+        }
+    }
+
     private PrintReceipt generateResolved(ExecutionContext context, PrintTaskResolutionService.ResolvedPrintTask resolved,
                                           PrintDataSnapshot data, String purpose, int copies) {
         PrintTemplate template = resolved.template();
@@ -155,6 +209,14 @@ public class PrintingApplicationService implements PrintingService {
         addSignerName(snapshot, "signedBy", context.tenantId());
         addSignerName(snapshot, "authoredBy", context.tenantId());
         byte[] pdf = renderer.render(template.documentType(), version.layoutSchema(), version.configJson(), snapshot);
+        return storeGenerated(context, resolved, data, purpose, copies, snapshot, pdf, null, null);
+    }
+
+    private PrintReceipt storeGenerated(ExecutionContext context, PrintTaskResolutionService.ResolvedPrintTask resolved,
+                                        PrintDataSnapshot data, String purpose, int copies, Map<String, Object> snapshot,
+                                        byte[] pdf, Long originalJobId, String reprintReason) {
+        PrintTemplate template = resolved.template();
+        PrintTemplateVersion version = resolved.version();
         String digest = sha256(pdf);
         PrintOutput output = outputRepository.save(new PrintOutput(context.tenantId(), template, version,
                 resolved.task(), resolved.implementation(), resolved.binding(), data.sourceType(), data.sourceId(),
@@ -162,9 +224,12 @@ public class PrintingApplicationService implements PrintingService {
                 data.organizationId(), data.departmentId(), purpose, jsonCodec.write(snapshot),
                 safeFileName(data.suggestedFileName()), pdf,
                 "SHA-256", digest, context.subjectId()));
-        PrintJob job = jobRepository.save(new PrintJob(context.tenantId(), output.id(), null, "ORIGINAL",
-                copies, context.subjectId(), context.correlationId()));
-        PrintDelivery delivery = createDelivery(context, template.documentType(), version.mediaProfileId(), job.id());
+        PrintJob job = new PrintJob(context.tenantId(), output.id(), originalJobId,
+                originalJobId == null ? "ORIGINAL" : "REPRINT", copies, context.subjectId(), context.correlationId());
+        job.recordReprintReason(reprintReason);
+        jobRepository.save(job);
+        PrintDelivery delivery = createDelivery(context, template.documentType(), version.mediaProfileId(), job.id(),
+                "INPATIENT_ORDER_SHEET".equals(data.sourceType()));
         return receipt(job, output, template, version, delivery, resolved.implementation().implementationCode(),
                 resolved.binding().scopeType());
     }
@@ -196,6 +261,9 @@ public class PrintingApplicationService implements PrintingService {
         PrintJob original = jobRepository.findByIdAndTenantId(jobId, context.tenantId())
                 .orElseThrow(() -> notFound("PRINT_JOB_NOT_FOUND", "未找到打印任务"));
         PrintOutput output = requireOutput(original.outputId(), context);
+        if ("INPATIENT_ORDER_SHEET".equals(output.sourceType())) {
+            throw badRequest("PRINT_ORDER_SHEET_REPRINT_IN_WORKSPACE", "请在住院医嘱单原页登记整页重打");
+        }
         String explanation = Strings.trimToNull(reason);
         if (PrintTaskCodes.SPECIMEN_LABEL.equals(output.taskCode()) && explanation == null)
             throw badRequest("PRINT_REPRINT_REASON_REQUIRED", "标本标签补打必须填写原因");
@@ -277,7 +345,7 @@ public class PrintingApplicationService implements PrintingService {
     private PrintOutput requireOutput(Long outputId, ExecutionContext context) {
         PrintOutput output = outputRepository.findByIdAndTenantId(outputId, context.tenantId())
                 .orElseThrow(() -> notFound("PRINT_OUTPUT_NOT_FOUND", "未找到打印输出"));
-        requireScope(context, output.organizationId(), output.departmentId());
+        requireOutputScope(context, output);
         return output;
     }
 
@@ -323,6 +391,14 @@ public class PrintingApplicationService implements PrintingService {
         return context;
     }
 
+    private void requireOutputScope(ExecutionContext context, PrintOutput output) {
+        if ("INPATIENT_ORDER_SHEET".equals(output.sourceType())) {
+            orderSheetScope.require(context, output.organizationId(), output.departmentId());
+        } else {
+            requireScope(context, output.organizationId(), output.departmentId());
+        }
+    }
+
     private void requireScope(ExecutionContext context, Long organizationId, Long departmentId) {
         if (organizationId == null || departmentId == null || !context.canAccessOrganization(organizationId)
                 || !context.canAccessDepartment(departmentId)) {
@@ -344,6 +420,11 @@ public class PrintingApplicationService implements PrintingService {
     }
 
     private PrintDelivery createDelivery(ExecutionContext context, String documentType, Long mediaProfileId, Long jobId) {
+        return createDelivery(context, documentType, mediaProfileId, jobId, false);
+    }
+
+    private PrintDelivery createDelivery(ExecutionContext context, String documentType, Long mediaProfileId, Long jobId,
+                                         boolean explicitDispatch) {
         PrintDevice device = mediaProfileId == null ? null : bindingRepository
                 .findFirstByTenantIdAndOrganizationIdAndDepartmentIdAndDocumentTypeAndMediaProfileIdAndStatusOrderByDefaultDeviceDesc(
                         context.tenantId(), context.organizationId(), context.departmentId(), documentType,
@@ -352,6 +433,7 @@ public class PrintingApplicationService implements PrintingService {
                 .flatMap(deviceRepository::findById)
                 .filter(value -> "ACTIVE".equals(value.status()))
                 .filter(value -> inScope(value, context))
+                .filter(value -> !explicitDispatch || !"LOCAL_BRIDGE".equals(value.channel()))
                 .orElse(null);
         PrintDelivery delivery = new PrintDelivery(context.tenantId(), null, jobId,
                 device == null ? null : device.id(), device == null ? "BROWSER_PDF" : device.channel());
@@ -367,7 +449,7 @@ public class PrintingApplicationService implements PrintingService {
     }
 
     private PrintRecordView record(PrintOutput output, ExecutionContext context) {
-        requireScope(context, output.organizationId(), output.departmentId());
+        requireOutputScope(context, output);
         PrintTemplate template = templateRepository.findById(output.templateId())
                 .orElseThrow(() -> notFound("PRINT_TEMPLATE_NOT_FOUND", "打印记录关联的模板不存在"));
         PrintTemplateVersion version = versionRepository.findById(output.templateVersionId())

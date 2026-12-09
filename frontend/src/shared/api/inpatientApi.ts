@@ -1,3 +1,4 @@
+import type { components } from './generated'
 import type { ApiClient } from './httpClient'
 
 export type InpatientEpisodeStatus = 'ADMITTED' | 'DISCHARGED'
@@ -945,8 +946,31 @@ export interface InpatientShiftHandoff {
   signatures: InpatientHandoffSignature[]
 }
 
+export type InpatientOrderSheetType = 'LONG_TERM' | 'TEMPORARY'
+export type InpatientOrderSheet = components['schemas']['InpatientOrderSheetView']
+export type InpatientOrderSheetRow = components['schemas']['InpatientOrderSheetRow']
+export type OrderSheetPrintStatus = components['schemas']['InpatientOrderSheetPrintStatus']
+export type OrderSheetPrintBatch = components['schemas']['InpatientOrderSheetPrintBatch']
+export type OrderSheetPaperResult = 'DISPATCHING' | 'SUBMITTED' | 'PRINTED' | 'NOT_PRINTED' | 'PARTIAL' | 'UNCERTAIN'
+
 export function createInpatientApi(client: ApiClient) {
   return {
+    orderSheet: (episodeId: string, type: InpatientOrderSheetType) =>
+      client.request<InpatientOrderSheet>(`/api/inpatient/episodes/${episodeId}/order-sheet?type=${type}`),
+    verifyOrderStop: (orderId: string, expectedRevision: number, commandCode: string) =>
+      client.request<void>(`/api/inpatient/orders/${orderId}/verify-stop`, {
+        method: 'POST', body: JSON.stringify({ expectedRevision, commandCode }),
+      }),
+    orderSheetPrints: (episodeId: string, type: InpatientOrderSheetType) =>
+      client.request<OrderSheetPrintStatus>(`/api/inpatient/episodes/${episodeId}/order-sheet/prints?type=${type}`),
+    generateOrderSheetPrint: (episodeId: string, type: InpatientOrderSheetType, commandCode: string, reprintPage?: number) =>
+      client.request<components['schemas']['InpatientOrderSheetPrintGeneration']>(`/api/inpatient/episodes/${episodeId}/order-sheet/prints?type=${type}`, {
+        method: 'POST', body: JSON.stringify({ commandCode, reprintPage }),
+      }),
+    recordOrderSheetResult: (episodeId: string, type: InpatientOrderSheetType, batchId: string, result: OrderSheetPaperResult, note?: string) =>
+      client.request<OrderSheetPrintBatch>(`/api/inpatient/episodes/${episodeId}/order-sheet/prints/${batchId}/result?type=${type}`, {
+        method: 'POST', body: JSON.stringify({ result, note }),
+      }),
     bootstrap: (status: 'ACTIVE' | 'ALL' = 'ACTIVE', keyword?: string) => {
       const query = new URLSearchParams({ status })
       if (keyword?.trim()) query.set('keyword', keyword.trim())

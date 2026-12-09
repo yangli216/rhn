@@ -1171,6 +1171,15 @@
   font-size: var(--pstudio-node-fs, var(--font-size-small)); /* ui-allow: 画布标签默认字号 */
 }
 
+.pstudio-canvas-table-heading {
+  position: absolute;
+  top: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--color-border); /* ui-allow: 打印表格列位置预览 */
+}
+
 .pstudio-canvas-node.is-bold {
   font-weight: var(--font-weight-bold); /* ui-allow: 画布文本粗体样式 */
 }

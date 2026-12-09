@@ -6,6 +6,7 @@ import { errorMessage, type RhnApi } from '../../shared/rhnApi'
 import { Alert, Button, Tabs } from '../../shared/ui'
 import { WorkspaceColumns } from '../../shared/ui/templates/PageTemplates'
 import { InpatientNursingWorkspace } from './InpatientNursingWorkspace'
+import { InpatientOrderSheetPanel } from './InpatientOrderSheetPanel'
 import { InpatientOrderWorkspace } from './InpatientOrderWorkspace'
 import { InpatientShiftHandoffWorkspace } from './InpatientShiftHandoffWorkspace'
 import { InpatientPatientPool, InpatientStationAreaPage, InpatientStationPatientWorkspace, InpatientStationTabPanel,
@@ -17,7 +18,7 @@ import { AssignBedDialog, BedBoard, TransferDialog } from './InpatientWorkspace'
 /** 页面级页签：患者池/患者工作区、病区总览、交接班；病区级内容不依赖选中患者。 */
 type NurseSection = 'PATIENTS' | 'OVERVIEW' | 'HANDOFF'
 /** 选中患者后的二级页签，均为患者级内容（药品交接与余药退回按住院就诊 encounter 查询）。 */
-type NurseArea = 'EXECUTION' | 'MEDICATION' | 'NURSING' | 'TEMPERATURE'
+type NurseArea = 'EXECUTION' | 'MEDICATION' | 'ORDER_SHEET' | 'NURSING' | 'TEMPERATURE'
 
 export function InpatientNurseStation({ api, clinicalContext }: {
   api: RhnApi
@@ -148,6 +149,7 @@ export function InpatientNurseStation({ api, clinicalContext }: {
             panelId: 'nurse-execution-panel' },
           { value: 'MEDICATION', label: '药品签收与退回', meta: selectedBoard?.awaitingReceiptCount || undefined,
             panelId: 'nurse-medication-panel' },
+          { value: 'ORDER_SHEET', label: '医嘱单', panelId: 'nurse-order-sheet-panel' },
           { value: 'NURSING', label: '护理记录', panelId: 'nurse-nursing-panel' },
           { value: 'TEMPERATURE', label: '体温单', panelId: 'nurse-temperature-panel' },
         ]} />}>
@@ -157,6 +159,9 @@ export function InpatientNurseStation({ api, clinicalContext }: {
       {area === 'MEDICATION'
       && <InpatientStationTabPanel id="nurse-medication-panel" fill><InpatientOrderWorkspace api={api} episode={patient.selected}
         fixedWorkbench="NURSE" nurseArea="MEDICATION" /></InpatientStationTabPanel>}
+      {area === 'ORDER_SHEET' && <InpatientStationTabPanel id="nurse-order-sheet-panel" fill>
+        <InpatientOrderSheetPanel key={patient.selected.id} api={api} episode={patient.selected} scope={clinicalContext.department.id} />
+      </InpatientStationTabPanel>}
       {area === 'NURSING' && <InpatientStationTabPanel id="nurse-nursing-panel" fill>
       <InpatientNursingWorkspace api={api} episode={patient.selected} /></InpatientStationTabPanel>}
       {area === 'TEMPERATURE' && <InpatientStationTabPanel id="nurse-temperature-panel" fill>

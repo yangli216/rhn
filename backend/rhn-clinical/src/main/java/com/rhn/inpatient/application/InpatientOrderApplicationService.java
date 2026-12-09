@@ -65,6 +65,7 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 
 @Service
 public class InpatientOrderApplicationService {
+    static final String STOP_VERIFIED_EVENT = "ORDER_STOP_VERIFIED";
     private static final Set<String> ORDER_CATEGORIES = Set.of("MEDICATION", "SERVICE", "NURSING");
     private static final Set<String> DURATION_TYPES = Set.of("LONG_TERM", "TEMPORARY");
     private static final Set<String> ORDER_STATUSES = Set.of("DRAFT", "SIGNED", "ACTIVE", "COMPLETED", "STOPPED");
@@ -285,6 +286,36 @@ public class InpatientOrderApplicationService {
         requests.flush();
         publishServiceEvent(request, "INPATIENT_SERVICE_REQUEST_CANCELLED", "住院诊疗医嘱已停止");
         return orderView(context, workflow, request);
+    }
+
+    @Transactional
+    public void verifyStop(Long requestId, OrderCommand input) {
+        ExecutionContext context = requireContext();
+        if (!context.hasAuthority("INPATIENT.NURSING_RECORD")) {
+            throw forbidden("INPATIENT_ORDER_STOP_REVIEW_FORBIDDEN", "当前岗位无权复核停嘱");
+        }
+        String commandCode = requireCommand(input.commandCode());
+        Long episodeId = requireWorkflow(context, requestId).episodeId();
+        CareEpisode episode = episodes.findLocked(context.tenantId(), episodeId)
+                .orElseThrow(() -> notFound("INPATIENT_EPISODE_NOT_FOUND", "住院记录不存在"));
+        if (episode.status() != CareEpisodeStatus.ADMITTED) {
+            throw conflict("INPATIENT_EPISODE_NOT_ADMITTED", "患者已不在院，不能复核停嘱");
+        }
+        if (!context.departmentId().equals(requireEncounterSnapshot(context, episode.id()).departmentId())) {
+            throw forbidden("INPATIENT_ORDER_STOP_REVIEW_SCOPE_DENIED", "请在患者所属病区执行停嘱复核");
+        }
+        InpatientOrderWorkflow workflow = requireLockedWorkflow(context, requestId);
+        InpatientOrderEvent replay = events.findByTenantIdAndCommandCode(context.tenantId(), commandCode).orElse(null);
+        if (replay != null) {
+            if (STOP_VERIFIED_EVENT.equals(replay.eventType()) && requestId.equals(replay.requestId())
+                    && context.subjectId().equals(replay.actorId())) return;
+            throw conflict("INPATIENT_COMMAND_REUSED", "业务请求号已用于其他操作");
+        }
+        if (!events.findByTenantIdAndRequestIdInAndEventType(context.tenantId(), List.of(requestId), STOP_VERIFIED_EVENT).isEmpty()) {
+            throw conflict("INPATIENT_ORDER_STOP_ALREADY_REVIEWED", "该医嘱已经完成停嘱复核");
+        }
+        workflow.verifyStop(input.expectedRevision(), requireActor(context));
+        events.save(event(context, workflow, null, STOP_VERIFIED_EVENT, "STOPPED", "STOPPED", null, null, commandCode, null));
     }
 
     @Transactional(readOnly = true)

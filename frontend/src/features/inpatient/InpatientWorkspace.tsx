@@ -1,3 +1,4 @@
+import { InpatientOrderSheetPanel } from './InpatientOrderSheetPanel'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ClinicalContext } from '../../shared/clinical/workContext'
@@ -135,6 +136,7 @@ export function InpatientAdmissionQueryWorkspace({ api, clinicalContext }: {
   const [keyword, setKeyword] = useState('')
   const [submittedKeyword, setSubmittedKeyword] = useState('')
   const [selectedId, setSelectedId] = useState('')
+  const [orderSheetId, setOrderSheetId] = useState<string | null>(null)
   const [assignOpen, setAssignOpen] = useState(false)
   const queryClient = useQueryClient()
   // 登记详情（EpisodeDetail）的入院病情名称共用这份系统枚举缓存。
@@ -175,9 +177,13 @@ export function InpatientAdmissionQueryWorkspace({ api, clinicalContext }: {
           <SelectableList label="登记记录" className="inpatient-patient-list">{episodes.map((value) => <PatientRow key={value.id}
             value={value} active={value.id === selected?.id} onClick={() => setSelectedId(value.id)} />)}</SelectableList>}</Panel>
       <Panel className="inpatient-detail-panel">{selected ? <EpisodeDetail value={selected}
-        onAssignBed={() => setAssignOpen(true)} /> :
+        onAssignBed={() => setAssignOpen(true)}
+        onViewOrderSheet={selected.status === 'DISCHARGED' ? () => setOrderSheetId(selected.id) : undefined} /> :
         <EmptyState icon="residents" title="请选择登记记录" copy="选择后查看完整入院登记信息。" />}</Panel>
     </div>}
+    {selected && orderSheetId === selected.id && <Dialog title="出院医嘱单" size="xwide" onClose={() => setOrderSheetId(null)}>
+      <InpatientOrderSheetPanel key={selected.id} api={api} episode={selected} scope={clinicalContext.department.id} />
+    </Dialog>}
     {assignOpen && selected && <AssignBedDialog api={api} episode={selected} beds={bootstrap.data?.beds ?? []}
       onClose={() => setAssignOpen(false)} onSuccess={async () => {
         setAssignOpen(false)
@@ -239,12 +245,13 @@ export function PatientRow({ value, active, onClick }: { value: InpatientEpisode
     aside={<span>{value.episodeNo} · {formatTime(value.admittedAt)}</span>} />
 }
 
-export function EpisodeDetail({ value, onTransfer, onAssignBed, onDischarge }: {
+export function EpisodeDetail({ value, onTransfer, onAssignBed, onDischarge, onViewOrderSheet }: {
   value: InpatientEpisode
   onTransfer?: () => void
   /** 在院且未分床时显示“分配床位”。 */
   onAssignBed?: () => void
   onDischarge?: () => void
+  onViewOrderSheet?: () => void
 }) {
   const unassigned = value.status === 'ADMITTED' && !value.bedId
   const conditionName = useLoadedSystemEnumName('VIS_INPATIENT_CONDITION')
@@ -253,6 +260,7 @@ export function EpisodeDetail({ value, onTransfer, onAssignBed, onDischarge }: {
   return <div className="inpatient-episode-detail">
     <header><div><span>{departmentName} · {value.bedNo ?? (value.status === 'ADMITTED' ? '未分床' : '已离院')}</span><h2>{value.residentName}</h2>
       <p>{value.genderText ?? '未知'} · {value.birthDate ? `${age(value.birthDate)}岁` : '年龄未知'} · 健康档案 {value.healthRecordNo}</p></div>
+      {onViewOrderSheet && <Button size="sm" variant="secondary" onClick={onViewOrderSheet}>查看医嘱单</Button>}
       <StatusBadge tone={value.status === 'ADMITTED' ? 'info' : 'neutral'}>{dictionaryText(value.statusText, value.status)}</StatusBadge></header>
     <DescriptionList items={[
       { label: '住院号', value: value.episodeNo },

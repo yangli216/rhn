@@ -515,6 +515,11 @@ export function StudioInspectorPane({
             </FormField>
           </div>
 
+          {nType === 'list' && activeNode.fixedLines === true && (
+            <FixedRowTableProperties node={activeNode} editable={editable}
+              onChange={(patch) => onPatchNode(activeNodeIdx, patch)} />
+          )}
+
           {nType === 'text' && (
             <>
               {renderFieldBinding(activeNode, (patch) => onPatchNode(activeNodeIdx, patch))}
@@ -772,5 +777,57 @@ export function StudioInspectorPane({
         />
       )}
     </div>
+  )
+}
+
+function FixedRowTableProperties({ node, editable, onChange }: {
+  node: JsonRecord
+  editable: boolean
+  onChange: (patch: JsonRecord) => void
+}) {
+  const columns = Array.isArray(node.columns) ? node.columns as JsonRecord[] : []
+  const rowHeight = Number(node.rowHeightMm ?? 6)
+  const headerRows = columns.some((column) => String(column.headerGroup ?? '').trim()) ? 2 : 1
+  const capacity = Math.max(0, Math.floor(Number(node.heightMm) / rowHeight + 0.000001) - headerRows)
+
+  const changeWidth = (index: number, width: number) => {
+    let offset = 0
+    const nextColumns = columns.map((column, columnIndex) => {
+      const nextWidth = columnIndex === index ? width : Number(column.widthMm)
+      const nextColumn = { ...column, widthMm: nextWidth, xOffsetMm: offset }
+      offset += nextWidth
+      return nextColumn
+    })
+    onChange({ columns: nextColumns, widthMm: offset })
+  }
+
+  return (
+    <>
+      <FormField size="sm" label="物理行距 (mm)" hint={`每页可用 ${capacity || 0} 个物理行`}>
+        <input type="number" min={2} step="0.1" disabled={!editable} value={rowHeight}
+          onChange={(event) => onChange({ rowHeightMm: Math.max(2, Number(event.target.value)) })} />
+      </FormField>
+      <FormField size="sm" label="每格文字行数">
+        <Select size="sm" disabled={!editable} value={String(node.textLinesPerRow ?? 1)}
+          clearable={false} options={[
+            { value: '1', label: '1 行' },
+            { value: '2', label: '2 行' },
+          ]} onChange={(value) => onChange({ textLinesPerRow: Number(value) })} />
+      </FormField>
+      {columns.map((column, index) => (
+        <div className="pstudio-prop-grid-2" key={String(column.id ?? column.path)}>
+          <FormField size="sm" label={`${String(column.label ?? column.path)}列宽 (mm)`}>
+            <input type="number" min={2} step="0.1" disabled={!editable} value={Number(column.widthMm)}
+              onChange={(event) => changeWidth(index, Math.max(2, Number(event.target.value)))} />
+          </FormField>
+          <FormField size="sm" label={`${String(column.label ?? column.path)}字号 (pt)`}>
+            <input type="number" min={5} max={72} step="0.5" disabled={!editable} value={Number(column.fontSize ?? 8)}
+              onChange={(event) => onChange({ columns: columns.map((item, itemIndex) => itemIndex === index
+                ? { ...item, fontSize: Math.min(72, Math.max(5, Number(event.target.value))) }
+                : item) })} />
+          </FormField>
+        </div>
+      ))}
+    </>
   )
 }

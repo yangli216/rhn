@@ -45,12 +45,14 @@ public class DesktopPrintDeliveryService {
     private final PrintDeviceRepository devices;
     private final ClinicalPrintBatchRepository batches;
     private final ExecutionContextProvider contextProvider;
+    private final OrderSheetPrintScope orderSheetScope;
 
     public DesktopPrintDeliveryService(PrintDeliveryRepository deliveries, PrintJobRepository jobs,
                                        PrintOutputRepository outputs, PrintDeviceRepository devices,
-                                       ClinicalPrintBatchRepository batches, ExecutionContextProvider contextProvider) {
+                                       ClinicalPrintBatchRepository batches, ExecutionContextProvider contextProvider,
+                                       OrderSheetPrintScope orderSheetScope) {
         this.deliveries = deliveries; this.jobs = jobs; this.outputs = outputs; this.devices = devices;
-        this.batches = batches; this.contextProvider = contextProvider;
+        this.batches = batches; this.contextProvider = contextProvider; this.orderSheetScope = orderSheetScope;
     }
 
     public enum Outcome { SUBMITTED, NOT_EXECUTED, UNCERTAIN }
@@ -161,7 +163,9 @@ public class DesktopPrintDeliveryService {
                 .orElseThrow(() -> notFound("PRINT_DELIVERY_NOT_FOUND", "未找到打印投递记录"));
         PrintJob job = jobs.findByIdAndTenantId(delivery.jobId(), context.tenantId()).orElseThrow();
         PrintOutput output = outputs.findByIdAndTenantId(job.outputId(), context.tenantId()).orElseThrow();
-        if (output.organizationId() == null || output.departmentId() == null
+        if ("INPATIENT_ORDER_SHEET".equals(output.sourceType())) {
+            orderSheetScope.require(context, output.organizationId(), output.departmentId());
+        } else if (output.organizationId() == null || output.departmentId() == null
                 || !context.canAccessOrganization(output.organizationId())
                 || !context.canAccessDepartment(output.departmentId())) {
             throw forbidden("PRINT_SOURCE_FORBIDDEN", "无权打印当前工作上下文之外的业务文件");

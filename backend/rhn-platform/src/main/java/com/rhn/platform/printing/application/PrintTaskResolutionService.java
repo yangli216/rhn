@@ -49,6 +49,21 @@ public class PrintTaskResolutionService {
         return resolve(task, purpose, context, false);
     }
 
+    ResolvedPrintTask frozen(String taskCode, Long versionId, Long bindingId, Long implementationId, String purpose) {
+        PrintBusinessDefinition task = tasks.findByTaskCodeAndStatus(normalizeTaskCode(taskCode), "ACTIVE")
+                .orElseThrow(() -> notFound("PRINT_TASK_NOT_FOUND", "未找到可用的标准打印任务"));
+        requirePurpose(task, purpose);
+        PrintImplementationBinding binding = bindings.findById(bindingId).orElseThrow();
+        PrintImplementation implementation = implementations.findById(implementationId).orElseThrow();
+        PrintTemplateVersion version = versions.findById(versionId).orElseThrow();
+        PrintTemplate template = templates.findById(version.templateId()).orElseThrow();
+        if (!task.id().equals(binding.taskDefinitionId()) || !template.id().equals(implementation.templateId())
+                || !task.payloadSchema().equals(implementation.payloadSchema())) {
+            throw conflict("PRINT_ORDER_SHEET_VERSION_MISMATCH", "医嘱单锁定的模板与业务定义不一致");
+        }
+        return new ResolvedPrintTask(task, binding, implementation, template, version);
+    }
+
     private ResolvedPrintTask resolve(PrintBusinessDefinition task, String purpose, ExecutionContext context,
                                       boolean platformOnly) {
         Instant now = Instant.now();

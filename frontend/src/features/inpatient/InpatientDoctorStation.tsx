@@ -12,12 +12,13 @@ import '../../styles/features/inpatient.css'
 import { InpatientAdmissionDiagnosisPanel } from './InpatientAdmissionDiagnosisPanel'
 import { InpatientDiagnosticResults } from './InpatientDiagnosticResults'
 import { InpatientMedicalRecordWorkspace } from './InpatientMedicalRecordWorkspace'
+import { InpatientOrderSheetPanel } from './InpatientOrderSheetPanel'
 import { InpatientOrderWorkspace } from './InpatientOrderWorkspace'
 import { INPATIENT_CONDITION_ENUM, InpatientPatientPool, InpatientStationPatientWorkspace, InpatientStationTabPanel,
   useInpatientPatientSelection, useInpatientWardScope } from './InpatientStationShared'
 import { DischargeDialog } from './InpatientWorkspace'
 
-type DoctorArea = 'OVERVIEW' | 'DIAGNOSES' | 'ORDERS' | 'RESULTS' | 'RECORDS'
+type DoctorArea = 'OVERVIEW' | 'DIAGNOSES' | 'ORDERS' | 'ORDER_SHEET' | 'RESULTS' | 'RECORDS'
 
 export function InpatientDoctorStation({ api, clinicalContext }: {
   api: RhnApi
@@ -57,6 +58,7 @@ export function InpatientDoctorStation({ api, clinicalContext }: {
           { value: 'OVERVIEW', label: '患者概览', panelId: 'doctor-overview-panel' },
           { value: 'DIAGNOSES', label: '诊断', panelId: 'doctor-diagnoses-panel' },
           { value: 'ORDERS', label: '医嘱', panelId: 'doctor-orders-panel' },
+          { value: 'ORDER_SHEET', label: '医嘱单', panelId: 'doctor-order-sheet-panel' },
           { value: 'RESULTS', label: '检查检验', panelId: 'doctor-results-panel' },
           { value: 'RECORDS', label: '住院病历', panelId: 'doctor-records-panel' },
         ]} />}>
@@ -72,6 +74,9 @@ export function InpatientDoctorStation({ api, clinicalContext }: {
       </InpatientStationTabPanel>}
       {area === 'ORDERS' && <InpatientStationTabPanel id="doctor-orders-panel" fill>
         <InpatientOrderWorkspace api={api} episode={patient.selected} fixedWorkbench="DOCTOR" />
+      </InpatientStationTabPanel>}
+      {area === 'ORDER_SHEET' && <InpatientStationTabPanel id="doctor-order-sheet-panel" fill>
+        <InpatientOrderSheetPanel key={patient.selected.id} api={api} episode={patient.selected} scope={clinicalContext.department.id} />
       </InpatientStationTabPanel>}
       {area === 'RESULTS' && <InpatientStationTabPanel id="doctor-results-panel" fill>
         <InpatientDiagnosticResults api={api} episode={patient.selected} />

@@ -720,6 +720,8 @@ public class ClinicalPrintBatchService {
 
     private String taskCode(String documentType) { return switch (documentType) {
         case "OUTPATIENT_NOTE" -> PrintTaskCodes.OUTPATIENT_MEDICAL_RECORD;
+        case "INPATIENT_LONG_TERM_ORDER_SHEET" -> PrintTaskCodes.INPATIENT_LONG_TERM_ORDER_SHEET;
+        case "INPATIENT_TEMPORARY_ORDER_SHEET" -> PrintTaskCodes.INPATIENT_TEMPORARY_ORDER_SHEET;
         case "OUTPATIENT_PRESCRIPTION" -> PrintTaskCodes.OUTPATIENT_WESTERN_PRESCRIPTION;
         case "LABORATORY_APPLICATION" -> PrintTaskCodes.LABORATORY_APPLICATION;
         case "EXAMINATION_APPLICATION" -> PrintTaskCodes.EXAMINATION_APPLICATION;

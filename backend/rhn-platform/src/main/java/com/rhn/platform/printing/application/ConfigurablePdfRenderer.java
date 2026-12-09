@@ -1,5 +1,6 @@
 package com.rhn.platform.printing.application;
 
+import com.rhn.platform.printing.api.FixedOrderSheetLayout;
 import com.rhn.shared.json.JsonCodec;
 import org.openpdf.text.Chunk;
 import org.openpdf.text.Document;
@@ -37,8 +38,10 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static com.rhn.shared.api.BusinessErrors.badRequest;
+
 @Component
-class ConfigurablePdfRenderer {
+class ConfigurablePdfRenderer implements FixedOrderSheetLayout {
     static final String FLOW_SCHEMA = "RHN_PRINT_FLOW_V1";
     static final String CANVAS_SCHEMA = "RHN_PRINT_CANVAS_V1";
     static final String FLOW_V2_SCHEMA = "RHN_PRINT_FLOW_V2";
@@ -108,7 +111,7 @@ class ConfigurablePdfRenderer {
                 return new RenderResult(capture.pdf, capture.pageCount, List.copyOf(observations));
             }
             if (CANVAS_V2_SCHEMA.equals(layoutSchema)) {
-                byte[] pdf = renderCanvasV2(config, safeSnapshot, observations);
+                byte[] pdf = renderCanvasV2(config, safeSnapshot, observations, null);
                 return new RenderResult(pdf, 1, List.copyOf(observations));
             }
             throw new IllegalArgumentException("Unsupported configurable layout schema: " + layoutSchema);
@@ -1071,7 +1074,7 @@ class ConfigurablePdfRenderer {
     // ==================== V2 ENHANCED CANVAS RENDERING ====================
 
     private byte[] renderCanvasV2(Map<String, Object> config, Map<String, Object> snapshot,
-                                  List<RenderObservation> observations) {
+                                  List<RenderObservation> observations, Slice slice) {
         Map<String, Object> paper = map(config.get("paper"));
         float width = mm(decimal(paper.get("widthMm"), 80));
         float height = mm(decimal(paper.get("heightMm"), 55));
@@ -1084,13 +1087,16 @@ class ConfigurablePdfRenderer {
             document.addCreator("RHN Configurable Printing Service V2");
             document.open();
             PdfContentByte canvas = writer.getDirectContent();
-            drawWatermark(canvas, document.getPageSize(), map(config.get("watermark")), snapshot);
+            writer.setPageEmpty(false);
+            boolean includeForm = slice == null || slice.includeForm();
+            if (includeForm) drawWatermark(canvas, document.getPageSize(), map(config.get("watermark")), snapshot);
             for (Object elementValue : list(config.get("elements"))) {
                 Map<String, Object> element = map(elementValue);
+                if (!includeForm && !isOrderSheetTable(element)) continue;
                 if (!PrintExpressionSupport.isVisible(element.get("visibleWhen"), snapshot, snapshot)) continue;
                 String prevElFont = pushFontFamily(text(element.get("fontFamily")));
                 try {
-                    renderCanvasElementV2(canvas, height, offsetX, offsetY, element, snapshot, observations);
+                    renderCanvasElementV2(canvas, height, offsetX, offsetY, element, snapshot, observations, slice);
                 } finally {
                     popFontFamily(prevElFont);
                 }
@@ -1108,7 +1114,7 @@ class ConfigurablePdfRenderer {
 
     private void renderCanvasElementV2(PdfContentByte canvas, float pageHeight, float offsetX, float offsetY,
                                        Map<String, Object> element, Map<String, Object> snapshot,
-                                       List<RenderObservation> observations) throws Exception {
+                                       List<RenderObservation> observations, Slice slice) throws Exception {
         String id = text(element.get("id"));
         String type = text(element.get("type"));
         float x = mm(decimal(element.get("xMm"), 0)) + offsetX;
@@ -1169,6 +1175,11 @@ class ConfigurablePdfRenderer {
             drawBoxBorders(canvas, bounds, border);
             return;
         }
+        if ("list".equals(type) && Boolean.TRUE.equals(element.get("fixedLines"))) {
+            if (slice == null || slice.includeForm()) drawBoxBorders(canvas, bounds, border);
+            drawFixedPrintLines(canvas, element, snapshot, x, yTop, observations, isOrderSheetTable(element) ? slice : null);
+            return;
+        }
         drawBoxBorders(canvas, bounds, border);
         if ("list".equals(type)) {
             List<?> rows = list(PrintExpressionSupport.resolvePath(snapshot, text(element.get("path"))));
@@ -1217,6 +1228,214 @@ class ConfigurablePdfRenderer {
                 fontSize, bool(element.get("bold"), false), align,
                 element.get("paddingMm") == null ? null : padding, overflow, observations);
     }
+
+    @Override
+    public Measurement measureOrderSheet(String configJson, Map<String, Object> snapshot) {
+        Map<String, Object> config = jsonCodec.readObject(configJson);
+        Map<String, Object> table = orderSheetTable(config);
+        Map<String, Object> paper = map(config.get("paper"));
+        List<RenderObservation> observations = new ArrayList<>();
+        activeFontFamily.set(text(paper.get("fontFamily")));
+        activeBaseFontSize.set((float) decimal(paper.get("fontSize"), 8));
+        String previousFamily = pushFontFamily(text(table.get("fontFamily")));
+        try {
+            List<FixedPrintRow> rows = planFixedPrintRows(table, snapshot, 0, observations);
+            requirePrintableOrderSheet(observations);
+            return new Measurement(fixedPageCapacity(table), rows.stream().map(FixedPrintRow::lineCount).toList());
+        } finally {
+            popFontFamily(previousFamily);
+            activeFontFamily.remove();
+            activeBaseFontSize.remove();
+        }
+    }
+
+    @Override
+    public byte[] renderOrderSheetPage(String configJson, Map<String, Object> snapshot, Slice slice) {
+        if (slice == null || slice.sourceLine() < 0 || slice.pageLine() < 0 || slice.lineCount() < 1) {
+            throw badRequest("PRINT_ORDER_SHEET_SLICE_INVALID", "医嘱单打印行位无效");
+        }
+        Map<String, Object> config = jsonCodec.readObject(configJson);
+        orderSheetTable(config);
+        Map<String, Object> paper = map(config.get("paper"));
+        List<RenderObservation> observations = new ArrayList<>();
+        activeFontFamily.set(text(paper.get("fontFamily")));
+        activeBaseFontSize.set((float) decimal(paper.get("fontSize"), 8));
+        try {
+            byte[] pdf = renderCanvasV2(config, snapshot, observations, slice);
+            requirePrintableOrderSheet(observations);
+            return pdf;
+        } finally {
+            activeFontFamily.remove();
+            activeBaseFontSize.remove();
+        }
+    }
+
+    private Map<String, Object> orderSheetTable(Map<String, Object> config) {
+        return list(config.get("elements")).stream().map(this::map).filter(this::isOrderSheetTable).findFirst()
+                .orElseThrow(() -> badRequest("PRINT_ORDER_SHEET_TABLE_MISSING", "模板缺少固定医嘱明细表格"));
+    }
+
+    private boolean isOrderSheetTable(Map<String, Object> element) {
+        return "list".equals(element.get("type")) && "orders".equals(element.get("path"))
+                && Boolean.TRUE.equals(element.get("fixedLines"));
+    }
+
+    private void requirePrintableOrderSheet(List<RenderObservation> observations) {
+        if (!observations.isEmpty()) {
+            throw badRequest("PRINT_ORDER_SHEET_LAYOUT_FAILED", observations.getFirst().message());
+        }
+    }
+
+    private int fixedHeaderLines(Map<String, Object> element) {
+        return list(element.get("columns")).stream().map(this::map)
+                .anyMatch(column -> !text(column.get("headerGroup")).isBlank()) ? 2 : 1;
+    }
+
+    private int fixedPageCapacity(Map<String, Object> element) {
+        return (int) Math.floor(decimal(element.get("heightMm"), 0)
+                / decimal(element.get("rowHeightMm"), 1) + 0.000001) - fixedHeaderLines(element);
+    }
+
+    private List<FixedPrintRow> planFixedPrintRows(Map<String, Object> element, Map<String, Object> snapshot,
+                                                   float x, List<RenderObservation> observations) {
+        String elementId = text(element.get("id"));
+        int textLinesPerRow = FixedPrintLines.textLinesPerRow(element.get("textLinesPerRow"));
+        List<?> rows = list(PrintExpressionSupport.resolvePath(snapshot, text(element.get("path"))));
+        List<FixedPrintRow> plan = new ArrayList<>();
+        int firstLine = 0;
+        for (Object row : rows) {
+            List<FixedPrintCell> cells = new ArrayList<>();
+            int occupied = 1;
+            for (Object rawColumn : list(element.get("columns"))) {
+                Map<String, Object> column = map(rawColumn);
+                float left = x + mm(decimal(column.get("xOffsetMm"), 0));
+                float width = mm(decimal(column.get("widthMm"), 0));
+                float padding = mm(0.6);
+                int align = alignment(text(column.get("align")));
+                Font cellFont = font((float) decimal(column.get("fontSize"), baseFontSize(8f)),
+                        bool(column.get("bold"), false), Color.BLACK);
+                String content = resolveBlockText(column, map(row), snapshot, "");
+                String columnId = elementKey(elementId, text(column.get("id")));
+                checkGlyphs(columnId, content, observations);
+                List<String> lines;
+                try {
+                    lines = FixedPrintLines.wrap(content, cellFont, width - 2 * padding);
+                } catch (IllegalArgumentException exception) {
+                    observations.add(new RenderObservation("OVERFLOW", columnId, "固定表格列过窄，无法完整显示文字"));
+                    return List.of();
+                }
+                float anchor = switch (align) {
+                    case Element.ALIGN_CENTER -> left + width / 2;
+                    case Element.ALIGN_RIGHT -> left + width - padding;
+                    default -> left + padding;
+                };
+                cells.add(new FixedPrintCell(lines, cellFont, anchor, align));
+                occupied = Math.max(occupied, Math.ceilDiv(lines.size(), textLinesPerRow));
+            }
+            plan.add(new FixedPrintRow(firstLine, occupied, cells));
+            firstLine += occupied;
+        }
+        return plan;
+    }
+
+    private void drawFixedPrintLines(PdfContentByte canvas, Map<String, Object> element,
+                                     Map<String, Object> snapshot, float x, float yTop,
+                                     List<RenderObservation> observations, Slice slice) {
+        float lineHeight = mm(decimal(element.get("rowHeightMm"), 0));
+        int textLinesPerRow = FixedPrintLines.textLinesPerRow(element.get("textLinesPerRow"));
+        int capacity = fixedPageCapacity(element);
+        List<FixedPrintRow> plan = planFixedPrintRows(element, snapshot, x, observations);
+        int totalLines = plan.isEmpty() ? 0 : plan.getLast().firstLine() + plan.getLast().lineCount();
+        int sourceStart = slice == null ? 0 : slice.sourceLine();
+        int pageStart = slice == null ? 0 : slice.pageLine();
+        int count = slice == null ? totalLines : slice.lineCount();
+        if (pageStart > capacity || count > capacity - pageStart || sourceStart > totalLines || count > totalLines - sourceStart) {
+            observations.add(new RenderObservation("OVERFLOW", text(element.get("id")), "固定表格内容超过指定行位范围"));
+            return;
+        }
+        int headerLines = fixedHeaderLines(element);
+        if (slice == null || slice.includeForm()) {
+            drawFixedPrintGrid(canvas, element, x, yTop, lineHeight, capacity + headerLines, observations);
+        }
+        for (FixedPrintRow row : plan) {
+            for (FixedPrintCell cell : row.cells()) {
+                for (int line = 0; line < cell.lines().size(); line++) {
+                    int sourceLine = row.firstLine() + line / textLinesPerRow;
+                    if (sourceLine < sourceStart || sourceLine >= sourceStart + count) continue;
+                    int physicalLine = headerLines + pageStart + sourceLine - sourceStart;
+                    int subLine = line % textLinesPerRow;
+                    int linesInRow = Math.min(textLinesPerRow, cell.lines().size() - (line - subLine));
+                    float lineOffset = (subLine - (linesInRow - 1) / 2f) * cell.font().getSize() * FixedPrintLines.TEXT_LEADING;
+                    float baseline = yTop - (physicalLine + 0.5f) * lineHeight - cell.font().getSize() * 0.3f - lineOffset;
+                    ColumnText.showTextAligned(canvas, cell.alignment(), new Phrase(cell.lines().get(line), cell.font()),
+                            cell.anchor(), baseline, 0);
+                }
+            }
+        }
+    }
+
+    private void drawFixedPrintGrid(PdfContentByte canvas, Map<String, Object> element, float x, float yTop,
+                                    float lineHeight, int capacity, List<RenderObservation> observations) {
+        float width = mm(decimal(element.get("widthMm"), 0));
+        float bottom = yTop - capacity * lineHeight;
+        boolean grouped = fixedHeaderLines(element) == 2;
+        float columnTop = grouped ? yTop - lineHeight : yTop;
+        List<Map<String, Object>> columns = list(element.get("columns")).stream().map(this::map).toList();
+        canvas.saveState();
+        canvas.setLineWidth(0.4f);
+        canvas.setColorStroke(Color.BLACK);
+        for (int line = 0; line <= capacity; line++) {
+            float y = yTop - line * lineHeight;
+            canvas.moveTo(x, y);
+            canvas.lineTo(x + width, y);
+        }
+        canvas.moveTo(x + width, yTop);
+        canvas.lineTo(x + width, bottom);
+        String previousGroup = null;
+        for (Map<String, Object> column : columns) {
+            float left = x + mm(decimal(column.get("xOffsetMm"), 0));
+            String group = text(column.get("headerGroup"));
+            canvas.moveTo(left, group.equals(previousGroup) ? columnTop : yTop);
+            canvas.lineTo(left, bottom);
+            previousGroup = group;
+        }
+        canvas.stroke();
+        canvas.restoreState();
+        for (Object rawColumn : list(element.get("columns"))) {
+            Map<String, Object> column = map(rawColumn);
+            String label = text(column.get("label"));
+            float left = x + mm(decimal(column.get("xOffsetMm"), 0));
+            float columnWidth = mm(decimal(column.get("widthMm"), 0));
+            Font headline = font((float) decimal(column.get("fontSize"), baseFontSize(8f)), true, Color.BLACK);
+            String id = elementKey(text(element.get("id")), text(column.get("id")));
+            checkGlyphs(id, label, observations);
+            if (headline.getBaseFont().getWidthPoint(label, headline.getSize()) > columnWidth - mm(1.2)) {
+                observations.add(new RenderObservation("OVERFLOW", id, "固定表格列标题超出列宽"));
+                continue;
+            }
+            ColumnText.showTextAligned(canvas, Element.ALIGN_CENTER, new Phrase(label, headline),
+                    left + columnWidth / 2, columnTop - lineHeight / 2 - headline.getSize() * 0.3f, 0);
+        }
+        if (grouped) {
+            for (int start = 0; start < columns.size();) {
+                Map<String, Object> first = columns.get(start);
+                String group = text(first.get("headerGroup"));
+                int end = start + 1;
+                while (end < columns.size() && group.equals(text(columns.get(end).get("headerGroup")))) end++;
+                Map<String, Object> last = columns.get(end - 1);
+                float left = mm(decimal(first.get("xOffsetMm"), 0));
+                float right = mm(decimal(last.get("xOffsetMm"), 0) + decimal(last.get("widthMm"), 0));
+                Font groupFont = font(baseFontSize(8f), true, Color.BLACK);
+                checkGlyphs(text(element.get("id")), group, observations);
+                ColumnText.showTextAligned(canvas, Element.ALIGN_CENTER, new Phrase(group, groupFont),
+                        x + (left + right) / 2, yTop - lineHeight / 2 - groupFont.getSize() * 0.3f, 0);
+                start = end;
+            }
+        }
+    }
+
+    private record FixedPrintRow(int firstLine, int lineCount, List<FixedPrintCell> cells) {}
+    private record FixedPrintCell(List<String> lines, Font font, float anchor, int alignment) {}
 
     private void drawFittedCanvasText(PdfContentByte canvas, String elementId, String content,
                                       float llx, float lly, float urx, float ury,

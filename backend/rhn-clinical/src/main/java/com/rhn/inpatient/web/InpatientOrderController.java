@@ -5,8 +5,10 @@ import com.rhn.inpatient.api.InpatientOrderViews.DoctorWorklistView;
 import com.rhn.inpatient.api.InpatientOrderViews.NurseWorklistView;
 import com.rhn.inpatient.api.InpatientOrderViews.OrderView;
 import com.rhn.inpatient.api.InpatientOrderViews.TaskView;
+import com.rhn.inpatient.api.InpatientOrderSheetView;
 import com.rhn.inpatient.api.InpatientPermissions;
 import com.rhn.inpatient.application.InpatientOrderApplicationService;
+import com.rhn.inpatient.application.InpatientOrderSheetService;
 import com.rhn.inpatient.application.InpatientOrderApplicationService.CreateOrderCommand;
 import com.rhn.inpatient.application.InpatientOrderApplicationService.OrderCommand;
 import com.rhn.inpatient.application.InpatientOrderApplicationService.PlanCommand;
@@ -40,8 +42,16 @@ import java.util.List;
 public class InpatientOrderController {
     private final InpatientOrderApplicationService service;
 
-    public InpatientOrderController(InpatientOrderApplicationService service) {
+    private final InpatientOrderSheetService sheets;
+
+    public InpatientOrderController(InpatientOrderApplicationService service, InpatientOrderSheetService sheets) {
         this.service = service;
+        this.sheets = sheets;
+    }
+
+    @GetMapping("/episodes/{episodeId}/order-sheet")
+    InpatientOrderSheetView orderSheet(@PathVariable Long episodeId, @RequestParam String type) {
+        return sheets.read(episodeId, type);
     }
 
     @PostMapping("/orders")
@@ -73,6 +83,12 @@ public class InpatientOrderController {
     @PostMapping("/orders/{orderId}/stop")
     OrderView stop(@PathVariable Long orderId, @Valid @RequestBody StopRequest input) {
         return service.stop(orderId, new StopCommand(input.expectedRevision(), input.reason(), input.commandCode()));
+    }
+
+    @PostMapping("/orders/{orderId}/verify-stop")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void verifyStop(@PathVariable Long orderId, @Valid @RequestBody RevisionRequest input) {
+        service.verifyStop(orderId, new OrderCommand(input.expectedRevision(), input.commandCode()));
     }
 
     @PostMapping("/order-tasks/{taskId}/execute")

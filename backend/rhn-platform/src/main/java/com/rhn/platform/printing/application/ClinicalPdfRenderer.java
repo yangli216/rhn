@@ -57,6 +57,11 @@ class ClinicalPdfRenderer {
         this.outpatientRenderer = new OutpatientDocumentPdfRenderer(cjk, jsonCodec);
     }
 
+    byte[] renderOrderSheetPage(String configJson, Map<String, Object> snapshot,
+                                com.rhn.platform.printing.api.FixedOrderSheetLayout.Slice slice) {
+        return configurableRenderer.renderOrderSheetPage(configJson, snapshot, slice);
+    }
+
     byte[] render(String documentType, String layoutSchema, String configJson, Map<String, Object> snapshot) {
         if (OutpatientDocumentPdfRenderer.SCHEMA.equals(layoutSchema)) {
             return outpatientRenderer.render(documentType, configJson, snapshot);

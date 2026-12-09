@@ -333,6 +333,8 @@ export function StudioCanvasPaper({
                   />
                 ) : type === 'text' ? (
                   <span>{displayText}</span>
+                ) : type === 'list' && el.fixedLines === true && Array.isArray(el.columns) ? (
+                  <FixedTableHeadings columns={el.columns as JsonRecord[]} rowHeightMm={Number(el.rowHeightMm)} />
                 ) : type === 'barcode' ? (
                   <div className="pstudio-node-barcode">
                     <div className="pstudio-node-barcode__bars" />
@@ -390,4 +392,27 @@ export function StudioCanvasPaper({
       )}
     </div>
   )
+}
+
+function FixedTableHeadings({ columns, rowHeightMm }: { columns: JsonRecord[]; rowHeightMm: number }) {
+  const groups: { label: string; x: number; width: number }[] = []
+  for (const column of columns) {
+    const label = String(column.headerGroup ?? '')
+    const x = Number(column.xOffsetMm)
+    const width = Number(column.widthMm)
+    const previous = groups.at(-1)
+    if (previous && previous.label === label) previous.width = x + width - previous.x
+    else groups.push({ label, x, width })
+  }
+  const grouped = groups.some((group) => group.label)
+  const rowHeight = rowHeightMm * PX_PER_MM
+  return <>
+    {grouped && groups.map((group) => <span key={`${group.label}-${group.x}`} className="pstudio-canvas-table-heading" style={{
+      left: group.x * PX_PER_MM, width: group.width * PX_PER_MM, height: rowHeight,
+    }}>{group.label}</span>)}
+    {columns.map((column) => <span key={String(column.id ?? column.path)} className="pstudio-canvas-table-heading" style={{
+      top: grouped ? rowHeight : 0, left: Number(column.xOffsetMm) * PX_PER_MM,
+      width: Number(column.widthMm) * PX_PER_MM, height: rowHeight,
+    }}>{String(column.label ?? column.path)}</span>)}
+  </>
 }

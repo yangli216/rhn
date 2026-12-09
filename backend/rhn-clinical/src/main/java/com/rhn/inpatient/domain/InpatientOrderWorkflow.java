@@ -92,6 +92,15 @@ public class InpatientOrderWorkflow {
         touch(actorId);
     }
 
+    public void verifyStop(long expectedRevision, Long actorId) {
+        requireRevision(expectedRevision);
+        requireStatus("STOPPED", "INPATIENT_ORDER_STOP_NOT_RECORDED", "只有已停止的医嘱可以停嘱复核");
+        if (!"LONG_TERM".equals(durationType)) {
+            throw conflict("INPATIENT_ORDER_STOP_REVIEW_NOT_LONG_TERM", "停嘱复核适用于长期医嘱");
+        }
+        touch(actorId);
+    }
+
     public boolean completeTemporaryIf(boolean allTasksTerminal, Long actorId) {
         if (!allTasksTerminal || !"TEMPORARY".equals(durationType) || !"ACTIVE".equals(workflowStatus)) return false;
         this.workflowStatus = "COMPLETED";

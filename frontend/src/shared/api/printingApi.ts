@@ -471,6 +471,7 @@ export interface SavePrintImplementationBinding {
 
 export type ClinicalPrintDocumentType = 'ORAL_MEDICATION_CARD' | 'INFUSION_LABEL' | 'INFUSION_PATROL_CARD'
 export type RoutedPrintDocumentType = ClinicalPrintDocumentType | 'OUTPATIENT_NOTE' | 'OUTPATIENT_PRESCRIPTION'
+  | 'INPATIENT_LONG_TERM_ORDER_SHEET' | 'INPATIENT_TEMPORARY_ORDER_SHEET'
   | 'LABORATORY_APPLICATION' | 'EXAMINATION_APPLICATION' | 'TREATMENT_APPLICATION'
 export type ClinicalPrintBatchStatus = 'BUILDING' | 'GENERATED' | 'QUEUED' | 'SENT'
   | 'DEVICE_CONFIRMED' | 'PARTIAL' | 'FAILED' | 'CANCELLED'

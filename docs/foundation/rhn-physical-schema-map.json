@@ -8717,6 +8717,115 @@
     ]
   },
   {
+    "logical": "ex.inpatient_order_sheet_print",
+    "legacy": "inpatient_order_sheet_prints",
+    "physical": "RHN_EX_INP_ORD_SHEET_PRINT",
+    "domain": "EX",
+    "comment": "住院医嘱单打印批次；一行代表一次受控打印的页位快照和纸面确认记录",
+    "columns": [
+      {
+        "logical": "id",
+        "physical": "ID_SHEET_PRINT",
+        "comment": "医嘱单打印批次主键"
+      },
+      {
+        "logical": "tenant_id",
+        "physical": "ID_TNT",
+        "comment": "租户标识"
+      },
+      {
+        "logical": "care_episode_id",
+        "physical": "ID_CARE_EP",
+        "comment": "住院记录标识"
+      },
+      {
+        "logical": "sheet_type",
+        "physical": "SD_SHEET_TYPE",
+        "comment": "长期或临时医嘱单类型"
+      },
+      {
+        "logical": "page_no",
+        "physical": "SN_PAGE",
+        "comment": "医嘱单逻辑页码"
+      },
+      {
+        "logical": "start_line",
+        "physical": "SN_START_LINE",
+        "comment": "本批次起始物理行位，从零开始"
+      },
+      {
+        "logical": "next_line",
+        "physical": "SN_NEXT_LINE",
+        "comment": "本批次完成后下一物理行位"
+      },
+      {
+        "logical": "action",
+        "physical": "SD_ACTION",
+        "comment": "新页、续打或整页重打"
+      },
+      {
+        "logical": "paper_result",
+        "physical": "SD_PAPER_RESULT",
+        "comment": "人工核对的纸面结果"
+      },
+      {
+        "logical": "command_code",
+        "physical": "CD_COMMAND",
+        "comment": "防重复生成的业务请求编码"
+      },
+      {
+        "logical": "print_job_id",
+        "physical": "ID_PRINT_JOB",
+        "comment": "平台受控打印任务标识"
+      },
+      {
+        "logical": "template_snapshot",
+        "physical": "JSON_TMPL",
+        "comment": "锁定模板版本和版式快照"
+      },
+      {
+        "logical": "page_snapshot",
+        "physical": "JSON_PAGE",
+        "comment": "本页表头和医嘱快照"
+      },
+      {
+        "logical": "created_by",
+        "physical": "ID_USER_CREATED",
+        "comment": "生成操作人标识"
+      },
+      {
+        "logical": "created_at",
+        "physical": "DT_CREATED",
+        "comment": "打印文件生成时间"
+      },
+      {
+        "logical": "dispatch_started_at",
+        "physical": "DT_DSPCH_START",
+        "comment": "发起打印提交时间"
+      },
+      {
+        "logical": "submitted_at",
+        "physical": "DT_SBMT",
+        "comment": "登记已提交时间"
+      },
+      {
+        "logical": "confirmed_by",
+        "physical": "ID_USER_CNFRM",
+        "comment": "纸面核对人标识"
+      },
+      {
+        "logical": "confirmed_at",
+        "physical": "DT_CNFRM",
+        "comment": "纸面核对登记时间"
+      },
+      {
+        "logical": "result_note",
+        "physical": "DES_RESULT",
+        "comment": "纸面结果说明"
+      }
+    ]
+  },
+  {
     "logical": "ex.inpatient_order_event",
     "legacy": "inpatient_order_events",
     "physical": "RHN_EX_INP_ORDER_EVT",

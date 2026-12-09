@@ -64,6 +64,9 @@ class PrintLayoutValidator {
         }
         Map<String, Object> config = parseStrict(configJson);
 
+        if (requiresFixedOrderRows(definition) && !ConfigurablePdfRenderer.CANVAS_V2_SCHEMA.equals(layoutSchema)) {
+            throw badRequest("PRINT_LAYOUT_MODE_MISMATCH", "住院医嘱单必须使用固定表格画布");
+        }
         if (CONTROLLED_SCHEMA.equals(layoutSchema)) {
             rejectExecutableText(config);
             return config;
@@ -205,6 +208,17 @@ class PrintLayoutValidator {
                 : contractRegistry.findByDocumentType(definition.documentType()).orElse(null);
         Set<String> referencedFields = new HashSet<>();
 
+        if (requiresFixedOrderRows(definition)) {
+            if (!isCanvasSchema) {
+                issues.add(error("PRINT_LAYOUT_MODE_MISMATCH", "", "$", "住院医嘱单必须使用固定表格画布"));
+            }
+            List<Map<String, Object>> orderLists = list(config.get("elements")).stream().map(this::map)
+                    .filter(el -> "list".equals(el.get("type")) && "orders".equals(el.get("path"))).toList();
+            if (orderLists.size() != 1 || !Boolean.TRUE.equals(orderLists.getFirst().get("fixedLines"))
+                    || orderLists.getFirst().containsKey("visibleWhen")) {
+                issues.add(error("PRINT_LAYOUT_FIXED_ROWS_INVALID", "", "$.elements", "医嘱明细必须使用唯一且始终显示的固定表格"));
+            }
+        }
         if (isCanvasSchema) {
             validateCanvasV2(config, width, height, contract, referencedFields, issues);
         } else {
@@ -212,14 +226,16 @@ class PrintLayoutValidator {
         }
 
         if (contract != null) {
+            Set<String> displayedFields = requiresFixedOrderRows(definition)
+                    ? orderSheetDisplayedFields(config, contract) : referencedFields;
             for (PrintFieldDefinition field : contract.fields()) {
                 if (field.requiredInTemplate()) {
-                    if (!referencedFields.contains(field.path())) {
+                    if (!displayedFields.contains(field.path())) {
                         issues.add(error("PRINT_LAYOUT_REQUIRED_FIELD_MISSING", "", "$",
                                 "模板缺少业务必显字段：" + field.label() + "（" + field.path() + "）"));
                     } else if (field.dataType() == PrintFieldDataType.LIST) {
                         for (PrintFieldDefinition sub : field.itemFields()) {
-                            if (sub.requiredInTemplate() && !referencedFields.contains(field.path() + "[]." + sub.path())) {
+                            if (sub.requiredInTemplate() && !displayedFields.contains(field.path() + "[]." + sub.path())) {
                                 issues.add(error("PRINT_LAYOUT_REQUIRED_FIELD_MISSING", "", "$",
                                         "明细组件缺少必显子字段：" + field.label() + "." + sub.label() + "（" + sub.path() + "）"));
                             }
@@ -316,11 +332,90 @@ class PrintLayoutValidator {
             } else if ("list".equals(type)) {
                 String listPath = text(el.get("path"));
                 validateListScope(listPath, contract, referencedFields, elId, jsonPath, issues);
+                if (Boolean.TRUE.equals(el.get("fixedLines"))) {
+                    validateFixedRows(el, map(config.get("paper")), pageWidth, pageHeight, issues, elId, jsonPath);
+                }
                 for (int c = 0; c < list(el.get("columns")).size(); c++) {
                     Map<String, Object> col = map(list(el.get("columns")).get(c));
                     validateFieldBinding(col, listPath, contract, referencedFields, elId, jsonPath + ".columns[" + c + "]", false, issues);
                 }
             }
+        }
+    }
+
+    private boolean requiresFixedOrderRows(PrintDocumentDefinition definition) {
+        return InpatientOrderPrintDataContracts.LONG_TERM.equals(definition.documentType())
+                || InpatientOrderPrintDataContracts.TEMPORARY.equals(definition.documentType());
+    }
+
+    private Set<String> orderSheetDisplayedFields(Map<String, Object> config, PrintDataContract contract) {
+        Set<String> fields = new HashSet<>();
+        List<ValidationIssue> alreadyReported = new ArrayList<>();
+        for (Object rawElement : list(config.get("elements"))) {
+            Map<String, Object> element = map(rawElement);
+            if (element.containsKey("visibleWhen")) continue;
+            if ("text".equals(element.get("type"))) {
+                collectDisplayedBinding(element, null, contract, fields, alreadyReported);
+            } else if ("list".equals(element.get("type")) && "orders".equals(element.get("path"))
+                    && Boolean.TRUE.equals(element.get("fixedLines"))) {
+                fields.add("orders");
+                for (Object column : list(element.get("columns"))) {
+                    collectDisplayedBinding(map(column), "orders", contract, fields, alreadyReported);
+                }
+            }
+        }
+        return fields;
+    }
+
+    private void collectDisplayedBinding(Map<String, Object> node, String rowScope, PrintDataContract contract,
+                                         Set<String> fields, List<ValidationIssue> alreadyReported) {
+        String template = text(node.get("template"));
+        if (!template.isBlank()) {
+            collectTextTokens(template, rowScope, contract, fields, "", "", alreadyReported);
+        } else if (!text(node.get("path")).isBlank()) {
+            checkFieldRef(text(node.get("path")), text(node.get("format")), rowScope, contract, fields,
+                    "", "", false, alreadyReported);
+        }
+    }
+
+    private void validateFixedRows(Map<String, Object> element, Map<String, Object> paper,
+                                   double pageWidth, double pageHeight, List<ValidationIssue> issues,
+                                   String id, String jsonPath) {
+        Object configuredTextLines = element.get("textLinesPerRow");
+        if (element.containsKey("textLinesPerRow")
+                && (!(configuredTextLines instanceof Number number) || (number.doubleValue() != 1 && number.doubleValue() != 2))) {
+            issues.add(error("PRINT_LAYOUT_FIXED_ROWS_INVALID", id, jsonPath + ".textLinesPerRow", "每格文字行数须为 1 或 2"));
+        }
+        int textLinesPerRow = FixedPrintLines.textLinesPerRow(configuredTextLines);
+        double minimumHeightInFontSizes = 1.25 + (textLinesPerRow - 1) * FixedPrintLines.TEXT_LEADING;
+        double lineHeight = decimal(element.get("rowHeightMm"), 0);
+        double height = decimal(element.get("heightMm"), 0);
+        double width = decimal(element.get("widthMm"), 0);
+        double x = decimal(element.get("xMm"), 0) + decimal(paper.get("offsetXMm"), 0);
+        double y = decimal(element.get("yMm"), 0) + decimal(paper.get("offsetYMm"), 0);
+        double margin = decimal(paper.get("marginMm"), 0);
+        List<?> columns = list(element.get("columns"));
+        if (!Double.isFinite(lineHeight) || lineHeight < 2 || lineHeight * 2 > height
+                || columns.isEmpty() || columns.size() > 12
+                || x < decimal(paper.get("marginLeftMm"), margin) || y < decimal(paper.get("marginTopMm"), margin)
+                || x + width > pageWidth - decimal(paper.get("marginRightMm"), margin) + 0.01
+                || y + height > pageHeight - decimal(paper.get("marginBottomMm"), margin) + 0.01) {
+            issues.add(error("PRINT_LAYOUT_FIXED_ROWS_INVALID", id, jsonPath, "固定表格须位于打印边距内并包含有效的行距及列"));
+        }
+        double previousRight = 0;
+        for (int index = 0; index < columns.size(); index++) {
+            Map<String, Object> column = map(columns.get(index));
+            double start = decimal(column.get("xOffsetMm"), 0);
+            double columnWidth = decimal(column.get("widthMm"), 0);
+            double font = decimal(column.get("fontSize"), decimal(paper.get("fontSize"), 8));
+            if (!Double.isFinite(start) || !Double.isFinite(columnWidth) || !Double.isFinite(font)
+                    || start < previousRight - 0.01 || columnWidth < 2 || start + columnWidth > width + 0.01
+                    || font < 5 || font > 72 || font * minimumHeightInFontSizes > lineHeight * 72 / 25.4
+                    || !ALIGNMENTS.contains(text(column.get("align")))) {
+                issues.add(error("PRINT_LAYOUT_FIXED_ROWS_INVALID", id, jsonPath + ".columns[" + index + "]",
+                        "固定表格列超出边界、相互重叠或字号与行距不匹配"));
+            }
+            previousRight = start + columnWidth;
         }
     }
 

@@ -49,5 +49,8 @@ public class InpatientOrderEvent {
 
     public Long requestId() { return requestId; }
     public Long taskId() { return taskId; }
+    public String eventType() { return eventType; }
+    public Long actorId() { return actorId; }
+    public Instant occurredAt() { return occurredAt; }
     public String commandCode() { return commandCode; }
 }

@@ -13,6 +13,8 @@ public final class PrintTaskCodes {
     public static final String OUTPATIENT_REGISTRATION_TICKET = "OP.REGISTRATION.TICKET.PRINT";
     public static final String LABORATORY_REPORT = "DIAGNOSTICS.LABORATORY.REPORT.PRINT";
     public static final String EXAMINATION_REPORT = "DIAGNOSTICS.EXAMINATION.REPORT.PRINT";
+    public static final String INPATIENT_LONG_TERM_ORDER_SHEET = "IP.ORDER_SHEET.LONG_TERM.PRINT";
+    public static final String INPATIENT_TEMPORARY_ORDER_SHEET = "IP.ORDER_SHEET.TEMPORARY.PRINT";
     public static final String SPECIMEN_LABEL = "DIAGNOSTICS.SPECIMEN.LABEL.PRINT";
 
     private PrintTaskCodes() {}

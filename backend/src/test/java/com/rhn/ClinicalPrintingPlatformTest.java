@@ -40,7 +40,7 @@ class ClinicalPrintingPlatformTest extends RhnIntegrationTestSupport {
                 join RHN_META_PRINT_TMPL_VER v on v.ID_PRINT_TMPL = t.ID_PRINT_TMPL and v.CD_VER_NO = t.SN_CURRENT_VER
                 where t.ID_TNT is null and v.JSON_LAYOUT_SCHEMA = 'RHN_PRINT_FLOW_V2'
                 """, Integer.class));
-        assertEquals(4, printJdbc.queryForObject(
+        assertEquals(6, printJdbc.queryForObject(
                 """
                 select count(*) from RHN_META_PRINT_TMPL t
                 join RHN_META_PRINT_TMPL_VER v on v.ID_PRINT_TMPL = t.ID_PRINT_TMPL and v.CD_VER_NO = t.SN_CURRENT_VER
@@ -49,7 +49,9 @@ class ClinicalPrintingPlatformTest extends RhnIntegrationTestSupport {
 
         JsonNode templates = json(mockMvc.perform(get("/api/platform/printing/templates").with(rhnWorkContext()))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertEquals(12, templates.size());
+        assertEquals(14, templates.size());
+        assertTrue(find(templates, "templateCode", "INPATIENT_LONG_TERM_ORDER_SHEET_A4").isObject());
+        assertTrue(find(templates, "templateCode", "INPATIENT_TEMPORARY_ORDER_SHEET_A4").isObject());
         for (JsonNode tpl : templates) {
             if (!"PLATFORM".equals(tpl.get("scope").asString())) {
                 continue;
@@ -69,9 +71,10 @@ class ClinicalPrintingPlatformTest extends RhnIntegrationTestSupport {
         JsonNode catalog = json(mockMvc.perform(get("/api/platform/printing/administration/catalog")
                         .with(rhnWorkContext()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.documentDefinitions.length()").value(12))
+                .andExpect(jsonPath("$.documentDefinitions.length()").value(14))
                 .andExpect(jsonPath("$.documentDefinitions[*].documentType", org.hamcrest.Matchers.hasItems(
-                        "LABORATORY_REPORT", "EXAMINATION_REPORT", "SPECIMEN_LABEL")))
+                        "LABORATORY_REPORT", "EXAMINATION_REPORT", "SPECIMEN_LABEL",
+                        "INPATIENT_LONG_TERM_ORDER_SHEET", "INPATIENT_TEMPORARY_ORDER_SHEET")))
                 .andExpect(jsonPath("$.mediaProfiles.length()").value(9))
                 .andExpect(jsonPath("$.mediaProfiles[*].mediaCode", org.hamcrest.Matchers.hasItems(
                         "A4_PORTRAIT", "A5_PORTRAIT", "A5_LANDSCAPE", "THERMAL_80_CONTINUOUS", "LABEL_70X50",
@@ -138,7 +141,9 @@ class ClinicalPrintingPlatformTest extends RhnIntegrationTestSupport {
         JsonNode business = json(mockMvc.perform(get("/api/platform/printing/administration/business")
                         .with(rhnWorkContext()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.tasks.length()").value(12))
+                .andExpect(jsonPath("$.tasks.length()").value(14))
+                .andExpect(jsonPath("$.tasks[*].taskCode", org.hamcrest.Matchers.hasItems(
+                        "IP.ORDER_SHEET.LONG_TERM.PRINT", "IP.ORDER_SHEET.TEMPORARY.PRINT")))
                 .andExpect(jsonPath("$.organizationName").isNotEmpty())
                 .andReturn().getResponse().getContentAsString());
         JsonNode task = find(business.get("tasks"), "taskCode", "TREATMENT.ORAL_MEDICATION_CARD.PRINT");

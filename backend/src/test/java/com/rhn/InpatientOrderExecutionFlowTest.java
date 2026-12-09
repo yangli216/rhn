@@ -272,6 +272,130 @@ class InpatientOrderExecutionFlowTest extends RhnIntegrationTestSupport {
         return id;
     }
 
+    @Test
+    void order_sheet_continues_only_after_paper_confirmation_and_reprints_partial_pages() throws Exception {
+        String episodeId = admit();
+        String firstOrder = createSignedNursing(episodeId, "SHEET-A", "首条演示医嘱");
+        String printPath = "/api/inpatient/episodes/" + episodeId + "/order-sheet/prints";
+        String sheetPath = "/api/inpatient/episodes/" + episodeId + "/order-sheet";
+        mockMvc.perform(get(sheetPath).param("type", "LONG_TERM").with(rhnWorkContext()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.orders[0].orderText").value("首条演示医嘱"));
+        JsonNode first = sheetPost(printPath, "{\"commandCode\":\"SHEET-PAGE-ONE\"}", 200);
+        assertEquals("FIRST", first.at("/batch/action").asString());
+        assertEquals(0, first.at("/batch/startLine").asInt());
+        assertEquals(1, first.at("/receipt/templateVersion").asInt());
+        String firstBatch = first.at("/batch/id").asString();
+        assertEquals(firstBatch, sheetPost(printPath, "{\"commandCode\":\"SHEET-PAGE-ONE\"}", 200).at("/batch/id").asString());
+        byte[] pdf = mockMvc.perform(get(first.at("/receipt/downloadUrl").asString()).with(rhnWorkContext()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (var reader = new org.openpdf.text.pdf.PdfReader(pdf)) {
+            String sheet = new org.openpdf.text.pdf.parser.PdfTextExtractor(reader).getTextFromPage(1);
+            org.junit.jupiter.api.Assertions.assertTrue(sheet.contains("开始") && sheet.contains("停止") && sheet.contains("首条演示医嘱"));
+        }
+        createSignedNursing(episodeId, "SHEET-B", "新增演示医嘱");
+        sheetPost(printPath, "{\"commandCode\":\"SHEET-PENDING\"}", 409);
+        String firstResult = printPath + "/" + firstBatch + "/result";
+        sheetPost(firstResult, "{\"result\":\"PRINTED\"}", 409);
+        sheetPost(firstResult, "{\"result\":\"DISPATCHING\"}", 200);
+        sheetPost(firstResult, "{\"result\":\"DISPATCHING\"}", 409);
+        sheetPost(firstResult, "{\"result\":\"SUBMITTED\"}", 200);
+        sheetPost(firstResult, "{\"result\":\"PRINTED\"}", 200);
+
+        JsonNode continued = sheetPost(printPath, "{\"commandCode\":\"SHEET-CONTINUE\"}", 200);
+        assertEquals("CONTINUE", continued.at("/batch/action").asString());
+        assertEquals("同纸续打", continued.at("/batch/actionText").asString());
+        assertEquals("已生成", continued.at("/batch/paperResultText").asString());
+        assertEquals(1, continued.at("/batch/pageNo").asInt());
+        assertEquals(first.at("/batch/nextLine").asInt(), continued.at("/batch/startLine").asInt());
+        byte[] overlay = mockMvc.perform(get(continued.at("/receipt/downloadUrl").asString()).with(rhnWorkContext()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (var reader = new org.openpdf.text.pdf.PdfReader(overlay)) {
+            String sheet = new org.openpdf.text.pdf.parser.PdfTextExtractor(reader).getTextFromPage(1);
+            org.junit.jupiter.api.Assertions.assertTrue(sheet.contains("新增演示医嘱"));
+            assertFalse(sheet.contains("首条演示医嘱"));
+            assertFalse(sheet.contains("长期医嘱单"));
+        }
+        String continuedResult = printPath + "/" + continued.at("/batch/id").asString() + "/result";
+        sheetPost(continuedResult, "{\"result\":\"DISPATCHING\"}", 200);
+        sheetPost(continuedResult, "{\"result\":\"PARTIAL\",\"note\":\"卡纸\"}", 200);
+        mockMvc.perform(get(printPath).param("type", "LONG_TERM").with(rhnWorkContext()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.replacementPages[0]").value(1));
+        JsonNode replacement = sheetPost(printPath, "{\"commandCode\":\"SHEET-REPRINT\",\"reprintPage\":1}", 200);
+        assertEquals("REPRINT", replacement.at("/receipt/requestType").asString());
+        assertEquals(0, replacement.at("/batch/startLine").asInt());
+        assertEquals(1, replacement.at("/batch/pageNo").asInt());
+        String replaced = printPath + "/" + replacement.at("/batch/id").asString() + "/result";
+        sheetPost(replaced, "{\"result\":\"DISPATCHING\"}", 200);
+        sheetPost(replaced, "{\"result\":\"PRINTED\"}", 200);
+        postJson("/api/inpatient/orders/" + firstOrder + "/verify", revision(1, "SHEET-NURSE-VERIFY"), 200);
+        postJson("/api/inpatient/orders/" + firstOrder + "/stop", """
+                {"expectedRevision":2,"reason":"调整护理计划","commandCode":"SHEET-STOP"}
+                """, 200);
+        String verifyStop = "/api/inpatient/orders/" + firstOrder + "/verify-stop";
+        mockMvc.perform(post(verifyStop).with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON)
+                        .content(revision(3, "SHEET-STOP-REVIEW")))
+                .andExpect(status().isForbidden());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mockMvc.perform(post(verifyStop).with(rhn()).header("X-Organization-Id", ORGANIZATION)
+                            .header("X-Department-Id", "362387869898501").contentType(MediaType.APPLICATION_JSON)
+                            .content(revision(3, "SHEET-STOP-REVIEW")))
+                    .andExpect(status().isNoContent());
+        }
+        assertEquals(1, count("select count(*) from RHN_EX_INP_ORDER_EVT where ID_CARE_REQ = ? and SD_EVT_TYPE = 'ORDER_STOP_VERIFIED'", firstOrder));
+        mockMvc.perform(get(sheetPath).param("type", "LONG_TERM").with(rhnWorkContext()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.orders[0].stopVerifyingNurse").isNotEmpty());
+        mockMvc.perform(get(printPath).param("type", "LONG_TERM").with(rhnWorkContext()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.replacementPages[0]").value(1));
+    }
+
+    @Test
+    void order_sheet_carries_unprinted_text_to_fresh_pages_without_losing_it() throws Exception {
+        String episodeId = admit();
+        String repeatedLine = "跨页医嘱文字完整保留";
+        int expectedLines = 80;
+        String instructions = (repeatedLine + "\n").repeat(expectedLines) + "最终文字保留";
+        var input = objectMapper.createObjectNode().put("episodeId", episodeId).put("orderCategory", "NURSING")
+                .put("durationType", "LONG_TERM").put("itemCode", "NUR-OBSERVE").put("itemName", "超长演示医嘱")
+                .put("instructions", instructions).put("commandCode", "SHEET-LONG-CREATE");
+        String order = postJson("/api/inpatient/orders", input.toString(), 201).get("id").asString();
+        postJson("/api/inpatient/orders/" + order + "/sign", revision(0, "SHEET-LONG-SIGN"), 200);
+        String path = "/api/inpatient/episodes/" + episodeId + "/order-sheet/prints";
+        int printedLines = 0;
+        for (int page = 1; page <= 2; page++) {
+            JsonNode batch = sheetPost(path, "{\"commandCode\":\"SHEET-LONG-PAGE-" + page + "\"}", 200);
+            assertEquals(page, batch.at("/batch/pageNo").asInt());
+            assertEquals(0, batch.at("/batch/startLine").asInt());
+            String result = path + "/" + batch.at("/batch/id").asString() + "/result";
+            sheetPost(result, "{\"result\":\"DISPATCHING\"}", 200);
+            sheetPost(result, "{\"result\":\"PRINTED\"}", 200);
+            byte[] pdf = mockMvc.perform(get(batch.at("/receipt/downloadUrl").asString()).with(rhnWorkContext()))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+            try (var reader = new org.openpdf.text.pdf.PdfReader(pdf)) {
+                String printed = new org.openpdf.text.pdf.parser.PdfTextExtractor(reader).getTextFromPage(1).replaceAll("\\s+", "");
+                assertEquals(page == 2, printed.contains("最终文字保留"));
+                printedLines += printed.split(repeatedLine, -1).length - 1;
+            }
+        }
+        assertEquals(expectedLines, printedLines);
+        mockMvc.perform(get(path).param("type", "LONG_TERM").with(rhnWorkContext())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasNewRows").value(false)).andExpect(jsonPath("$.replacementPages").isEmpty());
+    }
+
+    private String createSignedNursing(String episodeId, String code, String name) throws Exception {
+        String orderId = postJson("/api/inpatient/orders", """
+                {"episodeId":"%s","orderCategory":"NURSING","durationType":"LONG_TERM",
+                 "itemCode":"NUR-OBSERVE","itemName":"%s","commandCode":"%s-CREATE"}
+                """.formatted(episodeId, name, code), 201).get("id").asString();
+        postJson("/api/inpatient/orders/" + orderId + "/sign", revision(0, code + "-SIGN"), 200);
+        return orderId;
+    }
+
+    private JsonNode sheetPost(String path, String body, int expected) throws Exception {
+        return json(mockMvc.perform(post(path).param("type", "LONG_TERM").with(rhnWorkContext())
+                        .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().is(expected))
+                .andReturn().getResponse().getContentAsString());
+    }
+
     private String createAndCompleteNursing(String episodeId, Instant plannedAt) throws Exception {
         JsonNode created = postJson("/api/inpatient/orders", """
                 {"episodeId":"%s","orderCategory":"NURSING","durationType":"TEMPORARY",
