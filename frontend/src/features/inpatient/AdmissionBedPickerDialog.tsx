@@ -44,8 +44,8 @@ export function AdmissionBedPickerDialog({
     title={`可视化选床 · ${wardName || '当前病区'}`}
     eyebrow="病区床位板"
     description="可直观核对床位状态、正床/加床、床位费标准及同室已住患者性别，点击可用空床直接选中。"
-    presentation="drawer"
-    size="wide"
+    presentation="dialog"
+    size="xwide"
     onClose={onClose}
     footer={<>
       {allowUnassigned && <Button variant="secondary" onClick={() => { onSelect(''); onClose() }}>暂不分床</Button>}

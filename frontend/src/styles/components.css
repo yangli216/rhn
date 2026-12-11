@@ -1196,6 +1196,38 @@ input[type="checkbox"]:disabled {
   box-shadow: none !important;
 }
 
+/* 复合行内控件容器（输入控件 + 同行辅助按钮）：消除 FormField 注入的外层边框，保留统一标签间距与 40px 同高对齐 */
+.ui-field-inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ui-field-inline.ui-field__control {
+  height: auto;
+  min-height: var(--control-height-default);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.ui-field-inline.ui-field__control:hover:not(:disabled):not([readonly]),
+.ui-field-inline.ui-field__control:focus-visible,
+.ui-field.is-invalid .ui-field-inline.ui-field__control {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.ui-field.is-invalid .ui-field-inline > .ui-date-picker,
+.ui-field.is-invalid .ui-field-inline > .ui-date-time-picker .ui-date-picker,
+.ui-field.is-invalid .ui-field-inline > .ui-select .ui-select__trigger {
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 20%, transparent);
+}
+.ui-field-inline > :first-child { flex: 1 1 auto; min-width: 0; }
+.ui-field-inline > .ui-button { flex: none; white-space: nowrap; }
+
 .ui-date-range-picker:hover:not(:has(:disabled)) {
   border-color: var(--color-text-disabled);
 }

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ClinicalContext } from '../../shared/clinical/workContext'
 import type { InpatientAppointment, InpatientBed, InpatientEpisode } from '../../shared/api/inpatientApi'
@@ -434,5 +435,161 @@ describe('入院登记 V2 验收覆盖 (AC1-AC12)', () => {
     const reasonInput = screen.getByLabelText('转床原因')
     expect(reasonInput).toHaveValue('')
     expect(await screen.findByText(/已自动过滤 1 张未关联当前入院科室/)).toBeInTheDocument()
+  })
+
+  it('P1-1: mounted admission query reacts to subsequent ?episodeId= route changes and clears blocking filters', async () => {
+    const secondEpisode: InpatientEpisode = {
+      ...activeEpisodeFixture,
+      id: 'ep-second', encounterId: 'enc-second', episodeNo: 'IP20261103002',
+      residentId: 'resident-b', residentName: '赵二院', healthRecordNo: 'HR9002',
+      wardId: 'ward-2', wardName: '外一病区', bedId: 'bed-3', bedNo: '08床',
+      insuranceRegistration: { status: 'REGISTERED', insuranceVisitNo: 'YB-202' },
+    }
+    const api = {
+      inpatient: {
+        bootstrap: vi.fn().mockResolvedValue({ beds: bedsFixture, episodes: [activeEpisodeFixture, secondEpisode] }),
+        retryInsuranceRegistration: vi.fn(),
+      },
+      dictionaries: { systemEnum: inpatientSystemEnumMock() },
+    } as unknown as RhnApi
+
+    function Harness() {
+      const navigate = useNavigate()
+      return <>
+        <button type="button" onClick={() => navigate('/inpatient/admission-query?episodeId=ep-second')}>跳至第二位患者</button>
+        <button type="button" onClick={() => navigate('/inpatient/admission-query?episodeId=ep-active')}>跳回第一位患者</button>
+        <InpatientAdmissionQueryWorkspace api={api} clinicalContext={clinicalContext} />
+      </>
+    }
+
+    render(<MemoryRouter initialEntries={['/inpatient/admission-query?episodeId=ep-active']}>
+      <QueryClientProvider client={createQueryClient()}>
+        <Harness />
+      </QueryClientProvider>
+    </MemoryRouter>)
+
+    // 首次定位到第一位在院患者
+    expect(await screen.findByRole('heading', { name: '王在院' })).toBeInTheDocument()
+
+    // 启用“医保登记失败”筛选（会隐藏第二位患者），再通过路由二次跳转定位第二位患者
+    await userEvent.click(screen.getByRole('button', { name: '医保登记失败 (1)' }))
+    await userEvent.click(screen.getByRole('button', { name: '跳至第二位患者' }))
+    expect(await screen.findByRole('heading', { name: '赵二院' })).toBeInTheDocument()
+
+    // 再次通过路由切回第一位患者
+    await userEvent.click(screen.getByRole('button', { name: '跳回第一位患者' }))
+    expect(await screen.findByRole('heading', { name: '王在院' })).toBeInTheDocument()
+  })
+
+  it('P1-2 & P2-1: admission form refreshes beds and clears stale bedId on 409 bed conflict, and opens modal bed picker', async () => {
+    const bootstrap = vi.fn()
+      .mockResolvedValueOnce({ beds: bedsFixture, episodes: [] })
+      .mockResolvedValue({
+        beds: [
+          { ...bedsFixture[0], displayStatus: 'OCCUPIED', residentName: '刚被占用' },
+          bedsFixture[1],
+          bedsFixture[2],
+        ],
+        episodes: [],
+      })
+    const admit = vi.fn().mockRejectedValueOnce({ status: 409, code: 'INPATIENT_BED_OCCUPIED', message: '目标床位已被占用，请重新选择' })
+    const api = {
+      residents: { search: vi.fn().mockResolvedValue([residentA]) },
+      inpatient: {
+        bootstrap,
+        admissionOptions: vi.fn().mockResolvedValue(admissionOptionsFixture),
+        appointments: vi.fn().mockResolvedValue([]),
+        admit,
+      },
+      dictionaries: {
+        systemEnum: inpatientSystemEnumMock(),
+        resolve: vi.fn().mockResolvedValue([]),
+        applicable: vi.fn().mockResolvedValue([{ code: 'CASH', name: '现金', attributes: { TENDER_TYPE: 'CASH', PAYMENT_PRECISION: '0.01', ROUNDING_MODE: 'HALF_UP' } }]),
+      },
+    } as unknown as RhnApi
+
+    render(<QueryClientProvider client={createQueryClient()}>
+      <InpatientAdmissionWorkspace api={api} clinicalContext={clinicalContext} />
+    </QueryClientProvider>)
+
+    // 选择患者 + 内科（自动带出内一病区）+ 通过可视化选床弹窗选择 01床
+    await userEvent.type(await screen.findByLabelText('患者姓名、证件或卡号'), '张患者')
+    await userEvent.click(screen.getByRole('button', { name: '查询' }))
+    await userEvent.click(await screen.findByRole('button', { name: /张患者/ }))
+    await screen.findByRole('button', { name: '重新选择' })
+    await userEvent.click(screen.getByLabelText('入院科室'))
+    await userEvent.click(screen.getByRole('option', { name: '内科' }))
+
+    // P1-3: 行内复合控件使用 .ui-field-inline 消除双层外框
+    expect(document.querySelectorAll('.ui-field-inline').length).toBeGreaterThanOrEqual(2)
+
+    // P2-1: 可视化选床使用居中宽弹窗（xwide），非全屏抽屉
+    await userEvent.click(screen.getByRole('button', { name: '可视化选床' }))
+    const pickerDialog = await screen.findByRole('dialog', { name: /可视化选床/ })
+    expect(pickerDialog).toHaveClass('ui-dialog--xwide')
+    expect(pickerDialog).not.toHaveClass('ui-drawer')
+    await userEvent.click(within(pickerDialog).getByRole('button', { name: '选择 101房 01床' }))
+
+    // 提交遭遇 409 床位冲突 -> 自动刷新 bootstrap 床位并清空已失效床位
+    await userEvent.click(screen.getByRole('button', { name: '确认入院登记' }))
+    expect(await screen.findByText(/已自动刷新最新床位列表，已清空冲突床位/)).toBeInTheDocument()
+    await waitFor(() => expect(bootstrap.mock.calls.length).toBeGreaterThanOrEqual(2))
+    expect(screen.getByLabelText('床位')).toHaveTextContent('暂不分床')
+  })
+
+  it('P2-3c: pending appointment badge stays in sync immediately when dialog fetches latest list or cancels appointment', async () => {
+    const appt1: InpatientAppointment = {
+      id: 'appt-1', revision: 0, appointmentNo: 'AP20261101', status: 'PENDING', statusText: '待入院',
+      residentId: residentA.id, residentName: residentA.fullName, healthRecordNo: residentA.healthRecordNo,
+      gender: '1', genderText: '男', birthDate: residentA.birthDate, organizationId: 'org-1',
+      sourceEncounterId: 'op-1', orderingPractitionerId: 'doc-1', orderingDepartmentId: 'dept-im',
+      admissionDepartmentId: 'dept-im', admissionDepartmentName: '内科',
+      wardId: 'ward-1', wardName: '内一病区', expectedAdmissionDate: '2026-11-05', expiresOnDate: '2026-11-12',
+      diagnoses: [], createdAt: '2026-11-01T09:00:00+08:00', updatedAt: '2026-11-01T09:00:00+08:00',
+    }
+    const appt2: InpatientAppointment = {
+      ...appt1, id: 'appt-2', appointmentNo: 'AP20261102',
+      residentId: residentB.id, residentName: residentB.fullName, healthRecordNo: residentB.healthRecordNo,
+    }
+    let serverAppointments: InpatientAppointment[] = [appt1]
+    const appointments = vi.fn().mockImplementation(async () => [...serverAppointments])
+    const cancelAppointment = vi.fn().mockImplementation(async (id: string) => {
+      serverAppointments = serverAppointments.filter((item) => item.id !== id)
+      return { ...appt1, id, status: 'CANCELLED', statusText: '已取消' }
+    })
+    const api = {
+      residents: { search: vi.fn().mockResolvedValue([]) },
+      inpatient: {
+        bootstrap: vi.fn().mockResolvedValue({ beds: bedsFixture, episodes: [] }),
+        admissionOptions: vi.fn().mockResolvedValue(admissionOptionsFixture),
+        appointments,
+        cancelAppointment,
+      },
+      dictionaries: { systemEnum: inpatientSystemEnumMock(), items: vi.fn().mockResolvedValue([]) },
+      billing: { paymentMethods: vi.fn().mockResolvedValue([{ code: 'CASH', name: '现金', precision: '0.01', enabled: true, sortOrder: 1 }]) },
+    } as unknown as RhnApi
+
+    render(<QueryClientProvider client={createQueryClient()}>
+      <InpatientAdmissionWorkspace api={api} clinicalContext={clinicalContext} />
+    </QueryClientProvider>)
+
+    // 初始待入院角标为 1
+    const importButton = await screen.findByRole('button', { name: /预约调入/ })
+    await waitFor(() => expect(importButton).toHaveTextContent('预约调入1'))
+
+    // 服务端新增一条预约后，打开弹窗会立刻拉取最新列表并同步刷新主表单角标为 2（无需等待 30s）
+    serverAppointments = [appt1, appt2]
+    await userEvent.click(importButton)
+    const dialog = await screen.findByRole('dialog', { name: '预约调入' })
+    expect(await within(dialog).findByText(/AP20261102/)).toBeInTheDocument()
+    await waitFor(() => expect(importButton).toHaveTextContent('预约调入2'))
+
+    // 弹窗内取消一条预约后，主表单角标即时同步降为 1
+    const cancelButtons = within(dialog).getAllByRole('button', { name: '取消预约' })
+    await userEvent.click(cancelButtons[0])
+    await userEvent.type(within(dialog).getByLabelText('取消原因'), '患者改期')
+    await userEvent.click(within(dialog).getByRole('button', { name: '确认取消预约' }))
+    await waitFor(() => expect(cancelAppointment).toHaveBeenCalledWith('appt-1', '患者改期'))
+    await waitFor(() => expect(importButton).toHaveTextContent('预约调入1'))
   })
 })

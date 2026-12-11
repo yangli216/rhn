@@ -59,7 +59,10 @@
 .inpatient-query-toolbar { display: flex; flex-direction: column; gap: var(--space-2); }
 .inpatient-query-toolbar__secondary { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .inpatient-query-list { display: flex; flex-direction: column; }
-.inpatient-row-badges { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; white-space: nowrap; }
+.inpatient-row-aside { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; white-space: nowrap; }
+.inpatient-alert-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); }
+.inpatient-alert-row > span { flex: 1 1 auto; min-width: 0; }
+.inpatient-alert-row > .ui-button { flex: none; white-space: nowrap; }
 .inpatient-episode-detail { padding: var(--space-3); }
 .inpatient-episode-detail__header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
 .inpatient-episode-detail__identity { flex: 1 1 auto; min-width: 0; }
@@ -83,8 +86,10 @@
 .inpatient-admission-patient__search,
 .inpatient-admission-patient__identity { flex: 1; min-width: 0; }
 .inpatient-admission-patient__identity { display: flex; align-items: center; gap: var(--space-3); }
-.inpatient-admission-patient__identity > .ui-description-list { flex: 1; min-width: 0; gap: var(--space-1) var(--space-4); }
-.inpatient-admission-patient__identity > .ui-description-list dd { margin-top: 0; }
+.inpatient-admission-patient__identity > strong { flex: none; white-space: nowrap; }
+.inpatient-admission-patient__identity > .ui-description-list { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+.inpatient-admission-patient__identity > .ui-description-list > div { flex: 0 1 auto; min-width: 0; }
+.inpatient-admission-patient__identity > .ui-description-list dd { margin-top: 0; white-space: nowrap; }
 .inpatient-admission-patient__trailing { flex: none; display: flex; align-items: center; gap: var(--space-2); }
 /* ui-allow: 预约调入按钮内置待入院数量角标 */
 .inpatient-btn-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.25rem; height: 1.25rem; margin-left: var(--space-1); padding: 0 var(--space-1); border-radius: var(--radius-full); background: var(--color-brand-primary); color: var(--color-surface); font-size: var(--font-size-small); font-weight: var(--font-weight-semibold); }
@@ -94,9 +99,6 @@
 .inpatient-admission-fields > .ui-field.is-time,
 .inpatient-admission-fields > .ui-field.is-bed { grid-column: span 2; }
 .inpatient-admission-fields textarea { width: 100%; min-height: var(--control-height-default); resize: vertical; }
-.inpatient-inline-control { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
-.inpatient-inline-control > :first-child { flex: 1 1 auto; min-width: 0; }
-.inpatient-inline-control > .ui-button { flex: none; white-space: nowrap; }
 .inpatient-admission-diagnoses-field { grid-column: 1 / -1; display: grid; gap: var(--space-2); margin-block: var(--space-1); }
 .inpatient-admission-diagnoses-field__header { display: flex; align-items: baseline; gap: var(--space-2); }
 /* ui-allow: 诊断选填字段标题与说明遵循表单字段层级 */

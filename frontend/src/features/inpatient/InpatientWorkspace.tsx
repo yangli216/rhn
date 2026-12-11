@@ -139,8 +139,12 @@ export function InpatientAdmissionWorkspace({ api, clinicalContext, onNavigate }
     return <FormPage {...pageProps} onSubmit={(event) => event.preventDefault()}
       feedback={bootstrap.error ? <Alert>{errorMessage(bootstrap.error)}</Alert> : undefined} footer={queryButton}>
       {bootstrap.isPending ? <LoadingState label="正在加载病区与床位…" /> :
-        <Alert tone="warning" placement="inline">床位信息加载失败，请重试。
-          <Button variant="secondary" onClick={() => void bootstrap.refetch()}>重试床位查询</Button></Alert>}
+        <Alert tone="warning" placement="inline">
+          <div className="inpatient-alert-row">
+            <span>床位信息加载失败，请重试。</span>
+            <Button size="sm" variant="secondary" onClick={() => void bootstrap.refetch()}>重试床位查询</Button>
+          </div>
+        </Alert>}
     </FormPage>
   }
   return <AdmissionForm key={clinicalContext.organization.id} api={api} beds={beds}
@@ -187,10 +191,15 @@ function AdmissionResult({ api, value, onChange }: {
       医保住院登记成功，医保住院号 <strong>{registration.insuranceVisitNo || '—'}</strong>
       {registration.registeredAt ? `（${formatDateTime(registration.registeredAt)}）` : ''}。</Alert>}
     {insuranceApplies && registration?.status !== 'REGISTERED' && <Alert tone="warning" placement="inline">
-      {registration?.status === 'FAILED'
-        ? `医保住院登记失败：${registration.message || '医保未返回失败原因'}。入院已完成，可重试医保登记。`
-        : '医保住院登记尚未完成，可重试医保登记。'}
-      <Button variant="secondary" busy={retry.isPending} onClick={() => retry.mutate()}>重试医保登记</Button></Alert>}
+      <div className="inpatient-alert-row">
+        <span>
+          {registration?.status === 'FAILED'
+            ? `医保住院登记失败：${registration.message || '医保未返回失败原因'}。入院已完成，可重试医保登记。`
+            : '医保住院登记尚未完成，可重试医保登记。'}
+        </span>
+        <Button size="sm" variant="secondary" busy={retry.isPending} onClick={() => retry.mutate()}>重试医保登记</Button>
+      </div>
+    </Alert>}
     {retry.error && <Alert>{errorMessage(retry.error)}</Alert>}
   </Panel>
 }
@@ -347,6 +356,7 @@ function AdmissionForm({ api, beds, activeEpisodes, organizationId, pageProps, o
   onOpenQuery: (episodeId?: string) => void
   onSuccess: (value: AdmissionCompletion) => void | Promise<void>
 }) {
+  const queryClient = useQueryClient()
   const units = useAdmissionUnits(api, organizationId, beds)
   // 入院登记封闭码值由后端系统枚举发布，同时为高频默认值提供无闪烁展示。
   const admissionSources = useSystemEnum(api.dictionaries, 'VIS_INPATIENT_ADMISSION_SOURCE')
@@ -357,7 +367,7 @@ function AdmissionForm({ api, beds, activeEpisodes, organizationId, pageProps, o
   const paymentMethods = useSystemEnum(api.dictionaries, 'VIS_INPATIENT_PAYMENT_METHOD')
 
   const pendingAppointmentsQuery = useQuery({
-    queryKey: ['inpatient-appointments', organizationId, 'PENDING', 'summary'],
+    queryKey: ['inpatient-appointments', organizationId, 'PENDING', ''],
     queryFn: () => (typeof api.inpatient.appointments === 'function'
       ? api.inpatient.appointments({ status: 'PENDING' })
       : Promise.resolve([])),
@@ -399,6 +409,7 @@ function AdmissionForm({ api, beds, activeEpisodes, organizationId, pageProps, o
   const [chosenDepositMethod, setDepositPaymentMethod] = useState('')
   const [submitAttempted, setSubmitAttempted] = useState(false)
   const [validationMessages, setValidationMessages] = useState<string[]>([])
+  const [bedConflictRefreshed, setBedConflictRefreshed] = useState(false)
 
   // 幂等请求号绑定到单次表单会话，仅在重置表单、切换患者或提交成功后刷新 UUID。
   const commandCodeRef = useRef(`ADMIT-${crypto.randomUUID()}`)
@@ -560,9 +571,19 @@ function AdmissionForm({ api, beds, activeEpisodes, organizationId, pageProps, o
       }
     },
     onSuccess: (result) => {
+      setBedConflictRefreshed(false)
       commandCodeRef.current = `ADMIT-${crypto.randomUUID()}`
       depositPaymentNoRef.current = `IPD-${crypto.randomUUID().slice(0, 12)}`
       return onSuccess(result)
+    },
+    onError: async (error) => {
+      if (isBedConflictError(error)) {
+        setBedId('')
+        commandCodeRef.current = `ADMIT-${crypto.randomUUID()}`
+        setBedConflictRefreshed(true)
+        await queryClient.invalidateQueries({ queryKey: ['inpatient-bootstrap'] })
+        await queryClient.refetchQueries({ queryKey: ['inpatient-bootstrap'] })
+      }
     },
   })
 
@@ -597,6 +618,7 @@ function AdmissionForm({ api, beds, activeEpisodes, organizationId, pageProps, o
     setDepositPaymentMethod('')
     setSubmitAttempted(false)
     setValidationMessages([])
+    setBedConflictRefreshed(false)
     admit.reset()
     commandCodeRef.current = `ADMIT-${crypto.randomUUID()}`
     depositPaymentNoRef.current = `IPD-${crypto.randomUUID().slice(0, 12)}`
@@ -784,6 +806,7 @@ function AdmissionForm({ api, beds, activeEpisodes, organizationId, pageProps, o
       return
     }
     setValidationMessages([])
+    setBedConflictRefreshed(false)
     admit.mutate()
   }
 
@@ -804,34 +827,45 @@ function AdmissionForm({ api, beds, activeEpisodes, organizationId, pageProps, o
     onSubmit={(event) => { event.preventDefault(); validateAndSubmit() }}
     feedback={<div ref={feedbackRef} className="inpatient-admission-feedback">
       {admit.error && <Alert tone="error">{errorMessage(admit.error)}</Alert>}
+      {bedConflictRefreshed && <Alert tone="info" placement="inline">
+        已自动刷新最新床位列表，已清空冲突床位，请重新选择可用床位或暂不分床。
+      </Alert>}
       {validationMessages.length > 0 && <Alert tone="error" placement="inline">
         请补齐以下必填或校验项：{validationMessages.join('；')}
       </Alert>}
       {activeEpisodeForSelected && <Alert tone="warning" placement="inline">
-        <span>
-          该居民当前已在院（住院号 <strong>{activeEpisodeForSelected.episodeNo}</strong>，
-          {[activeEpisodeForSelected.wardName, activeEpisodeForSelected.bedNo ?? '未分床'].filter(Boolean).join(' · ')}），
-          不能重复办理入院登记。
-        </span>
-        <Button type="button" size="sm" variant="secondary"
-          onClick={() => onOpenQuery(activeEpisodeForSelected.id)}>查看当前在院记录</Button>
+        <div className="inpatient-alert-row">
+          <span>
+            该居民当前已在院（住院号 <strong>{activeEpisodeForSelected.episodeNo}</strong>，
+            {[activeEpisodeForSelected.wardName, activeEpisodeForSelected.bedNo ?? '未分床'].filter(Boolean).join(' · ')}），
+            不能重复办理入院登记。
+          </span>
+          <Button type="button" size="sm" variant="secondary"
+            onClick={() => onOpenQuery(activeEpisodeForSelected.id)}>查看当前在院记录</Button>
+        </div>
       </Alert>}
       {matchingPendingAppointment && <Alert tone="info" placement="inline">
-        <span>
-          该居民名下已有本机构待入院预约 <strong>{matchingPendingAppointment.appointmentNo}</strong>
-          （拟入院科室：{matchingPendingAppointment.admissionDepartmentName || '—'}，预计 {matchingPendingAppointment.expectedAdmissionDate}），
-          直接手工办理将自动作废原预约。
-        </span>
-        <Button type="button" size="sm" variant="secondary"
-          onClick={() => applyAppointment(matchingPendingAppointment)}>一键转为预约调入</Button>
+        <div className="inpatient-alert-row">
+          <span>
+            该居民名下已有本机构待入院预约 <strong>{matchingPendingAppointment.appointmentNo}</strong>
+            （拟入院科室：{matchingPendingAppointment.admissionDepartmentName || '—'}，预计 {matchingPendingAppointment.expectedAdmissionDate}），
+            直接手工办理将自动作废原预约。
+          </span>
+          <Button type="button" size="sm" variant="secondary"
+            onClick={() => applyAppointment(matchingPendingAppointment)}>一键转为预约调入</Button>
+        </div>
       </Alert>}
       {importedAppointment && <Alert tone="info" placement="inline">
-        已调入住院预约 <strong>{importedAppointment.appointmentNo}</strong>
-        {importedAppointment.orderingDepartmentName || importedAppointment.orderingPractitionerName
-          ? `（${[importedAppointment.orderingDepartmentName, importedAppointment.orderingPractitionerName].filter(Boolean).join(' · ')}，预计 ${importedAppointment.expectedAdmissionDate}）`
-          : `（预计 ${importedAppointment.expectedAdmissionDate}）`}
-        ，办理入院成功后将自动转为“已入院”。
-        <Button type="button" size="sm" variant="text" onClick={() => setImportedAppointment(null)}>取消关联预约</Button>
+        <div className="inpatient-alert-row">
+          <span>
+            已调入住院预约 <strong>{importedAppointment.appointmentNo}</strong>
+            {importedAppointment.orderingDepartmentName || importedAppointment.orderingPractitionerName
+              ? `（${[importedAppointment.orderingDepartmentName, importedAppointment.orderingPractitionerName].filter(Boolean).join(' · ')}，预计 ${importedAppointment.expectedAdmissionDate}）`
+              : `（预计 ${importedAppointment.expectedAdmissionDate}）`}
+            ，办理入院成功后将自动转为“已入院”。
+          </span>
+          <Button type="button" size="sm" variant="text" onClick={() => setImportedAppointment(null)}>取消关联预约</Button>
+        </div>
       </Alert>}
       <AdmissionPatientBar api={api} resident={resident} activeEpisodeByResidentId={activeEpisodeByResidentId}
         onSelect={handleResidentSelect}
@@ -850,8 +884,12 @@ function AdmissionForm({ api, beds, activeEpisodes, organizationId, pageProps, o
           </Button>
           <Button type="button" variant="secondary" onClick={() => handleNavigateToQuery()}>查询登记记录</Button>
         </>} />
-      {appointmentDialogOpen && <AppointmentImportDialog api={api} importedId={importedAppointment?.id}
-        onClose={() => setAppointmentDialogOpen(false)}
+      {appointmentDialogOpen && <AppointmentImportDialog api={api} organizationId={organizationId}
+        importedId={importedAppointment?.id}
+        onClose={() => {
+          setAppointmentDialogOpen(false)
+          void queryClient.invalidateQueries({ queryKey: ['inpatient-appointments'] })
+        }}
         onImport={applyAppointment}
         onCancelled={(cancelledId) => {
           if (importedAppointment?.id === cancelledId) setImportedAppointment(null)
@@ -865,7 +903,10 @@ function AdmissionForm({ api, beds, activeEpisodes, organizationId, pageProps, o
         selectedBedId={bedId}
         residentGender={resident?.gender}
         allowUnassigned
-        onSelect={(nextBedId) => setBedId(nextBedId)}
+        onSelect={(nextBedId) => {
+          setBedId(nextBedId)
+          setBedConflictRefreshed(false)
+        }}
         onClose={() => setBedPickerOpen(false)} />}
       {leaveConfirmTarget !== null && <Dialog title="确认离开入院登记？" size="default"
         onClose={() => setLeaveConfirmTarget(null)}
@@ -895,7 +936,7 @@ function AdmissionForm({ api, beds, activeEpisodes, organizationId, pageProps, o
       <div className="inpatient-admission-fields">
         <FormField label="入院时间" required className="is-time"
           error={submitAttempted && !admittedAt ? '请选择入院时间' : undefined}>
-          <div className="inpatient-inline-control">
+          <div className="ui-field-inline">
             <DateTimePicker value={admittedAt} max={localDateTimeValue()} onChange={setAdmittedAt} clearable={false} />
             <Button type="button" variant="secondary" onClick={() => setAdmittedAt(localDateTimeValue())}>设为当前时间</Button>
           </div>
@@ -976,10 +1017,13 @@ function AdmissionForm({ api, beds, activeEpisodes, organizationId, pageProps, o
           })}
         </FormField>
         <FormField label="床位" className="is-bed" hint="选填，可暂不分床，登记后再分配。">
-          <div className="inpatient-inline-control">
+          <div className="ui-field-inline">
             <Select aria-label="床位" value={bedId || NO_BED} options={bedOptions} disabled={!wardId}
               placeholder={wardId ? '暂不分床' : '请先选择病区'} clearable={false} searchable={false}
-              onChange={(value) => setBedId(value === NO_BED ? '' : value)} />
+              onChange={(value) => {
+                setBedId(value === NO_BED ? '' : value)
+                setBedConflictRefreshed(false)
+              }} />
             <Button type="button" variant="secondary" disabled={!wardId}
               onClick={() => setBedPickerOpen(true)}>可视化选床</Button>
           </div>
@@ -1039,8 +1083,10 @@ function AdmissionForm({ api, beds, activeEpisodes, organizationId, pageProps, o
         </FormField>
         {depositMethods.isError && <div className="inpatient-admission-note">
           <Alert tone="warning" placement="inline">
-            预交金支付方式加载失败：{errorMessage(depositMethods.error)}
-            <Button type="button" size="sm" variant="secondary" onClick={() => void depositMethods.refetch()}>重试加载</Button>
+            <div className="inpatient-alert-row">
+              <span>预交金支付方式加载失败：{errorMessage(depositMethods.error)}</span>
+              <Button type="button" size="sm" variant="secondary" onClick={() => void depositMethods.refetch()}>重试加载</Button>
+            </div>
           </Alert>
         </div>}
         {payment === 'BASIC_MEDICAL_INSURANCE' && <div className="inpatient-admission-note">
@@ -1051,8 +1097,9 @@ function AdmissionForm({ api, beds, activeEpisodes, organizationId, pageProps, o
   </FormPage>
 }
 
-export function AppointmentImportDialog({ api, importedId, onClose, onImport, onCancelled }: {
+export function AppointmentImportDialog({ api, organizationId = 'current', importedId, onClose, onImport, onCancelled }: {
   api: RhnApi
+  organizationId?: string
   importedId?: string
   onClose: () => void
   onImport: (appointment: InpatientAppointment) => void
@@ -1066,8 +1113,9 @@ export function AppointmentImportDialog({ api, importedId, onClose, onImport, on
   const [cancelAttempted, setCancelAttempted] = useState(false)
 
   const pendingQuery = useQuery({
-    queryKey: ['inpatient-appointments', 'PENDING', searchKeyword],
+    queryKey: ['inpatient-appointments', organizationId, 'PENDING', searchKeyword],
     queryFn: () => api.inpatient.appointments({ status: 'PENDING', keyword: searchKeyword || undefined }),
+    refetchOnMount: 'always',
   })
   const pendingItems = (pendingQuery.data ?? []).filter((item) => item.status === 'PENDING')
 
@@ -1248,7 +1296,7 @@ export function AssignBedDialog({ api, episode, beds: initialBeds, onClose, onSu
       {conflictRefreshed && <Alert tone="info" placement="inline">已自动刷新最新床位列表，请重新选择可用床位。</Alert>}
       {targets.length === 0 && <Alert tone="warning" placement="inline">入院病区暂无可用床位，请待床位释放后再分配。</Alert>}
       <FormField label="目标床位" required>
-        <div className="inpatient-inline-control">
+        <div className="ui-field-inline">
           <Select aria-label="目标床位" value={bedId} placeholder="请选择可用床位"
             options={targets.map((bed) => ({ value: bed.id, label: bedOptionLabel(bed) }))}
             emptyText="暂无可用床位" clearable={false} searchable={false} disabled={targets.length === 0}

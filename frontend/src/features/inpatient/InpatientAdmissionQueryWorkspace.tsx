@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInRouterContext, useLocation } from 'react-router-dom'
 import { isoToBusinessWallTime } from '../../shared/businessTime'
 import type { ClinicalContext } from '../../shared/clinical/workContext'
 import type { InpatientEpisode } from '../../shared/api/inpatientApi'
@@ -31,14 +32,16 @@ export function PatientRow({ value, active, onClick }: {
 }) {
   const admitted = value.status === 'ADMITTED'
   const insuranceFailed = value.insuranceRegistration?.status === 'FAILED'
+  const titleText = `${value.bedNo ?? (admitted ? '未分床' : '已离院')} ${value.residentName}`
   return <ListItemButton selected={active} onSelect={onClick}
-    title={`${value.bedNo ?? (admitted ? '未分床' : '已离院')} ${value.residentName}`}
-    badge={<span className="inpatient-row-badges">
+    title={titleText}
+    hint={`${titleText} · ${value.episodeNo} · ${value.healthRecordNo}${insuranceFailed ? ' · 医保登记失败' : ''}`}
+    badge={<StatusBadge tone={admitted ? 'info' : 'neutral'}>{admitted ? '在院' : '已出院'}</StatusBadge>}
+    meta={`${value.genderText ?? '未知'} · ${formatAge(value.birthDate)} · ${value.episodeNo}`}
+    aside={<span className="inpatient-row-aside">
       {insuranceFailed && <StatusBadge tone="danger">医保失败</StatusBadge>}
-      <StatusBadge tone={admitted ? 'info' : 'neutral'}>{admitted ? '在院' : '已出院'}</StatusBadge>
-    </span>}
-    meta={`${value.genderText ?? '未知'} · ${formatAge(value.birthDate)} · ${value.healthRecordNo}`}
-    aside={<span>{value.episodeNo} · {formatDateTime(value.admittedAt)}</span>} />
+      <span>{formatDateTime(value.admittedAt)}</span>
+    </span>} />
 }
 
 export function EpisodeDetail({
@@ -92,13 +95,15 @@ export function EpisodeDetail({
 
     {insuranceFailed && <div className="inpatient-episode-detail__insurance-alert">
       <Alert tone="warning" placement="inline">
-        <span>
-          {registration?.status === 'FAILED'
-            ? `医保住院登记（2401）失败：${registration.message || '医保未返回失败原因'}`
-            : '医保住院登记（2401）尚未完成，请核实参保信息后重试。'}
-        </span>
-        {onRetryInsurance && <Button size="sm" variant="secondary" busy={retryingInsurance}
-          onClick={onRetryInsurance}>重试医保登记</Button>}
+        <div className="inpatient-alert-row">
+          <span>
+            {registration?.status === 'FAILED'
+              ? `医保住院登记（2401）失败：${registration.message || '医保未返回失败原因'}`
+              : '医保住院登记（2401）尚未完成，请核实参保信息后重试。'}
+          </span>
+          {onRetryInsurance && <Button size="sm" variant="secondary" busy={retryingInsurance}
+            onClick={onRetryInsurance}>重试医保登记</Button>}
+        </div>
       </Alert>
       {Boolean(retryInsuranceError) && <Alert tone="error">{errorMessage(retryInsuranceError)}</Alert>}
     </div>}
@@ -137,11 +142,7 @@ export function EpisodeDetail({
   </div>
 }
 
-export function InpatientAdmissionQueryWorkspace({
-  api,
-  clinicalContext,
-  renderAssignBedDialog,
-}: {
+interface InpatientAdmissionQueryWorkspaceProps {
   api: RhnApi
   clinicalContext: ClinicalContext
   renderAssignBedDialog: (props: {
@@ -149,6 +150,17 @@ export function InpatientAdmissionQueryWorkspace({
     onClose: () => void
     onSuccess: () => void | Promise<void>
   }) => React.ReactNode
+}
+
+function InpatientAdmissionQueryWorkspaceContent({
+  api,
+  clinicalContext,
+  renderAssignBedDialog,
+  locationSearch,
+  locationKey,
+}: InpatientAdmissionQueryWorkspaceProps & {
+  locationSearch: string
+  locationKey: string
 }) {
   const [history, setHistory] = useState(false)
   const [keyword, setKeyword] = useState('')
@@ -201,21 +213,49 @@ export function InpatientAdmissionQueryWorkspace({
     return true
   }), [allEpisodes, dateRange.from, dateRange.to, insuranceFailedOnly, unassignedOnly, wardFilter])
 
-  // 支持从入院登记页已在院警示直达查看（?episodeId=... 或 ?encounterId=...）。
+  const searchParams = useMemo(() => new URLSearchParams(locationSearch), [locationSearch])
+  const targetEpisodeId = searchParams.get('episodeId') ?? ''
+  const targetEncounterId = searchParams.get('encounterId') ?? ''
+  const urlTargetMarker = targetEpisodeId || targetEncounterId
+  const urlRequestKey = urlTargetMarker ? `${locationKey}:${urlTargetMarker}` : ''
+
+  // 支持从入院登记页已在院警示直达查看（?episodeId=... 或 ?encounterId=...），兼容已挂载页面二次跳转定位。
   useEffect(() => {
-    const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
-    const targetEpisodeId = searchParams?.get('episodeId') ?? ''
-    const targetEncounterId = searchParams?.get('encounterId') ?? ''
-    const marker = targetEpisodeId || targetEncounterId
-    if (!marker || handledUrlEpisode.current === marker || allEpisodes.length === 0) return
+    if (!urlRequestKey) {
+      handledUrlEpisode.current = ''
+      return
+    }
+    if (handledUrlEpisode.current === urlRequestKey) return
     const matched = targetEpisodeId
       ? allEpisodes.find((ep) => ep.id === targetEpisodeId)
       : allEpisodes.find((ep) => ep.encounterId === targetEncounterId)
     if (matched) {
-      handledUrlEpisode.current = marker
+      handledUrlEpisode.current = urlRequestKey
+      if (wardFilter && matched.wardId !== wardFilter) setWardFilter('')
+      if (unassignedOnly && (matched.status !== 'ADMITTED' || Boolean(matched.bedId))) setUnassignedOnly(false)
+      if (insuranceFailedOnly && matched.insuranceRegistration?.status !== 'FAILED') setInsuranceFailedOnly(false)
+      if (dateRange.from || dateRange.to) {
+        const admittedDate = isoToBusinessWallTime(matched.admittedAt).slice(0, 10)
+        if ((dateRange.from && admittedDate < dateRange.from) || (dateRange.to && admittedDate > dateRange.to)) {
+          setDateRange({ from: '', to: '' })
+        }
+      }
       setSelectedId(matched.id)
+      return
     }
-  }, [allEpisodes])
+    if (!bootstrap.isPending && !bootstrap.isFetching) {
+      if (submittedKeyword) {
+        setKeyword('')
+        setSubmittedKeyword('')
+      } else if (!history) {
+        setHistory(true)
+      }
+    }
+  }, [
+    allEpisodes, bootstrap.isFetching, bootstrap.isPending, dateRange.from, dateRange.to,
+    history, insuranceFailedOnly, submittedKeyword, targetEncounterId, targetEpisodeId,
+    unassignedOnly, urlRequestKey, wardFilter,
+  ])
 
   const selected = filteredEpisodes.find((value) => value.id === selectedId) ?? filteredEpisodes[0]
 
@@ -297,8 +337,10 @@ export function InpatientAdmissionQueryWorkspace({
       navigationHeader={<PanelHead title="登记记录" meta={`${filteredEpisodes.length} 条`} />}
       navigation={bootstrap.isPending ? <LoadingState label="正在查询入院登记…" /> : bootstrap.isError ? (
         <Alert tone="warning" placement="inline">
-          入院登记查询失败，请重试。
-          <Button size="sm" variant="secondary" onClick={() => void bootstrap.refetch()}>重试登记查询</Button>
+          <div className="inpatient-alert-row">
+            <span>入院登记查询失败，请重试。</span>
+            <Button size="sm" variant="secondary" onClick={() => void bootstrap.refetch()}>重试登记查询</Button>
+          </div>
         </Alert>
       ) : filteredEpisodes.length === 0 ? (
         <EmptyState icon="residents" title="没有匹配的登记记录" copy="请调整查询条件后重试。" />
@@ -337,4 +379,16 @@ export function InpatientAdmissionQueryWorkspace({
       },
     })}
   </>
+}
+
+function InpatientAdmissionQueryWorkspaceWithRouter(props: InpatientAdmissionQueryWorkspaceProps) {
+  const location = useLocation()
+  return <InpatientAdmissionQueryWorkspaceContent {...props} locationSearch={location.search} locationKey={location.key} />
+}
+
+export function InpatientAdmissionQueryWorkspace(props: InpatientAdmissionQueryWorkspaceProps) {
+  const inRouter = useInRouterContext()
+  if (inRouter) return <InpatientAdmissionQueryWorkspaceWithRouter {...props} />
+  const fallbackSearch = typeof window !== 'undefined' ? window.location.search : ''
+  return <InpatientAdmissionQueryWorkspaceContent {...props} locationSearch={fallbackSearch} locationKey="window" />
 }
