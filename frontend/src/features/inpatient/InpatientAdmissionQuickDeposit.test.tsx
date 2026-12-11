@@ -63,19 +63,22 @@ describe('InpatientAdmissionWorkspace quick deposit', () => {
     expect(screen.queryByText('从居民主索引选择患者，避免重复建档')).not.toBeInTheDocument()
     expect(screen.queryByText('登记入院时间、来源、方式及病情状态')).not.toBeInTheDocument()
     expect(screen.getByLabelText('联系电话')).toHaveValue('')
-    expect(screen.getByRole('button', { name: '确认入院登记' })).toBeDisabled()
+    // V2 默认预填高频值（AC5）
+    expect(screen.getByLabelText('入院途径')).toHaveTextContent('门诊建议入院')
+    expect(screen.getByLabelText('入院方式')).toHaveTextContent('步行')
+    expect(screen.getByLabelText('入院病情')).toHaveTextContent('一般')
+    expect(screen.getByLabelText('护理级别')).toHaveTextContent('三级护理')
+    expect(screen.getByLabelText('付费方式')).toHaveTextContent('基本医疗保险')
     expect(screen.getByLabelText('饮食类别')).toHaveTextContent('请选择')
-    for (const [label, option] of [['入院类型', '急诊入院'], ['入院来源', '急诊入院'], ['入院方式', '轮椅'],
+    for (const [label, option] of [['入院途径', '急诊入院'], ['入院方式', '轮椅'],
       ['入院病情', '急症'], ['护理级别', '一级护理'], ['付费方式', '自费']]) {
-      expect(screen.getByLabelText(label)).toHaveTextContent('请选择')
       await userEvent.click(screen.getByLabelText(label))
       await userEvent.click(screen.getByRole('option', { name: option }))
     }
-    expect(screen.getByRole('button', { name: '确认入院登记' })).toBeDisabled()
     await userEvent.click(screen.getByLabelText('入院科室'))
     await userEvent.click(screen.getByRole('option', { name: /综合病区/ }))
-    await userEvent.click(screen.getByLabelText('入院病区'))
-    await userEvent.click(screen.getByRole('option', { name: /综合病区/ }))
+    // 唯一关联病区自动选中
+    expect(screen.getByLabelText('入院病区')).toHaveTextContent('综合病区')
     await userEvent.type(screen.getByLabelText('联系人姓名'), '李家属')
     const relationship = screen.getByLabelText('与患者关系')
     await waitFor(() => expect(relationship).toBeEnabled())

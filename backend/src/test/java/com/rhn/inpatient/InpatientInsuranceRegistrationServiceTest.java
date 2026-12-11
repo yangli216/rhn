@@ -97,7 +97,10 @@ class InpatientInsuranceRegistrationServiceTest {
 
     @Test
     void registersBasicInsuranceEpisodeAndIsIdempotent() {
-        var view = service.registerIfRequired(episode.id(), WHERE);
+        var ctx = new InpatientRegistrationContext(
+                "D05", "内科", "内一病区", "12",
+                "DOC-001", "王主治", "发热咳嗽3天", "J18.900", "肺炎", "CLERK-01");
+        var view = service.registerIfRequired(episode.id(), ctx);
 
         assertThat(view.status()).isEqualTo("REGISTERED");
         assertThat(view.insuranceVisitNo()).isEqualTo("MOCK-IPD-ZY001");
@@ -107,13 +110,28 @@ class InpatientInsuranceRegistrationServiceTest {
         assertThat(lastRequest[0].deptCode()).isEqualTo("D05");
         assertThat(lastRequest[0].wardareaName()).isEqualTo("内一病区");
         assertThat(lastRequest[0].bedNo()).isEqualTo("12");
+        assertThat(lastRequest[0].atddrNo()).isEqualTo("DOC-001");
+        assertThat(lastRequest[0].drName()).isEqualTo("王主治");
+        assertThat(lastRequest[0].admDiagDscr()).isEqualTo("发热咳嗽3天");
+        assertThat(lastRequest[0].diseCodg()).isEqualTo("J18.900");
+        assertThat(lastRequest[0].diseName()).isEqualTo("肺炎");
+        assertThat(lastRequest[0].operatorId()).isEqualTo("CLERK-01");
 
-        var again = service.registerIfRequired(episode.id(), WHERE);
+        var again = service.registerIfRequired(episode.id(), ctx);
         assertThat(again.status()).isEqualTo("REGISTERED");
         assertThat(again.insuranceVisitNo()).isEqualTo(view.insuranceVisitNo());
         assertThat(calls.get()).isEqualTo(1);
         assertThat(store).hasSize(1);
         assertThat(service.view(episode.id()).status()).isEqualTo("REGISTERED");
+    }
+
+    @Test
+    void omitsAttendingDoctorWhenUnselectedAndStillSendsOperatorId() {
+        var view = service.registerIfRequired(episode.id(), WHERE);
+        assertThat(view.status()).isEqualTo("REGISTERED");
+        assertThat(lastRequest[0].atddrNo()).isNull();
+        assertThat(lastRequest[0].drName()).isNull();
+        assertThat(lastRequest[0].operatorId()).isEqualTo("tester");
     }
 
     @Test

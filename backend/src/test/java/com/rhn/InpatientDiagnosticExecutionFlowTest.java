@@ -33,7 +33,7 @@ class InpatientDiagnosticExecutionFlowTest extends RhnIntegrationTestSupport {
         JsonNode admission = postJson("/api/inpatient/admissions", """
                 {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"住院检验执行闭环测试",
-                 "commandCode":"IP-DX-ADMIT"}
+                 "admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"IP-DX-ADMIT"}
                 """.formatted(RESIDENT, BED), 201);
         String episodeId = admission.get("id").asString();
         String encounterId = admission.get("encounterId").asString();
@@ -175,7 +175,7 @@ class InpatientDiagnosticExecutionFlowTest extends RhnIntegrationTestSupport {
         JsonNode admission = postJson("/api/inpatient/admissions", """
                 {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"住院危急值闭环测试",
-                 "commandCode":"IP-CV-ADMIT"}
+                 "admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"IP-CV-ADMIT"}
                 """.formatted(RESIDENT, BED), 201);
         String encounterId = admission.get("encounterId").asString();
         JsonNode order = postJson("/api/inpatient/orders", """

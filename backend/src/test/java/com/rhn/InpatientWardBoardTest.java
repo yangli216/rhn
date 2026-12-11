@@ -25,7 +25,7 @@ class InpatientWardBoardTest extends RhnIntegrationTestSupport {
                 {"residentId":"362387869790213","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"362387869898512",
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
                  "admissionReason":"病区交接摘要测试","nursingLevelCode":"LEVEL_I",
-                 "commandCode":"IP-WARD-BOARD-ADMIT"}
+                 "admissionMethodCode":"WALKING","conditionCode":"GENERAL","paymentMethodCode":"SELF_PAY","commandCode":"IP-WARD-BOARD-ADMIT"}
                 """, wardContext(), 201);
         String episodeId = admission.get("id").asString();
         JsonNode order = postJson("/api/inpatient/orders", """

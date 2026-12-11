@@ -31,7 +31,7 @@ class InpatientSupplyAutoGenerationTest extends RhnIntegrationTestSupport {
         JsonNode admission = postJson("/api/inpatient/admissions", """
                 {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s",
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
-                 "admissionReason":"住院供药自动生成测试","commandCode":"IP-AUTO-SUPPLY-ADMIT"}
+                 "admissionReason":"住院供药自动生成测试","admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"IP-AUTO-SUPPLY-ADMIT"}
                 """.formatted(RESIDENT, BED));
         String episodeId = admission.get("id").asString();
         recordInpatientNoKnownDrugAllergy(RESIDENT, admission.get("encounterId").asString());

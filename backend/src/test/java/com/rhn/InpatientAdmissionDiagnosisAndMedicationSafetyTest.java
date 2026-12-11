@@ -27,7 +27,7 @@ class InpatientAdmissionDiagnosisAndMedicationSafetyTest extends RhnIntegrationT
         JsonNode admission = postJson("/api/inpatient/admissions", """
                 {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"入院诊断与用药安全验收",
-                 "commandCode":"IP-ADMISSION-SAFETY-ADMIT"}
+                 "admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"IP-ADMISSION-SAFETY-ADMIT"}
                 """.formatted(RESIDENT, BED_01), 201);
         String episodeId = admission.get("id").asString();
         String encounterId = admission.get("encounterId").asString();

@@ -38,7 +38,7 @@ class InpatientMedicationFulfillmentFlowTest extends RhnIntegrationTestSupport {
         JsonNode admission = postJson("/api/inpatient/admissions", """
                 {"residentId":"362387869790213","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"362387869898514",
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
-                 "admissionReason":"住院药品履约闭环测试","commandCode":"IP-MED-FLOW-ADMIT"}
+                 "admissionReason":"住院药品履约闭环测试","admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"IP-MED-FLOW-ADMIT"}
                 """, rhnWorkContext(), 201);
         String episodeId = admission.get("id").asString();
         recordInpatientNoKnownDrugAllergy("362387869790213", admission.get("encounterId").asString());
@@ -320,7 +320,7 @@ class InpatientMedicationFulfillmentFlowTest extends RhnIntegrationTestSupport {
         JsonNode admission = postJson("/api/inpatient/admissions", """
                 {"residentId":"362387869790213","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"362387869898514",
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
-                 "admissionReason":"停嘱药房收口测试","commandCode":"%s-ADMIT"}
+                 "admissionReason":"停嘱药房收口测试","admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"%s-ADMIT"}
                 """.formatted(prefix), rhnWorkContext(), 201);
         recordInpatientNoKnownDrugAllergy("362387869790213", admission.get("encounterId").asString());
         JsonNode order = postJson("/api/inpatient/orders", """

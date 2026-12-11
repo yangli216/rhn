@@ -22,53 +22,96 @@
 .inpatient-bed-board__body { flex: 1 1 0%; min-height: 0; overflow: auto; }
 .inpatient-room { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-border); }
 .inpatient-room:first-of-type { border-top: 0; }
-.inpatient-room > h3 { margin: 0 0 var(--space-2); color: var(--color-text-secondary); font-size: var(--font-size-small); }
-.inpatient-bed-grid { display: grid; grid-template-columns: repeat(4, minmax(8rem, 1fr)); gap: var(--space-2); }
-.inpatient-bed { min-width: 0; position: relative; overflow: hidden; border: 1px solid var(--color-border); border-left: .25rem solid var(--color-success); border-radius: var(--radius-md); background: var(--color-success-soft); }
+.inpatient-room__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-2); }
+/* ui-allow: 病房分组小标题沿用原有弱化字号与颜色 */
+.inpatient-room__head > h3 { margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-small); }
+/* ui-allow: 同室已住患者性别辅助提示文字 */
+.inpatient-room__head > small { color: var(--color-text-secondary); font-size: var(--font-size-small); }
+.inpatient-bed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: var(--space-2); }
+/* ui-allow: 床位状态卡片左色条与语义底色 */
+.inpatient-bed { min-width: 0; padding: var(--space-2) var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); border: 1px solid var(--color-border); border-left: .25rem solid var(--color-success); border-radius: var(--radius-md); background: var(--color-success-soft); }
 .inpatient-bed.is-active { border-color: var(--color-brand-primary); box-shadow: var(--shadow-focus); }
 .inpatient-bed--occupied { border-left-color: var(--color-info); background: var(--color-info-soft); }
 .inpatient-bed--cleaning { border-left-color: var(--color-warning); background: var(--color-warning-soft); }
 .inpatient-bed--blocked { border-left-color: var(--color-neutral); background: var(--color-neutral-soft); }
 .inpatient-bed--maintenance { border-left-color: var(--color-danger); background: var(--color-danger-soft); }
-.inpatient-bed__main { width: 100%; min-height: 6rem; padding: var(--space-2) var(--space-3); display: block; border: 0; color: var(--color-text-primary); background: transparent; text-align: left; cursor: pointer; }
-.inpatient-bed__main:disabled { cursor: default; opacity: 1; }
-.inpatient-bed__main > span { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.inpatient-bed__main strong { font-size: var(--font-size-h3); }
-.inpatient-bed__main b, .inpatient-bed__main small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.inpatient-bed__main b { margin-top: var(--space-2); }
-.inpatient-bed__main small { margin-top: var(--space-1); color: var(--color-text-secondary); font-size: var(--font-size-small); }
-.inpatient-bed > .ui-button { position: absolute; right: var(--space-1); bottom: var(--space-1); padding-inline: var(--space-2); }
-.inpatient-patient-panel, .inpatient-detail-panel { overflow: hidden; }
-.inpatient-patient-list { max-height: 21rem; padding: var(--space-2) var(--space-3); overflow-y: auto; }
-.inpatient-query-layout { grid-template-columns: minmax(31rem, 1.55fr) minmax(20rem, .75fr); }
-.inpatient-detail-panel { min-height: 28rem; position: sticky; top: var(--space-3); }
-.inpatient-detail-panel > .ui-empty-state { padding-top: var(--space-12); }
-.inpatient-episode-detail { padding: var(--space-4); }
-.inpatient-episode-detail > header { display: flex; justify-content: space-between; gap: var(--space-3); }
-.inpatient-episode-detail > header span, .inpatient-episode-detail > header p { color: var(--color-text-secondary); font-size: var(--font-size-small); }
-.inpatient-episode-detail > header h2 { margin: var(--space-1) 0; font-size: var(--font-size-h2); }
-.inpatient-episode-detail > header p { margin: 0; }
-.inpatient-episode-detail > .ui-description-list { margin-top: var(--space-4); }
-.inpatient-episode-detail > section { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+/* ui-allow: 加床卡片采用虚线外框强化与正床的视觉区分 */
+.inpatient-bed--extra { border-style: dashed; border-left-style: solid; }
+.inpatient-bed__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.inpatient-bed__title { min-width: 0; display: flex; align-items: center; gap: var(--space-1); }
+/* ui-allow: 床号主标文字大小沿用卡片标题层级 */
+.inpatient-bed__title strong { font-size: var(--font-size-h3); white-space: nowrap; }
+.inpatient-bed__content { min-height: 2.25rem; display: flex; flex-direction: column; justify-content: center; }
+.inpatient-bed__patient { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); min-width: 0; }
+.inpatient-bed__patient b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* ui-allow: 在院患者性别年龄辅助信息 */
+.inpatient-bed__demographics { flex: none; color: var(--color-text-secondary); font-size: var(--font-size-small); white-space: nowrap; }
+/* ui-allow: 空床或状态说明次要文字 */
+.inpatient-bed__vacant { color: var(--color-text-secondary); font-size: var(--font-size-small); }
+/* ui-allow: 床位卡片底部费用与操作分栏，避免按钮重叠遮挡费用 */
+.inpatient-bed__footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-top: var(--space-1); border-top: 1px solid var(--color-border); }
+/* ui-allow: 床位费标准次要文字，允许完整展示并在极端超长时省略 */
+.inpatient-bed__fee { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-secondary); font-size: var(--font-size-small); }
+.inpatient-bed__actions { flex: none; display: flex; align-items: center; gap: var(--space-1); }
+.inpatient-bed-picker__summary { margin-bottom: var(--space-3); }
+.inpatient-bed-picker__rooms { display: flex; flex-direction: column; }
+
+.inpatient-query-toolbar { display: flex; flex-direction: column; gap: var(--space-2); }
+.inpatient-query-toolbar__secondary { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.inpatient-query-list { display: flex; flex-direction: column; }
+.inpatient-row-badges { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; white-space: nowrap; }
+.inpatient-episode-detail { padding: var(--space-3); }
+.inpatient-episode-detail__header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.inpatient-episode-detail__identity { flex: 1 1 auto; min-width: 0; }
+/* ui-allow: 详情头部患者辅助信息弱化字色与字号 */
+.inpatient-episode-detail__identity span, .inpatient-episode-detail__identity p { color: var(--color-text-secondary); font-size: var(--font-size-small); }
+/* ui-allow: 详情头部患者姓名遵循 H2 语义字号 */
+.inpatient-episode-detail__identity h2 { margin: var(--space-1) 0; font-size: var(--font-size-h2); }
+.inpatient-episode-detail__identity p { margin: 0; }
+.inpatient-episode-detail__actions { flex: none; display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.inpatient-episode-detail__insurance-alert { margin-top: var(--space-3); display: grid; gap: var(--space-2); }
+.inpatient-episode-detail > .ui-description-list { margin-top: var(--space-3); }
+/* ui-allow: 详情分区顶部分隔线 */
+.inpatient-episode-detail > section { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
 .inpatient-episode-detail > section h3 { margin: 0; font-size: var(--font-size-h3); }
 .inpatient-episode-detail > section p { margin: var(--space-1) 0 0; }
 .inpatient-episode-detail > section small { color: var(--color-text-secondary); }
-/* 入院登记:FormPage 骨架 + 顶部患者条;滚动在模板表单区,此处只写布局。 */
-.inpatient-admission-patient { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--layout-panel-gap); min-width: 0; }
+
+/* 入院登记：FormPage 骨架 + 顶部聚焦患者条 + 均衡 4 列栅格；滚动在模板表单区。 */
+.inpatient-admission-feedback { display: flex; flex-direction: column; gap: var(--space-2); }
+.inpatient-admission-patient { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); margin-bottom: 0; min-width: 0; }
 .inpatient-admission-patient__search,
 .inpatient-admission-patient__identity { flex: 1; min-width: 0; }
 .inpatient-admission-patient__identity { display: flex; align-items: center; gap: var(--space-3); }
 .inpatient-admission-patient__identity > .ui-description-list { flex: 1; min-width: 0; gap: var(--space-1) var(--space-4); }
 .inpatient-admission-patient__identity > .ui-description-list dd { margin-top: 0; }
 .inpatient-admission-patient__trailing { flex: none; display: flex; align-items: center; gap: var(--space-2); }
-.inpatient-admission-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); column-gap: var(--space-4); }
-.inpatient-admission-fields > .ui-field { min-width: 0; margin-block: var(--space-2); }
-.inpatient-admission-fields > .ui-field.is-wide { grid-column: span 2; }
-.inpatient-admission-fields textarea { width: 100%; min-height: calc(var(--control-height-default) + var(--space-4)); resize: vertical; }
-.inpatient-admission-note { grid-column: 1 / -1; margin: 0; }
+/* ui-allow: 预约调入按钮内置待入院数量角标 */
+.inpatient-btn-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.25rem; height: 1.25rem; margin-left: var(--space-1); padding: 0 var(--space-1); border-radius: var(--radius-full); background: var(--color-brand-primary); color: var(--color-surface); font-size: var(--font-size-small); font-weight: var(--font-weight-semibold); }
+.inpatient-admission-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--space-4); row-gap: var(--space-1); }
+.inpatient-admission-fields > .ui-field { min-width: 0; margin-block: var(--space-1); }
+.inpatient-admission-fields > .ui-field.is-wide,
+.inpatient-admission-fields > .ui-field.is-time,
+.inpatient-admission-fields > .ui-field.is-bed { grid-column: span 2; }
+.inpatient-admission-fields textarea { width: 100%; min-height: var(--control-height-default); resize: vertical; }
+.inpatient-inline-control { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.inpatient-inline-control > :first-child { flex: 1 1 auto; min-width: 0; }
+.inpatient-inline-control > .ui-button { flex: none; white-space: nowrap; }
+.inpatient-admission-diagnoses-field { grid-column: 1 / -1; display: grid; gap: var(--space-2); margin-block: var(--space-1); }
+.inpatient-admission-diagnoses-field__header { display: flex; align-items: baseline; gap: var(--space-2); }
+/* ui-allow: 诊断选填字段标题与说明遵循表单字段层级 */
+.inpatient-admission-diagnoses-field__header > span { font-size: var(--font-size-small); font-weight: var(--font-weight-semibold); color: var(--color-text-primary); }
+/* ui-allow: 诊断选填字段辅助说明文字 */
+.inpatient-admission-diagnoses-field__header > small { font-size: var(--font-size-small); color: var(--color-text-secondary); }
+.inpatient-admission-diagnoses-field__add { display: flex; align-items: center; gap: var(--space-2); }
+.inpatient-admission-diagnoses-field__add > :first-child { flex: 1 1 auto; min-width: 0; max-width: 32rem; }
+.inpatient-admission-note { grid-column: 1 / -1; margin: var(--space-1) 0 0; }
 .inpatient-admission-summary { flex: 1; min-width: 0; }
 .inpatient-admission-result .ui-description-list { margin-block: var(--space-2); }
 .inpatient-admission-result .ui-alert { margin-block: var(--space-2); }
+.inpatient-quick-resident-form { display: grid; gap: var(--space-3); }
+.inpatient-quick-resident-coverage { display: grid; gap: var(--space-2); }
+.inpatient-quick-resident-toggle { display: flex; justify-content: flex-start; }
 .inpatient-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .inpatient-form-grid .is-wide { grid-column: 1 / -1; }
 .inpatient-form-grid textarea { width: 100%; resize: vertical; }
@@ -109,21 +152,8 @@
 .inpatient-record-editor__canvas { width: 794px; min-height: 40rem; margin: 0 auto; background: var(--color-surface); box-shadow: var(--shadow-md); }
 .inpatient-record-editor.is-readonly .inpatient-record-editor__canvas { background: var(--color-surface-subtle); }
 
-@media (max-width: 68rem) {
-  .inpatient-layout { grid-template-columns: 1fr; }
-  .inpatient-query-layout { grid-template-columns: 1fr; }
-  .inpatient-detail-panel { min-height: auto; position: static; }
-  .inpatient-bed-grid { grid-template-columns: repeat(3, minmax(8rem, 1fr)); }
-}
-@media (max-width: 47.5rem) {
-  .inpatient-toolbar {  flex-direction: column; }
-  .inpatient-station-context__search { grid-template-columns: 1fr; }
-  .inpatient-station-context__picker { grid-template-columns: 1fr; }
-  .inpatient-bed-grid { grid-template-columns: repeat(2, minmax(7rem, 1fr)); }
-  .inpatient-form-grid { grid-template-columns: 1fr; }
-  .inpatient-discharge-checks, .inpatient-disease-results { grid-template-columns: 1fr; }
-  .inpatient-form-grid .is-wide { grid-column: auto; }
-  .inpatient-record-editor__viewport { padding: var(--space-2); }
+@container (max-width: 72rem) {
+  .inpatient-admission-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 /* === 排班号源与周排班矩阵样式已迁移归入 scheduling-registration.css === */

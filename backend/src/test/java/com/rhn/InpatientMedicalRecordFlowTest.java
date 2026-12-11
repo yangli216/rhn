@@ -302,7 +302,7 @@ class InpatientMedicalRecordFlowTest extends RhnIntegrationTestSupport {
                                   "admissionReason":"反复咳嗽伴气促",
                                   "nursingLevelCode":"LEVEL_III",
                                   "dietCode":"NORMAL",
-                                  "commandCode":"%s"
+                                  "admissionMethodCode":"WALKING","conditionCode":"GENERAL","paymentMethodCode":"SELF_PAY","commandCode":"%s"
                                 }
                                 """.formatted(RESIDENT, BED, commandCode)))
                 .andExpect(status().isCreated())

@@ -35,7 +35,7 @@ class WardMedicationDeliveryFlowTest extends RhnIntegrationTestSupport {
         JsonNode admission = postJson("/api/inpatient/admissions", """
                 {"residentId":"362387869790213","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"362387869898514",
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
-                 "admissionReason":"病区配送交接测试","commandCode":"IP-WD-ADMIT"}
+                 "admissionReason":"病区配送交接测试","admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"IP-WD-ADMIT"}
                 """, rhnWorkContext(), 201);
         String episodeId = admission.get("id").asString();
         recordInpatientNoKnownDrugAllergy("362387869790213", admission.get("encounterId").asString());

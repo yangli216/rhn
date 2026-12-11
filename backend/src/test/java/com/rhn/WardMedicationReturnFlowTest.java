@@ -37,7 +37,7 @@ class WardMedicationReturnFlowTest extends RhnIntegrationTestSupport {
         JsonNode admission = postJson("/api/inpatient/admissions", """
                 {"residentId":"362387869790213","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"362387869898514",
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
-                 "admissionReason":"病区余药反向交接测试","commandCode":"WMR-ADMIT"}
+                 "admissionReason":"病区余药反向交接测试","admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"WMR-ADMIT"}
                 """, rhnWorkContext(), 201);
         String episodeId = admission.get("id").asString();
         String encounterId = admission.get("encounterId").asString();

@@ -50,7 +50,7 @@ class DiagnosisDomainTruthTest extends RhnIntegrationTestSupport {
         var admission = json(mockMvc.perform(post("/api/inpatient/admissions").with(rhnWorkContext())
                 .contentType(MediaType.APPLICATION_JSON).content("""
                 {"residentId":"362387869790213","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"362387869898512","admissionTypeCode":"GENERAL",
-                 "admissionSourceCode":"DIRECT","admissionReason":"诊断体系核查","commandCode":"%s"}
+                 "admissionSourceCode":"DIRECT","admissionReason":"诊断体系核查","admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"%s"}
                 """.formatted(UUID.randomUUID())))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
         String episode = admission.path("id").asString();

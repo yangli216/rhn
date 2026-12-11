@@ -305,7 +305,7 @@ class InpatientWardBedMaintenanceTest extends RhnIntegrationTestSupport {
                 {
                   "residentId":"%s","admissionDepartmentId":"%s","wardId":"%s","bedId":"%s",
                   "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
-                  "admissionReason":"占床保护与快照测试","commandCode":"WARD-BED-OCC-ADMIT"
+                  "admissionReason":"占床保护与快照测试","admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"WARD-BED-OCC-ADMIT"
                 }
                 """.formatted(RESIDENT, CLINICAL_IM, DEMO_WARD, DEMO_BED_01), rhnWorkContext(), 201);
         String episodeId = admitted.get("id").asString();
@@ -482,7 +482,7 @@ class InpatientWardBedMaintenanceTest extends RhnIntegrationTestSupport {
                                         {
                                           "residentId":"%s","admissionDepartmentId":"%s","wardId":"%s","bedId":"%s",
                                           "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
-                                          "admissionReason":"并发入院","commandCode":"CONC-ADMIT-01"
+                                          "admissionReason":"并发入院","admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"CONC-ADMIT-01"
                                         }
                                         """.formatted(RESIDENT, CLINICAL_IM, DEMO_WARD, DEMO_BED_01)))
                         .andReturn();
@@ -592,7 +592,7 @@ class InpatientWardBedMaintenanceTest extends RhnIntegrationTestSupport {
                 {
                   "residentId":"%s","admissionDepartmentId":"%s","wardId":"%s","bedId":"%s",
                   "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
-                  "admissionReason":"占床防呆测试","commandCode":"SYNC-ADMIT-01"
+                  "admissionReason":"占床防呆测试","admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"SYNC-ADMIT-01"
                 }
                 """.formatted(RESIDENT, CLINICAL_IM, syncedWardId, bedId), rhnWorkContext(), 201);
 

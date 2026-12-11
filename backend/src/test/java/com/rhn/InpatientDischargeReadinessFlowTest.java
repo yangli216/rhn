@@ -29,7 +29,7 @@ class InpatientDischargeReadinessFlowTest extends RhnIntegrationTestSupport {
                   "residentId":"%s",
                   "admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s",
                   "admissionReason":"出院闭环验收",
-                  "commandCode":"DISCHARGE-READY-ADMIT"
+                  "admissionSourceCode":"DIRECT","admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"DISCHARGE-READY-ADMIT"
                 }
                 """.formatted(RESIDENT, BED), 201);
         String episodeId = admission.get("id").asString();
@@ -175,7 +175,7 @@ class InpatientDischargeReadinessFlowTest extends RhnIntegrationTestSupport {
                   "residentId":"%s",
                   "admissionDepartmentId":"362387869899001","wardId":"362387869898510",
                   "admissionReason":"死亡出院应写文书验收",
-                  "commandCode":"DEATH-DISCHARGE-ADMIT"
+                  "admissionSourceCode":"DIRECT","admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"DEATH-DISCHARGE-ADMIT"
                 }
                 """.formatted(residentId), 201);
         String episodeId = admission.get("id").asString();

@@ -1,0 +1,340 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { isoToBusinessWallTime } from '../../shared/businessTime'
+import type { ClinicalContext } from '../../shared/clinical/workContext'
+import type { InpatientEpisode } from '../../shared/api/inpatientApi'
+import { formatAge, formatDateTime } from '../../shared/utils/displayFormat'
+import { dictionaryText } from '../../shared/presentation'
+import { errorMessage, type RhnApi } from '../../shared/rhnApi'
+import {
+  Alert, Button, ChoiceChip, DateRangePicker, DescriptionList, Dialog, EmptyState,
+  ListItemButton, LoadingState, PanelHead, SearchField, SegmentedControl, Select,
+  SelectableList, StatusBadge,
+} from '../../shared/ui'
+import { MasterDetailPage } from '../../shared/ui/templates/PageTemplates'
+import { useLoadedSystemEnumName, useSystemEnum } from '../../shared/ui/useSystemEnum'
+import type { DateRange } from '../../shared/utils/dateRange'
+import { InpatientOrderSheetPanel } from './InpatientOrderSheetPanel'
+
+async function loadInpatientBootstrap(api: RhnApi, status: 'ACTIVE' | 'ALL', keyword?: string) {
+  const value = await api.inpatient.bootstrap(status, keyword)
+  if (!value || !Array.isArray(value.beds) || !Array.isArray(value.episodes)) {
+    throw new Error('入院登记数据加载不完整，请重试')
+  }
+  return value
+}
+
+export function PatientRow({ value, active, onClick }: {
+  value: InpatientEpisode
+  active: boolean
+  onClick: () => void
+}) {
+  const admitted = value.status === 'ADMITTED'
+  const insuranceFailed = value.insuranceRegistration?.status === 'FAILED'
+  return <ListItemButton selected={active} onSelect={onClick}
+    title={`${value.bedNo ?? (admitted ? '未分床' : '已离院')} ${value.residentName}`}
+    badge={<span className="inpatient-row-badges">
+      {insuranceFailed && <StatusBadge tone="danger">医保失败</StatusBadge>}
+      <StatusBadge tone={admitted ? 'info' : 'neutral'}>{admitted ? '在院' : '已出院'}</StatusBadge>
+    </span>}
+    meta={`${value.genderText ?? '未知'} · ${formatAge(value.birthDate)} · ${value.healthRecordNo}`}
+    aside={<span>{value.episodeNo} · {formatDateTime(value.admittedAt)}</span>} />
+}
+
+export function EpisodeDetail({
+  value,
+  onTransfer,
+  onAssignBed,
+  onDischarge,
+  onViewOrderSheet,
+  onRetryInsurance,
+  retryingInsurance = false,
+  retryInsuranceError,
+}: {
+  value: InpatientEpisode
+  onTransfer?: () => void
+  /** 在院且未分床时在详情头部显示“分配床位”。 */
+  onAssignBed?: () => void
+  onDischarge?: () => void
+  onViewOrderSheet?: () => void
+  /** 医保 2401 登记失败时提供重试入口。 */
+  onRetryInsurance?: () => void
+  retryingInsurance?: boolean
+  retryInsuranceError?: unknown
+}) {
+  const unassigned = value.status === 'ADMITTED' && !value.bedId
+  const conditionName = useLoadedSystemEnumName('VIS_INPATIENT_CONDITION')
+  const sourceName = useLoadedSystemEnumName('VIS_INPATIENT_ADMISSION_SOURCE')
+  const registration = value.insuranceRegistration
+  const departmentName = value.admissionDepartmentName ?? value.departmentName
+  const insuranceApplies = value.paymentMethodCode === 'BASIC_MEDICAL_INSURANCE'
+    || (registration !== undefined && registration.status !== 'NOT_REQUIRED')
+  const insuranceFailed = insuranceApplies && registration?.status !== 'REGISTERED'
+  const pathwayText = value.admissionSourceCode
+    ? dictionaryText(value.admissionSourceCodeText ?? sourceName(value.admissionSourceCode), value.admissionSourceCode)
+    : undefined
+
+  return <div className="inpatient-episode-detail">
+    <header className="inpatient-episode-detail__header">
+      <div className="inpatient-episode-detail__identity">
+        <span>{departmentName} · {value.bedNo ?? (value.status === 'ADMITTED' ? '未分床' : '已离院')}</span>
+        <h2>{value.residentName}</h2>
+        <p>{value.genderText ?? '未知'} · {formatAge(value.birthDate)} · 健康档案 {value.healthRecordNo}</p>
+      </div>
+      <div className="inpatient-episode-detail__actions">
+        {unassigned && onAssignBed && <Button size="sm" variant="primary" onClick={onAssignBed}>分配床位</Button>}
+        {onViewOrderSheet && <Button size="sm" variant="secondary" onClick={onViewOrderSheet}>查看医嘱单</Button>}
+        <StatusBadge tone={value.status === 'ADMITTED' ? 'info' : 'neutral'}>
+          {dictionaryText(value.statusText, value.status === 'ADMITTED' ? '在院' : '已出院')}
+        </StatusBadge>
+      </div>
+    </header>
+
+    {insuranceFailed && <div className="inpatient-episode-detail__insurance-alert">
+      <Alert tone="warning" placement="inline">
+        <span>
+          {registration?.status === 'FAILED'
+            ? `医保住院登记（2401）失败：${registration.message || '医保未返回失败原因'}`
+            : '医保住院登记（2401）尚未完成，请核实参保信息后重试。'}
+        </span>
+        {onRetryInsurance && <Button size="sm" variant="secondary" busy={retryingInsurance}
+          onClick={onRetryInsurance}>重试医保登记</Button>}
+      </Alert>
+      {Boolean(retryInsuranceError) && <Alert tone="error">{errorMessage(retryInsuranceError)}</Alert>}
+    </div>}
+
+    <DescriptionList items={[
+      { label: '住院号', value: value.episodeNo },
+      { label: '入院时间', value: formatDateTime(value.admittedAt) },
+      { label: '入院科室', value: departmentName },
+      { label: '病区 / 病房 / 床位', value: [value.wardName, value.roomName, unassigned ? '未分床' : value.bedNo].filter(Boolean).join(' · ') },
+      { label: '收治 / 主治医师', value: value.primaryPractitionerName || '未指定' },
+      { label: '护理级别', value: dictionaryText(value.nursingLevelCodeText, value.nursingLevelCode) },
+      { label: '入院途径', value: pathwayText },
+      { label: '入院方式', value: dictionaryText(value.admissionMethodCodeText, value.admissionMethodCode) },
+      { label: '入院病情', value: dictionaryText(conditionName(value.conditionCode), value.conditionCode) },
+      { label: '付费方式', value: dictionaryText(value.paymentMethodCodeText, value.paymentMethodCode) },
+      ...(registration && registration.status !== 'NOT_REQUIRED' ? [{
+        label: '医保登记',
+        value: registration.status === 'REGISTERED'
+          ? `已登记 · ${registration.insuranceVisitNo || '—'}${registration.registeredAt ? `（${formatDateTime(registration.registeredAt)}）` : ''}`
+          : `登记失败${registration.message ? `：${registration.message}` : ''}`,
+      }] : []),
+      { label: '饮食', value: dictionaryText(value.dietCodeText, value.dietCode) },
+      { label: '转诊机构', value: value.referralOrganizationName },
+    ]} />
+    <section><h3>入院情况 / 入院诊断描述</h3><p>{value.admissionReason || '未填写入院情况'}</p></section>
+    <section><h3>联系人</h3><p>{value.emergencyContactName
+      ? `${value.emergencyContactName} · ${value.emergencyContactRelationshipText || value.emergencyContactRelationship || '关系未填'} · ${value.emergencyContactPhone || '电话未填'}`
+      : '未登记联系人'}</p></section>
+    {value.admissionNote && <section><h3>登记备注</h3><p>{value.admissionNote}</p></section>}
+    {value.status === 'DISCHARGED' && <section><h3>出院记录</h3><p>{value.dischargeNote || '已完成出院登记'}</p>
+      <small>{value.dischargedAt ? formatDateTime(value.dischargedAt) : ''}</small></section>}
+    {value.status === 'ADMITTED' && (onTransfer || onDischarge) && <div className="ui-form-actions">
+      {!unassigned && onTransfer && <Button variant="secondary" onClick={onTransfer}>转床</Button>}
+      {onDischarge && <Button onClick={onDischarge}>办理出院</Button>}
+    </div>}
+  </div>
+}
+
+export function InpatientAdmissionQueryWorkspace({
+  api,
+  clinicalContext,
+  renderAssignBedDialog,
+}: {
+  api: RhnApi
+  clinicalContext: ClinicalContext
+  renderAssignBedDialog: (props: {
+    episode: InpatientEpisode
+    onClose: () => void
+    onSuccess: () => void | Promise<void>
+  }) => React.ReactNode
+}) {
+  const [history, setHistory] = useState(false)
+  const [keyword, setKeyword] = useState('')
+  const [submittedKeyword, setSubmittedKeyword] = useState('')
+  const [wardFilter, setWardFilter] = useState('')
+  const [dateRange, setDateRange] = useState<DateRange>({ from: '', to: '' })
+  const [unassignedOnly, setUnassignedOnly] = useState(false)
+  const [insuranceFailedOnly, setInsuranceFailedOnly] = useState(false)
+  const [selectedId, setSelectedId] = useState('')
+  const [orderSheetId, setOrderSheetId] = useState<string | null>(null)
+  const [assignOpen, setAssignOpen] = useState(false)
+  const handledUrlEpisode = useRef('')
+  const queryClient = useQueryClient()
+
+  // 登记详情（EpisodeDetail）的入院病情与入院途径名称共用系统枚举缓存。
+  useSystemEnum(api.dictionaries, 'VIS_INPATIENT_CONDITION')
+  useSystemEnum(api.dictionaries, 'VIS_INPATIENT_ADMISSION_SOURCE')
+  const bootstrap = useQuery({
+    queryKey: ['inpatient-bootstrap', clinicalContext.organization.id, history, submittedKeyword],
+    queryFn: () => loadInpatientBootstrap(api, history ? 'ALL' : 'ACTIVE', submittedKeyword),
+  })
+  const retryInsurance = useMutation({
+    mutationFn: (episodeId: string) => api.inpatient.retryInsuranceRegistration(episodeId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['inpatient-bootstrap'] })
+    },
+  })
+
+  const allEpisodes = useMemo(() => bootstrap.data?.episodes ?? [], [bootstrap.data?.episodes])
+  const wardOptions = useMemo(() => {
+    const map = new Map<string, string>()
+    ;(bootstrap.data?.beds ?? []).forEach((bed) => {
+      if (bed.wardId && !map.has(bed.wardId)) map.set(bed.wardId, bed.wardName || bed.wardId)
+    })
+    allEpisodes.forEach((ep) => {
+      if (ep.wardId && !map.has(ep.wardId)) map.set(ep.wardId, ep.wardName || ep.wardId)
+    })
+    return [{ value: '', label: '全部病区' }, ...[...map.entries()].map(([value, label]) => ({ value, label }))]
+  }, [allEpisodes, bootstrap.data?.beds])
+
+  const filteredEpisodes = useMemo(() => allEpisodes.filter((ep) => {
+    if (wardFilter && ep.wardId !== wardFilter) return false
+    if (unassignedOnly && (ep.status !== 'ADMITTED' || Boolean(ep.bedId))) return false
+    if (insuranceFailedOnly && ep.insuranceRegistration?.status !== 'FAILED') return false
+    if (dateRange.from || dateRange.to) {
+      const admittedDate = isoToBusinessWallTime(ep.admittedAt).slice(0, 10)
+      if (dateRange.from && admittedDate < dateRange.from) return false
+      if (dateRange.to && admittedDate > dateRange.to) return false
+    }
+    return true
+  }), [allEpisodes, dateRange.from, dateRange.to, insuranceFailedOnly, unassignedOnly, wardFilter])
+
+  // 支持从入院登记页已在院警示直达查看（?episodeId=... 或 ?encounterId=...）。
+  useEffect(() => {
+    const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
+    const targetEpisodeId = searchParams?.get('episodeId') ?? ''
+    const targetEncounterId = searchParams?.get('encounterId') ?? ''
+    const marker = targetEpisodeId || targetEncounterId
+    if (!marker || handledUrlEpisode.current === marker || allEpisodes.length === 0) return
+    const matched = targetEpisodeId
+      ? allEpisodes.find((ep) => ep.id === targetEpisodeId)
+      : allEpisodes.find((ep) => ep.encounterId === targetEncounterId)
+    if (matched) {
+      handledUrlEpisode.current = marker
+      setSelectedId(matched.id)
+    }
+  }, [allEpisodes])
+
+  const selected = filteredEpisodes.find((value) => value.id === selectedId) ?? filteredEpisodes[0]
+
+  useEffect(() => {
+    if (selected && selected.id !== selectedId) setSelectedId(selected.id)
+    if (!selected && selectedId) setSelectedId('')
+  }, [selected, selectedId])
+
+  useEffect(() => {
+    setSelectedId('')
+    handledUrlEpisode.current = ''
+  }, [clinicalContext.organization.id])
+
+  useEffect(() => {
+    retryInsurance.reset()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected?.id])
+
+  const handleReset = () => {
+    const unchanged = !submittedKeyword && !history
+    setKeyword('')
+    setSubmittedKeyword('')
+    setHistory(false)
+    setWardFilter('')
+    setDateRange({ from: '', to: '' })
+    setUnassignedOnly(false)
+    setInsuranceFailedOnly(false)
+    if (unchanged) void bootstrap.refetch()
+  }
+
+  const failedCount = useMemo(() => allEpisodes.filter((ep) => ep.insuranceRegistration?.status === 'FAILED').length, [allEpisodes])
+  const unassignedCount = useMemo(() => allEpisodes.filter((ep) => ep.status === 'ADMITTED' && !ep.bedId).length, [allEpisodes])
+
+  const filterBar = <div className="inpatient-query-toolbar ui-query-filters">
+    <form className="ui-query-filters__group" onSubmit={(event) => {
+      event.preventDefault()
+      setSubmittedKeyword(keyword.trim())
+    }}>
+      <SearchField value={keyword} onChange={setKeyword} onClear={() => {
+        setKeyword('')
+        setSubmittedKeyword('')
+      }} label="搜索入院登记" placeholder="姓名 / 健康档案号 / 住院号 / 床号" />
+      <Select aria-label="病区筛选" className="ui-query-filters__select" value={wardFilter}
+        options={wardOptions} searchable={false} clearable={false} onChange={setWardFilter} />
+      <DateRangePicker value={dateRange} onChange={setDateRange} showPresets={false}
+        startAriaLabel="入院开始日期" endAriaLabel="入院结束日期"
+        placeholder={['入院起期', '入院止期']} />
+      <div className="ui-query-filters__actions">
+        <Button type="submit" variant="primary">查询</Button>
+        <Button type="button" variant="secondary" onClick={handleReset}>重置</Button>
+      </div>
+    </form>
+    <div className="inpatient-query-toolbar__secondary">
+      <SegmentedControl label="住院记录范围" value={history ? 'ALL' : 'ACTIVE'}
+        onChange={(value) => setHistory(value === 'ALL')}
+        items={[{ value: 'ACTIVE', label: '当前在院' }, { value: 'ALL', label: '全部登记' }]} />
+      <ChoiceChip selected={unassignedOnly} onToggle={() => setUnassignedOnly((prev) => !prev)}>
+        {unassignedCount > 0 ? `未分床 (${unassignedCount})` : '未分床'}
+      </ChoiceChip>
+      <ChoiceChip selected={insuranceFailedOnly} onToggle={() => setInsuranceFailedOnly((prev) => !prev)}>
+        {failedCount > 0 ? `医保登记失败 (${failedCount})` : '医保登记失败'}
+      </ChoiceChip>
+    </div>
+  </div>
+
+  const feedback = <>
+    {bootstrap.error && <Alert>{errorMessage(bootstrap.error)}</Alert>}
+    {filterBar}
+  </>
+
+  return <>
+    <MasterDetailPage
+      eyebrow="住院医疗 · 登记管理"
+      title="入院登记查询"
+      description="查询入院登记，核对住院号、床位、医保登记状态并支持补分床与医保重试。"
+      feedback={feedback}
+      navigationLabel="登记记录列表"
+      navigationResetScrollKey={`${history}-${submittedKeyword}-${wardFilter}-${unassignedOnly}-${insuranceFailedOnly}-${dateRange.from}-${dateRange.to}`}
+      navigationHeader={<PanelHead title="登记记录" meta={`${filteredEpisodes.length} 条`} />}
+      navigation={bootstrap.isPending ? <LoadingState label="正在查询入院登记…" /> : bootstrap.isError ? (
+        <Alert tone="warning" placement="inline">
+          入院登记查询失败，请重试。
+          <Button size="sm" variant="secondary" onClick={() => void bootstrap.refetch()}>重试登记查询</Button>
+        </Alert>
+      ) : filteredEpisodes.length === 0 ? (
+        <EmptyState icon="residents" title="没有匹配的登记记录" copy="请调整查询条件后重试。" />
+      ) : (
+        <SelectableList label="登记记录" className="inpatient-query-list">
+          {filteredEpisodes.map((value) => (
+            <PatientRow key={value.id} value={value} active={value.id === selected?.id}
+              onClick={() => setSelectedId(value.id)} />
+          ))}
+        </SelectableList>
+      )}
+      detailLabel="入院登记详情"
+      detailResetScrollKey={selected?.id ?? ''}>
+      {bootstrap.isPending ? <LoadingState label="正在加载登记详情…" /> : selected ? (
+        <EpisodeDetail
+          value={selected}
+          onAssignBed={() => setAssignOpen(true)}
+          onViewOrderSheet={selected.status === 'DISCHARGED' ? () => setOrderSheetId(selected.id) : undefined}
+          onRetryInsurance={() => retryInsurance.mutate(selected.id)}
+          retryingInsurance={retryInsurance.isPending}
+          retryInsuranceError={retryInsurance.error}
+        />
+      ) : (
+        <EmptyState icon="residents" title="请选择登记记录" copy="选择后查看完整入院登记信息。" />
+      )}
+    </MasterDetailPage>
+    {selected && orderSheetId === selected.id && <Dialog title="出院医嘱单" size="xwide" onClose={() => setOrderSheetId(null)}>
+      <InpatientOrderSheetPanel key={selected.id} api={api} episode={selected} scope={clinicalContext.department.id} />
+    </Dialog>}
+    {assignOpen && selected && renderAssignBedDialog({
+      episode: selected,
+      onClose: () => setAssignOpen(false),
+      onSuccess: async () => {
+        setAssignOpen(false)
+        await queryClient.invalidateQueries({ queryKey: ['inpatient-bootstrap'] })
+      },
+    })}
+  </>
+}

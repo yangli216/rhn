@@ -46,7 +46,7 @@ class InpatientDailyMedicationSupplyFlowTest extends RhnIntegrationTestSupport {
                 {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s",
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
                  "admissionReason":"住院长期药品按日滚动供药测试",
-                 "commandCode":"IP-DAILY-SUPPLY-ADMIT"}
+                 "admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"IP-DAILY-SUPPLY-ADMIT"}
                 """.formatted(RESIDENT, BED), rhnWorkContext(), 201);
         String episodeId = admission.get("id").asString();
         recordInpatientNoKnownDrugAllergy(RESIDENT, admission.get("encounterId").asString());

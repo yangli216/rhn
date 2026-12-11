@@ -27,6 +27,14 @@ public interface InpatientAppointmentRepository extends JpaRepository<InpatientA
             @Param("residentId") Long residentId,
             @Param("status") InpatientAppointmentStatus status);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select value from InpatientAppointment value where value.tenantId = :tenantId and value.organizationId = :organizationId and value.residentId = :residentId and value.status = :status")
+    List<InpatientAppointment> findLockedByOrganizationAndResidentAndStatus(
+            @Param("tenantId") Long tenantId,
+            @Param("organizationId") Long organizationId,
+            @Param("residentId") Long residentId,
+            @Param("status") InpatientAppointmentStatus status);
+
     List<InpatientAppointment> findByTenantIdAndOrganizationIdOrderByCreatedAtDescIdDesc(
             Long tenantId, Long organizationId);
 

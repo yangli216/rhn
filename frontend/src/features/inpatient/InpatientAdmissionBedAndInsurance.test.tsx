@@ -55,8 +55,9 @@ async function fillRequired(payment: string) {
   await userEvent.type(await screen.findByLabelText('患者姓名、证件或卡号'), '330102199001011234')
   await userEvent.click(screen.getByRole('button', { name: '查询' }))
   await screen.findByRole('button', { name: '重新选择' })
-  for (const [label, option] of [['入院类型', '一般入院'], ['入院来源', '直接入院'], ['入院方式', '步行'],
-    ['入院病情', '一般'], ['护理级别', '二级护理'], ['付费方式', payment]]) await pick(label, option)
+  await pick('入院途径', '直接入院')
+  await pick('护理级别', '二级护理')
+  await pick('付费方式', payment)
 }
 
 describe('入院登记:床位可选与医保登记', () => {
@@ -64,8 +65,11 @@ describe('入院登记:床位可选与医保登记', () => {
     const admit = vi.fn().mockResolvedValue(episode({ bedId: 'bed-1', bedNo: '01床', roomName: '一病室' }))
     renderPage({ admit })
     await fillRequired('自费')
-    expect(screen.getByRole('button', { name: '确认入院登记' })).toBeDisabled()
     expect(screen.getByLabelText('床位')).toBeDisabled()
+    // 未选科室与病区时不静默禁用，点击提交给出明确缺失项提示（AC5）
+    await userEvent.click(screen.getByRole('button', { name: '确认入院登记' }))
+    expect(await screen.findByText(/请补齐以下必填或校验项：.*请选择入院科室/)).toBeInTheDocument()
+    expect(admit).not.toHaveBeenCalled()
     await userEvent.click(screen.getByLabelText('入院科室'))
     expect(screen.queryByRole('option', { name: '停用科室' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('option', { name: '内科' }))
@@ -184,8 +188,9 @@ describe('病区科室双向联动与房床性别限制', () => {
     renderPage({ bootstrap: vi.fn().mockResolvedValue({ beds: testBeds, episodes: [] }), admissionOptions, admit })
     await fillRequired('自费')
 
-    // 选择外科 -> 病区只列出综合病区
+    // 选择外科 -> 仅关联唯一病区“综合病区”时自动带出（AC5），且下拉不含内一病区
     await pick('入院科室', '外科')
+    expect(screen.getByLabelText('入院病区')).toHaveTextContent('综合病区')
     await userEvent.click(screen.getByLabelText('入院病区'))
     expect(screen.getByRole('option', { name: '综合病区' })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: '内一病区' })).not.toBeInTheDocument()

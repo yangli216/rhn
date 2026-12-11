@@ -83,14 +83,19 @@ public class InpatientController {
     @PostMapping("/admissions")
     @ResponseStatus(HttpStatus.CREATED)
     EpisodeView admit(@Valid @RequestBody AdmissionRequest input) {
+        List<DiagnosisCommand> initialDiagnoses = input.initialDiagnoses() == null ? null : input.initialDiagnoses().stream()
+                .map(value -> new DiagnosisCommand(value.code(), value.display(), value.diagnosisType(),
+                        value.verificationStatus(), value.conceptId(), value.diagnosisDomain()))
+                .toList();
         return admissionFlow.admit(new AdmissionCommand(
                 input.residentId(), input.admissionDepartmentId(), input.wardId(), input.bedId(),
                 input.admissionTypeCode(), input.admissionSourceCode(),
                 input.admissionReason(), input.nursingLevelCode(), input.dietCode(),
-                input.responsibleNurseId(), input.admittedAt(), input.admissionMethodCode(), input.conditionCode(),
+                input.responsibleNurseId(), input.primaryPractitionerId(), input.admittedAt(),
+                input.admissionMethodCode(), input.conditionCode(),
                 input.paymentMethodCode(), input.referralOrganizationName(), input.emergencyContactName(),
                 input.emergencyContactRelationship(), input.emergencyContactPhone(), input.admissionNote(),
-                input.commandCode(), input.appointmentId()));
+                input.commandCode(), input.appointmentId(), initialDiagnoses));
     }
 
     /** 重试医保住院登记（2401）；医保失败不影响临床入院，结果见返回的 insuranceRegistration。 */
@@ -165,23 +170,25 @@ public class InpatientController {
             @NotNull Long admissionDepartmentId,
             @NotNull Long wardId,
             @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Long bedId,
-            @Pattern(regexp = "GENERAL|EMERGENCY|TRANSFER") String admissionTypeCode,
-            @Pattern(regexp = "OUTPATIENT|EMERGENCY|REFERRAL|DIRECT") String admissionSourceCode,
+            @Pattern(regexp = "GENERAL|EMERGENCY|TRANSFER") @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String admissionTypeCode,
+            @NotBlank @Pattern(regexp = "OUTPATIENT|EMERGENCY|REFERRAL|DIRECT") String admissionSourceCode,
             @Size(max = 1000) String admissionReason,
-            @Pattern(regexp = "SPECIAL|LEVEL_I|LEVEL_II|LEVEL_III") String nursingLevelCode,
+            @NotBlank @Pattern(regexp = "SPECIAL|LEVEL_I|LEVEL_II|LEVEL_III") String nursingLevelCode,
             @Size(max = 64) String dietCode,
             Long responsibleNurseId,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Long primaryPractitionerId,
             Instant admittedAt,
-            @Pattern(regexp = "WALKING|WHEELCHAIR|STRETCHER|AMBULANCE") String admissionMethodCode,
-            @Pattern(regexp = "GENERAL|URGENT|CRITICAL") String conditionCode,
-            @Pattern(regexp = "SELF_PAY|BASIC_MEDICAL_INSURANCE|COMMERCIAL_INSURANCE|OTHER") String paymentMethodCode,
+            @NotBlank @Pattern(regexp = "WALKING|WHEELCHAIR|STRETCHER|AMBULANCE") String admissionMethodCode,
+            @NotBlank @Pattern(regexp = "GENERAL|URGENT|CRITICAL") String conditionCode,
+            @NotBlank @Pattern(regexp = "SELF_PAY|BASIC_MEDICAL_INSURANCE|COMMERCIAL_INSURANCE|OTHER") String paymentMethodCode,
             @Size(max = 200) String referralOrganizationName,
             @Size(max = 100) String emergencyContactName,
             @Size(max = 64) String emergencyContactRelationship,
             @Size(max = 32) String emergencyContactPhone,
             @Size(max = 1000) String admissionNote,
             @NotBlank @Size(max = 128) String commandCode,
-            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Long appointmentId) {
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Long appointmentId,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) List<@Valid AdmissionDiagnosisRequest> initialDiagnoses) {
     }
 
     public record MovementRequest(

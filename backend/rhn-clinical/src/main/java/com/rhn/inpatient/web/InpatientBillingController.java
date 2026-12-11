@@ -53,8 +53,7 @@ public class InpatientBillingController {
 
     @PostMapping("/deposits")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN') or "
-            + "(hasAuthority('INPATIENT.ACCESS') and hasAuthority('BILLING.ACCESS'))")
+    @PreAuthorize(InpatientPermissions.ACCESS)
     DepositView deposit(@PathVariable Long episodeId, @Valid @RequestBody DepositRequest input) {
         return service.registerDeposit(episodeId, new DepositCommand(
                 input.paymentNo(), input.amount(), input.currencyCode(), input.paymentMethodCode(),

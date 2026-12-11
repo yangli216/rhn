@@ -79,7 +79,7 @@ public class InpatientAppointmentController {
     }
 
     @PostMapping("/{appointmentId}/cancel")
-    @PreAuthorize("hasAnyAuthority('INPATIENT.APPOINTMENT.CANCEL','ROLE_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('INPATIENT.APPOINTMENT.CANCEL','INPATIENT.ACCESS','INPATIENT.ADMIT','ROLE_ADMIN')")
     InpatientAppointmentView cancel(
             @PathVariable Long appointmentId,
             @Valid @RequestBody CancelAppointmentRequest input) {

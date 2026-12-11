@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { age, genderLabel } from '../format'
+import { genderLabel } from '../format'
+import { formatAge } from '../utils/displayFormat'
 import type { Resident } from '../model'
 import { Icon, type IconName } from './Icon'
 
@@ -50,6 +51,10 @@ export interface PatientIdentitySearchProps {
   hideResultsWhenSelected?: boolean
   className?: string
   getOptionDisabledReason?: (resident: Resident) => string | undefined
+  /** 候选行附加状态标签（如已在院标示）。 */
+  renderOptionBadge?: (resident: Resident) => ReactNode
+  /** 无匹配结果时的空态操作按钮（如快捷建档入口）。 */
+  emptyAction?: (query: string) => ReactNode
   inputRef?: React.Ref<HTMLInputElement>
 }
 
@@ -108,6 +113,8 @@ export function PatientIdentitySearch({
   hideResultsWhenSelected = false,
   className = '',
   getOptionDisabledReason,
+  renderOptionBadge,
+  emptyAction,
   inputRef,
 }: PatientIdentitySearchProps) {
   const [query, setQuery] = useState('')
@@ -235,6 +242,16 @@ export function PatientIdentitySearch({
     }
   }
 
+  function clearSearchInput() {
+    setQuery('')
+    setSubmitted('')
+    setAutoResolvedQuery('')
+    setLookupKind(null)
+    setShortQueryAttempted(false)
+    setMethodError('')
+    setActiveIndex(0)
+  }
+
   return <div className={`ui-patient-search ${compact ? 'is-compact' : ''} ${className}`}>
     <div className="ui-patient-search__toolbar">
       {availableMethods.length > 0 && <div className="ui-patient-search__methods" aria-label="患者识别方式">
@@ -249,19 +266,33 @@ export function PatientIdentitySearch({
       </div>}
 
       <div className="ui-patient-search__form">
-        <Icon name="search" />
         <label className="visually-hidden" htmlFor={`${queryKey}-patient-search`}>患者姓名、证件或卡号</label>
         <div className="ui-patient-search__input-wrap">
+          <Icon name="search" className="ui-patient-search__search-icon" />
           <input ref={inputRef} id={`${queryKey}-patient-search`} value={query} disabled={disabled} autoFocus={autoFocus}
             onChange={(event) => {
-              setQuery(event.target.value)
+              const nextValue = event.target.value
+              setQuery(nextValue)
               if (shortQueryAttempted) setShortQueryAttempted(false)
+              // 输入长度不足检索阈值时，立即清空前次搜索残留浮层。
+              if (nextValue.trim().length < minimumQueryLength && submitted) {
+                setSubmitted('')
+                setAutoResolvedQuery('')
+                setLookupKind(null)
+              }
             }} placeholder={placeholder}
             onKeyDown={handleInputKeyDown} />
+          {query.length > 0 && !disabled && <button type="button" className="ui-patient-search__input-clear"
+            aria-label="清空检索" title="清空检索" onClick={clearSearchInput}>
+            <Icon name="close" />
+          </button>}
 
-          {shortQueryAttempted && normalized.length > 0 && normalized.length < minimumQueryLength && <p className="ui-patient-search__message is-error" role="alert">
-            至少输入 {minimumQueryLength} 个字符
-          </p>}
+          {normalized.length > 0 && normalized.length < minimumQueryLength && (
+            <p className={`ui-patient-search__message ${shortQueryAttempted ? 'is-error' : 'is-warning'}`}
+              role={shortQueryAttempted ? 'alert' : 'status'}>
+              至少输入 {minimumQueryLength} 个字符后检索
+            </p>
+          )}
           {(methodError || residents.error) && <p className="ui-patient-search__message is-error" role="alert">
             {methodError || errorText(residents.error)}
           </p>}
@@ -280,6 +311,7 @@ export function PatientIdentitySearch({
             </header>
             <div>{candidates.map((resident) => {
               const disabledReason = getOptionDisabledReason?.(resident)
+              const optionBadge = renderOptionBadge?.(resident)
               const selectableIdx = selectableCandidates.findIndex((r) => r.id === resident.id)
               const isFocused = selectableIdx >= 0 && selectableIdx === activeIndex
               return <button key={resident.id} type="button" disabled={disabled || Boolean(disabledReason)}
@@ -294,10 +326,12 @@ export function PatientIdentitySearch({
                 <span>
                   <span className="ui-patient-search__candidate-title">
                     <strong>{resident.fullName}</strong>
-                    <small>{resident.genderText || genderLabel(resident.gender)} · {age(resident.birthDate)} 岁</small>
+                    <small>{resident.genderText || genderLabel(resident.gender)} · {formatAge(resident.birthDate)}</small>
+                    {optionBadge}
                   </span>
                   <span className="ui-patient-search__candidate-meta">
                     <small>档案号: {resident.healthRecordNo}</small>
+                    <small>手机: {resident.phone || '未登记'}</small>
                     <small>身份证: {resident.maskedNationalId || '未登记'}</small>
                   </span>
                 </span>
@@ -305,7 +339,14 @@ export function PatientIdentitySearch({
                   : <Icon name={selected?.id === resident.id ? 'check' : 'chevron-right'} />}
               </button>
             })}</div>
-          </div> : <div className="ui-patient-search__empty"><Icon name="residents" /><div><strong>{emptyTitle}</strong><span>未找到匹配记录，可核对条件后重试。</span></div></div>)}
+          </div> : <div className="ui-patient-search__empty">
+            <Icon name="residents" />
+            <div>
+              <strong>{emptyTitle}</strong>
+              <span>未找到匹配记录，可核对条件后重试。</span>
+            </div>
+            {emptyAction && <div className="ui-patient-search__empty-action">{emptyAction(submitted)}</div>}
+          </div>)}
         </div>
         <button className="ui-button ui-button--secondary ui-button--md" type="button" onClick={submit}
           disabled={disabled || normalized.length < minimumQueryLength || residents.isFetching}>
@@ -318,7 +359,7 @@ export function PatientIdentitySearch({
     {selected && showSelectedSummary && <div className="ui-patient-search__selected" aria-live="polite">
       <span className={`resident-avatar ${selected.gender.toLowerCase()}`}>{selected.fullName.slice(-1)}</span>
       <div><small>{autoResolvedQuery ? `${lookupKind || '唯一身份'}识别并自动回填` : '已确认患者'}</small>
-        <strong>{selected.fullName}</strong><span>{selected.genderText || genderLabel(selected.gender)} · {age(selected.birthDate)} 岁 · 档案号: {selected.healthRecordNo}{selected.maskedNationalId ? ` · 身份证: ${selected.maskedNationalId}` : ''}</span></div>
+        <strong>{selected.fullName}</strong><span>{selected.genderText || genderLabel(selected.gender)} · {formatAge(selected.birthDate)} · 档案号: {selected.healthRecordNo}{selected.maskedNationalId ? ` · 身份证: ${selected.maskedNationalId}` : ''}</span></div>
       <span className="ui-badge ui-badge--success"><Icon name="check" />已回填</span>
       {onClear && <button type="button" className="ui-patient-search__clear" disabled={disabled}
         onClick={() => { setAutoResolvedQuery(''); onClear() }}>重新选择</button>}

@@ -14,8 +14,10 @@ public interface InpatientInsuranceRegistrationGateway {
     RegistrationResult register(RegistrationCommand command);
 
     record RegistrationCommand(
-            String personNo, String insutype, Instant admittedAt, String inpatientNo, String practitionerCode,
-            String departmentCode, String departmentName, String wardName, String bedNo) {}
+            String personNo, String insutype, Instant admittedAt, String inpatientNo,
+            String atddrNo, String drName,
+            String departmentCode, String departmentName, String wardName, String bedNo,
+            String admDiagDscr, String diseCodg, String diseName, String operatorId) {}
 
     record RegistrationResult(String insuranceVisitNo, String registrationSerialNo, String message) {}
 }

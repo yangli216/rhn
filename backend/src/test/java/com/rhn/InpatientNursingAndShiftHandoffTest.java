@@ -29,7 +29,7 @@ class InpatientNursingAndShiftHandoffTest extends RhnIntegrationTestSupport {
         JsonNode admission = postJson("/api/inpatient/admissions", """
                 {"residentId":"362387869790213","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"362387869898512",
                  "admissionReason":"护理记录与正式交接班验收","nursingLevelCode":"LEVEL_I",
-                 "commandCode":"IP-NURSING-ADMIT"}
+                 "admissionSourceCode":"DIRECT","admissionMethodCode":"WALKING","conditionCode":"GENERAL","paymentMethodCode":"SELF_PAY","commandCode":"IP-NURSING-ADMIT"}
                 """, ward, 201);
         String episodeId = admission.get("id").asString();
         String encounterId = admission.get("encounterId").asString();

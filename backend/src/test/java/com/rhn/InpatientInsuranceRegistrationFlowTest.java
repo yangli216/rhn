@@ -110,7 +110,7 @@ class InpatientInsuranceRegistrationFlowTest extends RhnIntegrationTestSupport {
         return postJson("/api/inpatient/admissions", """
                 {"residentId":"%s","admissionDepartmentId":"%s","wardId":"%s",%s
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT","paymentMethodCode":"%s",
-                 "admissionReason":"医保住院登记测试","commandCode":"%s"}
+                 "admissionReason":"医保住院登记测试","admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","commandCode":"%s"}
                 """.formatted(RESIDENT, CLINICAL_DEPARTMENT, WARD, bed, paymentMethod, commandCode),
                 rhnWorkContext(), expected);
     }

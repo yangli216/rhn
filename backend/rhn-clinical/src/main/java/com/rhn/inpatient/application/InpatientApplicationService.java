@@ -9,6 +9,7 @@ import com.rhn.healthcore.api.EncounterDiagnosisDirectory.DiagnosisInput;
 import com.rhn.healthcore.api.EncounterDiagnosisDirectory.ReplaceDiagnosesCommand;
 import com.rhn.inpatient.api.InpatientViews.AdmissionDepartmentOptionView;
 import com.rhn.inpatient.api.InpatientViews.AdmissionOptionsView;
+import com.rhn.inpatient.api.InpatientViews.AdmissionPractitionerOptionView;
 import com.rhn.inpatient.api.InpatientViews.AdmissionWardOptionView;
 import com.rhn.inpatient.api.InpatientViews.BedView;
 import com.rhn.inpatient.api.InpatientViews.BootstrapView;
@@ -49,6 +50,8 @@ import com.rhn.platform.masterdata.api.CatalogLifecycleDirectory.CatalogOperatio
 import com.rhn.platform.organization.api.DepartmentBusinessPolicy;
 import com.rhn.platform.organization.api.DepartmentView;
 import com.rhn.platform.organization.api.OrganizationDirectory;
+import com.rhn.platform.organization.api.PositionStaffRef;
+import com.rhn.platform.organization.api.StaffDetailView;
 import com.rhn.platform.organization.api.StaffView;
 import com.rhn.platform.dictionary.api.DictionaryDirectory;
 import com.rhn.shared.context.ExecutionContext;
@@ -89,6 +92,17 @@ public class InpatientApplicationService {
             CareEpisodeStatus.ON_LEAVE, CareEpisodeStatus.DISCHARGE_PENDING);
     private static final Set<String> BED_OPERATIONAL_STATUSES = Set.of(
             "AVAILABLE", "CLEANING", "BLOCKED", "MAINTENANCE");
+    private static final Set<String> ADMISSION_SOURCE_CODES = Set.of(
+            "OUTPATIENT", "EMERGENCY", "REFERRAL", "DIRECT");
+    private static final Set<String> ADMISSION_METHOD_CODES = Set.of(
+            "WALKING", "WHEELCHAIR", "STRETCHER", "AMBULANCE");
+    private static final Set<String> CONDITION_CODES = Set.of(
+            "GENERAL", "URGENT", "CRITICAL");
+    private static final Set<String> NURSING_LEVEL_CODES = Set.of(
+            "SPECIAL", "LEVEL_I", "LEVEL_II", "LEVEL_III");
+    private static final Set<String> PAYMENT_METHOD_CODES = Set.of(
+            "SELF_PAY", "BASIC_MEDICAL_INSURANCE", "COMMERCIAL_INSURANCE", "OTHER");
+    private static final LocalDate MIN_ADMISSION_DATE = LocalDate.of(2000, 1, 1);
 
     private final BusinessNumberGenerator numbers;
     private final ExecutionContextProvider contextProvider;
@@ -179,10 +193,24 @@ public class InpatientApplicationService {
 
     @Transactional
     public EpisodeView admit(AdmissionCommand input) {
-        ExecutionContext context = requireAction("INPATIENT.ADMIT");
+        ExecutionContext context = requireAction("INPATIENT.ACCESS");
         String commandCode = requireCommand(input.commandCode());
         EpisodeView replay = replayEpisode(context, commandCode);
         if (replay != null) return replay;
+
+        String admissionSourceCode = requireEnumCode(input.admissionSourceCode(), ADMISSION_SOURCE_CODES,
+                "INPATIENT_ADMISSION_SOURCE_REQUIRED", "请选择有效的入院途径");
+        String admissionTypeCode = deriveAdmissionTypeCode(input.admissionTypeCode(), admissionSourceCode);
+        String admissionMethodCode = requireEnumCode(input.admissionMethodCode(), ADMISSION_METHOD_CODES,
+                "INPATIENT_ADMISSION_METHOD_REQUIRED", "请选择有效的入院方式");
+        String conditionCode = requireEnumCode(input.conditionCode(), CONDITION_CODES,
+                "INPATIENT_CONDITION_REQUIRED", "请选择有效的入院病情");
+        String nursingLevelCode = requireEnumCode(input.nursingLevelCode(), NURSING_LEVEL_CODES,
+                "INPATIENT_NURSING_LEVEL_REQUIRED", "请选择有效的护理级别");
+        String paymentMethodCode = requireEnumCode(input.paymentMethodCode(), PAYMENT_METHOD_CODES,
+                "INPATIENT_PAYMENT_METHOD_REQUIRED", "请选择有效的付费方式");
+        String referralOrganizationName = "REFERRAL".equals(admissionSourceCode)
+                ? Strings.trimToNull(input.referralOrganizationName()) : null;
         String contactRelationship = requireContactRelationship(context, input.emergencyContactRelationship());
 
         ResidentSnapshot resident = residents.requireSnapshotForUpdate(input.residentId());
@@ -206,6 +234,7 @@ public class InpatientApplicationService {
         }
         DepartmentView wardDepartment = requireNursingDepartment(context, ward.departmentId());
         requireWardDepartmentLink(context, admissionDepartment.id(), ward.id());
+        Long attendingPractitionerId = requireAttendingPractitioner(context, input.primaryPractitionerId());
         // 床位可选：提供时必须可用、三级有效、与病房及床位性别限制匹配、未被占用，且属于所选病区。
         InpatientBedProfile selectedBed = null;
         ServiceLocation bedLocation = null;
@@ -223,23 +252,29 @@ public class InpatientApplicationService {
                 : (selectedBed != null ? selectedBed.responsibleNurseId() : null);
 
         Instant admittedAt = input.admittedAt() == null ? Instant.now() : input.admittedAt();
-        if (admittedAt.isAfter(Instant.now().plusSeconds(300))) {
-            throw badRequest("INPATIENT_ADMISSION_TIME_FUTURE", "入院时间不能晚于当前时间");
+        validateAdmissionTime(admittedAt, resident.birthDate());
+
+        String effectiveAdmissionReason = Strings.trimToNull(input.admissionReason());
+        if (effectiveAdmissionReason == null && importedAppointment != null) {
+            effectiveAdmissionReason = fallbackUncodedAppointmentDiagnosisReason(importedAppointment);
         }
+
+        // 收治/主治医师仅在显式选择时写入；严禁将窗口登记员（context.practitionerId）冒充主治医师。
+        // InpatientEncounter.departmentId 保持为病区护理单元，确保病区看板、护理、医嘱与药房供药路由兼容；临床入院科室记录在 InpatientEpisodeDetail.admissionDepartmentId。
         CareEpisode episode = episodes.save(new CareEpisode(
                 context.tenantId(), resident.id(), context.organizationId(), numbers.next("inpatient-episode"),
-                context.practitionerId(), actorId, admittedAt));
+                attendingPractitionerId, actorId, admittedAt));
         InpatientEncounter encounter = encounters.save(new InpatientEncounter(
                 context.tenantId(), resident.id(), numbers.next("inpatient-encounter"), context.organizationId(),
-                wardDepartment.id(), episode.id(), bedLocationId, context.practitionerId(), admittedAt));
+                wardDepartment.id(), episode.id(), bedLocationId, attendingPractitionerId, admittedAt));
         episodeDetails.save(new InpatientEpisodeDetail(
-                episode.id(), context.tenantId(), optionalCode(input.admissionTypeCode()),
-                optionalCode(input.admissionSourceCode()), bedLocationId == null ? ward.id() : bedLocationId,
-                Strings.trimToNull(input.admissionReason()),
-                optionalCode(input.nursingLevelCode()), optionalCode(input.dietCode()),
-                bedLocation == null ? null : bedLocation.name(), effectiveResponsibleNurseId, optionalCode(input.admissionMethodCode()),
-                optionalCode(input.conditionCode()), optionalCode(input.paymentMethodCode()),
-                Strings.trimToNull(input.referralOrganizationName()), Strings.trimToNull(input.emergencyContactName()),
+                episode.id(), context.tenantId(), admissionTypeCode,
+                admissionSourceCode, bedLocationId == null ? ward.id() : bedLocationId,
+                effectiveAdmissionReason,
+                nursingLevelCode, optionalCode(input.dietCode()),
+                bedLocation == null ? null : bedLocation.name(), effectiveResponsibleNurseId, admissionMethodCode,
+                conditionCode, paymentMethodCode,
+                referralOrganizationName, Strings.trimToNull(input.emergencyContactName()),
                 contactRelationship, Strings.trimToNull(input.emergencyContactPhone()),
                 Strings.trimToNull(input.admissionNote()), admissionDepartment.id(), ward.id()));
         if (bedLocation != null) {
@@ -250,22 +285,42 @@ public class InpatientApplicationService {
         }
         events.save(new InpatientEvent(
                 context.tenantId(), episode.id(), encounter.id(), "ADMITTED", null, "ADMITTED",
-                null, bedLocationId, commandCode, Strings.trimToNull(input.admissionReason()), actorId));
+                null, bedLocationId, commandCode, effectiveAdmissionReason, actorId));
         temperatureChart.appendSystemEvent(new SystemChartEventCommand(
                 context.tenantId(), episode.id(), encounter.id(), "ADMISSION", episode.startAt(),
                 null, bedLocationId,
                 "入院", commandCode + ":CHART", actorId));
+        if (input.initialDiagnoses() != null && !input.initialDiagnoses().isEmpty()) {
+            List<DiagnosisInput> normalized = normalizeDiagnoses(input.initialDiagnoses(), "入院");
+            encounterDiagnoses.replaceActiveDiagnoses(new ReplaceDiagnosesCommand(
+                    context.tenantId(), encounter.id(), "ADMISSION", normalized,
+                    attendingPractitionerId, actorId,
+                    importedAppointment != null ? "由住院预约调入并确认" : "入院登记录入"));
+        } else if (importedAppointment != null) {
+            seedAdmissionDiagnosesFromAppointment(context, encounter.id(), importedAppointment, attendingPractitionerId, actorId);
+        }
         if (importedAppointment != null) {
             appointmentService.completeAdmission(importedAppointment, episode.id(), actorId);
-            seedAdmissionDiagnosesFromAppointment(context, encounter.id(), importedAppointment, actorId);
         } else {
             appointmentService.closeActiveOnManualAdmission(context, resident.id(), actorId);
         }
         return episodeView(context, episode);
     }
 
+    private String fallbackUncodedAppointmentDiagnosisReason(InpatientAppointment appointment) {
+        String uncoded = appointmentService.extractDiagnoses(appointment).stream()
+                .filter(diag -> Strings.trimToNull(diag.code()) == null && Strings.trimToNull(diag.display()) != null)
+                .map(diag -> diag.display().trim())
+                .distinct()
+                .collect(Collectors.joining("、"));
+        if (uncoded.isEmpty()) return null;
+        String text = "门诊诊断：" + uncoded;
+        return text.length() > 1000 ? text.substring(0, 1000) : text;
+    }
+
     private void seedAdmissionDiagnosesFromAppointment(
-            ExecutionContext context, Long inpatientEncounterId, InpatientAppointment appointment, Long actorId) {
+            ExecutionContext context, Long inpatientEncounterId, InpatientAppointment appointment,
+            Long attendingPractitionerId, Long actorId) {
         List<DiagnosisInput> inputs = appointmentService.extractDiagnoses(appointment).stream()
                 .filter(diag -> Strings.trimToNull(diag.code()) != null && Strings.trimToNull(diag.display()) != null)
                 .map(diag -> new DiagnosisInput(
@@ -290,7 +345,7 @@ public class InpatientApplicationService {
         }
         encounterDiagnoses.replaceActiveDiagnoses(new ReplaceDiagnosesCommand(
                 context.tenantId(), inpatientEncounterId, "ADMISSION",
-                List.copyOf(deduped.values()), context.practitionerId(), actorId, "由住院预约调入"));
+                List.copyOf(deduped.values()), attendingPractitionerId, actorId, "由住院预约调入"));
     }
 
     @Transactional
@@ -301,6 +356,7 @@ public class InpatientApplicationService {
         if (replay != null) return replay;
 
         CareEpisode episode = requireLockedEpisode(context, episodeId);
+        requireAdmittedAndRevision(episode, input.expectedRevision());
         InpatientBedOccupancy current = occupancies.findByTenantIdAndEpisodeId(context.tenantId(), episode.id())
                 .orElseThrow(() -> conflict("INPATIENT_BED_NOT_ASSIGNED", "患者尚未分配床位，请使用分配床位"));
         if (current.bedLocationId().equals(input.targetBedId())) {
@@ -321,6 +377,15 @@ public class InpatientApplicationService {
         if (occupancies.findByTenantIdAndBedLocationId(context.tenantId(), targetLocation.id()).isPresent()) {
             throw conflict("INPATIENT_BED_OCCUPIED", "目标床位已被占用");
         }
+        InpatientEpisodeDetail transferDetail = episodeDetails
+                .findByEpisodeIdAndTenantId(episode.id(), context.tenantId())
+                .orElseThrow(() -> notFound("INPATIENT_DETAIL_NOT_FOUND", "住院明细不存在"));
+        ServiceLocation targetWard = wardOf(context, targetLocation);
+        if (targetWard != null && transferDetail.admissionDepartmentId() != null
+                && !Objects.equals(sourceWardId, targetWard.id())) {
+            requireWardDepartmentLink(context, transferDetail.admissionDepartmentId(), targetWard.id(),
+                    "目标病区未关联当前入院科室：");
+        }
 
         InpatientBedProfile sourceBed = bedProfiles.findLocked(context.tenantId(), current.bedLocationId())
                 .orElseThrow(() -> notFound("INPATIENT_BED_NOT_FOUND", "原床位不存在"));
@@ -334,18 +399,16 @@ public class InpatientApplicationService {
         occupancies.delete(current);
         occupancies.flush();
         sourceBed.markCleaning(actorId);
-        encounter.moveTo(targetDepartment.id(), targetLocation.id());
-        InpatientEpisodeDetail transferDetail = episodeDetails
-                .findByEpisodeIdAndTenantId(episode.id(), context.tenantId())
-                .orElseThrow(() -> notFound("INPATIENT_DETAIL_NOT_FOUND", "住院明细不存在"));
+        executeEpisodeStateTransition(() -> {
+            encounter.moveTo(targetDepartment.id(), targetLocation.id());
+            episode.recordMovement(input.expectedRevision(), actorId);
+        });
         transferDetail.moveTo(targetLocation.name());
-        ServiceLocation targetWard = wardOf(context, targetLocation);
         if (targetWard != null) transferDetail.moveToWard(targetWard.id());
         occupancies.save(new InpatientBedOccupancy(
                 context.tenantId(), targetLocation.id(), episode.id(), encounter.id(), episode.residentId()));
         locationHistories.save(newLocationHistory(
                 context, encounter.id(), targetLocation, reason, actorId, Instant.now()));
-        episode.recordMovement(input.expectedRevision(), actorId);
         events.save(new InpatientEvent(
                 context.tenantId(), episode.id(), encounter.id(), "TRANSFERRED", "ADMITTED", "ADMITTED",
                 current.bedLocationId(), targetLocation.id(), commandCode, reason, actorId));
@@ -360,7 +423,7 @@ public class InpatientApplicationService {
     /** 登记后补分床位：仅限在院且当前没有占床的患者，床位必须属于其入院病区。 */
     @Transactional
     public EpisodeView assignBed(Long episodeId, AssignBedCommand input) {
-        ExecutionContext context = requireAction("INPATIENT.TRANSFER");
+        ExecutionContext context = requireAction("INPATIENT.ACCESS");
         String commandCode = requireCommand(input.commandCode());
         InpatientEvent replayed = events.findByTenantIdAndCommandCode(context.tenantId(), commandCode).orElse(null);
         if (replayed != null) {
@@ -372,9 +435,7 @@ public class InpatientApplicationService {
         if (input.targetBedId() == null) throw badRequest("INPATIENT_BED_REQUIRED", "请选择要分配的床位");
 
         CareEpisode episode = requireLockedEpisode(context, episodeId);
-        if (episode.status() != CareEpisodeStatus.ADMITTED) {
-            throw conflict("INPATIENT_EPISODE_NOT_ADMITTED", "只有在院患者可以分配床位");
-        }
+        requireAdmittedAndRevision(episode, input.expectedRevision());
         if (occupancies.findByTenantIdAndEpisodeId(context.tenantId(), episode.id()).isPresent()) {
             throw conflict("INPATIENT_BED_ALREADY_ASSIGNED", "患者已有床位，请使用转床");
         }
@@ -395,14 +456,16 @@ public class InpatientApplicationService {
         InpatientEncounter encounter = requireEncounter(context, episode.id());
         Long actorId = requireActor(context);
 
-        encounter.moveTo(encounter.departmentId(), bedLocation.id());
+        executeEpisodeStateTransition(() -> {
+            encounter.moveTo(encounter.departmentId(), bedLocation.id());
+            episode.recordMovement(input.expectedRevision(), actorId);
+        });
         detail.moveTo(bedLocation.name());
         detail.assignDefaultResponsibleNurseIfMissing(bed.responsibleNurseId());
         occupancies.save(new InpatientBedOccupancy(
                 context.tenantId(), bedLocation.id(), episode.id(), encounter.id(), episode.residentId()));
         locationHistories.save(newLocationHistory(
                 context, encounter.id(), bedLocation, "分配床位", actorId, Instant.now()));
-        episode.recordMovement(input.expectedRevision(), actorId);
         events.save(new InpatientEvent(
                 context.tenantId(), episode.id(), encounter.id(), "BED_ASSIGNED", "ADMITTED", "ADMITTED",
                 null, bedLocation.id(), commandCode, "分配床位", actorId));
@@ -418,6 +481,7 @@ public class InpatientApplicationService {
         if (replay != null) return replay;
 
         CareEpisode episode = requireLockedEpisode(context, episodeId);
+        requireAdmittedAndRevision(episode, input.expectedRevision());
         InpatientEncounter encounter = requireEncounter(context, episode.id());
         dischargeReadiness.requireReady(dischargeReadiness.assess(
                 episode, encounter, optionalCode(input.dispositionCode())));
@@ -445,10 +509,12 @@ public class InpatientApplicationService {
             occupancies.flush();
             bed.markCleaning(actorId);
         }
-        encounter.complete();
+        executeEpisodeStateTransition(() -> {
+            encounter.complete();
+            episode.discharge(input.expectedRevision(), actorId);
+        });
         detail.discharge(bedLocationId == null ? detail.wardLocationId() : bedLocationId,
                 optionalCode(input.dispositionCode()), Strings.trimToNull(input.note()));
-        episode.discharge(input.expectedRevision(), actorId);
         events.save(new InpatientEvent(
                 context.tenantId(), episode.id(), encounter.id(), "DISCHARGED", "ADMITTED", "DISCHARGED",
                 bedLocationId, null, commandCode, reason, actorId));
@@ -493,7 +559,7 @@ public class InpatientApplicationService {
     @Transactional
     public AdmissionDiagnosisListView recordAdmissionDiagnoses(
             Long episodeId, RecordAdmissionDiagnosesCommand input) {
-        ExecutionContext context = requireAction("INPATIENT.ADMIT");
+        ExecutionContext context = requireAction("INPATIENT.ACCESS");
         String commandCode = requireCommand(input.commandCode());
         List<DiagnosisInput> normalized = normalizeDiagnoses(input.diagnoses(), "入院");
         String canonicalRequest = jsonCodec.write(Map.of(
@@ -664,7 +730,39 @@ public class InpatientApplicationService {
                             ward.sortOrder());
                 })
                 .toList();
-        return new AdmissionOptionsView(departmentOptions, wardOptions);
+        List<AdmissionPractitionerOptionView> attendingDoctors = resolveAttendingDoctorOptions(
+                context, activeClinicalIds, today);
+        return new AdmissionOptionsView(departmentOptions, wardOptions, attendingDoctors);
+    }
+
+    private List<AdmissionPractitionerOptionView> resolveAttendingDoctorOptions(
+            ExecutionContext context, Set<Long> activeClinicalIds, LocalDate today) {
+        List<PositionStaffRef> refs = organizations.activeStaffByPositionType(
+                context.tenantId(), context.organizationId(), "CLINICAL", today);
+        if (refs.isEmpty()) return List.of();
+        Map<Long, StaffView> staffById = organizations.listStaff(context.tenantId()).stream()
+                .collect(Collectors.toMap(StaffView::id, Function.identity(), (a, b) -> a));
+        Map<Long, AdmissionPractitionerOptionView> options = new LinkedHashMap<>();
+        for (PositionStaffRef ref : refs) {
+            if (options.containsKey(ref.practitionerId())) continue;
+            StaffView staff = staffById.get(ref.practitionerId());
+            if (staff == null || !"ACTIVE".equals(staff.sdPersonnelStatus())) continue;
+            StaffDetailView detail = organizations.requireStaff(context.tenantId(), ref.practitionerId());
+            List<Long> deptIds = detail.assignments().stream()
+                    .filter(a -> context.organizationId().equals(a.organizationId())
+                            && "ACTIVE".equals(a.sdPersonnelStatus())
+                            && (a.validFrom() == null || !a.validFrom().isAfter(today))
+                            && (a.validTo() == null || !a.validTo().isBefore(today))
+                            && activeClinicalIds.contains(a.departmentId()))
+                    .map(a -> a.departmentId())
+                    .distinct()
+                    .toList();
+            options.put(staff.id(), new AdmissionPractitionerOptionView(
+                    staff.id(), staff.code(), staff.fullName(), deptIds));
+        }
+        return options.values().stream()
+                .sorted(Comparator.comparing(AdmissionPractitionerOptionView::name))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -808,6 +906,8 @@ public class InpatientApplicationService {
                             occupancy == null ? null : occupancy.episodeId(),
                             occupancy == null ? null : occupancy.residentId(),
                             resident == null ? null : resident.fullName(),
+                            resident == null ? null : resident.gender(),
+                            resident == null ? null : resident.birthDate(),
                             occupancy == null ? null : occupancy.startedAt());
                 })
                 .toList();
@@ -852,8 +952,10 @@ public class InpatientApplicationService {
                 latestHistoryByEncounter.put(history.encounterId(), history);
             }
         }
+        Map<Long, String> practitionerNameById = resolvePractitionerNames(context.tenantId(),
+                values.stream().map(CareEpisode::primaryPractitionerId).filter(Objects::nonNull).collect(Collectors.toSet()));
         return values.stream().map(value -> episodeView(context, value, residentById, encounterByEpisode,
-                detailByEpisode, occupancyByEpisode, latestHistoryByEncounter, locationMap, departmentById)).toList();
+                detailByEpisode, occupancyByEpisode, latestHistoryByEncounter, locationMap, departmentById, practitionerNameById)).toList();
     }
 
     private EpisodeView episodeView(ExecutionContext context, CareEpisode episode) {
@@ -861,7 +963,17 @@ public class InpatientApplicationService {
                 .findByTenantIdAndOrganizationIdOrderBySortOrderAscCodeAsc(
                         context.tenantId(), context.organizationId()).stream()
                 .collect(Collectors.toMap(ServiceLocation::id, Function.identity()));
-        return episodeView(context, episode, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), locationMap, Map.of());
+        Map<Long, String> practitionerNameById = episode.primaryPractitionerId() == null ? Map.of()
+                : resolvePractitionerNames(context.tenantId(), Set.of(episode.primaryPractitionerId()));
+        return episodeView(context, episode, Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
+                locationMap, Map.of(), practitionerNameById);
+    }
+
+    private Map<Long, String> resolvePractitionerNames(Long tenantId, Set<Long> practitionerIds) {
+        if (practitionerIds.isEmpty()) return Map.of();
+        return organizations.listStaff(tenantId).stream()
+                .filter(staff -> practitionerIds.contains(staff.id()))
+                .collect(Collectors.toMap(StaffView::id, StaffView::fullName, (a, b) -> a));
     }
 
     private EpisodeView episodeView(ExecutionContext context, CareEpisode episode,
@@ -871,7 +983,8 @@ public class InpatientApplicationService {
                                     Map<Long, InpatientBedOccupancy> occupancyByEpisode,
                                     Map<Long, EncounterLocationHistory> latestHistoryByEncounter,
                                     Map<Long, ServiceLocation> locationMap,
-                                    Map<Long, DepartmentView> departmentById) {
+                                    Map<Long, DepartmentView> departmentById,
+                                    Map<Long, String> practitionerNameById) {
         ResidentSnapshot resident = residentById.get(episode.residentId());
         if (resident == null) resident = residents.requireSnapshot(episode.residentId());
         InpatientEncounter encounter = encounterByEpisode.get(episode.id());
@@ -926,7 +1039,9 @@ public class InpatientApplicationService {
                 detail.admissionMethodCode(), detail.conditionCode(), detail.paymentMethodCode(),
                 detail.referralOrganizationName(), detail.emergencyContactName(),
                 detail.emergencyContactRelationship(), detail.emergencyContactPhone(), detail.admissionNote(),
-                detail.nursingLevelCode(), detail.dietCode(), episode.primaryPractitionerId(),
+                detail.nursingLevelCode(), detail.dietCode(),
+                episode.primaryPractitionerId(),
+                episode.primaryPractitionerId() == null ? null : practitionerNameById.get(episode.primaryPractitionerId()),
                 episode.startAt(), episode.endAt(), detail.dischargeDispositionCode(), detail.dischargeNote(),
                 insuranceRegistration(detail, episode.id()));
     }
@@ -940,16 +1055,61 @@ public class InpatientApplicationService {
         return new InsuranceRegistrationView(view.status(), view.insuranceVisitNo(), view.registeredAt(), view.message());
     }
 
-    /** 医保住院登记所需的入院科室、病区、床位上下文；retry 为 true 时要求入院登记权限。 */
+    /** 医保住院登记所需的入院科室、病区、床位、主治医师、入院情况、主诊断与经办人上下文。 */
     @Transactional(readOnly = true)
     public InpatientInsuranceRegistrationService.InpatientRegistrationContext insuranceRegistrationContext(
             Long episodeId, boolean requireAdmitAuthority) {
-        ExecutionContext context = requireAdmitAuthority ? requireAction("INPATIENT.ADMIT") : requireContext();
-        EpisodeView view = episodeView(context, requireEpisode(context, episodeId));
+        ExecutionContext context = requireAdmitAuthority ? requireAction("INPATIENT.ACCESS") : requireContext();
+        CareEpisode episode = requireEpisode(context, episodeId);
+        EpisodeView view = episodeView(context, episode);
         DepartmentView department = organizations.requireDepartment(
                 context.tenantId(), context.organizationId(), view.admissionDepartmentId());
+
+        // 仅当住院记录真实选定了收治/主治医师时才透传 atddr_no / dr_name，未选则留空，严禁冒充。
+        String atddrNo = null;
+        String drName = null;
+        if (episode.primaryPractitionerId() != null) {
+            StaffDetailView attending = organizations.requireStaff(context.tenantId(), episode.primaryPractitionerId());
+            if (attending != null && attending.practitioner() != null) {
+                atddrNo = Strings.trimToNull(attending.practitioner().code());
+                drName = Strings.trimToNull(attending.practitioner().fullName());
+            }
+        }
+
+        // 入院初步主诊断（含预约调入与登记时录入的结构化 ICD 诊断）
+        List<EncounterDiagnosisDirectory.DiagnosisSnapshot> admissionDiags = encounterDiagnoses
+                .findActiveDiagnoses(context.tenantId(), view.encounterId(), "ADMISSION");
+        EncounterDiagnosisDirectory.DiagnosisSnapshot primaryDiag = admissionDiags.stream()
+                .filter(d -> "PRIMARY".equals(d.diagnosisType()))
+                .findFirst()
+                .orElse(admissionDiags.isEmpty() ? null : admissionDiags.get(0));
+        String diseCodg = primaryDiag == null ? null : Strings.trimToNull(primaryDiag.code());
+        String diseName = primaryDiag == null ? null : Strings.trimToNull(primaryDiag.display());
+
+        // 经办人传当前操作登记员编码（或登录名/用户 ID）
+        String operatorId = resolveOperatorId(context);
+
         return new InpatientInsuranceRegistrationService.InpatientRegistrationContext(
-                department.code(), view.admissionDepartmentName(), view.wardName(), view.bedNo());
+                department.code(), view.admissionDepartmentName(), view.wardName(), view.bedNo(),
+                atddrNo, drName,
+                Strings.trimToNull(view.admissionReason()),
+                diseCodg, diseName, operatorId);
+    }
+
+    private String resolveOperatorId(ExecutionContext context) {
+        if (context.practitionerId() != null) {
+            try {
+                StaffDetailView staff = organizations.requireStaff(context.tenantId(), context.practitionerId());
+                if (staff != null && staff.practitioner() != null && Strings.trimToNull(staff.practitioner().code()) != null) {
+                    return staff.practitioner().code().trim();
+                }
+            } catch (RuntimeException ignored) {
+                // 操作账号未绑定在职人员档案时回退至登录名或用户 ID
+            }
+        }
+        String actor = Strings.trimToNull(context.actor());
+        if (actor != null) return actor;
+        return context.subjectId() == null ? null : String.valueOf(context.subjectId());
     }
 
     /** 读取单个住院周期视图（含医保住院登记当前状态）。 */
@@ -1029,10 +1189,86 @@ public class InpatientApplicationService {
     }
 
     private void requireWardDepartmentLink(ExecutionContext context, Long departmentId, Long wardId) {
+        requireWardDepartmentLink(context, departmentId, wardId, "所选病区未关联入院科室：");
+    }
+
+    private void requireWardDepartmentLink(ExecutionContext context, Long departmentId, Long wardId, String messagePrefix) {
         if (!wardDepartments.existsByTenantIdAndWardIdAndDepartmentId(context.tenantId(), wardId, departmentId)) {
             DepartmentView dept = organizations.requireDepartment(context.tenantId(), context.organizationId(), departmentId);
-            throw badRequest("INPATIENT_WARD_DEPT_MISMATCH",
-                    "所选病区未关联入院科室：" + dept.name());
+            throw badRequest("INPATIENT_WARD_DEPT_MISMATCH", messagePrefix + dept.name());
+        }
+    }
+
+    private Long requireAttendingPractitioner(ExecutionContext context, Long practitionerId) {
+        if (practitionerId == null) return null;
+        LocalDate today = BusinessTime.today();
+        StaffDetailView staff = organizations.requireStaff(context.tenantId(), practitionerId);
+        if (staff == null || staff.practitioner() == null || !"ACTIVE".equals(staff.practitioner().sdPersonnelStatus())) {
+            throw badRequest("INPATIENT_ATTENDING_DOCTOR_INVALID", "所选收治/主治医师不存在或已停用");
+        }
+        boolean activeInOrg = staff.employments().stream().anyMatch(emp ->
+                context.organizationId().equals(emp.organizationId())
+                        && "ACTIVE".equals(emp.sdPersonnelStatus())
+                        && (emp.hireDate() == null || !emp.hireDate().isAfter(today))
+                        && (emp.leaveDate() == null || !emp.leaveDate().isBefore(today)));
+        if (!activeInOrg) {
+            throw badRequest("INPATIENT_ATTENDING_DOCTOR_INVALID", "所选收治/主治医师不在当前机构在职");
+        }
+        return staff.practitioner().id();
+    }
+
+    private static void validateAdmissionTime(Instant admittedAt, LocalDate residentBirthDate) {
+        if (admittedAt.isAfter(Instant.now().plusSeconds(300))) {
+            throw badRequest("INPATIENT_ADMISSION_TIME_FUTURE", "入院时间不能晚于当前时间");
+        }
+        LocalDate admittedDate = admittedAt.atZone(BusinessTime.ZONE).toLocalDate();
+        if (residentBirthDate != null && admittedDate.isBefore(residentBirthDate)) {
+            throw badRequest("INPATIENT_ADMISSION_TIME_BEFORE_BIRTH", "入院时间不能早于患者出生日期");
+        }
+        if (admittedDate.isBefore(MIN_ADMISSION_DATE)) {
+            throw badRequest("INPATIENT_ADMISSION_TIME_TOO_EARLY", "入院时间年份异常，请核对后重新填写");
+        }
+    }
+
+    private static String deriveAdmissionTypeCode(String requestedTypeCode, String admissionSourceCode) {
+        String explicit = optionalCode(requestedTypeCode);
+        if (explicit != null) return explicit;
+        return switch (admissionSourceCode) {
+            case "EMERGENCY" -> "EMERGENCY";
+            case "REFERRAL" -> "TRANSFER";
+            default -> "GENERAL";
+        };
+    }
+
+    private static String requireEnumCode(String value, Set<String> allowed, String code, String message) {
+        String normalized = optionalCode(value);
+        if (normalized == null || !allowed.contains(normalized)) {
+            throw badRequest(code, message);
+        }
+        return normalized;
+    }
+
+    private static void requireAdmittedAndRevision(CareEpisode episode, long expectedRevision) {
+        if (episode.status() != CareEpisodeStatus.ADMITTED) {
+            throw conflict("INPATIENT_EPISODE_NOT_ADMITTED", "患者当前非在院状态，请刷新后重试");
+        }
+        if (episode.revision() != expectedRevision) {
+            throw conflict("INPATIENT_REVISION_CONFLICT", "住院记录已被其他用户更新，请刷新后重试");
+        }
+    }
+
+    private static void executeEpisodeStateTransition(Runnable action) {
+        try {
+            action.run();
+        } catch (IllegalStateException exception) {
+            String message = exception.getMessage();
+            if ("STALE_REVISION".equals(message)) {
+                throw conflict("INPATIENT_REVISION_CONFLICT", "住院记录已被其他用户更新，请刷新后重试");
+            }
+            if ("NOT_ADMITTED".equals(message) || "NOT_IN_PROGRESS".equals(message)) {
+                throw conflict("INPATIENT_EPISODE_NOT_ADMITTED", "患者当前非在院状态，请刷新后重试");
+            }
+            throw conflict("INPATIENT_STATE_CONFLICT", "住院记录状态已变更，请刷新后重试");
         }
     }
 
@@ -1284,10 +1520,10 @@ public class InpatientApplicationService {
     public record AdmissionCommand(
             Long residentId, Long admissionDepartmentId, Long wardId, Long bedId, String admissionTypeCode, String admissionSourceCode,
             String admissionReason, String nursingLevelCode, String dietCode,
-            Long responsibleNurseId, Instant admittedAt, String admissionMethodCode, String conditionCode,
+            Long responsibleNurseId, Long primaryPractitionerId, Instant admittedAt, String admissionMethodCode, String conditionCode,
             String paymentMethodCode, String referralOrganizationName, String emergencyContactName,
             String emergencyContactRelationship, String emergencyContactPhone, String admissionNote,
-            String commandCode, Long appointmentId) {
+            String commandCode, Long appointmentId, List<DiagnosisCommand> initialDiagnoses) {
         public AdmissionCommand(
                 Long residentId, Long admissionDepartmentId, Long wardId, Long bedId, String admissionTypeCode, String admissionSourceCode,
                 String admissionReason, String nursingLevelCode, String dietCode,
@@ -1296,10 +1532,10 @@ public class InpatientApplicationService {
                 String emergencyContactRelationship, String emergencyContactPhone, String admissionNote,
                 String commandCode) {
             this(residentId, admissionDepartmentId, wardId, bedId, admissionTypeCode, admissionSourceCode,
-                    admissionReason, nursingLevelCode, dietCode, responsibleNurseId, admittedAt,
+                    admissionReason, nursingLevelCode, dietCode, responsibleNurseId, null, admittedAt,
                     admissionMethodCode, conditionCode, paymentMethodCode, referralOrganizationName,
                     emergencyContactName, emergencyContactRelationship, emergencyContactPhone, admissionNote,
-                    commandCode, null);
+                    commandCode, null, null);
         }
     }
 

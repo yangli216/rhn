@@ -38,9 +38,19 @@ public class InpatientInsuranceRegistrationService {
     public static final String BASIC_MEDICAL_INSURANCE = "BASIC_MEDICAL_INSURANCE";
     public static final String NOT_REQUIRED = "NOT_REQUIRED";
 
-    /** 入院科室、病区、床位由调用方（入院登记）提供；床位可为空（暂不分床）。 */
-    public record InpatientRegistrationContext(String admissionDepartmentCode, String admissionDepartmentName,
-                                               String wardName, String bedNo) {
+    /** 入院科室、病区、床位、主治医师、入院诊断描述、主诊断与经办人由调用方提供；床位与主治医师等选填项可为空。 */
+    public record InpatientRegistrationContext(
+            String admissionDepartmentCode, String admissionDepartmentName,
+            String wardName, String bedNo,
+            String atddrNo, String drName,
+            String admDiagDscr, String diseCodg, String diseName,
+            String operatorId) {
+        public InpatientRegistrationContext(String admissionDepartmentCode, String admissionDepartmentName,
+                                            String wardName, String bedNo) {
+            this(admissionDepartmentCode, admissionDepartmentName, wardName, bedNo,
+                    null, null, null, null, null, null);
+        }
+
         static InpatientRegistrationContext empty() { return new InpatientRegistrationContext(null, null, null, null); }
     }
 
@@ -130,12 +140,27 @@ public class InpatientInsuranceRegistrationService {
         RegistrationResult response = null;
         if (coverageFailure == null) {
             try {
-                String practitioner = episode.primaryPractitionerId() == null ? null : String.valueOf(episode.primaryPractitionerId());
-                response = insurance.register(new RegistrationCommand(personNo, insutype, episode.startAt(),
-                        episode.episodeNo(), practitioner, where.admissionDepartmentCode().trim(),
+                // 严禁将窗口登记员冒充主治医师：仅当业务上下文提供真实主治医师时才透传 atddr_no / dr_name。
+                String atddrNo = Strings.trimToNull(where.atddrNo());
+                String drName = Strings.trimToNull(where.drName());
+                String operatorId = Strings.trimToNull(where.operatorId());
+                if (operatorId == null) {
+                    operatorId = Strings.trimToNull(context.actor());
+                }
+                if (operatorId == null && context.subjectId() != null) {
+                    operatorId = String.valueOf(context.subjectId());
+                }
+                response = insurance.register(new RegistrationCommand(
+                        personNo, insutype, episode.startAt(), episode.episodeNo(),
+                        atddrNo, drName,
+                        where.admissionDepartmentCode().trim(),
                         Strings.trimToNull(where.admissionDepartmentName()) == null
                                 ? where.admissionDepartmentCode().trim() : where.admissionDepartmentName().trim(),
-                        Strings.trimToNull(where.wardName()), Strings.trimToNull(where.bedNo())));
+                        Strings.trimToNull(where.wardName()), Strings.trimToNull(where.bedNo()),
+                        Strings.trimToNull(where.admDiagDscr()),
+                        Strings.trimToNull(where.diseCodg()),
+                        Strings.trimToNull(where.diseName()),
+                        operatorId));
             } catch (BusinessException exception) {
                 coverageFailure = exception.getMessage(); failureCode = exception.code();
             } catch (RuntimeException exception) {

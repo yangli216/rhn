@@ -30,7 +30,7 @@ class InpatientTemperatureChartTest extends RhnIntegrationTestSupport {
                                   "residentId":"%s",
                                   "admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s",
                                   "admissionReason":"体温单纵向切片验收",
-                                  "commandCode":"TEST-TEMP-CHART-ADMIT"
+                                  "admissionSourceCode":"DIRECT","admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"TEST-TEMP-CHART-ADMIT"
                                 }
                                 """.formatted(RESIDENT, BED_01)))
                 .andExpect(status().isCreated())

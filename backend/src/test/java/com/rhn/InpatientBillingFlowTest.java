@@ -30,7 +30,7 @@ class InpatientBillingFlowTest extends RhnIntegrationTestSupport {
         JsonNode admission = postJson("/api/inpatient/admissions", """
                 {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"床日记账测试",
-                 "commandCode":"IP-BED-DAY-ADMIT"}
+                 "admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"IP-BED-DAY-ADMIT"}
                 """.formatted(RESIDENT, "362387869898512"), 201);
         String episodeId = admission.get("id").asString();
         String encounterId = admission.get("encounterId").asString();
@@ -75,7 +75,7 @@ class InpatientBillingFlowTest extends RhnIntegrationTestSupport {
         JsonNode admission = postJson("/api/inpatient/admissions", """
                 {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"床日缺价门禁测试",
-                 "commandCode":"IP-BED-NO-PRICE-ADMIT"}
+                 "admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"IP-BED-NO-PRICE-ADMIT"}
                 """.formatted(RESIDENT, BED), 201);
         String episodeId = admission.get("id").asString();
         String encounterId = admission.get("encounterId").asString();
@@ -117,7 +117,7 @@ class InpatientBillingFlowTest extends RhnIntegrationTestSupport {
         JsonNode admission = postJson("/api/inpatient/admissions", """
                 {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"日清单预计费用测试",
-                 "commandCode":"IP-DAILY-ESTIMATE-ADMIT"}
+                 "admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"IP-DAILY-ESTIMATE-ADMIT"}
                 """.formatted(RESIDENT, BED), 201);
         String episodeId = admission.get("id").asString();
         JsonNode order = postJson("/api/inpatient/orders", """
@@ -154,7 +154,7 @@ class InpatientBillingFlowTest extends RhnIntegrationTestSupport {
         JsonNode admission = postJson("/api/inpatient/admissions", """
                 {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"住院费用工作面测试",
-                 "commandCode":"IP-BILLING-ADMIT"}
+                 "admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"IP-BILLING-ADMIT"}
                 """.formatted(RESIDENT, BED), 201);
         String episodeId = admission.get("id").asString();
         String encounterId = admission.get("encounterId").asString();
@@ -197,20 +197,26 @@ class InpatientBillingFlowTest extends RhnIntegrationTestSupport {
                 {"paymentNo":"IP-DEP-0001","amount":10,"currencyCode":"CNY",
                  "paymentMethodCode":"CASH","description":"入院预交金"}
                 """;
+        // AC9: 解除住院预交金对 BILLING.ACCESS 的跨岗拦截（仅需 INPATIENT.ACCESS 即可收取预交金），
+        // 但床日记账/出院结算等收费作业仍受 BILLING.ACCESS 保护。
         jdbcTemplate.update("update RHN_SYS_ROLE_PERM_ASSIGN set DT_VALID_TO = current_timestamp - interval '1' day "
                 + "where ID_TNT = ? and ID_ACC_PERM = 362387869896104", Long.valueOf(TENANT));
+        JsonNode deposit;
         try {
             mockMvc.perform(get("/api/inpatient/episodes/{episodeId}/billing", episodeId).with(rhnWorkContext()))
                     .andExpect(status().isOk());
-            mockMvc.perform(post("/api/inpatient/episodes/{episodeId}/billing/deposits", episodeId)
-                            .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON).content(depositBody))
+            mockMvc.perform(post("/api/inpatient/episodes/{episodeId}/billing/bed-days/post", episodeId)
+                            .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"throughDate":"%s","currencyCode":"CNY","commandCode":"IP-BED-POST-DENIED"}
+                                    """.formatted(LocalDate.now())))
                     .andExpect(status().isForbidden());
+            deposit = postJson("/api/inpatient/episodes/" + episodeId + "/billing/deposits",
+                    depositBody, 201);
         } finally {
             jdbcTemplate.update("update RHN_SYS_ROLE_PERM_ASSIGN set DT_VALID_TO = null "
                     + "where ID_TNT = ? and ID_ACC_PERM = 362387869896104", Long.valueOf(TENANT));
         }
-        JsonNode deposit = postJson("/api/inpatient/episodes/" + episodeId + "/billing/deposits",
-                depositBody, 201);
         assertEquals(accountId, deposit.at("/account/patientAccountId").asString());
         assertEquals(false, deposit.get("duplicate").asBoolean());
         assertEquals(0, new BigDecimal("10").compareTo(deposit.at("/account/depositAmount").decimalValue()));
@@ -324,7 +330,7 @@ class InpatientBillingFlowTest extends RhnIntegrationTestSupport {
         JsonNode admission = postJson("/api/inpatient/admissions", """
                 {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"住院预交金退余测试",
-                 "commandCode":"IP-REFUND-ADMIT"}
+                 "admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"IP-REFUND-ADMIT"}
                 """.formatted(RESIDENT, BED), 201);
         String episodeId = admission.get("id").asString();
         String encounterId = admission.get("encounterId").asString();
@@ -376,7 +382,7 @@ class InpatientBillingFlowTest extends RhnIntegrationTestSupport {
         JsonNode admission = postJson("/api/inpatient/admissions", """
                 {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"零应付结算测试",
-                 "commandCode":"IP-ZERO-ADMIT"}
+                 "admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"IP-ZERO-ADMIT"}
                 """.formatted(RESIDENT, BED), 201);
         String episodeId = admission.get("id").asString();
         String encounterId = admission.get("encounterId").asString();
@@ -415,7 +421,7 @@ class InpatientBillingFlowTest extends RhnIntegrationTestSupport {
         JsonNode admission=postJson("/api/inpatient/admissions", """
                 {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"DIRECT","admissionReason":"执行计价事实校验",
-                 "commandCode":"IP-ORDER-PRICE-ADMIT"}
+                 "admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"IP-ORDER-PRICE-ADMIT"}
                 """.formatted(RESIDENT,BED),201);
         String episodeId=admission.get("id").asString();
         String taskId=planServiceOrder(episodeId);

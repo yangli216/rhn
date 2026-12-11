@@ -419,7 +419,7 @@ class InpatientOrderExecutionFlowTest extends RhnIntegrationTestSupport {
         JsonNode response = postJson("/api/inpatient/admissions", """
                 {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s","admissionTypeCode":"GENERAL",
                  "admissionSourceCode":"OUTPATIENT","admissionReason":"住院医嘱流程测试",
-                 "commandCode":"IP-ORDER-FLOW-ADMIT"}
+                 "admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"IP-ORDER-FLOW-ADMIT"}
                 """.formatted(RESIDENT, BED), 201);
         return response.get("id").asString();
     }

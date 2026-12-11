@@ -1,0 +1,438 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ClinicalContext } from '../../shared/clinical/workContext'
+import type { InpatientAppointment, InpatientBed, InpatientEpisode } from '../../shared/api/inpatientApi'
+import type { Resident } from '../../shared/model'
+import type { RhnApi } from '../../shared/rhnApi'
+import { inpatientSystemEnumMock } from '../../test/inpatientSystemEnums'
+import { InpatientAdmissionDiagnosisPanel } from './InpatientAdmissionDiagnosisPanel'
+import {
+  AssignBedDialog, BedBoard, InpatientAdmissionQueryWorkspace, InpatientAdmissionWorkspace, TransferDialog,
+} from './InpatientWorkspace'
+
+const residentA: Resident = {
+  id: 'resident-a', healthRecordNo: 'HR1001', fullName: '张患者', maskedNationalId: '3301********1111',
+  gender: '1', genderText: '男', birthDate: '1988-03-10', deceased: false, createdAt: '2026-08-29T01:00:00Z',
+  status: 'ACTIVE', version: 0, identifiers: [], phone: '13900001111',
+}
+
+const residentB: Resident = {
+  id: 'resident-b', healthRecordNo: 'HR1002', fullName: '李患者', maskedNationalId: '3301********2222',
+  gender: '2', genderText: '女', birthDate: '1992-07-15', deceased: false, createdAt: '2026-08-29T01:00:00Z',
+  status: 'ACTIVE', version: 0, identifiers: [], phone: '13900002222',
+}
+
+const bedsFixture: InpatientBed[] = [
+  {
+    id: 'bed-1', revision: 0, organizationId: 'org-1', departmentId: 'nd-1', departmentName: '内一护理单元',
+    wardId: 'ward-1', wardName: '内一病区', roomId: 'room-1', roomName: '101房', code: 'B01', bedNo: '01床',
+    bedType: 'PHYSICAL', genderRestriction: 'ANY', operationalStatus: 'AVAILABLE', displayStatus: 'AVAILABLE',
+    chargeCatalogItemName: '普通床位费', chargeUnitPrice: 35,
+  },
+  {
+    id: 'bed-2', revision: 0, organizationId: 'org-1', departmentId: 'nd-1', departmentName: '内一护理单元',
+    wardId: 'ward-1', wardName: '内一病区', roomId: 'room-1', roomName: '101房', code: 'B02', bedNo: '02床',
+    bedType: 'EXTRA', genderRestriction: 'ANY', operationalStatus: 'AVAILABLE', displayStatus: 'OCCUPIED',
+    chargeCatalogItemName: '加床床位费', chargeUnitPrice: 20,
+    episodeId: 'ep-active', residentId: 'resident-in', residentName: '王在院',
+    occupantGender: '1', occupantGenderText: '男', occupantBirthDate: '1970-01-01',
+  },
+  {
+    id: 'bed-3', revision: 0, organizationId: 'org-1', departmentId: 'nd-2', departmentName: '外一护理单元',
+    wardId: 'ward-2', wardName: '外一病区', roomId: 'room-2', roomName: '201房', code: 'B03', bedNo: '08床',
+    bedType: 'PHYSICAL', genderRestriction: 'ANY', operationalStatus: 'AVAILABLE', displayStatus: 'AVAILABLE',
+    chargeCatalogItemName: '外科床位费', chargeUnitPrice: 50,
+  },
+]
+
+const admissionOptionsFixture = {
+  clinicalDepartments: [
+    { id: 'dept-im', code: 'IM', name: '内科', wardIds: ['ward-1'] },
+    { id: 'dept-sur', code: 'SUR', name: '外科', wardIds: ['ward-2'] },
+    { id: 'dept-noward', code: 'NW', name: '无病区科室', wardIds: [] },
+  ],
+  wards: [
+    {
+      id: 'ward-1', code: 'W1', name: '内一病区', nursingDepartmentId: 'nd-1',
+      nursingDepartmentName: '内一护理单元', clinicalDepartmentIds: ['dept-im'], sortOrder: 10,
+    },
+    {
+      id: 'ward-2', code: 'W2', name: '外一病区', nursingDepartmentId: 'nd-2',
+      nursingDepartmentName: '外一护理单元', clinicalDepartmentIds: ['dept-sur'], sortOrder: 20,
+    },
+  ],
+  attendingDoctors: [
+    { id: 'doc-1', code: 'DR001', name: '周主治', departmentIds: ['dept-im'] },
+  ],
+}
+
+const activeEpisodeFixture: InpatientEpisode = {
+  id: 'ep-active', revision: 1, episodeNo: 'IP20261101001', status: 'ADMITTED', statusText: '在院',
+  residentId: 'resident-in', residentName: '王在院', healthRecordNo: 'HR9001',
+  gender: '1', genderText: '男', birthDate: '1970-01-01',
+  organizationId: 'org-1', departmentId: 'nd-1', departmentName: '内一护理单元',
+  admissionDepartmentId: 'dept-im', admissionDepartmentName: '内科',
+  encounterId: 'enc-active', encounterNo: 'E9001',
+  wardId: 'ward-1', wardName: '内一病区', roomId: 'room-1', roomName: '101房',
+  bedId: 'bed-2', bedNo: '02床', paymentMethodCode: 'BASIC_MEDICAL_INSURANCE', paymentMethodCodeText: '基本医疗保险',
+  admittedAt: '2026-11-01T08:30:00+08:00',
+  insuranceRegistration: { status: 'FAILED', message: '医保个人编号异常' },
+}
+
+const clinicalContext = {
+  organization: { id: 'org-1', name: '示范医院' },
+  department: { id: 'dept-im', name: '内科' },
+} as ClinicalContext
+
+function createQueryClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+}
+
+let uuidCounter = 0
+
+beforeEach(() => {
+  uuidCounter = 0
+  vi.stubGlobal('crypto', { randomUUID: () => `uuid-${++uuidCounter}` })
+})
+
+describe('入院登记 V2 验收覆盖 (AC1-AC12)', () => {
+  it('AC1: switching or re-selecting patient clears all previous patient form fields and quick deposit', async () => {
+    const api = {
+      inpatient: {
+        bootstrap: vi.fn().mockResolvedValue({ beds: bedsFixture, episodes: [] }),
+        admissionOptions: vi.fn().mockResolvedValue(admissionOptionsFixture),
+        appointments: vi.fn().mockResolvedValue([]),
+      },
+      residents: { search: vi.fn().mockResolvedValue([residentA, residentB]) },
+      dictionaries: {
+        resolve: vi.fn().mockResolvedValue([{ code: 'CHILD', name: '子女', sortOrder: 10 }]),
+        applicable: vi.fn().mockResolvedValue([{ code: 'CASH', name: '现金', attributes: { TENDER_TYPE: 'CASH', PAYMENT_PRECISION: '0.01', ROUNDING_MODE: 'HALF_UP' } }]),
+        systemEnum: inpatientSystemEnumMock(),
+      },
+    } as unknown as RhnApi
+
+    render(<QueryClientProvider client={createQueryClient()}>
+      <InpatientAdmissionWorkspace api={api} clinicalContext={clinicalContext} />
+    </QueryClientProvider>)
+
+    await userEvent.type(await screen.findByLabelText('患者姓名、证件或卡号'), '患者')
+    await userEvent.click(screen.getByRole('button', { name: '查询' }))
+    await userEvent.click(await screen.findByRole('button', { name: /张患者/ }))
+    await screen.findByRole('button', { name: '重新选择' })
+
+    // 填写科室、联系人、快捷预交金
+    await userEvent.click(screen.getByLabelText('入院科室'))
+    // AC5: 无病区科室默认不展示
+    expect(screen.queryByRole('option', { name: '无病区科室' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('option', { name: '内科' }))
+    // 唯一关联病区自动选中
+    expect(screen.getByLabelText('入院病区')).toHaveTextContent('内一病区')
+    await userEvent.type(screen.getByLabelText('联系人姓名'), '张家属')
+    await userEvent.type(screen.getByLabelText('快捷预交金'), '800')
+
+    // 点击“重新选择”后，前一位患者的科室、联系人、快捷预交金全部清空重置
+    await userEvent.click(screen.getByRole('button', { name: '重新选择' }))
+    expect(screen.getByLabelText('入院科室')).toHaveTextContent('请选择')
+    expect(screen.getByLabelText('联系人姓名')).toHaveValue('')
+    expect(screen.getByLabelText('快捷预交金')).toHaveValue('')
+  })
+
+  it('AC1 (doctor station): clears cached diagnoses and disables save when switching episode fails', async () => {
+    const admissionDiagnoses = vi.fn()
+      .mockResolvedValueOnce({
+        episodeId: 'ep-1', encounterId: 'enc-1',
+        diagnoses: [{
+          diagnosisStage: 'ADMISSION', code: 'J18.9', display: '肺炎',
+          diagnosisType: 'PRIMARY', verificationStatus: 'PROVISIONAL',
+        }],
+      })
+      .mockRejectedValueOnce(new Error('网络中断'))
+    const api = { inpatient: { admissionDiagnoses, saveAdmissionDiagnoses: vi.fn() } } as unknown as RhnApi
+    const ep1 = { ...activeEpisodeFixture, id: 'ep-1', residentName: '患者甲' }
+    const ep2 = { ...activeEpisodeFixture, id: 'ep-2', residentName: '患者乙' }
+
+    const client = createQueryClient()
+    const { rerender } = render(<QueryClientProvider client={client}>
+      <InpatientAdmissionDiagnosisPanel api={api} episode={ep1} />
+    </QueryClientProvider>)
+
+    expect(await screen.findByText('肺炎')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '保存诊断' })).toBeEnabled()
+
+    rerender(<QueryClientProvider client={client}>
+      <InpatientAdmissionDiagnosisPanel api={api} episode={ep2} />
+    </QueryClientProvider>)
+
+    expect(await screen.findByText('入院诊断加载失败')).toBeInTheDocument()
+    expect(screen.queryByText('肺炎')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '保存诊断' })).toBeDisabled()
+  })
+
+  it('AC2: marks already-admitted resident in dropdown, blocks duplicate admission and links to active record', async () => {
+    const inResident: Resident = {
+      ...residentA, id: 'resident-in', fullName: '王在院', healthRecordNo: 'HR9001',
+    }
+    const onNavigate = vi.fn()
+    const api = {
+      inpatient: {
+        bootstrap: vi.fn().mockResolvedValue({ beds: bedsFixture, episodes: [activeEpisodeFixture] }),
+        admissionOptions: vi.fn().mockResolvedValue(admissionOptionsFixture),
+        appointments: vi.fn().mockResolvedValue([]),
+      },
+      residents: { search: vi.fn().mockResolvedValue([inResident]) },
+      dictionaries: { resolve: vi.fn().mockResolvedValue([]), applicable: vi.fn().mockResolvedValue([]), systemEnum: inpatientSystemEnumMock() },
+    } as unknown as RhnApi
+
+    render(<QueryClientProvider client={createQueryClient()}>
+      <InpatientAdmissionWorkspace api={api} clinicalContext={clinicalContext} onNavigate={onNavigate} />
+    </QueryClientProvider>)
+
+    await userEvent.type(await screen.findByLabelText('患者姓名、证件或卡号'), '王在院')
+    await userEvent.click(screen.getByRole('button', { name: '查询' }))
+    expect(await screen.findByText(/在院 · 内一病区 02床/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /王在院/ }))
+    expect(await screen.findByText(/该居民当前已在院/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '确认入院登记' })).toBeDisabled()
+
+    await userEvent.click(screen.getByRole('button', { name: '查看当前在院记录' }))
+    expect(onNavigate).toHaveBeenCalledWith('/inpatient/admission-query?episodeId=ep-active')
+  })
+
+  it('AC3: handles short query feedback, shows phone in candidates, and creates new resident from empty state', async () => {
+    const createdResident: Resident = {
+      ...residentB, id: 'resident-new', fullName: '赵新档', healthRecordNo: 'HR8888', phone: '13800009999',
+    }
+    const createResident = vi.fn().mockResolvedValue(createdResident)
+    const search = vi.fn()
+      .mockResolvedValueOnce([residentA])
+      .mockResolvedValueOnce([])
+    const api = {
+      inpatient: {
+        bootstrap: vi.fn().mockResolvedValue({ beds: bedsFixture, episodes: [] }),
+        admissionOptions: vi.fn().mockResolvedValue(admissionOptionsFixture),
+        appointments: vi.fn().mockResolvedValue([]),
+      },
+      residents: { search, create: createResident },
+      dictionaries: { resolve: vi.fn().mockResolvedValue([]), applicable: vi.fn().mockResolvedValue([]), systemEnum: inpatientSystemEnumMock() },
+    } as unknown as RhnApi
+
+    render(<QueryClientProvider client={createQueryClient()}>
+      <InpatientAdmissionWorkspace api={api} clinicalContext={clinicalContext} />
+    </QueryClientProvider>)
+
+    const input = await screen.findByLabelText('患者姓名、证件或卡号')
+    await userEvent.type(input, '张患者')
+    await userEvent.click(screen.getByRole('button', { name: '查询' }))
+    expect(await screen.findByText(/手机: 13900001111/)).toBeInTheDocument()
+
+    // 删减至 1 个字符：清空前次浮层并提示至少输入 2 个字符
+    await userEvent.clear(input)
+    await userEvent.type(input, '张')
+    expect(screen.queryByText(/手机: 13900001111/)).not.toBeInTheDocument()
+    expect(screen.getByText(/至少输入 2 个字符后检索/)).toBeInTheDocument()
+
+    // 无匹配结果 -> 点击“快捷新建居民档案”并建档后自动选中返回表单
+    await userEvent.click(screen.getByRole('button', { name: '清空检索' }))
+    await userEvent.type(input, '赵新档')
+    await userEvent.click(screen.getByRole('button', { name: '查询' }))
+    await userEvent.click(await screen.findByRole('button', { name: '快捷新建居民档案' }))
+
+    const dialog = screen.getByRole('dialog')
+    await userEvent.type(within(dialog).getByLabelText('出生日期'), '1991-05-20')
+    await userEvent.click(within(dialog).getByRole('button', { name: '确认建档并选中' }))
+
+    await waitFor(() => expect(createResident).toHaveBeenCalledWith(expect.objectContaining({ fullName: '赵新档' })))
+    expect(await screen.findByText('赵新档')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '重新选择' })).toBeInTheDocument()
+  })
+
+  it('AC4 & AC5 & AC6 & AC7 & AC10 & AC11: pending appointment prompt, safe missing birthDate, visual bed picker, precision check, idempotent retry, 2401 doctor/reason, and completion links', async () => {
+    const appt: InpatientAppointment = {
+      id: 'appt-1', revision: 0, appointmentNo: 'IPA001', status: 'PENDING', statusText: '待入院',
+      residentId: residentA.id, residentName: residentA.fullName, healthRecordNo: residentA.healthRecordNo,
+      gender: '1', genderText: '男', birthDate: null, organizationId: 'org-1',
+      sourceEncounterId: 'op-1', orderingPractitionerId: 'doc-1', orderingDepartmentId: 'dept-im',
+      admissionDepartmentId: 'dept-im', admissionDepartmentName: '内科',
+      wardId: null, wardName: null, expectedAdmissionDate: '2026-12-12', expiresOnDate: '2026-12-19',
+      diagnoses: [{ code: 'J18.900', display: '肺炎', diagnosisType: 'PRIMARY', verificationStatus: 'CONFIRMED' }],
+      admissionReason: '咳嗽发热', createdAt: '2026-12-11T08:00:00+08:00', updatedAt: '2026-12-11T08:00:00+08:00',
+    }
+    const admittedResult: InpatientEpisode = {
+      ...activeEpisodeFixture, id: 'ep-new', encounterId: 'enc-new', residentName: residentA.fullName,
+      episodeNo: 'IP20261211009', paymentMethodCode: 'SELF_PAY', insuranceRegistration: { status: 'NOT_REQUIRED' },
+    }
+    const admit = vi.fn()
+      .mockRejectedValueOnce(new Error('网关超时'))
+      .mockResolvedValueOnce(admittedResult)
+    const onNavigate = vi.fn()
+    const api = {
+      inpatient: {
+        bootstrap: vi.fn().mockResolvedValue({ beds: bedsFixture, episodes: [] }),
+        admissionOptions: vi.fn().mockResolvedValue(admissionOptionsFixture),
+        appointments: vi.fn().mockResolvedValue([appt]),
+        admit,
+      },
+      residents: { search: vi.fn().mockResolvedValue([{ ...residentA, birthDate: '' }]) },
+      dictionaries: {
+        resolve: vi.fn().mockResolvedValue([]),
+        applicable: vi.fn().mockResolvedValue([{
+          code: 'CASH', name: '现金',
+          attributes: { TENDER_TYPE: 'CASH', PAYMENT_PRECISION: '0.1', ROUNDING_MODE: 'HALF_UP' },
+        }]),
+        systemEnum: inpatientSystemEnumMock(),
+      },
+    } as unknown as RhnApi
+
+    render(<QueryClientProvider client={createQueryClient()}>
+      <InpatientAdmissionWorkspace api={api} clinicalContext={clinicalContext} onNavigate={onNavigate} />
+    </QueryClientProvider>)
+
+    // AC4: 预约调入数量角标
+    expect(await screen.findByTitle('当前有 1 条待入院预约')).toBeInTheDocument()
+
+    // 手工选中有待入院预约的居民 -> 顶部提示且支持一键转为预约调入；出生日期缺失安全展示“—”而非 NaN 岁
+    await userEvent.type(screen.getByLabelText('患者姓名、证件或卡号'), '张患者')
+    await userEvent.click(screen.getByRole('button', { name: '查询' }))
+    await userEvent.click(await screen.findByRole('button', { name: /张患者/ }))
+    expect(screen.queryByText(/NaN/)).not.toBeInTheDocument()
+    expect(screen.getByText(/男 · —/)).toBeInTheDocument()
+
+    await userEvent.click(await screen.findByRole('button', { name: '一键转为预约调入' }))
+    expect(await screen.findByText(/已调入住院预约/)).toBeInTheDocument()
+    // 预约未指定病区但内科仅关联内一病区 -> 自动带出内一病区
+    expect(screen.getByLabelText('入院病区')).toHaveTextContent('内一病区')
+    // 预约诊断已自动带入可编辑列表
+    expect(screen.getByText('肺炎')).toBeInTheDocument()
+
+    // AC5: 转诊切回非转诊自动清空转诊机构
+    await userEvent.click(screen.getByLabelText('入院途径'))
+    await userEvent.click(screen.getByRole('option', { name: '转诊入院' }))
+    const refInput = screen.getByLabelText('转诊机构')
+    expect(refInput).toBeEnabled()
+    await userEvent.type(refInput, '上级医院')
+    await userEvent.click(screen.getByLabelText('入院途径'))
+    await userEvent.click(screen.getByRole('option', { name: '门诊建议入院' }))
+    expect(refInput).toBeDisabled()
+    expect(refInput).toHaveValue('')
+
+    // AC5: 预交金精度校验（支付方式精度 0.1 时拒绝两位小数）
+    const depositInput = screen.getByLabelText('快捷预交金')
+    await userEvent.type(depositInput, '100.25')
+    expect(screen.getByText(/最多 1 位小数/)).toBeInTheDocument()
+    await userEvent.clear(depositInput)
+
+    // AC6: 可视化选床抽屉展示同室性别并可选中空床
+    await userEvent.click(screen.getByRole('button', { name: '可视化选床' }))
+    const drawer = screen.getByRole('dialog')
+    expect(within(drawer).getByText(/同室已住：男 1 人/)).toBeInTheDocument()
+    expect(within(drawer).getByText('加床')).toBeInTheDocument()
+    await userEvent.click(within(drawer).getByRole('button', { name: '选择 101房 01床' }))
+    expect(screen.getByText(/占用 101房 01床/)).toBeInTheDocument()
+
+    // AC11: 选填收治/主治医师
+    await userEvent.click(screen.getByLabelText('收治 / 主治医师'))
+    await userEvent.click(screen.getByRole('option', { name: /周主治/ }))
+
+    // AC10: 首次提交失败后重试，复用同一幂等 commandCode
+    await userEvent.click(screen.getByRole('button', { name: '确认入院登记' }))
+    expect(await screen.findByText('网关超时')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '确认入院登记' }))
+    await waitFor(() => expect(admit).toHaveBeenCalledTimes(2))
+    expect(admit.mock.calls[0][0].commandCode).toBe(admit.mock.calls[1][0].commandCode)
+    expect(admit.mock.calls[1][0].primaryPractitionerId).toBe('doc-1')
+    expect(admit.mock.calls[1][0].initialDiagnoses).toEqual([expect.objectContaining({ code: 'J18.900', display: '肺炎' })])
+
+    // AC7: 完成页“继续登记”为主按钮，“预交金管理”自动拼接 encounterId
+    const continueBtn = await screen.findByRole('button', { name: '继续登记' })
+    expect(continueBtn).toHaveClass('ui-button--primary')
+    await userEvent.click(screen.getByRole('button', { name: '预交金管理' }))
+    expect(onNavigate).toHaveBeenCalledWith('/inpatient/deposits?encounterId=enc-new')
+  })
+
+  it('AC6: BedBoard renders resident demographics, extra bed tag and non-overlapping fee/actions', () => {
+    const onSelect = vi.fn()
+    render(<BedBoard beds={bedsFixture} onSelectEpisode={onSelect} onBlock={vi.fn()} />)
+    expect(screen.getByText('男 · 56 岁')).toBeInTheDocument()
+    expect(screen.getByText('加床')).toBeInTheDocument()
+    expect(screen.getByText('普通床位费 ¥35.00/日')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: '封床' }).length).toBeGreaterThan(0)
+  })
+
+  it('AC7 & AC8: admission query supports insurance-failed filter, retry 2401, full-year datetime, and header assign bed', async () => {
+    const unassignedEpisode: InpatientEpisode = {
+      ...activeEpisodeFixture,
+      id: 'ep-unassigned', bedId: undefined, bedNo: undefined, roomId: undefined, roomName: undefined,
+      residentName: '陈未分床', episodeNo: 'IP20261102002',
+      insuranceRegistration: { status: 'FAILED', message: '医保个人编号未维护' },
+    }
+    const retryInsuranceRegistration = vi.fn().mockResolvedValue({
+      ...unassignedEpisode,
+      insuranceRegistration: { status: 'REGISTERED', insuranceVisitNo: 'YB-888', registeredAt: '2026-11-02T09:00:00+08:00' },
+    })
+    const api = {
+      inpatient: {
+        bootstrap: vi.fn().mockResolvedValue({ beds: bedsFixture, episodes: [activeEpisodeFixture, unassignedEpisode] }),
+        retryInsuranceRegistration,
+      },
+      dictionaries: { systemEnum: inpatientSystemEnumMock() },
+    } as unknown as RhnApi
+
+    render(<QueryClientProvider client={createQueryClient()}>
+      <InpatientAdmissionQueryWorkspace api={api} clinicalContext={clinicalContext} />
+    </QueryClientProvider>)
+
+    // AC8: 按钮规范“查询（主按钮）+ 重置（次按钮）”，含年份完整时间 YYYY-MM-DD HH:mm
+    expect(await screen.findByRole('button', { name: '查询' })).toHaveClass('ui-button--primary')
+    expect(screen.getByRole('button', { name: '重置' })).toHaveClass('ui-button--secondary')
+    expect(screen.getAllByText(/2026-11-01 08:30/).length).toBeGreaterThan(0)
+
+    // AC7 & AC8: 按“未分床”和“医保登记失败”筛选，并在详情头部直接提供“分配床位”与“重试医保登记”
+    await userEvent.click(screen.getByRole('button', { name: '未分床 (1)' }))
+    expect(await screen.findByRole('button', { name: '分配床位' })).toBeInTheDocument()
+    expect(screen.getAllByText(/医保个人编号未维护/).length).toBeGreaterThan(0)
+
+    await userEvent.click(screen.getByRole('button', { name: '重试医保登记' }))
+    await waitFor(() => expect(retryInsuranceRegistration).toHaveBeenCalledWith('ep-unassigned'))
+  })
+
+  it('AC10 & AC12: AssignBedDialog refreshes beds on 409 conflict; TransferDialog has empty reason and filters unlinked cross-ward beds', async () => {
+    const assignBed = vi.fn().mockRejectedValueOnce({ code: 'INPATIENT_BED_OCCUPIED', message: '目标床位已被占用' })
+    const refreshedBootstrap = vi.fn().mockResolvedValue({
+      beds: [{ ...bedsFixture[0], displayStatus: 'OCCUPIED' }],
+      episodes: [],
+    })
+    const api = {
+      inpatient: {
+        assignBed,
+        bootstrap: refreshedBootstrap,
+        admissionOptions: vi.fn().mockResolvedValue(admissionOptionsFixture),
+        transfer: vi.fn(),
+      },
+    } as unknown as RhnApi
+
+    const client = createQueryClient()
+    render(<QueryClientProvider client={client}>
+      <AssignBedDialog api={api} episode={{ ...activeEpisodeFixture, bedId: undefined, bedNo: undefined }}
+        beds={bedsFixture} onClose={vi.fn()} onSuccess={vi.fn()} />
+    </QueryClientProvider>)
+
+    await userEvent.click(screen.getByLabelText('目标床位'))
+    await userEvent.click(screen.getByRole('option', { name: /01床.*正床.*¥35.00\/日/ }))
+    await userEvent.click(screen.getByRole('button', { name: '确认分配' }))
+
+    await waitFor(() => expect(refreshedBootstrap).toHaveBeenCalled())
+    expect(await screen.findByText(/已自动刷新最新床位列表/)).toBeInTheDocument()
+
+    // AC12: TransferDialog 不预填写死原因，并自动过滤未关联当前入院科室的跨病区床位（外一病区 08床）
+    render(<QueryClientProvider client={createQueryClient()}>
+      <TransferDialog api={api} episode={activeEpisodeFixture} beds={bedsFixture} onClose={vi.fn()} onSuccess={vi.fn()} />
+    </QueryClientProvider>)
+
+    const reasonInput = screen.getByLabelText('转床原因')
+    expect(reasonInput).toHaveValue('')
+    expect(await screen.findByText(/已自动过滤 1 张未关联当前入院科室/)).toBeInTheDocument()
+  })
+})

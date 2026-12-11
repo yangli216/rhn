@@ -155,6 +155,11 @@ public class InpatientAppointmentService {
 
         DepartmentView admissionDepartment = requireClinicalDepartment(context, input.admissionDepartmentId());
         ServiceLocation ward = input.wardId() == null ? null : requireWard(context, input.wardId());
+        if (ward != null && !wardDepartments.existsByTenantIdAndWardIdAndDepartmentId(
+                context.tenantId(), ward.id(), admissionDepartment.id())) {
+            throw badRequest("INPATIENT_WARD_DEPT_MISMATCH",
+                    "拟入院病区未关联拟入院科室：" + admissionDepartment.name());
+        }
 
         // 对居民主档加行锁，序列化同一患者的并发开立；过期预约先释放锁键。
         ResidentSnapshot resident = residents.requireSnapshotForUpdate(source.residentId());
@@ -205,7 +210,7 @@ public class InpatientAppointmentService {
 
     @Transactional
     public InpatientAppointmentView cancel(Long appointmentId, CancelAppointmentCommand input) {
-        ExecutionContext context = requireAnyAuthority("INPATIENT.APPOINTMENT.CANCEL");
+        ExecutionContext context = requireAnyAuthority("INPATIENT.APPOINTMENT.CANCEL", "INPATIENT.ACCESS", "INPATIENT.ADMIT");
         String reason = requireText(input.reason(), "INPATIENT_APPOINTMENT_CANCEL_REASON_REQUIRED", "取消住院预约必须填写原因");
         Long actorUserId = requireActor(context);
         InpatientAppointment appointment = requireLockedAppointment(context, appointmentId);
@@ -297,10 +302,10 @@ public class InpatientAppointmentService {
         appointments.saveAndFlush(appointment);
     }
 
-    /** 未走预约调入直接手工办理入院时，同一事务内自动关闭该患者当前有效 PENDING 预约（过期则转为 EXPIRED）。 */
+    /** 未走预约调入直接手工办理入院时，同一事务内仅关闭该患者在当前机构下的有效 PENDING 预约（过期则转为 EXPIRED），防止多机构误作废他院预约。 */
     void closeActiveOnManualAdmission(ExecutionContext context, Long residentId, Long actorUserId) {
-        List<InpatientAppointment> pendingList = appointments.findLockedByResidentAndStatus(
-                context.tenantId(), residentId, InpatientAppointmentStatus.PENDING);
+        List<InpatientAppointment> pendingList = appointments.findLockedByOrganizationAndResidentAndStatus(
+                context.tenantId(), context.organizationId(), residentId, InpatientAppointmentStatus.PENDING);
         if (pendingList.isEmpty()) return;
         LocalDate today = BusinessTime.today();
         for (InpatientAppointment pending : pendingList) {
@@ -386,7 +391,9 @@ public class InpatientAppointmentService {
 
     private void verifyCancelActorAuthorized(
             ExecutionContext context, InpatientAppointment appointment, Long actorUserId) {
-        if (context.hasAuthority("ROLE_ADMIN") || context.hasAuthority("INPATIENT.ADMIT")) {
+        if (context.hasAuthority("ROLE_ADMIN")
+                || context.hasAuthority("INPATIENT.ACCESS")
+                || context.hasAuthority("INPATIENT.ADMIT")) {
             return;
         }
         Long orderingPracId = appointment.orderingPractitionerId();

@@ -262,7 +262,7 @@ class InpatientOptionalBedAdmissionTest extends RhnIntegrationTestSupport {
                 {"residentId":"%s","admissionDepartmentId":"%s","wardId":"%s","bedId":"%s",
                  "responsibleNurseId":888002,
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
-                 "admissionReason":"人工指定责任护士","commandCode":"T02-NURSE-MANUAL"}
+                 "admissionReason":"人工指定责任护士","admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"T02-NURSE-MANUAL"}
                 """.formatted(secondResident, CLINICAL_DEPARTMENT, WARD, BED_02), rhnWorkContext(), 201);
         assertEquals(888002L, jdbcTemplate.queryForObject(
                 "select ID_RSPNSBL_NURSE from RHN_VIS_INP_EPISODE_DETAIL where ID_CARE_EPISODE = ?",
@@ -288,7 +288,7 @@ class InpatientOptionalBedAdmissionTest extends RhnIntegrationTestSupport {
         JsonNode genderBlockedAdmit = postJson("/api/inpatient/admissions", """
                 {"residentId":"%s","admissionDepartmentId":"%s","wardId":"%s","bedId":"%s",
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
-                 "admissionReason":"性别不符拦截","commandCode":"T02-ROOM-GENDER-ADMIT"}
+                 "admissionReason":"性别不符拦截","admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"T02-ROOM-GENDER-ADMIT"}
                 """.formatted(thirdResident, CLINICAL_DEPARTMENT, WARD, BED_01), rhnWorkContext(), 409);
         assertEquals("INPATIENT_BED_GENDER_RESTRICTED", genderBlockedAdmit.get("code").asString());
 
@@ -296,7 +296,7 @@ class InpatientOptionalBedAdmissionTest extends RhnIntegrationTestSupport {
         JsonNode pendingBedAdmit = postJson("/api/inpatient/admissions", """
                 {"residentId":"%s","admissionDepartmentId":"%s","wardId":"%s",
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
-                 "admissionReason":"未分床再校验性别","commandCode":"T02-ROOM-GENDER-PENDING"}
+                 "admissionReason":"未分床再校验性别","admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"T02-ROOM-GENDER-PENDING"}
                 """.formatted(thirdResident, CLINICAL_DEPARTMENT, WARD), rhnWorkContext(), 201);
         JsonNode genderBlockedAssign = postJson("/api/inpatient/episodes/" + pendingBedAdmit.get("id").asString() + "/assign-bed", """
                 {"expectedRevision":0,"targetBedId":"%s","commandCode":"T02-ROOM-GENDER-ASSIGN"}
@@ -338,7 +338,7 @@ class InpatientOptionalBedAdmissionTest extends RhnIntegrationTestSupport {
         return postJson("/api/inpatient/admissions", """
                 {"residentId":"%s","admissionDepartmentId":"%s","wardId":"%s",%s
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
-                 "admissionReason":"床位可选入院测试","commandCode":"%s"}
+                 "admissionReason":"床位可选入院测试","admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"%s"}
                 """.formatted(RESIDENT, departmentId, wardId, bed, commandCode), rhnWorkContext(), expected);
     }
 

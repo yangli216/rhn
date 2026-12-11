@@ -79,7 +79,7 @@ function WardPatientRow({ value, active, onClick }: {
     value.nursingTaskCount > 0 && `护理 ${value.nursingTaskCount}`,
   ].filter(Boolean).join(' · ')
   return <ListItemButton selected={active} onSelect={onClick}
-    title={`${value.bedNo ?? '—'} ${value.residentName}`}
+    title={`${value.bedNo ?? '未分床'} ${value.residentName}`}
     badge={<StatusBadge tone={tones[value.attentionLevel]}>{labels[value.attentionLevel]}</StatusBadge>}
     meta={`${dictionaryText(value.nursingLevelCodeText, value.nursingLevelCode, '护理级别未登记')} · ${value.handoverSummary}`}
     aside={counts || undefined} />

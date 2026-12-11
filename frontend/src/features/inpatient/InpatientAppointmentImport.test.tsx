@@ -159,17 +159,16 @@ describe('InpatientAdmissionWorkspace appointment import', () => {
 
     expect(await screen.findByText(/已调入住院预约/)).toBeTruthy()
     expect(screen.getByText('李四')).toBeTruthy()
-    const reasonInput = screen.getByLabelText('入院原因 / 主要症状') as HTMLTextAreaElement
+    const reasonInput = screen.getByLabelText('入院情况 / 入院诊断描述') as HTMLTextAreaElement
     expect(reasonInput.value).toContain('门诊诊断：急性阑尾炎')
     expect(reasonInput.value).toContain('右下腹痛12小时加重')
     expect((screen.getByLabelText('入院科室') as HTMLElement).textContent).toContain('外科')
     expect((screen.getByLabelText('入院病区') as HTMLElement).textContent).toContain('外一病区')
-    expect((screen.getByLabelText('入院来源') as HTMLElement).textContent).toContain('门诊建议入院')
+    expect((screen.getByLabelText('入院途径') as HTMLElement).textContent).toContain('门诊建议入院')
 
     await userEvent.clear(reasonInput)
     await userEvent.type(reasonInput, '门诊诊断：急性阑尾炎；拟急诊手术')
 
-    await pick('入院类型', '急诊入院')
     await pick('入院方式', '平车')
     await pick('入院病情', '急症')
     await pick('床位', /08床/)
@@ -206,9 +205,6 @@ describe('InpatientAdmissionWorkspace appointment import', () => {
     await userEvent.click(await screen.findByRole('button', { name: '预约调入' }))
     await userEvent.click(await screen.findByRole('button', { name: '调入登记' }))
 
-    await pick('入院类型', '一般入院')
-    await pick('入院方式', '步行')
-    await pick('入院病情', '一般')
     await pick('护理级别', '二级护理')
     await pick('付费方式', '自费')
 
@@ -229,10 +225,12 @@ describe('InpatientAdmissionWorkspace appointment import', () => {
 
   it('requires reason and cancels pending appointment from import dialog', async () => {
     const appointment = pendingAppointment()
-    const appointmentsMock = vi.fn()
-      .mockResolvedValueOnce([appointment])
-      .mockResolvedValue([])
-    const cancelMock = vi.fn().mockResolvedValue({ ...appointment, status: 'CANCELLED', statusText: '已取消' })
+    let activeAppointments: InpatientAppointment[] = [appointment]
+    const appointmentsMock = vi.fn().mockImplementation(() => Promise.resolve([...activeAppointments]))
+    const cancelMock = vi.fn().mockImplementation(() => {
+      activeAppointments = []
+      return Promise.resolve({ ...appointment, status: 'CANCELLED', statusText: '已取消' })
+    })
     renderWorkspace({
       appointments: appointmentsMock,
       cancelAppointment: cancelMock,
@@ -241,12 +239,14 @@ describe('InpatientAdmissionWorkspace appointment import', () => {
     await userEvent.click(await screen.findByRole('button', { name: '预约调入' }))
     await userEvent.click(await screen.findByRole('button', { name: '取消预约' }))
 
-    await userEvent.click(screen.getByRole('button', { name: '确认取消预约' }))
+    const confirmCancelBtn = screen.getByRole('button', { name: '确认取消预约' })
+    expect(confirmCancelBtn).toHaveClass('ui-button--danger')
+    await userEvent.click(confirmCancelBtn)
     expect(await screen.findByText('请填写取消原因')).toBeTruthy()
     expect(cancelMock).not.toHaveBeenCalled()
 
     await userEvent.type(screen.getByLabelText('取消原因'), '患者改期住院')
-    await userEvent.click(screen.getByRole('button', { name: '确认取消预约' }))
+    await userEvent.click(confirmCancelBtn)
 
     await waitFor(() => {
       expect(cancelMock).toHaveBeenCalledWith('appt-1', '患者改期住院')

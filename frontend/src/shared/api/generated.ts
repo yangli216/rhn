@@ -14756,17 +14756,25 @@ export interface components {
             verificationStatus?: string;
         };
         AdmissionOptionsView: {
+            attendingDoctors?: components["schemas"]["AdmissionPractitionerOptionView"][];
             clinicalDepartments?: components["schemas"]["AdmissionDepartmentOptionView"][];
             wards?: components["schemas"]["AdmissionWardOptionView"][];
+        };
+        AdmissionPractitionerOptionView: {
+            code?: string;
+            departmentIds?: string[];
+            /** @example 824633720832983041 */
+            id?: string;
+            name?: string;
         };
         AdmissionRequest: {
             /** @example 824633720832983041 */
             admissionDepartmentId: string;
-            admissionMethodCode?: string;
+            admissionMethodCode: string;
             admissionNote?: string;
             admissionReason?: string;
-            admissionSourceCode?: string;
-            admissionTypeCode?: string;
+            admissionSourceCode: string;
+            admissionTypeCode?: string | null;
             /** Format: date-time */
             admittedAt?: string;
             /** @example 824633720832983041 */
@@ -14774,13 +14782,16 @@ export interface components {
             /** @example 824633720832983041 */
             bedId?: string | null;
             commandCode: string;
-            conditionCode?: string;
+            conditionCode: string;
             dietCode?: string;
             emergencyContactName?: string;
             emergencyContactPhone?: string;
             emergencyContactRelationship?: string;
-            nursingLevelCode?: string;
-            paymentMethodCode?: string;
+            initialDiagnoses?: components["schemas"]["AdmissionDiagnosisRequest"][] | null;
+            nursingLevelCode: string;
+            paymentMethodCode: string;
+            /** @example 824633720832983041 */
+            primaryPractitionerId?: string | null;
             referralOrganizationName?: string;
             /** @example 824633720832983041 */
             residentId: string;
@@ -15882,6 +15893,11 @@ export interface components {
             nursingGroupCode?: string | null;
             /** @description 字典 VIS_NURSING_GROUP 的显示文本 */
             readonly nursingGroupCodeText?: string;
+            /** Format: date */
+            occupantBirthDate?: string | null;
+            occupantGender?: string | null;
+            /** @description 字典 RESIDENT_GENDER 的显示文本 */
+            readonly occupantGenderText?: string;
             /** Format: date-time */
             occupiedAt?: string;
             operationalStatus?: string;
@@ -20251,6 +20267,7 @@ export interface components {
             readonly paymentMethodCodeText?: string;
             /** @example 824633720832983041 */
             primaryPractitionerId?: string;
+            primaryPractitionerName?: string | null;
             referralOrganizationName?: string;
             /** @example 824633720832983041 */
             residentId?: string;

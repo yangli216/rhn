@@ -34,6 +34,9 @@ export interface InpatientBed {
   episodeId?: string
   residentId?: string
   residentName?: string
+  occupantGender?: '1' | '2' | '0' | '9'
+  occupantGenderText?: string
+  occupantBirthDate?: string
   occupiedAt?: string
 }
 
@@ -97,6 +100,7 @@ export interface InpatientEpisode {
   dietCode?: string
   dietCodeText?: string
   primaryPractitionerId?: string
+  primaryPractitionerName?: string
   admittedAt: string
   dischargedAt?: string
   dischargeDispositionCode?: string
@@ -121,9 +125,17 @@ export interface InpatientAdmissionWardOption {
   sortOrder: number
 }
 
+export interface InpatientAdmissionPractitionerOption {
+  id: string
+  code: string
+  name: string
+  departmentIds: string[]
+}
+
 export interface InpatientAdmissionOptions {
   clinicalDepartments: InpatientAdmissionDepartmentOption[]
   wards: InpatientAdmissionWardOption[]
+  attendingDoctors?: InpatientAdmissionPractitionerOption[]
 }
 
 export interface InpatientLocationHistoryItem {
@@ -204,6 +216,9 @@ export interface BedArchive {
   episodeId?: string
   residentId?: string
   residentName?: string
+  occupantGender?: '1' | '2' | '0' | '9'
+  occupantGenderText?: string
+  occupantBirthDate?: string
   occupiedAt?: string
 }
 
@@ -542,12 +557,15 @@ export interface InpatientAdmissionInput {
   wardId: string
   /** 可选;不传表示暂不分床,后续通过 assignBed 分配。 */
   bedId?: string
-  admissionTypeCode: 'GENERAL' | 'EMERGENCY' | 'TRANSFER'
+  /** 历史兼容字段；省略时服务端按 admissionSourceCode 自动推导。 */
+  admissionTypeCode?: 'GENERAL' | 'EMERGENCY' | 'TRANSFER'
   admissionSourceCode: 'OUTPATIENT' | 'EMERGENCY' | 'REFERRAL' | 'DIRECT'
   admissionReason?: string
   nursingLevelCode: 'SPECIAL' | 'LEVEL_I' | 'LEVEL_II' | 'LEVEL_III'
   dietCode?: string
   responsibleNurseId?: string
+  /** 可选收治/主治医师 ID；未选时不伪造登记员。 */
+  primaryPractitionerId?: string
   admittedAt?: string
   admissionMethodCode: 'WALKING' | 'WHEELCHAIR' | 'STRETCHER' | 'AMBULANCE'
   conditionCode: 'GENERAL' | 'URGENT' | 'CRITICAL'
@@ -559,6 +577,9 @@ export interface InpatientAdmissionInput {
   admissionNote?: string
   commandCode: string
   appointmentId?: string
+  /** 可选入院初步诊断（ICD）；预约调入可自动带入并支持登记员增删改。 */
+  initialDiagnoses?: Array<Pick<InpatientAdmissionDiagnosis,
+    'code' | 'display' | 'diagnosisType' | 'verificationStatus' | 'conceptId' | 'diagnosisDomain'>>
 }
 
 export type InpatientAppointmentStatus = 'PENDING' | 'ADMITTED' | 'CANCELLED' | 'EXPIRED'
@@ -617,7 +638,7 @@ export interface InpatientAppointment {
 export interface InpatientAppointmentOptions {
   validityDays: number
   departments: Array<{ id: string; code: string; name: string }>
-  wards: Array<{ id: string; name: string; departmentId: string }>
+  wards: Array<{ id: string; name: string; departmentId: string; clinicalDepartmentIds?: string[] }>
 }
 
 export interface CreateInpatientAppointmentInput {

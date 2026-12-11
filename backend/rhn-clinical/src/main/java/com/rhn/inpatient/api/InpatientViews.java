@@ -21,10 +21,19 @@ public final class InpatientViews {
 
     public record AdmissionOptionsView(
             List<AdmissionDepartmentOptionView> clinicalDepartments,
-            List<AdmissionWardOptionView> wards) {
+            List<AdmissionWardOptionView> wards,
+            List<AdmissionPractitionerOptionView> attendingDoctors) {
         public AdmissionOptionsView {
             clinicalDepartments = List.copyOf(clinicalDepartments);
             wards = List.copyOf(wards);
+            attendingDoctors = attendingDoctors == null ? List.of() : List.copyOf(attendingDoctors);
+        }
+    }
+
+    public record AdmissionPractitionerOptionView(
+            Long id, String code, String name, List<Long> departmentIds) {
+        public AdmissionPractitionerOptionView {
+            departmentIds = departmentIds == null ? List.of() : List.copyOf(departmentIds);
         }
     }
 
@@ -96,6 +105,8 @@ public final class InpatientViews {
             @Schema(nullable = true) BigDecimal chargeUnitPrice,
             @Schema(nullable = true) String chargeCurrencyCode,
             Long episodeId, Long residentId, String residentName,
+            @DictionaryBinding("RESIDENT_GENDER") @Schema(nullable = true) String occupantGender,
+            @Schema(nullable = true) LocalDate occupantBirthDate,
             Instant occupiedAt) {
     }
 
@@ -120,7 +131,9 @@ public final class InpatientViews {
             @DictionaryBinding("PI_RELATED_PERSON_RELATIONSHIP") String emergencyContactRelationship,
             String emergencyContactPhone, String admissionNote,
             @DictionaryBinding("VIS_INPATIENT_NURSING_LEVEL") String nursingLevelCode,
-            @DictionaryBinding("VIS_INPATIENT_DIET") String dietCode, Long primaryPractitionerId,
+            @DictionaryBinding("VIS_INPATIENT_DIET") String dietCode,
+            Long primaryPractitionerId,
+            @Schema(nullable = true) String primaryPractitionerName,
             Instant admittedAt, Instant dischargedAt,
             @DictionaryBinding("VIS_INPATIENT_DISCHARGE_DISPOSITION") String dischargeDispositionCode, String dischargeNote,
             InsuranceRegistrationView insuranceRegistration) {

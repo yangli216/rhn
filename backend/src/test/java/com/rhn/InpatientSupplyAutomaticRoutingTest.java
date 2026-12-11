@@ -195,7 +195,7 @@ class InpatientSupplyAutomaticRoutingTest extends RhnIntegrationTestSupport {
         JsonNode admission = postJson("/api/inpatient/admissions", """
                 {"residentId":"%s","admissionDepartmentId":"362387869899001","wardId":"362387869898510","bedId":"%s",
                  "admissionTypeCode":"GENERAL","admissionSourceCode":"DIRECT",
-                 "admissionReason":"住院供药自动路由专项测试","commandCode":"%s"}
+                 "admissionReason":"住院供药自动路由专项测试","admissionMethodCode":"WALKING","conditionCode":"GENERAL","nursingLevelCode":"LEVEL_III","paymentMethodCode":"SELF_PAY","commandCode":"%s"}
                 """.formatted(RESIDENT, BED, commandCode));
         recordInpatientNoKnownDrugAllergy(RESIDENT, admission.get("encounterId").asString());
         return admission.get("id").asString();

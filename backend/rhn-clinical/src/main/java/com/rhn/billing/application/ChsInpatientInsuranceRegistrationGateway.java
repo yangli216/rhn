@@ -28,9 +28,10 @@ public class ChsInpatientInsuranceRegistrationGateway implements InpatientInsura
         try {
             InpatientRegistrationResponse response = client.registerInpatient(new InpatientRegistrationRequest(
                     command.personNo(), command.insutype(), command.admittedAt(), null, null,
-                    command.inpatientNo(), command.inpatientNo(), command.practitionerCode(), command.practitionerCode(),
+                    command.inpatientNo(), command.inpatientNo(),
+                    command.atddrNo(), command.drName(),
                     command.departmentCode(), command.departmentName(), command.wardName(), command.bedNo(),
-                    null, null, null, null));
+                    command.admDiagDscr(), command.diseCodg(), command.diseName(), command.operatorId()));
             return new RegistrationResult(response.mdtrtId(), response.setlId(), response.message());
         } catch (ChsRejectedException rejected) {
             throw conflict("CHS_" + rejected.infoCode(), rejected.getMessage());
