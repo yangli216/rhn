@@ -152,7 +152,11 @@ public final class InpatientViews {
 
     public record RequiredDocumentView(
             String documentType, String title, Long documentId, Integer currentVersion,
-            String status, boolean satisfied) {
+            String status, boolean satisfied, boolean blocking) {
+        public RequiredDocumentView(String documentType, String title, Long documentId, Integer currentVersion,
+                                    String status, boolean satisfied) {
+            this(documentType, title, documentId, currentVersion, status, satisfied, true);
+        }
     }
 
     public record DischargeDiagnosisView(

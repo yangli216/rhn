@@ -32,8 +32,14 @@ import static com.rhn.shared.api.BusinessErrors.conflict;
 
 @Service
 public class InpatientDischargeReadinessService {
-    private static final List<RequiredDocument> REQUIRED_DOCUMENTS = List.of(
-            new RequiredDocument("INPATIENT_DISCHARGE_RECORD", "出院记录", "DISCHARGE_RECORD"));
+    private static final List<RequiredDocument> STANDARD_REQUIRED_DOCUMENTS = List.of(
+            new RequiredDocument("INPATIENT_DISCHARGE_RECORD", "出院记录", "DISCHARGE_RECORD",
+                    true, List.of("INPATIENT_ADMISSION_DISCHARGE_24H")));
+    private static final List<RequiredDocument> DEATH_REQUIRED_DOCUMENTS = List.of(
+            new RequiredDocument("INPATIENT_DEATH_RECORD", "死亡记录", "DEATH_RECORD",
+                    true, List.of("INPATIENT_ADMISSION_DEATH_24H")),
+            new RequiredDocument("INPATIENT_DEATH_DISCUSSION", "死亡病例讨论记录", "DEATH_DISCUSSION",
+                    false, List.of()));
 
     private final InpatientOrderWorkflowRepository workflows;
     private final InpatientOrderTaskRepository tasks;
@@ -62,6 +68,11 @@ public class InpatientDischargeReadinessService {
 
     @Transactional(readOnly = true)
     public DischargeReadinessView assess(CareEpisode episode, InpatientEncounter encounter) {
+        return assess(episode, encounter, null);
+    }
+
+    @Transactional(readOnly = true)
+    public DischargeReadinessView assess(CareEpisode episode, InpatientEncounter encounter, String dispositionCode) {
         List<InpatientOrderWorkflow> episodeOrders = workflows
                 .findByTenantIdAndEpisodeIdOrderByUpdatedAtDesc(episode.tenantId(), episode.id());
         List<InpatientOrderWorkflow> openLongTermOrders = episodeOrders.stream()
@@ -113,7 +124,9 @@ public class InpatientDischargeReadinessService {
         addCountIssue(blockers, "INPATIENT_MEDICATION_DELIVERY_DISCREPANCY",
                 deliveryProgress.discrepancyCount(), " 批住院药品交接差异尚未处理", "WARD_DELIVERY");
 
-        List<RequiredDocumentView> requiredDocuments = REQUIRED_DOCUMENTS.stream()
+        List<RequiredDocument> rules = "DEATH".equalsIgnoreCase(dispositionCode)
+                ? DEATH_REQUIRED_DOCUMENTS : STANDARD_REQUIRED_DOCUMENTS;
+        List<RequiredDocumentView> requiredDocuments = rules.stream()
                 .map(rule -> documentReadiness(encounter.id(), rule, blockers))
                 .toList();
         List<DischargeDiagnosisView> dischargeDiagnoses = encounterDiagnoses
@@ -142,23 +155,38 @@ public class InpatientDischargeReadinessService {
 
     private RequiredDocumentView documentReadiness(
             Long encounterId, RequiredDocument rule, List<DischargeIssueView> blockers) {
-        Optional<EncounterDocumentAnchor> found = clinicalDocuments
-                .findEncounterDocumentAnchor(encounterId, rule.documentType());
+        Optional<EncounterDocumentAnchor> found = findSatisfyingAnchor(encounterId, rule);
         if (found.isEmpty()) {
-            blockers.add(new DischargeIssueView(
-                    "INPATIENT_" + rule.codeStem() + "_MISSING", "缺少已保存的" + rule.title(),
-                    "CLINICAL_DOCUMENT", 1, List.of()));
-            return new RequiredDocumentView(rule.documentType(), rule.title(), null, null, "MISSING", false);
+            if (rule.blocking()) {
+                blockers.add(new DischargeIssueView(
+                        "INPATIENT_" + rule.codeStem() + "_MISSING", "缺少已保存的" + rule.title(),
+                        "CLINICAL_DOCUMENT", 1, List.of()));
+            }
+            return new RequiredDocumentView(rule.documentType(), rule.title(), null, null,
+                    "MISSING", false, rule.blocking());
         }
         EncounterDocumentAnchor anchor = found.orElseThrow();
         boolean signed = "SIGNED".equals(anchor.status());
-        if (!signed) {
+        if (!signed && rule.blocking()) {
             blockers.add(new DischargeIssueView(
                     "INPATIENT_" + rule.codeStem() + "_UNSIGNED", rule.title() + "当前版本尚未签署",
                     "CLINICAL_DOCUMENT", 1, List.of(anchor.id())));
         }
         return new RequiredDocumentView(rule.documentType(), rule.title(), anchor.id(), anchor.version(),
-                anchor.status(), signed);
+                anchor.status(), signed, rule.blocking());
+    }
+
+    private Optional<EncounterDocumentAnchor> findSatisfyingAnchor(Long encounterId, RequiredDocument rule) {
+        Optional<EncounterDocumentAnchor> primary = clinicalDocuments
+                .findEncounterDocumentAnchor(encounterId, rule.documentType());
+        if (primary.isPresent() && "SIGNED".equals(primary.get().status())) return primary;
+        for (String alternative : rule.alternativeTypes()) {
+            Optional<EncounterDocumentAnchor> candidate = clinicalDocuments
+                    .findEncounterDocumentAnchor(encounterId, alternative);
+            if (candidate.isPresent() && "SIGNED".equals(candidate.get().status())) return candidate;
+            if (primary.isEmpty() && candidate.isPresent()) primary = candidate;
+        }
+        return primary;
     }
 
     private static void addIssue(List<DischargeIssueView> blockers, String code, String message,
@@ -181,6 +209,7 @@ public class InpatientDischargeReadinessService {
         return "COMPLETED".equals(status) || "STOPPED".equals(status);
     }
 
-    private record RequiredDocument(String documentType, String title, String codeStem) {
+    private record RequiredDocument(String documentType, String title, String codeStem,
+                                    boolean blocking, List<String> alternativeTypes) {
     }
 }

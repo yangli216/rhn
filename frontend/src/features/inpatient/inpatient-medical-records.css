@@ -25,6 +25,16 @@
   padding: var(--space-1) var(--space-2);
 }
 
+.inpatient-record-workspace__mode {
+  margin-top: var(--space-1);
+}
+
+.inpatient-record-catalog__badges {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 /* 详情栏标题栏：标题、状态徽标、操作按钮同一行，不换行不截断 */
 .inpatient-record-workspace__detail .ui-page-template__pane-header .ui-panel__head {
   flex-wrap: nowrap;

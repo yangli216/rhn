@@ -112,6 +112,8 @@ export interface ClinicalDocumentType {
   templateId: string
   templateVersion: string
   sections: Array<{ title: string; fields: ClinicalDocumentTypeField[] }>
+  minSignLevel?: ClinicalDocumentReview['requiredLevel']
+  selectable?: boolean
 }
 
 export interface ClinicalDocument {

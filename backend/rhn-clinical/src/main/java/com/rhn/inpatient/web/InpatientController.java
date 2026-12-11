@@ -118,8 +118,10 @@ public class InpatientController {
     }
 
     @GetMapping("/episodes/{episodeId}/discharge-readiness")
-    DischargeReadinessView dischargeReadiness(@PathVariable Long episodeId) {
-        return service.dischargeReadiness(episodeId);
+    DischargeReadinessView dischargeReadiness(
+            @PathVariable Long episodeId,
+            @RequestParam(required = false) @Pattern(regexp = "HOME|TRANSFER|DEATH|OTHER") String dispositionCode) {
+        return service.dischargeReadiness(episodeId, dispositionCode);
     }
 
     @PutMapping("/episodes/{episodeId}/admission-diagnoses")

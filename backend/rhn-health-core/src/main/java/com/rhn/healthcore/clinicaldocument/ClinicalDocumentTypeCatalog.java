@@ -54,9 +54,15 @@ public class ClinicalDocumentTypeCatalog {
         return find(documentType).map(ClinicalDocumentType::reviewLevel).orElse(ReviewLevel.NONE);
     }
 
+    /** Minimum professional title level required to sign a document type as author; defaults to NONE. */
+    public ReviewLevel minSignLevel(String documentType) {
+        return find(documentType).map(ClinicalDocumentType::minSignLevel).orElse(ReviewLevel.NONE);
+    }
+
     private static void validate(ClinicalDocumentType type) {
         if (blank(type.code()) || blank(type.name()) || blank(type.careSetting()) || blank(type.category())
                 || blank(type.templateId()) || blank(type.templateVersion()) || type.reviewLevel() == null
+                || type.minSignLevel() == null
                 || type.sections() == null || type.sections().isEmpty()) {
             throw new IllegalStateException("Incomplete clinical document type: " + type.code());
         }
@@ -108,7 +114,13 @@ public class ClinicalDocumentTypeCatalog {
     public record ClinicalDocumentType(String code, String name, String careSetting, String category,
                                        boolean multiInstance, ReviewLevel reviewLevel, boolean requiredForDischarge,
                                        String templateId, String templateVersion,
-                                       List<ClinicalDocumentTypeSection> sections) {}
+                                       List<ClinicalDocumentTypeSection> sections,
+                                       ReviewLevel minSignLevel, Boolean selectable) {
+        public ClinicalDocumentType {
+            if (minSignLevel == null) minSignLevel = ReviewLevel.NONE;
+            if (selectable == null) selectable = Boolean.TRUE;
+        }
+    }
 
     public record ClinicalDocumentTypeSection(String title, List<ClinicalDocumentTypeField> fields) {}
 

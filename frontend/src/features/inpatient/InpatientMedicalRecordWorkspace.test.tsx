@@ -97,14 +97,15 @@ describe('InpatientMedicalRecordWorkspace', () => {
     await within(await screen.findByRole('region', { name: '文书目录内容' })).findByRole('button', { name: /入院记录/ })
     const groups = within(catalogOf()).getAllByRole('region').map((group) => group.getAttribute('aria-label'))
     expect(groups).toEqual(['入院', '病程', '会诊与转科', '出院与死亡'])
-    const typeCount = documentTypes.length
-    // 单实例类型是目录条目，多实例类型是带“新建”按钮的类型行。
-    const singles = documentTypes.filter((item) => !item.multiInstance)
-    const multiples = documentTypes.filter((item) => item.multiInstance)
+    const selectableTypes = documentTypes.filter((item) => item.selectable !== false)
+    // 单实例类型是目录条目，多实例类型是带“新建”按钮的类型行；历史兼容类型无文档时不展示。
+    const singles = selectableTypes.filter((item) => !item.multiInstance)
+    const multiples = selectableTypes.filter((item) => item.multiInstance)
     expect(within(catalogOf()).getAllByRole('button', { name: /未创建/ })).toHaveLength(singles.length)
     expect(within(catalogOf()).getAllByRole('button', { name: /^新建/ })).toHaveLength(multiples.length)
-    expect(singles.length + multiples.length).toBe(typeCount)
-    expect(typeCount).toBe(12)
+    expect(singles.length + multiples.length).toBe(selectableTypes.length)
+    expect(documentTypes.length).toBe(18)
+    expect(selectableTypes.length).toBe(17)
     expect(screen.getByText('已书写 0 份')).toBeInTheDocument()
   })
 
@@ -335,5 +336,80 @@ describe('InpatientMedicalRecordWorkspace', () => {
     expect(await screen.findByText('目录加载失败')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '重试' }))
     await within(await screen.findByRole('region', { name: '文书目录内容' })).findByRole('button', { name: /入院记录/ })
+  })
+
+  it('orders progress documents by business time in the timeline view and opens the chosen record', async () => {
+    const transferOut = documentFixture({
+      id: 'doc-transfer-out', documentType: 'INPATIENT_TRANSFER_OUT_NOTE', instanceKey: 'TO-1',
+      title: '张三 转出记录', status: 'DRAFT',
+      content: {
+        editorVersion: '0.9.133', templateId: 'rhn-inpatient-transfer-out', templateVersion: '1.0.0',
+        editorData: { header: [], main: [], footer: [] }, plainText: '转出记录',
+        structuredValues: { recordedAt: '2026-09-02' },
+      },
+      createdAt: '2026-09-02T09:00:00+08:00', updatedAt: '2026-09-02T09:00:00+08:00',
+    })
+    const firstProgress = documentFixture({
+      id: 'doc-first', documentType: 'INPATIENT_FIRST_PROGRESS_NOTE', instanceKey: 'DEFAULT',
+      title: '张三 首次病程', status: 'SIGNED',
+      content: {
+        editorVersion: '0.9.133', templateId: 'rhn-inpatient-first-progress', templateVersion: '1.1.0',
+        editorData: { header: [], main: [], footer: [] }, plainText: '首次病程',
+        structuredValues: { recordedAt: '2026-08-30' },
+      },
+      createdAt: '2026-08-30T10:00:00+08:00', updatedAt: '2026-08-30T10:00:00+08:00',
+    })
+    const superiorRound = documentFixture({
+      id: 'doc-round', documentType: 'INPATIENT_SUPERIOR_ROUND_NOTE', instanceKey: 'ROUND-1',
+      title: '张三 上级医师查房记录', status: 'SIGNED',
+      content: {
+        editorVersion: '0.9.133', templateId: 'rhn-inpatient-superior-round', templateVersion: '1.0.0',
+        editorData: { header: [], main: [], footer: [] }, plainText: '查房记录',
+        structuredValues: { recordedAt: '2026-09-01' },
+      },
+      createdAt: '2026-09-01T11:00:00+08:00', updatedAt: '2026-09-01T11:00:00+08:00',
+    })
+    renderWorkspace(mockApi([transferOut, firstProgress, superiorRound]))
+
+    await screen.findByRole('heading', { name: '首次病程' })
+    await userEvent.click(screen.getByRole('radio', { name: /病程时间线/ }))
+    const timelineItems = within(catalogOf()).getAllByRole('button')
+    expect(timelineItems.map((item) => item.textContent)).toEqual([
+      expect.stringContaining('首次病程'),
+      expect.stringContaining('上级医师查房记录'),
+      expect.stringContaining('转出记录'),
+    ])
+    expect(timelineItems[0]).toHaveTextContent('2026-08-30')
+    expect(timelineItems[0]).toHaveTextContent('已签署')
+    expect(timelineItems[2]).toHaveTextContent('草稿')
+
+    await userEvent.click(timelineItems[1])
+    expect(screen.getByRole('heading', { name: '上级医师查房记录' })).toBeInTheDocument()
+    expect(screen.getByText('需主治及以上签署')).toBeInTheDocument()
+  })
+
+  it('marks death documents as required and allows completing death discussion after death discharge', async () => {
+    const deathEpisode: InpatientEpisode = {
+      ...episode, status: 'DISCHARGED', dischargeDispositionCode: 'DEATH', dischargedAt: '2026-09-03T15:00:00+08:00',
+    }
+    const deathRecord = documentFixture({
+      id: 'doc-death', documentType: 'INPATIENT_DEATH_RECORD', instanceKey: 'DEFAULT',
+      title: '张三 死亡记录', status: 'SIGNED',
+    })
+    const api = mockApi([deathRecord])
+    renderWorkspace(api, deathEpisode)
+
+    expect(await screen.findByRole('heading', { name: '死亡记录' })).toBeInTheDocument()
+    expect(screen.getByText(/应写 1\/2/)).toBeInTheDocument()
+    expect(entry(/^死亡记录/)).toHaveTextContent('应写')
+    expect(entry(/^死亡病例讨论记录/)).toHaveTextContent('应写')
+
+    await userEvent.click(entry(/^入院记录/))
+    expect(screen.getByTestId('medical-record-editor')).toHaveAttribute('data-readonly', 'true')
+    expect(screen.queryByRole('button', { name: '保存病历' })).not.toBeInTheDocument()
+
+    await userEvent.click(entry(/^死亡病例讨论记录/))
+    expect(screen.getByTestId('medical-record-editor')).toHaveAttribute('data-readonly', 'false')
+    expect(screen.getByRole('button', { name: '保存病历' })).toBeEnabled()
   })
 })

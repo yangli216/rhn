@@ -419,7 +419,8 @@ public class InpatientApplicationService {
 
         CareEpisode episode = requireLockedEpisode(context, episodeId);
         InpatientEncounter encounter = requireEncounter(context, episode.id());
-        dischargeReadiness.requireReady(dischargeReadiness.assess(episode, encounter));
+        dischargeReadiness.requireReady(dischargeReadiness.assess(
+                episode, encounter, optionalCode(input.dispositionCode())));
         // 登记后尚未分床的患者可直接出院：没有占床、位置历史，也不需要释放床位。
         InpatientBedOccupancy occupancy = occupancies.findByTenantIdAndEpisodeId(context.tenantId(), episode.id())
                 .orElse(null);
@@ -461,9 +462,20 @@ public class InpatientApplicationService {
 
     @Transactional(readOnly = true)
     public DischargeReadinessView dischargeReadiness(Long episodeId) {
+        return dischargeReadiness(episodeId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public DischargeReadinessView dischargeReadiness(Long episodeId, String dispositionCode) {
         ExecutionContext context = requireContext();
         CareEpisode episode = requireEpisode(context, episodeId);
-        return dischargeReadiness.assess(episode, requireEncounter(context, episode.id()));
+        String effectiveDisposition = optionalCode(dispositionCode);
+        if (effectiveDisposition == null) {
+            effectiveDisposition = episodeDetails.findByEpisodeIdAndTenantId(episode.id(), context.tenantId())
+                    .map(InpatientEpisodeDetail::dischargeDispositionCode)
+                    .orElse(null);
+        }
+        return dischargeReadiness.assess(episode, requireEncounter(context, episode.id()), effectiveDisposition);
     }
 
     @Transactional(readOnly = true)

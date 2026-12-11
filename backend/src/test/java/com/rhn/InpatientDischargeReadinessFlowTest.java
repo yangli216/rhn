@@ -162,6 +162,98 @@ class InpatientDischargeReadinessFlowTest extends RhnIntegrationTestSupport {
                 .andExpect(jsonPath("$.code").value("INPATIENT_EPISODE_NOT_ADMITTED"));
     }
 
+    @Test
+    void death_discharge_requires_death_record_lists_death_discussion_and_allows_post_discharge_discussion()
+            throws Exception {
+        JsonNode resident = postJson("/api/residents", """
+                {"fullName":"死亡文书测试居民","identifiers":[{"system":"9","value":"330102196501019911","useType":"SECONDARY"}],
+                 "gender":"1","birthDate":"1965-01-01"}
+                """, 201);
+        String residentId = resident.get("id").asString();
+        JsonNode admission = postJson("/api/inpatient/admissions", """
+                {
+                  "residentId":"%s",
+                  "admissionDepartmentId":"362387869899001","wardId":"362387869898510",
+                  "admissionReason":"死亡出院应写文书验收",
+                  "commandCode":"DEATH-DISCHARGE-ADMIT"
+                }
+                """.formatted(residentId), 201);
+        String episodeId = admission.get("id").asString();
+        String encounterId = admission.get("encounterId").asString();
+        putDiagnoses(episodeId, """
+                {
+                  "expectedEpisodeRevision":0,
+                  "diagnoses":[{"code":"I46.900","display":"心脏骤停","diagnosisType":"PRIMARY"}],
+                  "commandCode":"DEATH-DISCHARGE-DIAG"
+                }
+                """);
+
+        mockMvc.perform(get("/api/inpatient/episodes/{episodeId}/discharge-readiness", episodeId)
+                        .queryParam("dispositionCode", "DEATH")
+                        .with(rhnWorkContext()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ready").value(false))
+                .andExpect(jsonPath("$.requiredDocuments.length()").value(2))
+                .andExpect(jsonPath("$.requiredDocuments[0].documentType").value("INPATIENT_DEATH_RECORD"))
+                .andExpect(jsonPath("$.requiredDocuments[0].blocking").value(true))
+                .andExpect(jsonPath("$.requiredDocuments[0].satisfied").value(false))
+                .andExpect(jsonPath("$.requiredDocuments[1].documentType").value("INPATIENT_DEATH_DISCUSSION"))
+                .andExpect(jsonPath("$.requiredDocuments[1].blocking").value(false))
+                .andExpect(jsonPath("$.requiredDocuments[1].satisfied").value(false))
+                .andExpect(jsonPath("$.blockers.length()").value(1))
+                .andExpect(jsonPath("$.blockers[0].code").value("INPATIENT_DEATH_RECORD_MISSING"));
+
+        JsonNode deathRecord = postJson("/api/clinical-documents", """
+                {
+                  "residentId":"%s","encounterId":"%s","organizationId":"%s","departmentId":"%s",
+                  "documentType":"INPATIENT_DEATH_RECORD","title":"死亡文书测试居民 死亡记录",
+                  "contentSchema":"RHN.CANVAS_EDITOR_DOCUMENT.V1",
+                  "content":{"plainText":"临床死亡","structuredValues":{}},
+                  "changeReason":"创建死亡记录"
+                }
+                """.formatted(residentId, encounterId, ORGANIZATION, DEPARTMENT), 201);
+        signDocument(deathRecord.get("id").asString());
+
+        mockMvc.perform(get("/api/inpatient/episodes/{episodeId}/discharge-readiness", episodeId)
+                        .queryParam("dispositionCode", "DEATH")
+                        .with(rhnWorkContext()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ready").value(true))
+                .andExpect(jsonPath("$.blockers.length()").value(0))
+                .andExpect(jsonPath("$.requiredDocuments[0].satisfied").value(true))
+                .andExpect(jsonPath("$.requiredDocuments[1].satisfied").value(false));
+
+        postJson("/api/inpatient/episodes/" + episodeId + "/discharge", """
+                {"expectedRevision":0,"dispositionCode":"DEATH","note":"抢救无效临床死亡",
+                 "commandCode":"DEATH-DISCHARGE-COMPLETE"}
+                """, 200);
+
+        mockMvc.perform(get("/api/inpatient/episodes/{episodeId}/discharge-readiness", episodeId)
+                        .with(rhnWorkContext()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dischargeCompleted").value(true))
+                .andExpect(jsonPath("$.requiredDocuments[0].documentType").value("INPATIENT_DEATH_RECORD"))
+                .andExpect(jsonPath("$.requiredDocuments[1].documentType").value("INPATIENT_DEATH_DISCUSSION"))
+                .andExpect(jsonPath("$.requiredDocuments[1].satisfied").value(false));
+
+        JsonNode discussion = postJson("/api/clinical-documents", """
+                {
+                  "residentId":"%s","encounterId":"%s","organizationId":"%s","departmentId":"%s",
+                  "documentType":"INPATIENT_DEATH_DISCUSSION","title":"死亡文书测试居民 死亡病例讨论记录",
+                  "contentSchema":"RHN.CANVAS_EDITOR_DOCUMENT.V1",
+                  "content":{"plainText":"科内讨论记录","structuredValues":{}},
+                  "changeReason":"死亡出院后补写死亡病例讨论"
+                }
+                """.formatted(residentId, encounterId, ORGANIZATION, DEPARTMENT), 201);
+        signDocument(discussion.get("id").asString());
+
+        mockMvc.perform(get("/api/inpatient/episodes/{episodeId}/discharge-readiness", episodeId)
+                        .with(rhnWorkContext()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.requiredDocuments[0].satisfied").value(true))
+                .andExpect(jsonPath("$.requiredDocuments[1].satisfied").value(true));
+    }
+
     private String createDraftDischargeRecord(String encounterId) throws Exception {
         JsonNode response = postJson("/api/clinical-documents", """
                 {

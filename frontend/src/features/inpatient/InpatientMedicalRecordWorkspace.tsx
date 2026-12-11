@@ -17,6 +17,15 @@ import { createInpatientDocumentTemplate } from './InpatientMedicalRecordTemplat
 import './inpatient-medical-records.css'
 
 const CONTENT_SCHEMA = 'RHN.CANVAS_EDITOR_DOCUMENT.V1'
+const DEATH_REQUIRED_DOCUMENTS: ReadonlySet<string> = new Set([
+  'INPATIENT_DEATH_RECORD',
+  'INPATIENT_DEATH_DISCUSSION',
+])
+const DEATH_POST_DISCHARGE_EDITABLE_TYPES: ReadonlySet<string> = new Set([
+  'INPATIENT_DEATH_RECORD',
+  'INPATIENT_DEATH_DISCUSSION',
+  'INPATIENT_ADMISSION_DEATH_24H',
+])
 let documentInstanceSequence = 0
 
 interface CanvasDocumentContent {
@@ -73,6 +82,7 @@ export function InpatientMedicalRecordWorkspace({ api, episode, organizationName
   // 未选择时默认打开第一份已创建的文书，没有任何文书则打开目录第一项（空白模板，打开即可书写）。
   const type = orderedTypes.find((item) => item.code === selectedType)
     ?? orderedTypes.find((item) => knownDocuments.some((value) => value.documentType === item.code))
+    ?? orderedTypes.find((item) => item.selectable !== false)
     ?? orderedTypes[0]
   const documentsForType = useMemo(() => knownDocuments
     .filter((item) => item.documentType === type?.code).sort(mostRecentFirst), [knownDocuments, type?.code])
@@ -84,9 +94,13 @@ export function InpatientMedicalRecordWorkspace({ api, episode, organizationName
     [type, episode, organizationName])
   const editorKey = `${episode.id}-${type?.code}-${document?.id ?? 'new'}-${document?.currentVersion ?? 0}-${editorReset}`
   const episodeReadOnly = episode.status !== 'ADMITTED'
+  const deathDischarged = episode.status === 'DISCHARGED' && episode.dischargeDispositionCode === 'DEATH'
+  const canWriteAfterDischarge = deathDischarged && Boolean(type && DEATH_POST_DISCHARGE_EDITABLE_TYPES.has(type.code))
+  const documentLockedByEpisode = episodeReadOnly && !canWriteAfterDischarge
   const editableDocument = !document || document.status === 'DRAFT' || document.status === 'AMENDMENT_IN_PROGRESS'
-  const editorReadOnly = episodeReadOnly || !editableDocument
+  const editorReadOnly = documentLockedByEpisode || !editableDocument
   const compatible = !document || Boolean(savedContent)
+  const requiredDocumentCodes = deathDischarged ? DEATH_REQUIRED_DOCUMENTS : undefined
 
   const resetEditor = () => {
     setSnapshot(undefined)
@@ -189,6 +203,7 @@ export function InpatientMedicalRecordWorkspace({ api, episode, organizationName
     <InpatientMedicalRecordCatalog groups={groups} documents={knownDocuments}
       selectedTypeCode={type.code} selectedDocumentId={document?.id} creating={newInstanceDraft}
       locked={dirty} readOnly={episodeReadOnly} collapsed={catalogCollapsed}
+      requiredDocumentCodes={requiredDocumentCodes}
       onToggleCollapsed={() => setCatalogCollapsed((value) => !value)}
       onSelectType={(code) => switchTo(code, undefined, false)}
       onSelectInstance={(code, id) => switchTo(code, id, false)}
@@ -198,22 +213,29 @@ export function InpatientMedicalRecordWorkspace({ api, episode, organizationName
         meta={<>
           {status ? <StatusBadge tone={status.tone}>{status.label}</StatusBadge> : <StatusBadge tone="neutral">未创建</StatusBadge>}
           {review && <StatusBadge tone={review.tone}>{review.label}</StatusBadge>}
+          {type.minSignLevel && type.minSignLevel !== 'NONE' && <StatusBadge tone="info">
+            {type.minSignLevel === 'CHIEF' ? '需副主任及以上签署' : '需主治及以上签署'}
+          </StatusBadge>}
         </>}
         actions={<>
           {document && document.history.length > 0 && <Button size="sm" variant="secondary"
             onClick={() => setVersionsOpen(true)}>版本记录（{document.history.length}）</Button>}
-          {!episodeReadOnly && document?.status === 'SIGNED' && compatible && <Button size="sm" variant="secondary"
+          {!documentLockedByEpisode && document?.status === 'SIGNED' && compatible && <Button size="sm" variant="secondary"
             onClick={() => setAmendmentOpen(true)}>发起修订</Button>}
           {dirty && <Button size="sm" variant="text" onClick={resetEditor}>放弃修改</Button>}
           {document?.status === 'SIGNED' && document.review?.state === 'PENDING' && <Button size="sm"
             busy={countersign.isPending} onClick={() => countersign.mutate()}>上级审签</Button>}
-          {!episodeReadOnly && editableDocument && compatible && <Button size="sm" variant="secondary" busy={save.isPending}
+          {!documentLockedByEpisode && editableDocument && compatible && <Button size="sm" variant="secondary" busy={save.isPending}
             disabled={!snapshot || (!dirty && Boolean(document))} onClick={() => save.mutate()}>保存病历</Button>}
-          {!episodeReadOnly && document && editableDocument && compatible && <Button size="sm" busy={sign.isPending}
+          {!documentLockedByEpisode && document && editableDocument && compatible && <Button size="sm" busy={sign.isPending}
             disabled={dirty || !snapshot} onClick={requestSign}>签署</Button>}
         </>} />}>
       {hasNotices && <div className="inpatient-record-workspace__notices">
-        {episodeReadOnly && <Alert tone="info" placement="inline">该住院患者已出院，病历不能再新增或修改；已签署的病历仍可由上级医师审签。</Alert>}
+        {episodeReadOnly && <Alert tone="info" placement="inline">
+          {deathDischarged
+            ? '该患者已办理死亡出院，普通病历已只读；仍可补写、签署或修订死亡记录与死亡病例讨论记录，已签署病历仍可由上级医师审签。'
+            : '该住院患者已出院，病历不能再新增或修改；已签署的病历仍可由上级医师审签。'}
+        </Alert>}
         {dirty && <Alert tone="warning" placement="inline">当前病历有未保存修改；请先保存或放弃，再切换其他病历。</Alert>}
         {/* 必填项未完成只做行内提示，不在打开时弹出错误 toast；点击“签署”才提示拦截。 */}
         {!editorReadOnly && missingFields && <Alert tone="info" placement="inline">

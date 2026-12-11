@@ -478,6 +478,7 @@
       "category": "PROGRESS",
       "multiInstance": true,
       "reviewLevel": "ATTENDING",
+      "minSignLevel": "ATTENDING",
       "requiredForDischarge": false,
       "templateId": "rhn-inpatient-superior-round",
       "templateVersion": "1.0.0",
@@ -542,6 +543,92 @@
               "label": "诊疗意见",
               "type": "textarea",
               "placeholder": "上级医师对检查、治疗的具体意见",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "INPATIENT_DIFFICULT_CASE_DISCUSSION",
+      "name": "疑难病例讨论记录",
+      "careSetting": "INPATIENT",
+      "category": "PROGRESS",
+      "multiInstance": true,
+      "reviewLevel": "CHIEF",
+      "requiredForDischarge": false,
+      "templateId": "rhn-inpatient-difficult-case-discussion",
+      "templateVersion": "1.0.0",
+      "sections": [
+        {
+          "title": "讨论日期",
+          "fields": [
+            {
+              "id": "recordedAt",
+              "label": "讨论日期",
+              "type": "date",
+              "required": true,
+              "binding": "TODAY",
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "主持人与参加人员",
+          "fields": [
+            {
+              "id": "moderator",
+              "label": "主持人",
+              "type": "text",
+              "placeholder": "姓名及专业技术职务",
+              "required": true,
+              "readonly": false
+            },
+            {
+              "id": "participants",
+              "label": "参加人员",
+              "type": "textarea",
+              "placeholder": "姓名及专业技术职务",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "病情摘要",
+          "fields": [
+            {
+              "id": "caseSummary",
+              "label": "病情摘要",
+              "type": "textarea",
+              "placeholder": "简要病史、查体、检查及诊疗难点",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "讨论意见",
+          "fields": [
+            {
+              "id": "discussionOpinions",
+              "label": "讨论意见",
+              "type": "textarea",
+              "placeholder": "记录各发言人的诊断分析与治疗建议",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "主持人小结",
+          "fields": [
+            {
+              "id": "moderatorSummary",
+              "label": "主持人小结",
+              "type": "textarea",
+              "placeholder": "归纳进一步检查、诊断及治疗方案",
               "required": true,
               "readonly": false
             }
@@ -633,6 +720,149 @@
               "label": "诊疗计划",
               "type": "textarea",
               "placeholder": "下一阶段检查、治疗安排",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "INPATIENT_HANDOFF_OUT_NOTE",
+      "name": "交班记录",
+      "careSetting": "INPATIENT",
+      "category": "PROGRESS",
+      "multiInstance": true,
+      "reviewLevel": "NONE",
+      "requiredForDischarge": false,
+      "templateId": "rhn-inpatient-handoff-out",
+      "templateVersion": "1.0.0",
+      "sections": [
+        {
+          "title": "交班日期",
+          "fields": [
+            {
+              "id": "recordedAt",
+              "label": "交班日期",
+              "type": "date",
+              "required": true,
+              "binding": "TODAY",
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "入院情况",
+          "fields": [
+            {
+              "id": "admissionSummary",
+              "label": "入院情况",
+              "type": "textarea",
+              "placeholder": "主诉、入院时病情及入院诊断",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "诊疗经过",
+          "fields": [
+            {
+              "id": "hospitalCourse",
+              "label": "诊疗经过",
+              "type": "textarea",
+              "placeholder": "交班前的重要检查、治疗及病情变化",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "目前情况",
+          "fields": [
+            {
+              "id": "currentCondition",
+              "label": "目前情况",
+              "type": "textarea",
+              "placeholder": "目前症状、体征、辅助检查及诊断",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "交班注意事项",
+          "fields": [
+            {
+              "id": "handoffPrecautions",
+              "label": "注意事项",
+              "type": "textarea",
+              "placeholder": "需重点观察的风险及待办事项",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "INPATIENT_HANDOFF_IN_NOTE",
+      "name": "接班记录",
+      "careSetting": "INPATIENT",
+      "category": "PROGRESS",
+      "multiInstance": true,
+      "reviewLevel": "NONE",
+      "requiredForDischarge": false,
+      "templateId": "rhn-inpatient-handoff-in",
+      "templateVersion": "1.0.0",
+      "sections": [
+        {
+          "title": "接班日期",
+          "fields": [
+            {
+              "id": "recordedAt",
+              "label": "接班日期",
+              "type": "date",
+              "required": true,
+              "binding": "TODAY",
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "入院与诊疗经过",
+          "fields": [
+            {
+              "id": "hospitalCourse",
+              "label": "入院与诊疗经过",
+              "type": "textarea",
+              "placeholder": "概括入院情况、既往诊疗经过与诊断",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "接班时情况",
+          "fields": [
+            {
+              "id": "currentCondition",
+              "label": "目前情况",
+              "type": "textarea",
+              "placeholder": "接班时查体、症状及检查结果",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "接班诊疗计划",
+          "fields": [
+            {
+              "id": "carePlan",
+              "label": "诊疗计划",
+              "type": "textarea",
+              "placeholder": "接班后的检查、治疗与观察安排",
               "required": true,
               "readonly": false
             }
@@ -737,12 +967,173 @@
       ]
     },
     {
+      "code": "INPATIENT_TRANSFER_OUT_NOTE",
+      "name": "转出记录",
+      "careSetting": "INPATIENT",
+      "category": "COLLABORATION",
+      "multiInstance": true,
+      "reviewLevel": "NONE",
+      "requiredForDischarge": false,
+      "templateId": "rhn-inpatient-transfer-out",
+      "templateVersion": "1.0.0",
+      "sections": [
+        {
+          "title": "转出信息",
+          "fields": [
+            {
+              "id": "recordedAt",
+              "label": "转出日期",
+              "type": "date",
+              "required": true,
+              "binding": "TODAY",
+              "readonly": false
+            },
+            {
+              "id": "toDepartment",
+              "label": "转入科室",
+              "type": "text",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "入院情况与诊疗经过",
+          "fields": [
+            {
+              "id": "admissionSummary",
+              "label": "入院情况",
+              "type": "textarea",
+              "placeholder": "主诉、入院病情及入院诊断",
+              "required": true,
+              "readonly": false
+            },
+            {
+              "id": "hospitalCourse",
+              "label": "诊疗经过",
+              "type": "textarea",
+              "placeholder": "转出前的检查、治疗及病情变化",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "目前情况与诊断",
+          "fields": [
+            {
+              "id": "currentCondition",
+              "label": "目前情况",
+              "type": "textarea",
+              "placeholder": "目前症状、体征及关键检查结果",
+              "required": true,
+              "readonly": false
+            },
+            {
+              "id": "currentDiagnosis",
+              "label": "转出诊断",
+              "type": "textarea",
+              "placeholder": "按主次列出目前诊断",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "转科目的与注意事项",
+          "fields": [
+            {
+              "id": "transferPurpose",
+              "label": "转科目的与注意事项",
+              "type": "textarea",
+              "placeholder": "转出原因及需接收科室关注的事项",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "INPATIENT_TRANSFER_IN_NOTE",
+      "name": "转入记录",
+      "careSetting": "INPATIENT",
+      "category": "COLLABORATION",
+      "multiInstance": true,
+      "reviewLevel": "NONE",
+      "requiredForDischarge": false,
+      "templateId": "rhn-inpatient-transfer-in",
+      "templateVersion": "1.0.0",
+      "sections": [
+        {
+          "title": "转入信息",
+          "fields": [
+            {
+              "id": "recordedAt",
+              "label": "转入日期",
+              "type": "date",
+              "required": true,
+              "binding": "TODAY",
+              "readonly": false
+            },
+            {
+              "id": "fromDepartment",
+              "label": "转出科室",
+              "type": "text",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "转入情况",
+          "fields": [
+            {
+              "id": "transferInCondition",
+              "label": "转入情况",
+              "type": "textarea",
+              "placeholder": "记录原科诊疗概要及转入时查体情况",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "转入诊断",
+          "fields": [
+            {
+              "id": "transferInDiagnosis",
+              "label": "转入诊断",
+              "type": "textarea",
+              "placeholder": "按主次列出转入诊断",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "转入诊疗计划",
+          "fields": [
+            {
+              "id": "carePlan",
+              "label": "诊疗计划",
+              "type": "textarea",
+              "placeholder": "转入后的检查、治疗与护理安排",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        }
+      ]
+    },
+    {
       "code": "INPATIENT_TRANSFER_NOTE",
       "name": "转科记录",
       "careSetting": "INPATIENT",
       "category": "COLLABORATION",
       "multiInstance": true,
       "reviewLevel": "NONE",
+      "selectable": false,
       "requiredForDischarge": false,
       "templateId": "rhn-inpatient-transfer",
       "templateVersion": "1.0.0",
@@ -1248,6 +1639,112 @@
               "label": "主持人小结",
               "type": "textarea",
               "placeholder": "死亡原因、诊断及经验教训",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "INPATIENT_ADMISSION_DEATH_24H",
+      "name": "24小时内入院死亡记录",
+      "careSetting": "INPATIENT",
+      "category": "DISCHARGE",
+      "multiInstance": false,
+      "reviewLevel": "ATTENDING",
+      "requiredForDischarge": false,
+      "templateId": "rhn-inpatient-admission-death-24h",
+      "templateVersion": "1.0.0",
+      "sections": [
+        {
+          "title": "入院与死亡时间",
+          "fields": [
+            {
+              "id": "admissionDate",
+              "label": "入院日期",
+              "type": "date",
+              "required": false,
+              "binding": "ADMITTED_DATE",
+              "readonly": true
+            },
+            {
+              "id": "deathAt",
+              "label": "死亡时间",
+              "type": "text",
+              "placeholder": "具体到分钟，例如 2026-11-10 14:35",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "主诉",
+          "fields": [
+            {
+              "id": "chiefComplaint",
+              "label": "主诉",
+              "type": "textarea",
+              "placeholder": "主要症状及持续时间",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "入院情况",
+          "fields": [
+            {
+              "id": "admissionSummary",
+              "label": "入院情况",
+              "type": "textarea",
+              "placeholder": "概括病史、查体及重要辅助检查",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "入院诊断",
+          "fields": [
+            {
+              "id": "admissionDiagnosis",
+              "label": "入院诊断",
+              "type": "textarea",
+              "placeholder": "按主次列出入院诊断",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "诊疗与抢救经过",
+          "fields": [
+            {
+              "id": "hospitalCourse",
+              "label": "诊疗与抢救经过",
+              "type": "textarea",
+              "placeholder": "重点记录病情演变与抢救措施",
+              "required": true,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "title": "死亡原因与诊断",
+          "fields": [
+            {
+              "id": "causeOfDeath",
+              "label": "死亡原因",
+              "type": "textarea",
+              "required": true,
+              "readonly": false
+            },
+            {
+              "id": "deathDiagnosis",
+              "label": "死亡诊断",
+              "type": "textarea",
+              "placeholder": "按主次列出死亡诊断",
               "required": true,
               "readonly": false
             }

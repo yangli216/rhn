@@ -9,6 +9,8 @@ interface ClinicalDocumentRepository extends JpaRepository<ClinicalDocument, Lon
     Optional<ClinicalDocument> findByIdAndTenantId(Long id, Long tenantId);
     Optional<ClinicalDocument> findByTenantIdAndEncounterIdAndDocumentTypeAndInstanceKey(
             Long tenantId, Long encounterId, String documentType, String instanceKey);
+    boolean existsByTenantIdAndEncounterIdAndDocumentType(
+            Long tenantId, Long encounterId, String documentType);
     List<ClinicalDocument> findByTenantIdAndEncounterIdOrderByUpdatedAtDesc(Long tenantId, Long encounterId);
     List<ClinicalDocument> findByTenantIdAndResidentIdOrderByUpdatedAtDesc(Long tenantId, Long residentId);
 }

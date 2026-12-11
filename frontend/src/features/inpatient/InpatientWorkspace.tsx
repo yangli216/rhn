@@ -883,8 +883,10 @@ export function DischargeDialog({ api, episode, onClose, onSuccess }: {
   const [diagnoses, setDiagnoses] = useState<InpatientDischargeDiagnosis[]>([])
   const [diagnosesInitialized, setDiagnosesInitialized] = useState(false)
   const readiness = useQuery({
-    queryKey: ['inpatient-discharge-readiness', episode.id],
-    queryFn: () => api.inpatient.dischargeReadiness(episode.id),
+    queryKey: ['inpatient-discharge-readiness', episode.id, disposition],
+    queryFn: () => (disposition
+      ? api.inpatient.dischargeReadiness(episode.id, disposition)
+      : api.inpatient.dischargeReadiness(episode.id)),
   })
   const diseaseResults = useQuery({
     queryKey: ['inpatient-discharge-disease-search', diagnosisSearch],
@@ -946,7 +948,11 @@ export function DischargeDialog({ api, episode, onClose, onSuccess }: {
             ? `${readiness.data.incompleteTemporaryOrderCount} 条临时医嘱、${readiness.data.pendingTaskCount} 个任务待处理` : '临时医嘱及任务已完成'}</small></span>
         {readiness.data.requiredDocuments.map((document) => <span key={document.documentType}
           className={document.satisfied ? 'is-ready' : ''}>{document.title}
-          <small>{document.satisfied ? '已签署' : '请在住院病历中完成并签署'}</small></span>)}
+          <small>{document.satisfied
+            ? '已签署'
+            : document.blocking === false
+              ? '应写文书（可出院后补写）'
+              : '请在住院病历中完成并签署'}</small></span>)}
         <span className={primaryDiagnosis ? 'is-ready' : ''}>主要出院诊断
           <small>{primaryDiagnosis?.display ?? '请录入一条主要诊断'}</small></span>
       </div>

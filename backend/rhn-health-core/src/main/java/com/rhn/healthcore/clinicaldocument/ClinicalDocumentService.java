@@ -74,8 +74,18 @@ public class ClinicalDocumentService implements ClinicalDocumentDirectory {
         Long tenantId = TenantContext.requireTenantId();
         Long canonicalResidentId = residentDirectory.resolveCanonicalResidentId(residentId);
         validateOrganization(tenantId, organizationId, departmentId);
+        String effectiveInstanceKey = instanceKey;
+        Optional<ClinicalDocumentTypeCatalog.ClinicalDocumentType> catalogType = typeCatalog.find(documentType);
+        if (catalogType.isPresent() && !catalogType.get().multiInstance()) {
+            if (encounterId != null && documentRepository.existsByTenantIdAndEncounterIdAndDocumentType(
+                    tenantId, encounterId, documentType)) {
+                throw conflict("DOCUMENT_SINGLE_INSTANCE_EXISTS",
+                        catalogType.get().name() + "为单实例文书，当前就诊已存在，请直接查看或发起修订");
+            }
+            effectiveInstanceKey = "DEFAULT";
+        }
         ClinicalDocument document = documentRepository.save(new ClinicalDocument(tenantId, canonicalResidentId,
-                encounterId, organizationId, departmentId, documentType, instanceKey, title, actor()));
+                encounterId, organizationId, departmentId, documentType, effectiveInstanceKey, title, actor()));
         saveProtectedVersion(document, 1, serialize(content), contentSchema, "CREATE", changeReason);
         return toResponse(document);
     }
@@ -126,6 +136,7 @@ public class ClinicalDocumentService implements ClinicalDocumentDirectory {
         ClinicalDocument document = requireDocument(documentId);
         ClinicalDocumentVersion version = requireVersion(document, expectedCurrentVersion);
         cryptographicEvidenceService.requireValid(version.integrityEvidenceId(), contentBytes(version.contentJson()));
+        requireSignQualification(document.documentType());
         document.sign(expectedCurrentVersion);
         EvidenceReceipt signatureEvidence = cryptographicEvidenceService.protect(new ProtectionRequest(
                 ProtectionProfile.CLINICAL_ACTION_ATTESTATION, "ClinicalDocumentVersion", version.id(),
@@ -349,6 +360,22 @@ public class ClinicalDocumentService implements ClinicalDocumentDirectory {
         return signatureRepository.save(new ClinicalDocumentSignature(document.tenantId(), document.id(),
                 version.versionNumber(), meaning, actor(), executionContextProvider.requireCurrent().practitionerId(),
                 currentProfessionalTitle(), evidence));
+    }
+
+    private void requireSignQualification(String documentType) {
+        ClinicalDocumentTypeCatalog.ReviewLevel required = typeCatalog.minSignLevel(documentType);
+        if (required == ClinicalDocumentTypeCatalog.ReviewLevel.NONE) return;
+        String title = currentProfessionalTitle();
+        int rank = ClinicalDocumentSignature.titleRank(title);
+        if (rank >= required.rank()) return;
+        String requiredLabel = required == ClinicalDocumentTypeCatalog.ReviewLevel.CHIEF
+                ? "副主任医师及以上" : "主治医师及以上";
+        if (title == null || title.isBlank()) {
+            throw forbidden("DOCUMENT_SIGN_TITLE_REQUIRED",
+                    "签署该文书需要已登记" + requiredLabel + "职称，当前账号尚未维护执业职称，请先在人员执业资质中完善");
+        }
+        throw forbidden("DOCUMENT_SIGN_TITLE_REQUIRED",
+                "当前职称不足，签署该文书需要" + requiredLabel + "职称");
     }
 
     /** Null when the signer is not a registered practitioner or has no qualification on file. */

@@ -645,6 +645,7 @@ export interface InpatientDischargeDocument {
   currentVersion?: number
   status?: string
   satisfied: boolean
+  blocking?: boolean
 }
 
 export interface InpatientDischargeDiagnosis {
@@ -1147,9 +1148,12 @@ export function createInpatientApi(client: ApiClient) {
     }) => client.request<InpatientEpisode>(`/api/inpatient/episodes/${episodeId}/discharge`, {
       method: 'POST', body: JSON.stringify(input),
     }),
-    dischargeReadiness: (episodeId: string) => client.request<InpatientDischargeReadiness>(
-      `/api/inpatient/episodes/${episodeId}/discharge-readiness`,
-    ),
+    dischargeReadiness: (episodeId: string, dispositionCode?: 'HOME' | 'TRANSFER' | 'DEATH' | 'OTHER') =>
+      client.request<InpatientDischargeReadiness>(
+        dispositionCode
+          ? `/api/inpatient/episodes/${episodeId}/discharge-readiness?dispositionCode=${encodeURIComponent(dispositionCode)}`
+          : `/api/inpatient/episodes/${episodeId}/discharge-readiness`,
+      ),
     dischargeDiagnoses: (episodeId: string) => client.request<{
       episodeId: string
       encounterId: string
