@@ -37,6 +37,8 @@ public interface InpatientOrderTaskRepository extends JpaRepository<InpatientOrd
 
     boolean existsByTenantIdAndRequestIdAndScheduledAt(Long tenantId, Long requestId, Instant scheduledAt);
 
+    List<InpatientOrderTask> findByTenantIdAndInfusionOccurrenceIdOrderByRequestId(Long tenantId, Long infusionOccurrenceId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select value from InpatientOrderTask value where value.tenantId = :tenantId and value.id = :taskId")
     Optional<InpatientOrderTask> findLocked(@Param("tenantId") Long tenantId, @Param("taskId") Long taskId);

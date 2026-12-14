@@ -37,6 +37,18 @@ public class InpatientOrderWorkflow {
     @Column(name = "ID_USER_UPDATED", nullable = false) private Long updatedBy;
     @Column(name = "DT_UPDATED", nullable = false) private Instant updatedAt;
 
+    @Column(name = "ID_INFUS_GRP") private Long infusionGroupId;
+    @Column(name = "DES_INFUS_RATE") private String infusionRateText;
+
+    public void assignInfusionGroup(Long groupId, String rateText) {
+        requireStatus("DRAFT", "INPATIENT_ORDER_NOT_DRAFT", "只有草稿医嘱可以加入输液组");
+        this.infusionGroupId = groupId;
+        this.infusionRateText = rateText;
+    }
+
+    public Long infusionGroupId() { return infusionGroupId; }
+    public String infusionRateText() { return infusionRateText; }
+
     protected InpatientOrderWorkflow() {
     }
 

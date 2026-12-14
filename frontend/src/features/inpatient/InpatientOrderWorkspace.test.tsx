@@ -179,19 +179,26 @@ describe('InpatientOrderWorkspace', () => {
     }
     const api = mockApi([activeOrder])
     api.pharmacy.returnableWardMedications = vi.fn().mockResolvedValue([returnable])
-    api.pharmacy.createWardMedicationReturn = vi.fn().mockResolvedValue(requested)
-    api.pharmacy.handOverWardMedicationReturn = vi.fn().mockResolvedValue(handedOver)
-    vi.stubGlobal('crypto', { randomUUID: () => 'ward-return-command' })
-    renderWorkspace(api)
+    api.pharmacy.createWardMedicationReturn = vi.fn().mockRejectedValueOnce(new Error('申请回写超时')).mockResolvedValue(requested)
+    api.pharmacy.handOverWardMedicationReturn = vi.fn().mockRejectedValueOnce(new Error('交出回写超时')).mockResolvedValue(handedOver)
+    vi.stubGlobal('crypto', { randomUUID: vi.fn().mockReturnValueOnce('create').mockReturnValueOnce('handover').mockReturnValue('unexpected') })
+    const initial = renderWorkspace(api)
 
     await userEvent.click(await screen.findByRole('tab', { name: /护士执行/ }))
     const panel = await screen.findByRole('region', { name: '病区余药退回' })
     expect(within(panel).getByText('当前可退').parentElement).toHaveTextContent('1 粒')
     expect(within(panel).getByText(/^交接单 WD26083100001 · 08.31 08:30 发药 · 住院药房$/)).toBeInTheDocument()
     await userEvent.click(within(panel).getByRole('button', { name: '创建退药申请' }))
+    expect(await screen.findByText(/申请回写超时/)).toBeInTheDocument()
+    initial.unmount()
+    renderWorkspace(api)
+    await userEvent.click(await screen.findByRole('tab', { name: /护士执行/ }))
+    expect(await screen.findByText(/上次申请结果未确认/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '创建退药申请' }))
+    expect(vi.mocked(api.pharmacy.createWardMedicationReturn).mock.calls[1]).toEqual(vi.mocked(api.pharmacy.createWardMedicationReturn).mock.calls[0])
     await waitFor(() => expect(api.pharmacy.createWardMedicationReturn).toHaveBeenCalledWith({
       encounterId: episode.encounterId,
-      commandCode: 'WARD-RETURN-CREATE-dispense-line-1-ward-return-command',
+      commandCode: 'WARD-RETURN-CREATE-dispense-line-1-create',
       note: '停嘱后未使用，申请退回药房',
       lines: [{ originalDispenseLineId: 'dispense-line-1', quantity: 1 }],
     }))
@@ -199,12 +206,42 @@ describe('InpatientOrderWorkspace', () => {
     const requestCard = await screen.findByRole('article', { name: '退药申请 WMR001' })
     await userEvent.type(within(requestCard).getByLabelText('交出备注 WMR001'), '护士与配送员当面核对交出')
     await userEvent.click(within(requestCard).getByRole('button', { name: '确认交出' }))
+    expect(await screen.findByText(/交出回写超时/)).toBeInTheDocument()
+    await userEvent.click(within(requestCard).getByRole('button', { name: '确认交出' }))
+    expect(vi.mocked(api.pharmacy.handOverWardMedicationReturn).mock.calls[1]).toEqual(vi.mocked(api.pharmacy.handOverWardMedicationReturn).mock.calls[0])
     await waitFor(() => expect(api.pharmacy.handOverWardMedicationReturn).toHaveBeenCalledWith('ward-return-1', {
       expectedRevision: 0,
-      commandCode: 'WARD-RETURN-HANDOVER-ward-return-1-ward-return-command',
+      commandCode: 'WARD-RETURN-HANDOVER-ward-return-1-handover',
       note: '护士与配送员当面核对交出',
     }))
     expect(await within(requestCard).findByText(/等待药房逐项验收/)).toBeInTheDocument()
+  })
+
+  it('does not report zero balance when return requests fail to load', async () => {
+    const api = mockApi([activeOrder])
+    vi.mocked(api.pharmacy.wardMedicationReturns).mockRejectedValueOnce(new Error('退药单读取失败'))
+    renderWorkspace(api, episode, 'NURSE')
+    const panel = within(await screen.findByRole('region', { name: '病区余药退回' }))
+    expect(await screen.findByText(/退药单读取失败/)).toBeInTheDocument()
+    expect(panel.queryByText(/无可退余药/)).not.toBeInTheDocument()
+    await userEvent.click(panel.getByRole('button', { name: '刷新' }))
+    expect(await panel.findByText('暂无可退余药')).toBeInTheDocument()
+  })
+
+  it.each([['IN_TRANSIT', '在途待收'], ['DISCREPANCY', '交接差异'], ['RECEIVED', '病区待退']])(
+    'distinguishes %s before stopping', async (status, label) => {
+      const delivery = { status, lines: [{ dispenseId: plannedTask.dispenseId }] } as WardDelivery
+      renderWorkspace(mockApi([{ ...activeOrder, tasks: [plannedTask] }], [], [delivery]))
+      await userEvent.click(await screen.findByRole('button', { name: '停嘱' }))
+      expect(within(screen.getByRole('region', { name: /药品去向/ })).getByText(label)).toBeInTheDocument()
+    })
+
+  it('does not infer a return quantity from the first of several dispensing batches', async () => {
+    const tasks = [plannedTask, { ...plannedTask, id: 'other-task', dispenseId: 'other-dispense' }]
+    renderWorkspace(mockApi([{ ...activeOrder, tasks }]))
+    await userEvent.click(await screen.findByRole('button', { name: '停嘱' }))
+    expect(screen.getByText(/暂无法核实药品余量/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /药品去向/ })).not.toBeInTheDocument()
   })
 
   it('previews automatic pharmacy cancellation before stopping an unfulfilled medication order', async () => {
@@ -214,13 +251,43 @@ describe('InpatientOrderWorkspace', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: '停嘱' }))
     const closure = screen.getByRole('region', { name: '药品去向 阿莫西林胶囊' })
-    expect(within(closure).getByText('未接方，停嘱后自动取消')).toBeInTheDocument()
+    expect(within(closure).getByText('未发药，停嘱后自动取消')).toBeInTheDocument()
     expect(within(closure).getByText('自动取消')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: '确认停嘱' }))
     await waitFor(() => expect(api.inpatient.stopOrder).toHaveBeenCalledWith(
       activeOrder.id, activeOrder.revision, '病情变化，停止执行', 'ORDER-STOP-stop-auto-cancel',
     ))
+  })
+
+  it('matches a lost response to its creation event after reload without resubmission', async () => {
+    const commandCode = 'WARD-RETURN-CREATE-line-7-original'
+    sessionStorage.setItem('WARD-RETURN-CREATE-line-7', JSON.stringify({ commandCode, quantity: 1 }))
+    const api = mockApi([activeOrder])
+    api.pharmacy.wardMedicationReturns = vi.fn().mockResolvedValue([{
+      id: 'return-7', encounterId: episode.encounterId, requestNo: 'WMR007', status: 'REQUESTED',
+      requestedAt: activeOrder.authoredAt, events: [{ eventType: 'CREATED', commandCode }],
+      lines: [{ id: 'row', originalDispenseLineId: 'line-7', medicationName: activeOrder.itemName, requestedQuantity: 1 }],
+    }])
+    renderWorkspace(api)
+    await userEvent.click(await screen.findByRole('tab', { name: /护士执行/ }))
+    expect(await screen.findByText(/已核实退药申请 WMR007/)).toBeInTheDocument()
+    expect(sessionStorage.getItem('WARD-RETURN-CREATE-line-7')).toBeNull()
+    expect(api.pharmacy.createWardMedicationReturn).not.toHaveBeenCalled()
+  })
+
+  it('lists transit and partially returned batches separately after stopping', async () => {
+    renderWorkspace(mockApi([{ ...activeOrder, status: 'STOPPED', medicationClosure: {
+      status: 'RETURN_REQUIRED', action: 'MIXED', batches: [
+        { originalDispenseLineId: '1', deliveryNo: 'WD1', action: 'WAIT_RECEIPT', deliveryStatus: 'IN_TRANSIT', returnableQuantity: 0 },
+        { originalDispenseLineId: '2', deliveryNo: 'WD2', action: 'WARD_RETURN', dispensedQuantity: 5, consumedQuantity: 1,
+          returnedQuantity: 1, pendingReturnQuantity: 1, returnableQuantity: 2, unitCode: '粒' },
+      ],
+    } }]))
+    expect(await screen.findByText('第 1 批 · WD1')).toBeInTheDocument()
+    expect(screen.getByText('在途待收')).toBeInTheDocument()
+    expect(screen.getByText('病区待退')).toBeInTheDocument()
+    expect(screen.getByText('已发 5 · 已用 1 · 已退 1 · 申请中 1 · 可退 2 粒')).toBeInTheDocument()
   })
 
   it('shows the immutable medication closure and returnable ward quantity after stopping', async () => {
@@ -233,7 +300,9 @@ describe('InpatientOrderWorkspace', () => {
         deliveryId: 'delivery-1', deliveryStatus: 'RECEIVED', action: 'WARD_RETURN',
       },
     }
-    renderWorkspace(mockApi([stoppedOrder]))
+    const api = mockApi([stoppedOrder])
+    vi.mocked(api.pharmacy.wardDeliveries).mockRejectedValue(new Error('交接查询失败'))
+    renderWorkspace(api)
 
     const closure = await screen.findByRole('region', { name: '药品去向 阿莫西林胶囊' })
     expect(within(closure).getByText('病区余药 5 粒，待退')).toBeInTheDocument()
@@ -310,9 +379,9 @@ describe('InpatientOrderWorkspace', () => {
         encounterId: episode.encounterId, residentName: episode.residentName, medicationName: plannedTask.itemName,
         expectedQuantity: 1, receivedQuantity: 0, unitCode: '粒', status: 'PENDING' }], events: [],
     }
-    const api = mockApi([activeOrder], [plannedTask], [delivery])
+    const api = mockApi([{ ...activeOrder, tasks: [plannedTask] }], [plannedTask], [delivery])
     renderWorkspace(api)
-
+    expect(await screen.findByText('待执行 1 · 待签收 1')).toBeInTheDocument()
     await userEvent.click(await screen.findByRole('tab', { name: /护士执行/ }))
     expect(screen.getByRole('region', { name: '病区药品交接' })).toHaveTextContent('1 批待签收')
     expect(screen.getByRole('button', { name: '待签收' })).toBeDisabled()
@@ -325,6 +394,24 @@ describe('InpatientOrderWorkspace', () => {
       note: '病区逐项核对无误',
       lines: [{ lineId: 'delivery-line-1', receivedQuantity: 1 }],
     }))
+  })
+
+  it('excludes medication from individual and batch execution when delivery lookup fails and allows retry', async () => {
+    const nursing = { ...plannedTask, id: 'care', itemName: '护理项目', orderCategory: 'NURSING' as const,
+      pharmacyFulfillmentRequired: false, pharmacyFulfilled: false, dispenseId: undefined }
+    const api = mockApi([activeOrder], [plannedTask, nursing])
+    vi.mocked(api.pharmacy.wardDeliveries).mockRejectedValueOnce(new Error('交接查询失败'))
+    renderWorkspace(api, episode, 'NURSE')
+    const row = await screen.findByRole('row', { name: /阿莫西林胶囊 第 1 次执行任务/ })
+    expect(within(row).queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: '交接待核实' })).toBeDisabled()
+    await userEvent.click(screen.getByLabelText('选择当前可执行任务'))
+    await userEvent.click(screen.getByRole('button', { name: '执行所选' }))
+    await waitFor(() => expect(api.inpatient.executeOrderTasksBatch).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(api.inpatient.executeOrderTasksBatch).mock.calls[0][0]).toEqual([{ taskId: 'care', expectedRevision: 0 }])
+    expect(api.inpatient.executeOrderTask).not.toHaveBeenCalled()
+    await screen.findByText('已完成 1 项执行。')
+    expect(await screen.findByLabelText(/选择执行 阿莫西林胶囊/)).toBeInTheDocument()
   })
 
   it('groups tasks by execution time and safely executes the selected available tasks', async () => {

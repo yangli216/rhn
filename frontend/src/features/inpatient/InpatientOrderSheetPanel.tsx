@@ -7,6 +7,7 @@ import { formatTime } from '../../shared/format'
 import { errorMessage, type RhnApi } from '../../shared/rhnApi'
 import { Alert, Button, DataTable, Dialog, EmptyState, FormField, LoadingState, PanelHead, Select, TableShell, Tabs } from '../../shared/ui'
 import { WorkspacePane } from '../../shared/ui/templates/PageTemplates'
+import { useDoctorEdit } from './useDoctorStationGuard'
 
 const paperOptions = [
   { value: 'PRINTED', label: '完整出纸' },
@@ -17,18 +18,14 @@ const paperOptions = [
 
 export function InpatientOrderSheetPanel({ api, episode, scope }: { api: RhnApi; episode: InpatientEpisode; scope: string }) {
   const [type, setType] = useState<InpatientOrderSheetType>('LONG_TERM')
-  return <WorkspacePane label="住院医嘱单" header={<Tabs label="医嘱单类型" variant="line" value={type} onChange={setType} items={[
-    { value: 'LONG_TERM', label: '长期医嘱单' }, { value: 'TEMPORARY', label: '临时医嘱单' },
-  ]} />}>
-    <OrderSheetContent key={`${scope}-${episode.id}-${type}`} api={api} episode={episode} type={type} scope={scope} />
-  </WorkspacePane>
+  return <OrderSheetContent key={`${scope}-${episode.id}-${type}`} api={api} episode={episode} type={type} scope={scope} setType={setType} />
 }
 
-function OrderSheetContent({ api, episode, type, scope }: { api: RhnApi; episode: InpatientEpisode; type: InpatientOrderSheetType; scope: string }) {
+function OrderSheetContent({ api, episode, type, scope, setType }: {
+  api: RhnApi; episode: InpatientEpisode; type: InpatientOrderSheetType; scope: string; setType: (type: InpatientOrderSheetType) => void
+}) {
   const queryClient = useQueryClient()
   const queryKey = ['inpatient-order-sheet', scope, episode.id, type] as const
-  const [paper, setPaper] = useState<OrderSheetPaperResult>('PRINTED')
-  const [note, setNote] = useState('')
   const [preview, setPreview] = useState<Blob | null>(null)
   const [reviewRow, setReviewRow] = useState<InpatientOrderSheetRow | null>(null)
   const sheetQuery = useQuery({ queryKey, queryFn: () => api.inpatient.orderSheet(episode.id, type) })
@@ -62,8 +59,8 @@ function OrderSheetContent({ api, episode, type, scope }: { api: RhnApi; episode
     onSettled: refresh,
   })
   const confirm = useMutation({
-    mutationFn: (id: string) => api.inpatient.recordOrderSheetResult(episode.id, type, id, paper, note.trim() || undefined),
-    onSuccess: () => { setNote(''); setPaper('PRINTED') },
+    mutationFn: ({ id, paper, note }: { id: string; paper: OrderSheetPaperResult; note: string }) =>
+      api.inpatient.recordOrderSheetResult(episode.id, type, id, paper, note.trim() || undefined),
     onSettled: refresh,
   })
   const verify = useMutation({
@@ -74,21 +71,30 @@ function OrderSheetContent({ api, episode, type, scope }: { api: RhnApi; episode
   const pdf = useMutation({
     mutationFn: (downloadUrl: string) => api.printing.content(downloadUrl), onSuccess: setPreview,
   })
-  const data = printQuery.data
+  const data = printQuery.isSuccess ? printQuery.data : undefined
   const recent = data?.batches ?? []
   const pending = recent.find((batch) => !batch.paperResult || batch.paperResult === 'UNCERTAIN')
   const pendingReceipt = data?.pendingReceipt
   const replacement = data?.replacementPages ?? []
   const pages = [...new Set(recent.filter((batch) => batch.paperResult === 'PRINTED').map((batch) => batch.pageNo))]
   const failure = sheetQuery.error || printQuery.error || generate.error || submit.error || confirm.error || verify.error || pdf.error
-  const busy = submit.isPending || confirm.isPending || generate.isPending
+  const writing = submit.isPending || confirm.isPending || generate.isPending || verify.isPending
+  const busy = writing || printQuery.isFetching || sheetQuery.isFetching || !sheetQuery.isSuccess
+  const request = useDoctorEdit('医嘱单操作', false, writing)
   const longTerm = type === 'LONG_TERM'
   const canSubmit = pending && !pending.dispatchStartedAt && !pending.submittedAt && !pending.paperResult
   const canConfirm = pending && (pending.dispatchStartedAt || pending.submittedAt || pending.paperResult === 'UNCERTAIN')
 
-  return <>
+  return <WorkspacePane label="住院医嘱单" header={<Tabs<InpatientOrderSheetType> label="医嘱单类型" variant="line" value={type}
+    onChange={(next) => {
+      if (writing || next === type) return
+      if (request) request('切换医嘱单', () => setType(next))
+      else setType(next)
+    }} items={[
+      { value: 'LONG_TERM', label: '长期医嘱单' }, { value: 'TEMPORARY', label: '临时医嘱单' },
+    ]} />}>
     <PanelHead title={longTerm ? '长期医嘱单' : '临时医嘱单'} actions={<>
-      <Button size="sm" variant="secondary" onClick={() => void refresh()}>刷新</Button>
+      <Button size="sm" variant="secondary" disabled={writing} onClick={() => void refresh()}>刷新</Button>
       <Button size="sm" disabled={!data?.hasNewRows || !!pending || replacement.length > 0 || busy}
         onClick={() => generate.mutate(undefined)}>{pages.length ? '生成续打' : '生成打印'}</Button>
     </>} />
@@ -99,18 +105,11 @@ function OrderSheetContent({ api, episode, type, scope }: { api: RhnApi; episode
         ? `将第 ${pending.pageNo} 页原纸按原方向放回打印机。本次从第 ${Number(pending.startLine) + 1} 个物理行开始套打。`
         : `第 ${pending.pageNo} 页${pending.actionText ?? ''}。请以实际纸面结果为准。`}</Alert>
       <PanelHead title="当前批次" actions={<>
-        <Button size="sm" variant="secondary" busy={pdf.isPending} onClick={() => pdf.mutate(String(pendingReceipt.downloadUrl))}>预览 PDF</Button>
-        {canSubmit && <Button size="sm" busy={submit.isPending} onClick={() => submit.mutate({ id: String(pending.id), receipt: pendingReceipt as PrintReceipt })}>提交打印</Button>}
+        <Button size="sm" variant="secondary" disabled={busy} busy={pdf.isPending} onClick={() => pdf.mutate(String(pendingReceipt.downloadUrl))}>预览 PDF</Button>
+        {canSubmit && <Button size="sm" disabled={busy} busy={submit.isPending} onClick={() => submit.mutate({ id: String(pending.id), receipt: pendingReceipt as PrintReceipt })}>提交打印</Button>}
       </>} />
-      {canConfirm && <div className="ui-query-filters">
-        <FormField label="纸面结果"><Select value={paper} clearable={false} options={paperOptions.map((option) => ({ ...option }))}
-          onChange={(value) => setPaper(value as OrderSheetPaperResult)} /></FormField>
-        <FormField label="核对说明" required={paper !== 'PRINTED'}>
-          <input value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} />
-        </FormField>
-        <div className="ui-query-filters__actions"><Button busy={confirm.isPending} disabled={busy || (paper !== 'PRINTED' && !note.trim())}
-          onClick={() => confirm.mutate(String(pending.id))}>保存纸面结果</Button></div>
-      </div>}
+      {canConfirm && <PaperConfirmation key={pending.id} busy={busy} saving={confirm.isPending}
+        onSave={(paper, note) => confirm.mutateAsync({ id: String(pending.id), paper, note })} />}
     </>}
     {sheetQuery.isPending ? <LoadingState label="正在读取医嘱单" /> : sheetQuery.data && (sheetQuery.data.orders?.length ?
       <TableShell scrollLabel="医嘱明细"><DataTable aria-label="医嘱明细"><thead><tr>
@@ -142,7 +141,28 @@ function OrderSheetContent({ api, episode, type, scope }: { api: RhnApi; episode
     {reviewRow && <Dialog title="复核停嘱" onClose={() => setReviewRow(null)} description={reviewRow.orderText}
       footer={<Button busy={verify.isPending} onClick={() => verify.mutate(reviewRow)}>确认复核</Button>} />}
     {preview && <OrderSheetPdfPreview pdf={preview} onClose={() => setPreview(null)} />}
-  </>
+  </WorkspacePane>
+}
+
+function PaperConfirmation({ busy, saving, onSave }: {
+  busy: boolean; saving: boolean; onSave: (paper: OrderSheetPaperResult, note: string) => Promise<unknown>
+}) {
+  const [paper, setPaper] = useState<OrderSheetPaperResult | ''>('')
+  const [note, setNote] = useState('')
+  useDoctorEdit('纸面核对', Boolean(paper || note), saving)
+  const needsNote = Boolean(paper && paper !== 'PRINTED')
+  return <div className="ui-query-filters">
+    <FormField label="纸面结果" required><Select value={paper} disabled={saving} clearable={false} placeholder="请选择实际出纸情况"
+      options={paperOptions.map((option) => ({ ...option }))} onChange={(value) => setPaper(value as OrderSheetPaperResult)} /></FormField>
+    <FormField label="核对说明" required={needsNote}>
+      <input value={note} disabled={saving} maxLength={500} onChange={(event) => setNote(event.target.value)} />
+    </FormField>
+    <div className="ui-query-filters__actions"><Button busy={saving} disabled={busy || !paper || (needsNote && !note.trim())}
+      onClick={async () => {
+        if (!paper) return
+        try { await onSave(paper, note); setNote(''); setPaper('') } catch { /* 保留输入，错误由上层展示。 */ }
+      }}>保存纸面结果</Button></div>
+  </div>
 }
 
 function OrderSheetPdfPreview({ pdf, onClose }: { pdf: Blob; onClose: () => void }) {

@@ -6,6 +6,7 @@ import type {
   WardMedicationReturnRequest,
   WardMedicationReturnStatus,
 } from '../../shared/api/pharmacyApi'
+import { useRetryableCommand } from '../../shared/hooks/useRetryableCommand'
 import { formatTime } from '../../shared/format'
 import { errorMessage, type RhnApi } from '../../shared/rhnApi'
 import { Alert, Button, FormField, LoadingState, Panel, Select, StatusBadge } from '../../shared/ui'
@@ -29,6 +30,7 @@ export function WardMedicationReturnInbox({ api, practitioners, assignments, pra
   onAssignmentChange: (value: string) => void
 }) {
   const queryClient = useQueryClient()
+  const command = useRetryableCommand()
   const [dispositions, setDispositions] = useState<Record<string, WardMedicationReturnDisposition>>({})
   const [receiptNotes, setReceiptNotes] = useState<Record<string, string>>({})
   const requestsKey = ['ward-medication-return-inbox'] as const
@@ -40,9 +42,8 @@ export function WardMedicationReturnInbox({ api, practitioners, assignments, pra
     .setQueryData<WardMedicationReturnRequest[]>(requestsKey, (current = []) => [value,
       ...current.filter((item) => item.id !== value.id)])
   const receive = useMutation({
-    mutationFn: (request: WardMedicationReturnRequest) => api.pharmacy.receiveWardMedicationReturn(request.id, {
+    mutationFn: (request: WardMedicationReturnRequest) => command(`WARD-RETURN-RECEIVE-${request.id}`, {
       expectedRevision: request.revision,
-      commandCode: `WARD-RETURN-RECEIVE-${request.id}-${crypto.randomUUID()}`,
       processorPractitionerId: practitionerId,
       processorAssignmentId: assignmentId,
       note: receiptNotes[request.id]?.trim() || undefined,
@@ -55,7 +56,7 @@ export function WardMedicationReturnInbox({ api, practitioners, assignments, pra
             ? { exceptionDescription: receiptNotes[request.id].trim() } : {}),
         }
       }),
-    }),
+    }, (input) => api.pharmacy.receiveWardMedicationReturn(request.id, input)),
     onSuccess: async (value) => {
       updateRequest(value)
       await Promise.all([
@@ -64,19 +65,23 @@ export function WardMedicationReturnInbox({ api, practitioners, assignments, pra
         queryClient.invalidateQueries({ queryKey: ['pharmacy-dispense-trace'] }),
         queryClient.invalidateQueries({ queryKey: ['pharmacy-inventory-balances'] }),
         queryClient.invalidateQueries({ queryKey: ['ward-medication-returnable'] }),
+        queryClient.invalidateQueries({ queryKey: ['ward-medication-return-requests', value.encounterId] }),
+        queryClient.invalidateQueries({ queryKey: ['ward-medication-return-requests', 'handoff'] }),
+        queryClient.invalidateQueries({ queryKey: ['inpatient-billing'] }),
+        queryClient.invalidateQueries({ queryKey: ['inpatient-daily-statement'] }),
         queryClient.invalidateQueries({ queryKey: ['inpatient-orders'] }),
         queryClient.invalidateQueries({ queryKey: ['inpatient-discharge-readiness'] }),
       ])
     },
   })
-  const values = requests.data ?? []
+  const values = requests.isSuccess ? requests.data : []
   const pendingCount = values.filter((value) => value.status === 'IN_TRANSIT').length
 
   return <Panel className={`pharmacy-ward-return-inbox${!requests.isPending && values.length === 0 ? ' is-empty' : ''}`}
     aria-label="病区退药接收">
     <header><div><h2>病区退药接收</h2>
-      <p>{pendingCount ? `${pendingCount} 单已由病区交出，等待逐项验收` : '当前没有待接收退药'}</p></div>
-      <Button size="sm" variant="secondary" onClick={() => void requests.refetch()}>刷新退药状态</Button></header>
+      <p>{requests.isError ? '退药状态读取失败，请刷新核对' : requests.isPending ? '核对中' : pendingCount ? `${pendingCount} 单已由病区交出，等待逐项验收` : '当前没有待接收退药'}</p></div>
+      <Button size="sm" variant="secondary" disabled={receive.isPending || requests.isFetching} onClick={() => void requests.refetch()}>刷新退药状态</Button></header>
     {requests.error && <Alert>{errorMessage(requests.error)}</Alert>}
     {receive.error && <Alert>{errorMessage(receive.error)}</Alert>}
     {requests.isPending ? <LoadingState label="正在加载病区退药交接…" /> : values.length > 0
@@ -104,7 +109,7 @@ export function WardMedicationReturnInbox({ api, practitioners, assignments, pra
           <FormField label="验收说明"><input value={receiptNotes[request.id] ?? ''} maxLength={1000}
             placeholder="隔离或销毁时请说明异常情况"
             onChange={(event) => setReceiptNotes((current) => ({ ...current, [request.id]: event.target.value }))} /></FormField>
-          <Button busy={receive.isPending} disabled={!practitionerId || !assignmentId}
+          <Button busy={receive.isPending} disabled={requests.isFetching || !practitionerId || !assignmentId}
             onClick={() => receive.mutate(request)}>逐项验收并接收</Button></div>}
         {request.status === 'RECEIVED' && <small className="pharmacy-ward-return-inbox__hint">
           {request.receivedAt ? `${formatTime(request.receivedAt)} 已接收` : '已接收'}

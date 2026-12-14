@@ -42,7 +42,11 @@ public interface WardDeliveryDirectory {
     }
 
     record DeliveryGate(boolean deliveryRequired, boolean ready, Long deliveryId, String status,
-                        BigDecimal receivedQuantity, String unitCode) {
+                        BigDecimal receivedQuantity, String unitCode, String deliveryNo) {
+        public DeliveryGate(boolean deliveryRequired, boolean ready, Long deliveryId, String status,
+                            BigDecimal receivedQuantity, String unitCode) {
+            this(deliveryRequired, ready, deliveryId, status, receivedQuantity, unitCode, null);
+        }
         public static DeliveryGate notRequired() {
             return new DeliveryGate(false, true, null, "NOT_REQUIRED", BigDecimal.ZERO, null);
         }

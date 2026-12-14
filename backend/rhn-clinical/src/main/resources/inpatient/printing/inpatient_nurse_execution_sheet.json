@@ -1,0 +1,71 @@
+{
+  "paper": {
+    "widthMm": 210,
+    "heightMm": 297,
+    "marginTopMm": 12,
+    "marginRightMm": 12,
+    "marginBottomMm": 12,
+    "marginLeftMm": 12
+  },
+  "header": {
+    "title": "护士执行单",
+    "subtitle": "{{wardName}} · {{businessDate}} · {{shiftText}} · {{categoryText}}",
+    "showDivider": true
+  },
+  "footer": {
+    "leftTemplate": "{{wardName}}  {{businessDate}}  {{shiftText}}",
+    "showPageNumber": true
+  },
+  "blocks": [
+    {
+      "id": "taskTable",
+      "type": "table",
+      "path": "rows",
+      "repeatHeader": true,
+      "columns": [
+        {
+          "id": "bedNo",
+          "path": "bedNo",
+          "label": "床号",
+          "width": 1
+        },
+        {
+          "id": "patientName",
+          "path": "patientName",
+          "label": "患者",
+          "width": 1.4
+        },
+        {
+          "id": "admissionNo",
+          "path": "admissionNo",
+          "label": "住院号",
+          "width": 1.65
+        },
+        {
+          "id": "itemName",
+          "path": "itemName",
+          "label": "药品/项目",
+          "width": 3
+        },
+        {
+          "id": "doseText",
+          "path": "doseText",
+          "label": "剂量",
+          "width": 1.35
+        },
+        {
+          "id": "scheduledTime",
+          "path": "scheduledTime",
+          "label": "计划时间",
+          "width": 1
+        },
+        {
+          "id": "signature",
+          "path": "signature",
+          "label": "签名",
+          "width": 1.25
+        }
+      ]
+    }
+  ]
+}

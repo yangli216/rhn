@@ -1,0 +1,99 @@
+{
+  "paper": {
+    "widthMm": 279.4,
+    "heightMm": 25.4,
+    "marginMm": 2
+  },
+  "elements": [
+    {
+      "id": "name",
+      "type": "text",
+      "template": "姓名：{{patientName}}",
+      "xMm": 9,
+      "yMm": 2,
+      "widthMm": 50,
+      "heightMm": 9,
+      "fontSize": 12,
+      "align": "LEFT",
+      "overflow": "SHRINK",
+      "bold": true
+    },
+    {
+      "id": "gender",
+      "type": "text",
+      "template": "性别：{{genderText}}",
+      "xMm": 61,
+      "yMm": 2,
+      "widthMm": 27,
+      "heightMm": 9,
+      "fontSize": 9,
+      "align": "LEFT",
+      "overflow": "SHRINK",
+      "bold": false
+    },
+    {
+      "id": "age",
+      "type": "text",
+      "template": "年龄：{{ageText}}",
+      "xMm": 90,
+      "yMm": 2,
+      "widthMm": 26,
+      "heightMm": 9,
+      "fontSize": 9,
+      "align": "LEFT",
+      "overflow": "SHRINK",
+      "bold": false
+    },
+    {
+      "id": "admission",
+      "type": "text",
+      "template": "住院号：{{admissionNo}}",
+      "xMm": 118,
+      "yMm": 2,
+      "widthMm": 62,
+      "heightMm": 9,
+      "fontSize": 9,
+      "align": "LEFT",
+      "overflow": "SHRINK",
+      "bold": false
+    },
+    {
+      "id": "level",
+      "type": "text",
+      "template": "护理级别：{{nursingLevelText}}",
+      "xMm": 9,
+      "yMm": 13,
+      "widthMm": 67,
+      "heightMm": 9,
+      "fontSize": 10,
+      "align": "LEFT",
+      "overflow": "SHRINK",
+      "bold": false
+    },
+    {
+      "id": "allergy",
+      "type": "text",
+      "template": "{{allergyText}}",
+      "xMm": 78,
+      "yMm": 13,
+      "widthMm": 99,
+      "heightMm": 9,
+      "fontSize": 12,
+      "align": "LEFT",
+      "overflow": "SHRINK",
+      "bold": true
+    },
+    {
+      "id": "code",
+      "type": "barcode",
+      "path": "identityCode",
+      "xMm": 182,
+      "yMm": 3,
+      "widthMm": 66,
+      "heightMm": 17,
+      "moduleWidthMm": 0.25,
+      "quietZoneMm": 2.5,
+      "showText": false
+    }
+  ]
+}

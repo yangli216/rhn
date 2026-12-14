@@ -23,6 +23,8 @@ public interface InpatientOrderWorkflowRepository extends JpaRepository<Inpatien
 
     List<InpatientOrderWorkflow> findByTenantIdAndRequestIdIn(Long tenantId, Collection<Long> requestIds);
 
+    List<InpatientOrderWorkflow> findByTenantIdAndInfusionGroupIdOrderByRequestId(Long tenantId, Long infusionGroupId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select value from InpatientOrderWorkflow value where value.tenantId = :tenantId "
             + "and value.requestId = :requestId")

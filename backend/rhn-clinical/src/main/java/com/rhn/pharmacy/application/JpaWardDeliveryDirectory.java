@@ -96,7 +96,7 @@ public class JpaWardDeliveryDirectory implements WardDeliveryDirectory {
         boolean ready = delivery.status() == WardDeliveryStatus.RECEIVED
                 || delivery.status() == WardDeliveryStatus.RESOLVED;
         return new DeliveryGate(true, ready, delivery.id(), delivery.status().name(),
-                line.receivedQuantity(), line.unitCode());
+                line.receivedQuantity(), line.unitCode(), delivery.deliveryNo());
     }
 
     private static final class MutableProgress {

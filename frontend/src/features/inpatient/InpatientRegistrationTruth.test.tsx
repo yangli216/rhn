@@ -68,8 +68,9 @@ describe('Inpatient registration facts', () => {
   })
 
   it('does not reuse a ready result after the discharge check fails', async () => {
-    const ready = { ready: true, openLongTermOrderCount: 0, incompleteTemporaryOrderCount: 0,
-      pendingTaskCount: 0, requiredDocuments: [], dischargeDiagnoses: [], blockers: [] }
+    const ready = { episodeStatus: 'ADMITTED', dischargeCompleted: false, ready: true, openLongTermOrderCount: 0,
+      incompleteTemporaryOrderCount: 0, pendingTaskCount: 0, requiredDocuments: [], blockers: [],
+      dischargeDiagnoses: [{ code: 'J18.900', display: '肺炎', diagnosisStage: 'DISCHARGE', diagnosisType: 'PRIMARY' }] }
     const dischargeReadiness = vi.fn().mockResolvedValue(ready)
     const discharge = vi.fn()
     const api = { inpatient: { dischargeReadiness, discharge }, masterData: { diseases: vi.fn() },
@@ -78,7 +79,7 @@ describe('Inpatient registration facts', () => {
     await screen.findByText('临床条件已满足')
     await userEvent.click(screen.getByLabelText('出院转归'))
     await userEvent.click(screen.getByRole('option', { name: '回家' }))
-    expect(screen.getByRole('button', { name: '确认出院' })).toBeEnabled()
+    await waitFor(() => expect(screen.getByRole('button', { name: '确认出院' })).toBeEnabled())
     dischargeReadiness.mockRejectedValue(new Error('核验失败'))
     await act(async () => { await client.invalidateQueries({ queryKey: ['inpatient-discharge-readiness', episode.id] }) })
     await waitFor(() => expect(screen.getByRole('button', { name: '确认出院' })).toBeDisabled())

@@ -11,11 +11,12 @@ public final class InpatientBillingViews {
     private InpatientBillingViews() {
     }
 
+    /** 已记账行的 sourceId 是收费行 ID，冲销行通过 reversesChargeItemId 关联原收费行。 */
     public record CostLineView(
             String category, String sourceType, Long sourceId, String itemCode, String itemName,
             @DictionaryBinding("BIL_INPATIENT_COST_LINE_STATUS") String status,
             BigDecimal quantity, String unitCode, BigDecimal unitPrice,
-            BigDecimal totalAmount, String currencyCode, Instant occurredAt, boolean posted) {
+            BigDecimal totalAmount, String currencyCode, Instant occurredAt, boolean posted, Long reversesChargeItemId) {
     }
 
     public record AccountView(

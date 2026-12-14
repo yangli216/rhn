@@ -191,6 +191,14 @@ public class InpatientApplicationService {
         return new BootstrapView(bedViews(context), episodeViews);
     }
 
+    @Transactional(readOnly = true)
+    public List<EpisodeView> activeWardEpisodes(Long wardId) {
+        ExecutionContext context = requireContext();
+        return episodeViews(context, Set.of(CareEpisodeStatus.ADMITTED, CareEpisodeStatus.DISCHARGE_PENDING))
+                .stream().filter(episode -> wardId.equals(episode.wardId())
+                        && context.departmentId().equals(episode.departmentId())).toList();
+    }
+
     @Transactional
     public EpisodeView admit(AdmissionCommand input) {
         ExecutionContext context = requireAction("INPATIENT.ACCESS");

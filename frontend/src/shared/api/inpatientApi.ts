@@ -1,5 +1,6 @@
 import type { components } from './generated'
 import type { ApiClient } from './httpClient'
+import type { PrintReceipt, PrintRecord } from './printingApi'
 
 export type InpatientEpisodeStatus = 'ADMITTED' | 'DISCHARGED'
 export type InpatientBedStatus = 'AVAILABLE' | 'OCCUPIED' | 'CLEANING' | 'BLOCKED' | 'MAINTENANCE'
@@ -421,8 +422,10 @@ export type InpatientOrderStatus = 'DRAFT' | 'SIGNED' | 'ACTIVE' | 'COMPLETED' |
 export type InpatientOrderTaskStatus = 'PLANNED' | 'EXECUTED' | 'SKIPPED' | 'CANCELLED'
 export type InpatientMedicationClosureStatus = 'NOT_REQUIRED' | 'NOT_INTAKE' | 'CANCELLED' | 'RETURN_REQUIRED' | 'STOPPED'
 export type InpatientMedicationClosureAction = 'NONE' | 'AUTO_CANCELLED' | 'PHARMACY_RETURN' | 'WARD_RETURN' | 'WAIT_RECEIPT'
+  | 'MIXED' | 'CHECK_BALANCE' | 'RETURN_PENDING'
 
 export interface InpatientMedicationClosure {
+  batches?: components['schemas']['MedicationStopBatchView'][]
   status?: InpatientMedicationClosureStatus | null
   dispenseTaskId?: string
   pharmacyTaskStatus?: string
@@ -450,6 +453,7 @@ export interface InpatientMedicationConsumption {
 }
 
 export interface InpatientOrderTask {
+  infusionOccurrenceId?: string
   id: string
   revision: number
   orderId: string
@@ -489,6 +493,8 @@ export interface InpatientOrderTask {
 }
 
 export interface InpatientOrder {
+  infusionGroupId?: string
+  infusionRateText?: string
   id: string
   revision: number
   orderNo: string | null
@@ -535,6 +541,9 @@ export interface InpatientNurseOrderWorklist {
 }
 
 export interface InpatientOrderDraftInput {
+  startInfusionGroup?: boolean
+  infusionGroupId?: string
+  infusionRateText?: string
   episodeId: string
   orderCategory: InpatientOrderCategory
   durationType: InpatientOrderDurationType
@@ -720,6 +729,7 @@ export interface InpatientCostLine {
   category: string
   sourceType: string
   sourceId?: string
+  reversesChargeItemId?: string | null
   itemCode: string
   itemName: string
   status: string
@@ -975,8 +985,39 @@ export type OrderSheetPrintStatus = components['schemas']['InpatientOrderSheetPr
 export type OrderSheetPrintBatch = components['schemas']['InpatientOrderSheetPrintBatch']
 export type OrderSheetPaperResult = 'DISPATCHING' | 'SUBMITTED' | 'PRINTED' | 'NOT_PRINTED' | 'PARTIAL' | 'UNCERTAIN'
 
+export type WardPrintSelection = {
+  type: 'EXECUTION' | 'ORAL_PREPARATION'
+  date: string
+  shift: 'DAY' | 'EVENING' | 'NIGHT'
+  category: 'ORAL' | 'INJECTION' | 'INFUSION' | 'TREATMENT' | 'NURSING'
+}
+export type InfusionPrintType = 'LABEL' | 'CARD'
+export type IdentityPrintType = 'WRISTBAND' | 'BEDSIDE_CARD'
+export type NursingPrintTemplate = { templateVersionId: string; templateName: string; mediaName?: string }
+export type NursingPrintConfirmation = { token: string; templateVersionId: string; commandCode: string }
+
 export function createInpatientApi(client: ApiClient) {
   return {
+    previewIdentityPrint: (episodeId: string, type: IdentityPrintType) =>
+      client.request<components['schemas']['IdentificationPrintPreview']>(`/api/inpatient/nursing-print/episodes/${episodeId}/preview?type=${type}`),
+    generateIdentityPrint: (episodeId: string, type: IdentityPrintType, value: NursingPrintConfirmation) =>
+      client.request<PrintReceipt>(`/api/inpatient/nursing-print/episodes/${episodeId}?type=${type}`, {
+        method: 'POST', body: JSON.stringify(value),
+      }),
+    previewWardPrint: (wardId: string, selection: WardPrintSelection) =>
+      client.request<components['schemas']['WardDocumentPreview']>(`/api/inpatient/nursing-print/wards/${wardId}/preview?${new URLSearchParams(selection)}`),
+    generateWardPrint: (wardId: string, selection: WardPrintSelection, value: NursingPrintConfirmation) =>
+      client.request<PrintReceipt>(`/api/inpatient/nursing-print/wards/${wardId}?${new URLSearchParams(selection)}`, {
+        method: 'POST', body: JSON.stringify(value),
+      }),
+    previewInfusionPrint: (occurrenceId: string, type: InfusionPrintType) =>
+      client.request<components['schemas']['InfusionDocumentPreview']>(`/api/inpatient/nursing-print/infusions/${occurrenceId}/preview?type=${type}`),
+    generateInfusionPrint: (occurrenceId: string, type: InfusionPrintType, value: NursingPrintConfirmation) =>
+      client.request<PrintReceipt>(`/api/inpatient/nursing-print/infusions/${occurrenceId}?type=${type}`, {
+        method: 'POST', body: JSON.stringify(value),
+      }),
+    nursingPrintRecords: (scope: 'wards' | 'episodes' | 'infusions', sourceId: string) =>
+      client.request<PrintRecord[]>(`/api/inpatient/nursing-print/${scope}/${sourceId}/records`),
     orderSheet: (episodeId: string, type: InpatientOrderSheetType) =>
       client.request<InpatientOrderSheet>(`/api/inpatient/episodes/${episodeId}/order-sheet?type=${type}`),
     verifyOrderStop: (orderId: string, expectedRevision: number, commandCode: string) =>

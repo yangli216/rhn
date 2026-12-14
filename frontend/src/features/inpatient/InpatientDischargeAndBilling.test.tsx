@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { InpatientBillingAccount, InpatientDischargeReadiness, InpatientEpisode } from '../../shared/api/inpatientApi'
@@ -30,6 +30,54 @@ const blockedReadiness: InpatientDischargeReadiness = {
 }
 
 describe('DischargeDialog', () => {
+  it('refuses inconsistent readiness without a primary diagnosis', async () => {
+    const dischargeReadiness = vi.fn().mockResolvedValue({ ...blockedReadiness, ready: true, blockers: [] })
+    const api = { inpatient: { dischargeReadiness }, dictionaries: { systemEnum: inpatientSystemEnumMock() } } as unknown as RhnApi
+    renderWithQuery(<DischargeDialog api={api} episode={episode} onClose={vi.fn()} onSuccess={vi.fn()} />)
+    await userEvent.click(await screen.findByLabelText('出院转归'))
+    await userEvent.click(screen.getByRole('option', { name: '回家' }))
+    expect(await screen.findByText('请核对主要出院诊断')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '确认出院' })).toBeDisabled()
+  })
+
+  it('keeps local edits across rechecks and blocks discharge until the new primary is saved', async () => {
+    const primary = { diagnosisStage: 'DISCHARGE', diagnosisType: 'PRIMARY', code: 'A', display: '诊断甲' }
+    const secondary = { ...primary, diagnosisType: 'SECONDARY', code: 'B', display: '诊断乙' }
+    const ready = { ...blockedReadiness, ready: true, dischargeDiagnoses: [primary, secondary], blockers: [] }
+    const dischargeReadiness = vi.fn().mockResolvedValue(ready)
+    const discharge = vi.fn()
+    const api = { inpatient: { dischargeReadiness, discharge }, dictionaries: { systemEnum: inpatientSystemEnumMock() } } as unknown as RhnApi
+    renderWithQuery(<DischargeDialog api={api} episode={episode} onClose={vi.fn()} onSuccess={vi.fn()} />)
+    await userEvent.click(await screen.findByLabelText('出院转归'))
+    await userEvent.click(screen.getByRole('option', { name: '转院' }))
+    const confirm = screen.getByRole('button', { name: '确认出院' })
+    await waitFor(() => expect(confirm).toBeEnabled())
+    await userEvent.click(screen.getAllByRole('button', { name: '移除' })[0])
+    expect(confirm).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: '设为主要' }))
+    expect(confirm).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: '重新核对出院条件' }))
+    expect(await screen.findByText('出院诊断尚未保存')).toBeInTheDocument()
+    expect(screen.queryByText('诊断甲')).not.toBeInTheDocument()
+    expect(confirm).toBeDisabled()
+    expect(discharge).not.toHaveBeenCalled()
+  })
+
+  it('opens orders for a pending return and keeps a completed discharge read-only', async () => {
+    const dischargeReadiness = vi.fn().mockResolvedValueOnce({ ...blockedReadiness, blockers: [
+      { code: 'INPATIENT_MEDICATION_RETURN_PENDING', objectType: 'MEDICATION_REQUEST', message: '余药待退' },
+    ] }).mockResolvedValue({ ...blockedReadiness, ready: true, dischargeCompleted: true, episodeStatus: 'DISCHARGED', blockers: [] })
+    const api = { inpatient: { dischargeReadiness }, dictionaries: { systemEnum: inpatientSystemEnumMock() } } as unknown as RhnApi
+    const onNavigate = vi.fn()
+    renderWithQuery(<DischargeDialog api={api} episode={episode} onClose={vi.fn()} onSuccess={vi.fn()} onNavigate={onNavigate} />)
+    await userEvent.click(await screen.findByRole('button', { name: '查看医嘱' }))
+    expect(onNavigate).toHaveBeenCalledWith('ORDERS')
+    await userEvent.click(screen.getByRole('button', { name: '重新核对出院条件' }))
+    expect(await screen.findByText('已出院，仅供查阅')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '确认出院' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '保存诊断' })).toBeDisabled()
+  })
+
   it('keeps discharge blocked until a structured primary diagnosis is saved', async () => {
     const diagnosis = { diagnosisStage: 'DISCHARGE' as const, code: 'J06.9', display: '急性上呼吸道感染',
       diagnosisType: 'PRIMARY' as const }
@@ -121,6 +169,28 @@ describe('InpatientBillingPanel', () => {
     expect(screen.queryByText('当日暂无费用事项')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '重新读取日清单' }))
     expect(await screen.findByText('当日暂无费用事项')).toBeInTheDocument()
+  })
+
+  it('links a partial return to the correct prior charge across dates, even with identical item names', async () => {
+    const original = { sourceId: 'charge-2', sourceType: 'MEDICATION_DISPENSE', category: 'ORDER', posted: true,
+      status: 'POSTED', itemName: '同名药品', itemCode: 'MED-001', unitCode: '粒', quantity: 2, unitPrice: 6,
+      totalAmount: 12, currencyCode: 'CNY', occurredAt: '2026-10-02T15:20:00+08:00' }
+    const other = { ...original, sourceId: 'charge-1', quantity: 3, totalAmount: 18, occurredAt: '2026-10-02T08:30:00+08:00' }
+    const credit = { ...original, sourceId: 'credit-1', sourceType: 'MEDICATION_RETURN', quantity: -1, totalAmount: -6,
+      reversesChargeItemId: original.sourceId, occurredAt: '2026-10-03T10:05:00+08:00' }
+    const missing = { ...credit, sourceId: 'credit-2', reversesChargeItemId: 'missing' }
+    const billing = vi.fn().mockResolvedValue({ ...healthyAccount, costLines: [other, original, credit, missing] })
+    const dailyStatement = vi.fn().mockResolvedValue({ postedAmount: -12, estimatedAmount: 0,
+      categorySummaries: [], lines: [credit, missing] })
+    renderWithQuery(<InpatientBillingPanel api={{ inpatient: { billing, dailyStatement } } as unknown as RhnApi} episode={episode} />)
+    const daily = await screen.findByRole('table', { name: '日清单明细' })
+    expect(daily).toHaveTextContent(/退药冲销.*10:05.*原收费.*15:20.*12\.00/)
+    expect(daily).toHaveTextContent('未找到原收费明细')
+    expect(daily).not.toHaveTextContent(/08:30|charge-2/)
+    await userEvent.click(screen.getByRole('button', { name: /查看费用明细/ }))
+    const all = screen.getByRole('table', { name: '费用明细列表' })
+    expect(within(all).getAllByText(/发药记账/)).toHaveLength(2)
+    expect(all).toHaveTextContent(/原收费.*15:20.*12\.00/)
   })
 
   it('shows estimated costs and registers a deposit', async () => {

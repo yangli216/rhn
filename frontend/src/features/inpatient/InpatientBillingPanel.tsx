@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { InpatientEpisode } from '../../shared/api/inpatientApi'
+import type { InpatientCostLine, InpatientEpisode } from '../../shared/api/inpatientApi'
 import { errorMessage, type RhnApi } from '../../shared/rhnApi'
 import { useCashierPaymentMethods } from '../../shared/billing/useCashierPaymentMethods'
 import {
@@ -9,7 +9,7 @@ import {
 } from '../../shared/ui'
 import { WorkspaceColumns, WorkspacePane } from '../../shared/ui/templates/PageTemplates'
 import { inpatientBillingStatusPresentation } from '../../shared/presentation'
-import { formatAmount } from '../../shared/utils/precision'
+import { formatAmount, formatNumber } from '../../shared/utils/precision'
 import { formatDateKey } from '../../shared/utils/dateRange'
 import { formatDateTimeParts } from '../../shared/format'
 import { BUSINESS_TIME_ZONE } from '../../shared/businessTime'
@@ -223,43 +223,51 @@ export function InpatientBillingPanel({ api, episode, view = 'full' }: {
                   label: item.categoryName, value: money(item.amount, account.currencyCode) })),
               ]} />
               {dailyStatement.data.lines.length === 0 ? <EmptyState size="compact" title="当日暂无费用事项" />
-                : <CostLineTable label="日清单明细" lines={dailyStatement.data.lines.map((line, index) => ({
-                  key: `${line.sourceType}-${line.sourceId ?? index}`, name: line.itemName,
-                  detail: line.category === 'BED' ? (line.posted ? '已记账' : '预计')
-                    : `${line.posted ? '已记账' : '预计'} · ${line.itemCode}`, quantity: line.quantity,
-                  unit: line.unitCode, amount: line.totalAmount, currency: line.currencyCode }))} />}
+                : <CostLineTable label="日清单明细" lines={dailyStatement.data.lines} accountLines={account.costLines} />}
             </>}
       </section>
       {account.costLines.length > 0 && <section aria-label="费用明细">
         <PanelHead level="section" title="费用明细" meta={`${account.costLines.length} 项`}
           actions={<Button size="sm" variant="text" onClick={() => setCostLinesOpen((value) => !value)}>
             {costLinesOpen ? '收起费用明细' : `查看费用明细（${account.costLines.length} 项）`}</Button>} />
-        {costLinesOpen && <CostLineTable label="费用明细列表" lines={account.costLines.map((line, index) => ({
-          key: `${line.sourceType}-${line.sourceId ?? index}`, name: line.itemName,
-          detail: line.category === 'BED' ? line.statusText ?? line.status
-            : `${line.itemCode} · ${line.statusText ?? line.status}`, quantity: line.quantity, unit: line.unitCode,
-          amount: line.totalAmount, currency: line.currencyCode }))} />}
+        {costLinesOpen && <CostLineTable label="费用明细列表" lines={account.costLines} accountLines={account.costLines} />}
       </section>}</>}
     </>}
     </WorkspacePane>
   </WorkspaceColumns>
 }
 
-function CostLineTable({ label, lines }: {
+function CostLineTable({ label, lines, accountLines }: {
   label: string
-  lines: Array<{ key: string; name: string; detail: string; quantity: number; unit?: string; amount: number; currency: string }>
+  lines: InpatientCostLine[]
+  accountLines: InpatientCostLine[]
 }) {
+  const posted = new Map(accountLines.filter((line) => line.posted && line.sourceId).map((line) => [line.sourceId, line]))
   return <TableShell scrollLabel={label}>
     <DataTable aria-label={label}>
-      <thead><tr><th>项目</th><th className={tableCellClass('numeric')}>数量</th>
+      <thead><tr><th>项目</th><th>费用来源与时间</th><th className={tableCellClass('numeric')}>数量</th>
         <th className={tableCellClass('numeric')}>金额</th></tr></thead>
-      <tbody>{lines.map((line) => <tr key={line.key}>
-        <td><CellStack primary={line.name} secondary={line.detail} /></td>
-        <td className={tableCellClass('numeric')}>{line.quantity} {line.unit ?? ''}</td>
-        <td className={tableCellClass('numeric')}>{money(line.amount, line.currency)}</td>
-      </tr>)}</tbody>
+      <tbody>{lines.map((line, index) => {
+        const original = line.reversesChargeItemId ? posted.get(line.reversesChargeItemId) : undefined
+        const reversal = line.sourceType === 'MEDICATION_RETURN' || Boolean(line.reversesChargeItemId)
+        const detail = original ? `原收费 ${dateTime(original.occurredAt)} · ${money(original.totalAmount, original.currencyCode)}`
+          : reversal ? '未找到原收费明细' : undefined
+        return <tr key={`${line.sourceType}-${line.sourceId ?? index}`}>
+          <td><CellStack primary={line.itemName} secondary={line.category === 'BED' ? undefined : line.itemCode} /></td>
+          <td><CellStack primary={`${costSource(line)} · ${dateTime(line.occurredAt)}`} secondary={detail} /></td>
+          <td className={tableCellClass('numeric')}>{formatNumber(line.quantity, { maximumFractionDigits: 8 })} {line.unitCode ?? ''}</td>
+          <td className={tableCellClass('numeric')}>{money(line.totalAmount, line.currencyCode)}</td>
+        </tr>
+      })}</tbody>
     </DataTable>
   </TableShell>
+}
+
+function costSource(line: InpatientCostLine) {
+  if (line.sourceType === 'MEDICATION_RETURN') return '退药冲销'
+  if (line.sourceType === 'MEDICATION_DISPENSE') return '发药记账'
+  if (line.reversesChargeItemId) return '费用冲销'
+  return line.statusText ?? (line.posted ? '已记账' : '预计')
 }
 
 function money(value: number, currency: string) {

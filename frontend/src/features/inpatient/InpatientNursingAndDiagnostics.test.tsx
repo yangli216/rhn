@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { CriticalValueAlert, DiagnosticReport } from '../../shared/api/diagnosticsApi'
@@ -7,6 +7,7 @@ import type { InpatientEpisode, InpatientShiftHandoff } from '../../shared/api/i
 import type { RhnApi } from '../../shared/rhnApi'
 import { InpatientDiagnosticResults } from './InpatientDiagnosticResults'
 import { InpatientNursingWorkspace } from './InpatientNursingWorkspace'
+import { currentWardShiftWindow } from './InpatientWardBoard'
 import { InpatientShiftHandoffWorkspace } from './InpatientShiftHandoffWorkspace'
 
 const episode: InpatientEpisode = {
@@ -135,6 +136,31 @@ describe('InpatientNursingWorkspace', () => {
 })
 
 describe('InpatientShiftHandoffWorkspace', () => {
+  it('matches live tasks and returns to this encounter and removes completed items on refresh', async () => {
+    const patient = { episodeId: episode.id, encounterId: episode.encounterId, overdueTaskCount: 2,
+      awaitingReceiptCount: 1, deliveryDiscrepancyCount: 1 }
+    const wardBoard = vi.fn().mockResolvedValue({ patients: [patient] })
+    const request = { organizationId: episode.organizationId, nursingUnitDepartmentId: episode.departmentId,
+      encounterId: episode.encounterId, status: 'REQUESTED' }
+    const wardMedicationReturns = vi.fn().mockResolvedValue([request, { ...request, encounterId: 'other' },
+      { ...request, status: 'IN_TRANSIT' }, { ...request, status: 'RECEIVED' }])
+    const api = { inpatient: { wardBoard, shiftHandoffs: vi.fn().mockResolvedValue([]) },
+      pharmacy: { wardMedicationReturns } } as unknown as RhnApi
+    renderWithQuery(<InpatientShiftHandoffWorkspace api={api} episodes={[episode]} />)
+    expect(await screen.findByText(/到期待执行 2/)).toBeInTheDocument()
+    expect(screen.getByText(/未签收 1/)).toBeInTheDocument()
+    expect(screen.getByText(/交接差异 1/)).toBeInTheDocument()
+    expect(screen.getByText(/退药待交出 1/)).toBeInTheDocument()
+    expect(screen.getByText(/待药房接收 1/)).toBeInTheDocument()
+    wardBoard.mockResolvedValue({ patients: [{ ...patient, overdueTaskCount: 0, awaitingReceiptCount: 0, deliveryDiscrepancyCount: 0 }] })
+    wardMedicationReturns.mockRejectedValueOnce(new Error('超时')).mockResolvedValue([])
+    await userEvent.click(screen.getByRole('button', { name: '刷新待办' }))
+    expect(await screen.findByText(/退药待办读取失败/)).toBeInTheDocument()
+    expect(screen.queryByText(/退药待交出 1/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '刷新待办' }))
+    expect(await screen.findByText('当前在院患者暂无上述待办')).toBeInTheDocument()
+  })
+
   it('requires actual ward and patient facts and clears them after saving', async () => {
     const createShiftHandoff = vi.fn().mockResolvedValue({ id: 'handoff-2' })
     const api = { dictionaries: riskFlagDictionary,
@@ -176,29 +202,69 @@ describe('InpatientShiftHandoffWorkspace', () => {
     renderWithQuery(<InpatientShiftHandoffWorkspace api={api} episodes={[episode]} />)
     expect(await screen.findByRole('button', { name: '重试交接记录' })).toBeInTheDocument()
     expect(screen.queryByText('本班尚未创建交班')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '新建本班交班' })).toBeDisabled()
     expect(screen.getByText('查询失败')).toBeInTheDocument()
     shiftHandoffs.mockResolvedValue([])
     await userEvent.click(screen.getByRole('button', { name: '重试交接记录' }))
     expect(await screen.findByText('本班尚未创建交班')).toBeInTheDocument()
   })
 
+  it('refreshes the shift on wake and saves a draft against its original shift', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-08-31T15:59:00+08:00'))
+      const before = currentWardShiftWindow()
+      const createShiftHandoff = vi.fn().mockResolvedValue({ id: 'old' })
+      const api = { dictionaries: riskFlagDictionary, inpatient: {
+        shiftHandoffs: vi.fn().mockResolvedValue([]), createShiftHandoff,
+        wardBoard: vi.fn().mockResolvedValue({ patients: [] }),
+      }, pharmacy: { wardMedicationReturns: vi.fn().mockResolvedValue([]) } } as unknown as RhnApi
+      const view = renderWithQuery(<InpatientShiftHandoffWorkspace api={api} episodes={[episode]} />)
+      await userEvent.click(await screen.findByRole('button', { name: '新建本班交班' }))
+      await userEvent.type(screen.getByLabelText('病区摘要'), '白班记录')
+      await userEvent.type(screen.getByLabelText('患者情况'), '待复测')
+      vi.setSystemTime(new Date(before.to))
+      fireEvent.focus(window)
+      expect(await screen.findByText(/草稿仍归原班次/)).toBeInTheDocument()
+      expect(api.inpatient.wardBoard).toHaveBeenLastCalledWith(before.to, currentWardShiftWindow().to)
+      await userEvent.click(await screen.findByRole('button', { name: '保存交班草稿' }))
+      await waitFor(() => expect(createShiftHandoff).toHaveBeenCalledWith(expect.objectContaining(before)))
+      view.unmount()
+    } finally { vi.useRealTimers() }
+  })
+
+  it('keeps the complete previous handoff in the department after transfer', async () => {
+    const previous = currentWardShiftWindow(new Date(Date.parse(currentWardShiftWindow().from) - 1))
+    const record = { ...previous, id: 'old', organizationId: 'org-1', departmentId: 'ward-1', status: 'DRAFT',
+      wardSummary: '转区前交班', generalItems: [], patients: [episode, { ...episode, id: 'ep2', residentName: '李四' }]
+        .map((item) => ({ ...item, episodeId: item.id, pendingActions: [], riskFlags: [] })) }
+    const api = { inpatient: { shiftHandoffs: vi.fn().mockResolvedValue([record]) } } as unknown as RhnApi
+    renderWithQuery(<InpatientShiftHandoffWorkspace api={api} wardId="unit-1" episodes={[episode]} />)
+    const all = await screen.findByRole('button', { name: '查看全科交班记录' })
+    expect(screen.queryByText('转区前交班')).not.toBeInTheDocument()
+    await userEvent.click(all)
+    expect(screen.getByText('转区前交班')).toBeInTheDocument()
+    expect(screen.getByText(/李四/)).toBeInTheDocument()
+    expect(screen.getByText(/上一班 ·/)).toBeInTheDocument()
+  })
+
   it('clears unsaved handoff facts when switching wards', async () => {
     const api = { inpatient: { shiftHandoffs: vi.fn().mockResolvedValue([]) } } as unknown as RhnApi
-    const view = renderWithQuery(<InpatientShiftHandoffWorkspace api={api} episodes={[episode]} />)
+    const view = renderWithQuery(<InpatientShiftHandoffWorkspace api={api} wardId="unit-1" episodes={[episode]} />)
     await userEvent.click(await screen.findByRole('button', { name: '新建本班交班' }))
     await userEvent.type(screen.getByLabelText('病区摘要'), '综合病区摘要')
     await userEvent.type(screen.getByLabelText('患者情况'), '原病区患者情况')
-    view.rerender(<InpatientShiftHandoffWorkspace api={api} episodes={[{ ...episode, departmentId: 'ward-2' }]} />)
+    view.rerender(<InpatientShiftHandoffWorkspace api={api} wardId="unit-2" episodes={[episode]} />)
     await userEvent.click(await screen.findByRole('button', { name: '新建本班交班' }))
     expect(screen.getByLabelText('病区摘要')).toHaveValue('')
     expect(screen.getByLabelText('患者情况')).toHaveValue('')
   })
 
   it('presents and signs a ward-level shift handoff', async () => {
-    vi.stubGlobal('crypto', { randomUUID: () => 'command-1' })
+    vi.stubGlobal('crypto', { randomUUID: vi.fn().mockReturnValueOnce('command-1').mockReturnValue('different') })
     const handoff: InpatientShiftHandoff = {
       id: 'handoff-1', revision: 0, organizationId: 'org-1', departmentId: 'ward-1',
-      from: '2026-08-31T08:00:00+08:00', to: '2026-08-31T16:00:00+08:00', wardSummary: '病区平稳',
+      ...currentWardShiftWindow(), wardSummary: '病区平稳',
       generalItems: [], status: 'DRAFT', createdBySubjectId: 'user-1', creatorName: '护士甲',
       createdAt: '2026-08-31T08:00:00+08:00', updatedAt: '2026-08-31T08:00:00+08:00',
       contentDigestAlgorithm: 'SM3', contentDigest: 'digest', integrityEvidenceId: 'evidence-1', signatures: [],
@@ -206,17 +272,26 @@ describe('InpatientShiftHandoffWorkspace', () => {
         residentId: episode.residentId, residentName: episode.residentName, bedNo: episode.bedNo,
         situation: '病情平稳，继续观察', pendingActions: ['复测体温'], riskFlags: [], sortOrder: 0 }],
     }
-    const submitShiftHandoff = vi.fn().mockResolvedValue({ ...handoff, status: 'SUBMITTED' })
+    const submitShiftHandoff = vi.fn().mockRejectedValueOnce(new Error('签署回写超时')).mockResolvedValue({ ...handoff, status: 'SUBMITTED' })
+    const acceptShiftHandoff = vi.fn().mockResolvedValue({ ...handoff, status: 'ACCEPTED' })
+    const previous = { ...handoff, id: 'previous', status: 'SUBMITTED', wardSummary: '上一班待确认',
+      ...currentWardShiftWindow(new Date(Date.parse(handoff.from) - 1)), patients: [] }
     const api = { inpatient: {
-      shiftHandoffs: vi.fn().mockResolvedValue([handoff]), createShiftHandoff: vi.fn(),
-      submitShiftHandoff, acceptShiftHandoff: vi.fn(),
+      shiftHandoffs: vi.fn().mockResolvedValue([handoff, previous]), createShiftHandoff: vi.fn(),
+      submitShiftHandoff, acceptShiftHandoff,
     } } as unknown as RhnApi
     renderWithQuery(<InpatientShiftHandoffWorkspace api={api} episodes={[episode]} />)
 
     expect(await screen.findByRole('heading', { name: '病区交接班' })).toBeInTheDocument()
     expect(await screen.findByText(/复测体温/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '交班签署' }))
+    expect(await screen.findByText(/签署回写超时/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '交班签署' }))
+    expect(submitShiftHandoff.mock.calls[1]).toEqual(submitShiftHandoff.mock.calls[0])
     await waitFor(() => expect(submitShiftHandoff).toHaveBeenCalledWith('handoff-1', 'IP-HANDOVER-command-1'))
+    expect(screen.getByText('上一班待确认')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '接班确认' }))
+    await waitFor(() => expect(acceptShiftHandoff).toHaveBeenCalledWith('previous', expect.stringMatching(/^IP-TAKEOVER-/)))
   })
 })
 

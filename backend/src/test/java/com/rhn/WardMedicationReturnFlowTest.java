@@ -158,6 +158,15 @@ class WardMedicationReturnFlowTest extends RhnIntegrationTestSupport {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("INPATIENT_MEDICATION_DISPENSE_QUANTITY_INSUFFICIENT"));
 
+        JsonNode stopped = postJson("/api/inpatient/orders/" + requestId + "/stop", """
+                {"expectedRevision":3,"reason":"停止给药","commandCode":"WMR-STOP"}
+                """, rhnWorkContext(), 200);
+        assertEquals("RETURN_REQUIRED", stopped.at("/medicationClosure/status").asString());
+        assertDecimal("0", stopped.at("/medicationClosure/returnableQuantity").decimalValue());
+        assertEquals("RETURN_PENDING", stopped.at("/medicationClosure/action").asString());
+        assertDecimal("1", stopped.at("/medicationClosure/batches/0/pendingReturnQuantity").decimalValue());
+        assertEquals(deliveryNo, stopped.at("/medicationClosure/batches/0/deliveryNo").asString());
+
         String handoverBody = """
                 {"expectedRevision":0,"commandCode":"WMR-HANDOVER","note":"护士与配送员当面交接"}
                 """;
@@ -206,6 +215,79 @@ class WardMedicationReturnFlowTest extends RhnIntegrationTestSupport {
                 received.at("/lines/0/stockReturnId").asLong()));
         assertEquals(1, countId("select count(*) from RHN_SUP_WARD_MED_RETURN_EVT where ID_WARD_MED_RETURN_REQ = ? "
                 + "and SD_EVT_TYPE = 'RECEIVED'", returnRequestId));
+        verifySettlement(episodeId, encounterId, requestId, dispenseId, received.at("/lines/0/returnDispenseId").asString());
+    }
+
+    private void verifySettlement(String episodeId, String encounterId, String requestId,
+                                  String dispenseId, String returnDispenseId) throws Exception {
+        var original = charge(requestId, "MEDICATION_DISPENSE", dispenseId);
+        var reversal = charge(requestId, "MEDICATION_RETURN", returnDispenseId);
+        assertEquals(original.id(), reversal.originalId());
+        assertDecimal("2", original.quantity());
+        assertDecimal("-1", reversal.quantity());
+        assertEquals(1, original.price().signum());
+        assertEquals(0, original.price().compareTo(reversal.price()));
+        assertEquals(0, original.price().multiply(original.quantity()).compareTo(original.amount()));
+        assertEquals(0, original.price().negate().compareTo(reversal.amount()));
+
+        String episode = "/api/inpatient/episodes/" + episodeId;
+        postJson(episode + "/billing/deposits", """
+                {"paymentNo":"WMR-DEP-1","amount":10,"currencyCode":"CNY",
+                 "paymentMethodCode":"CASH","description":"入院预交金"}
+                """, rhnWorkContext(), 201);
+        prepareSignedDischargeRecord("362387869790213", encounterId, "WMR");
+        recordPrimaryDischargeDiagnosis(episodeId, 0, "J18.900", "肺炎", "WMR-DIAGNOSIS");
+        postJson(episode + "/discharge", """
+                {"expectedRevision":0,"dispositionCode":"HOME","commandCode":"WMR-DISCHARGE"}
+                """, rhnWorkContext(), 200);
+        String command = """
+                {"invoiceNo":"WMR-SETTLE-1","currencyCode":"CNY","terminalCode":"WARD-CASHIER","commandCode":"WMR-FINAL"}
+                """;
+        String path = episode + "/billing/final-settlement";
+        JsonNode settlement = postJson(path, command, rhnWorkContext(), 201);
+        JsonNode replay = postJson(path, command, rhnWorkContext(), 201);
+        assertEquals(true, replay.get("duplicate").asBoolean());
+        assertEquals(settlement.get("settlementId"), replay.get("settlementId"));
+        assertEquals(1, countId("select count(*) from RHN_BIL_STL_TENDER where ID_STL = ? "
+                + "and SD_TENDER_TYPE = 'PREPAYMENT'", settlement.get("settlementId").asString()));
+        BigDecimal net = original.amount().add(reversal.amount()).add(new BigDecimal("20"));
+        assertEquals(0, net.compareTo(settlement.get("netAmount").decimalValue()));
+        assertDecimal("10", settlement.get("prepaymentAmount").decimalValue());
+        assertEquals(0, net.subtract(BigDecimal.TEN).compareTo(settlement.get("outstandingAmount").decimalValue()));
+        assertDecimal("10", replay.at("/account/deposits/0/allocatedAmount").decimalValue());
+        assertDecimal("0", replay.at("/account/deposits/0/availableAmount").decimalValue());
+        assertEquals(0, net.compareTo(replay.at("/account/postedChargeAmount").decimalValue()));
+
+        JsonNode daily = json(mockMvc.perform(get(episode + "/billing/daily-statement")
+                        .param("businessDate", LocalDate.now(ORGANIZATION_ZONE).toString()).with(rhnWorkContext()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(0, net.compareTo(daily.get("postedAmount").decimalValue()));
+        assertDecimal("0", daily.get("estimatedAmount").decimalValue());
+        for (JsonNode lines : java.util.List.of(daily.get("lines"), replay.at("/account/costLines"))) {
+            assertEquals(3, lines.size());
+            assertDecimal("20", line(lines, "INPATIENT_BED_DAY").get("totalAmount").decimalValue());
+            var debit = line(lines, "MEDICATION_DISPENSE");
+            var credit = line(lines, "MEDICATION_RETURN");
+            assertEquals(original.id(), debit.get("sourceId").asString());
+            assertEquals(reversal.id(), credit.get("sourceId").asString());
+            assertEquals(0, original.amount().compareTo(debit.get("totalAmount").decimalValue()));
+            assertEquals(0, reversal.amount().compareTo(credit.get("totalAmount").decimalValue()));
+            assertEquals(original.id(), credit.path("reversesChargeItemId").asString());
+        }
+    }
+
+    private JsonNode line(JsonNode lines, String type) {
+        return lines.valueStream().filter(row -> type.equals(row.get("sourceType").asString())).findFirst().orElseThrow();
+    }
+
+    private record Charge(String id, String originalId, BigDecimal quantity, BigDecimal price, BigDecimal amount) {}
+
+    private Charge charge(String requestId, String type, String eventId) {
+        return jdbc.queryForObject("""
+                select ID_CHARGE_ITEM, ID_CHARGE_ITEM_RVRS, QTY_CHARGE, PRICE_UNIT, AMT_TOTAL
+                from RHN_BIL_CHARGE_ITEM where ID_CARE_REQ = ? and SD_SRC_TYPE = ? and ID_SRC = ?
+                """, (rs, row) -> new Charge(rs.getString(1), rs.getString(2), rs.getBigDecimal(3),
+                rs.getBigDecimal(4), rs.getBigDecimal(5)), Long.valueOf(requestId), type, Long.valueOf(eventId));
     }
 
     private String createBody(String encounterId, String dispenseLineId, String commandCode) {

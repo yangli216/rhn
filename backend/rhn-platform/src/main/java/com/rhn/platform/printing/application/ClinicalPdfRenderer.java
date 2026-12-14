@@ -72,6 +72,14 @@ class ClinicalPdfRenderer {
         return render(documentType, snapshot);
     }
 
+    byte[] renderWithoutClipping(String layoutSchema, String configJson, Map<String, Object> snapshot) {
+        var result = configurableRenderer.renderWithInspection(layoutSchema, configJson, snapshot);
+        if (!result.observations().isEmpty()) {
+            throw com.rhn.shared.api.BusinessErrors.conflict("PRINT_CONTENT_DOES_NOT_FIT", "纸面未能完整显示，请检查模板或选用更大的介质");
+        }
+        return result.pdf();
+    }
+
     byte[] render(String documentType, Map<String, Object> snapshot) {
         try {
             ByteArrayOutputStream output = new ByteArrayOutputStream();

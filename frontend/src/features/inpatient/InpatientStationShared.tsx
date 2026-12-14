@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation } from 'react-router-dom'
 import type { ClinicalContext } from '../../shared/clinical/workContext'
@@ -16,7 +16,7 @@ import './inpatient-station.css'
 export const INPATIENT_CONDITION_ENUM = 'VIS_INPATIENT_CONDITION'
 
 export function useInpatientPatientSelection(api: RhnApi, clinicalContext: ClinicalContext,
-  status: 'ACTIVE' | 'ALL' = 'ACTIVE', selectFirst = true) {
+  status: 'ACTIVE' | 'ALL' = 'ACTIVE', selectFirst = true, requestLeave?: (label: string, run: () => void) => void) {
   const location = useLocation()
   const queryClient = useQueryClient()
   const handledEncounter = useRef('')
@@ -43,8 +43,10 @@ export function useInpatientPatientSelection(api: RhnApi, clinicalContext: Clini
     const requested = episodes.find((value) => value.encounterId === requestedEncounterId)
     if (!requested) return
     handledEncounter.current = requestedEncounterId
-    setSelectedId(requested.id)
-  }, [episodes, requestedEncounterId])
+    if (requested.id === selectedId) return
+    if (requestLeave && selectedId) requestLeave('切换患者', () => setSelectedId(requested.id))
+    else setSelectedId(requested.id)
+  }, [episodes, requestedEncounterId, requestLeave, selectedId])
 
   useEffect(() => {
     setKeyword('')
@@ -431,7 +433,7 @@ export function InpatientStationPatientWorkspace({ title, eyebrow, description, 
           actions={<IconActionButton label="折叠在院患者列表" icon={<Icon name="chevron-left" />}
             onClick={() => setRailCollapsed(true)} />} />
         <form onSubmit={onSearch} className="inpatient-rail-search">
-          <SearchField label="筛选在院患者" value={keyword} onChange={onKeywordChange} placeholder="床号 / 姓名" />
+          <SearchField label="筛选在院患者" value={keyword} onChange={onKeywordChange} placeholder="住院号 / 床号 / 姓名" />
         </form>
       </>}
     navigation={railCollapsed
@@ -450,7 +452,7 @@ export function InpatientStationPatientWorkspace({ title, eyebrow, description, 
       <PatientContextBar episode={selected} actions={actions} onBack={onBack} />
       {tabs}
     </>}>
-    {children}
+    <Fragment key={selected.id}>{children}</Fragment>
   </MasterDetailPage>
 }
 

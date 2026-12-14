@@ -415,7 +415,8 @@ public class JpaInpatientBillingDirectory implements InpatientBillingDirectory {
         return new PostedCharge(value.id(), value.requestId(), value.sourceType(), value.sourceId(),
                 value.requestCode(), value.status(), value.catalogItemId(), value.itemCodeSnapshot(),
                 value.itemNameSnapshot(), value.quantity(), value.unitCode(), value.unitPrice(),
-                value.totalAmount(), value.currencyCode(), value.occurredAt(), value.accountingCategory());
+                value.totalAmount(), value.currencyCode(), value.occurredAt(), value.accountingCategory(),
+                value.reversesChargeItemId());
     }
 
     private void requireInpatient(PatientAccount account) {

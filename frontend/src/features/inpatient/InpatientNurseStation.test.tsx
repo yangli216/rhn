@@ -12,21 +12,17 @@ vi.mock('./InpatientOrderWorkspace', () => ({
   InpatientOrderWorkspace: ({ episode, nurseArea }: { episode: InpatientEpisode; nurseArea: string }) =>
     <div>订单面板 {nurseArea} {episode.residentName}</div>,
 }))
-vi.mock('./InpatientNursingWorkspace', () => ({ InpatientNursingWorkspace: () => <div>护理记录面板</div> }))
+vi.mock('./InpatientNursingWorkspace', () => ({ InpatientNursingWorkspace: () => <div>护理记录面板</div>,
+  NURSING_RISK_FLAG_DICTIONARY: 'RISK' }))
 vi.mock('./InpatientTemperatureChart', () => ({ InpatientTemperatureChartPanel: () => <div>体温单面板</div> }))
-vi.mock('./InpatientShiftHandoffWorkspace', () => ({
-  InpatientShiftHandoffWorkspace: ({ episodes }: { episodes: InpatientEpisode[] }) =>
-    <div>交接班面板 {episodes.length} 位</div>,
-}))
-
 const clinicalContext = { organization: { id: 'org-1', name: '县医院' },
-  department: { id: 'ward-1', name: '综合病区' } } as ClinicalContext
+  department: { id: 'ward-1', name: '综合病区', sdDepartmentProperty: 'NURSING' } } as ClinicalContext
 
 function makeEpisode(index: number, name: string, bedNo: string): InpatientEpisode {
   return {
     id: `episode-${index}`, revision: 0, episodeNo: `IP00${index}`, status: 'ADMITTED', residentId: `resident-${index}`,
     residentName: name, healthRecordNo: `HR00${index}`, gender: '1', organizationId: 'org-1',
-    departmentId: 'ward-1', departmentName: '综合病区', encounterId: `encounter-${index}`, encounterNo: `E00${index}`,
+    departmentId: 'ward-1', departmentName: '综合病区', wardId: 'ward-location-1', encounterId: `encounter-${index}`, encounterNo: `E00${index}`,
     bedId: `bed-${index}`, bedNo, admittedAt: '2026-08-31T08:00:00+08:00',
   }
 }
@@ -34,15 +30,15 @@ function makeEpisode(index: number, name: string, bedNo: string): InpatientEpiso
 const episodes = [makeEpisode(1, '张三', '01床'), makeEpisode(2, '李四', '02床')]
 const beds = [{
   id: 'bed-1', revision: 1, organizationId: 'org-1', departmentId: 'ward-1', departmentName: '综合病区',
-  wardName: '综合病区', roomName: '101', code: 'B1', bedNo: '01床', bedType: 'PHYSICAL', genderRestriction: 'ANY',
+  wardId: 'ward-location-1', wardName: '综合病区', roomName: '101', code: 'B1', bedNo: '01床', bedType: 'PHYSICAL', genderRestriction: 'ANY',
   operationalStatus: 'AVAILABLE', displayStatus: 'OCCUPIED', episodeId: 'episode-1', residentName: '张三',
 }, {
   id: 'bed-2', revision: 3, organizationId: 'org-1', departmentId: 'ward-1', departmentName: '综合病区',
-  wardName: '综合病区', roomName: '101', code: 'B2', bedNo: '03床', bedType: 'PHYSICAL', genderRestriction: 'ANY',
+  wardId: 'ward-location-1', wardName: '综合病区', roomName: '101', code: 'B2', bedNo: '03床', bedType: 'PHYSICAL', genderRestriction: 'ANY',
   operationalStatus: 'AVAILABLE', displayStatus: 'AVAILABLE',
 }, {
   id: 'bed-3', revision: 5, organizationId: 'org-1', departmentId: 'ward-1', departmentName: '综合病区',
-  wardName: '综合病区', roomName: '101', code: 'B3', bedNo: '04床', bedType: 'PHYSICAL', genderRestriction: 'ANY',
+  wardId: 'ward-location-1', wardName: '综合病区', roomName: '101', code: 'B3', bedNo: '04床', bedType: 'PHYSICAL', genderRestriction: 'ANY',
   operationalStatus: 'BLOCKED', displayStatus: 'BLOCKED',
 }] as InpatientBed[]
 
@@ -63,10 +59,18 @@ const changeBedStatus = vi.fn().mockResolvedValue({})
 
 function renderStation() {
   const api = {
+    pharmacy: { wardMedicationReturns: vi.fn().mockResolvedValue([]) },
+    dictionaries: { resolve: vi.fn().mockResolvedValue([]) },
     inpatient: {
+      shiftHandoffs: vi.fn().mockResolvedValue([]),
       bootstrap: vi.fn().mockResolvedValue({ episodes, beds }),
       wardBoard: vi.fn().mockResolvedValue(board),
       changeBedStatus,
+      admissionOptions: vi.fn().mockResolvedValue({ wards: [{ id: 'ward-location-1', name: '综合病区', nursingDepartmentId: 'ward-1' }] }),
+      previewWardPrint: vi.fn().mockResolvedValue({ document: { token: 'preview-token', rows: [], shiftText: '白班',
+        wardName: '综合病区', categoryText: '口服', unclassifiedCount: 0 },
+        template: { templateVersionId: '1', templateName: '护士执行单', mediaName: 'A4' } }),
+      nursingPrintRecords: vi.fn().mockResolvedValue([]),
     },
   } as unknown as RhnApi
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
@@ -85,6 +89,34 @@ describe('InpatientNurseStation', () => {
     vi.stubGlobal('crypto', { randomUUID: () => 'cmd-1' })
   })
 
+  it('opens ward printing without a selected patient and prevents generating an empty sheet', async () => {
+    const api = renderStation()
+    await userEvent.click(await screen.findByRole('button', { name: '病区执行打印' }))
+    const dialog = await screen.findByRole('dialog', { name: '病区执行打印' })
+    expect(await within(dialog).findByText('当前筛选范围内无可打印任务')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: '生成 PDF' })).toBeDisabled()
+    expect(api.inpatient.previewWardPrint).toHaveBeenCalledWith('ward-location-1', expect.objectContaining({ category: 'ORAL' }))
+  })
+
+  it('requires a fresh preview after a refresh fails even when a printable sheet was cached', async () => {
+    const api = renderStation()
+    const sheet = { document: { token: 'snapshot', rows: [{ taskId: 't1', itemName: '测试药品' }] },
+      template: { templateVersionId: '1', templateName: '护士执行单' } } as Awaited<ReturnType<typeof api.inpatient.previewWardPrint>>
+    vi.mocked(api.inpatient.previewWardPrint).mockResolvedValueOnce(sheet)
+      .mockRejectedValueOnce(new Error('预览刷新失败')).mockResolvedValueOnce(sheet)
+    await userEvent.click(await screen.findByRole('button', { name: '病区执行打印' }))
+    const dialog = within(await screen.findByRole('dialog', { name: '病区执行打印' }))
+    expect(await dialog.findByText('测试药品')).toBeInTheDocument()
+    const generate = dialog.getByRole('button', { name: '生成 PDF' })
+    expect(generate).toBeEnabled()
+    await userEvent.click(dialog.getByRole('button', { name: '刷新预览' }))
+    await waitFor(() => expect(dialog.queryByText('测试药品')).not.toBeInTheDocument())
+    expect(generate).toBeDisabled()
+    await userEvent.click(dialog.getByRole('button', { name: '刷新预览' }))
+    expect(await dialog.findByText('测试药品')).toBeInTheDocument()
+    expect(generate).toBeEnabled()
+  })
+
   it('shows ward-level pages without selecting a patient', async () => {
     renderStation()
     const tabs = await screen.findByRole('tablist', { name: '护士站页面' })
@@ -94,7 +126,7 @@ describe('InpatientNurseStation', () => {
     expect(screen.queryByText('病区床位管理')).not.toBeInTheDocument()
 
     await userEvent.click(sectionTab(/交接班/))
-    expect(await screen.findByText('交接班面板 2 位')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '病区交接班' })).toBeInTheDocument()
 
     await userEvent.click(sectionTab('病区总览'))
     expect(await screen.findByRole('group', { name: '病区运行摘要' })).toBeInTheDocument()
@@ -109,15 +141,31 @@ describe('InpatientNurseStation', () => {
 
     const secondary = await screen.findByRole('tablist', { name: '护士站工作区' })
     expect(within(secondary).getAllByRole('tab').map((tab) => tab.querySelector('strong')?.textContent))
-      .toEqual(['执行任务', '药品签收与退回', '护理记录', '体温单'])
+      .toEqual(['执行任务', '药品签收与退回', '医嘱单', '护理记录', '体温单'])
     expect(await screen.findByText('订单面板 EXECUTION 李四')).toBeInTheDocument()
     // 一级页签在患者工作区下仍可见，切走再切回保留已选患者。
     await userEvent.click(sectionTab(/交接班/))
-    expect(await screen.findByText('交接班面板 2 位')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '病区交接班' })).toBeInTheDocument()
     await userEvent.click(sectionTab(/在院患者/))
     expect(await screen.findByText('订单面板 EXECUTION 李四')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('tab', { name: '体温单' }))
     expect(screen.getByText('体温单面板')).toBeInTheDocument()
+  })
+
+  it('opens the correct patient from handoff, then refreshes tasks while preserving the draft', async () => {
+    const api = renderStation()
+    vi.mocked(api.inpatient.wardBoard).mockResolvedValue({ ...board, patients: board.patients.map((patient, index) =>
+      ({ ...patient, awaitingReceiptCount: index, overdueTaskCount: 1 - index })) })
+    await userEvent.click(await screen.findByRole('tab', { name: /交接班/ }))
+    await userEvent.click(await screen.findByRole('button', { name: '新建本班交班' }))
+    await userEvent.type(screen.getByLabelText('病区摘要'), '未完成摘要')
+    await userEvent.click(await screen.findByRole('button', { name: '核对药品交接' }))
+    expect(await screen.findByText('订单面板 MEDICATION 李四')).toBeInTheDocument()
+    vi.mocked(api.inpatient.wardBoard).mockResolvedValue(board)
+    await userEvent.click(screen.getByRole('button', { name: '返回交接班' }))
+    expect(await screen.findByLabelText('病区摘要')).toHaveValue('未完成摘要')
+    expect(await screen.findByText('当前在院患者暂无上述待办')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '核对药品交接' })).not.toBeInTheDocument()
   })
 
   it('opens a patient from the bed board', async () => {

@@ -45,14 +45,14 @@ public class DesktopPrintDeliveryService {
     private final PrintDeviceRepository devices;
     private final ClinicalPrintBatchRepository batches;
     private final ExecutionContextProvider contextProvider;
-    private final OrderSheetPrintScope orderSheetScope;
+    private final PrintOutputAccess outputAccess;
 
     public DesktopPrintDeliveryService(PrintDeliveryRepository deliveries, PrintJobRepository jobs,
                                        PrintOutputRepository outputs, PrintDeviceRepository devices,
                                        ClinicalPrintBatchRepository batches, ExecutionContextProvider contextProvider,
-                                       OrderSheetPrintScope orderSheetScope) {
+                                       PrintOutputAccess outputAccess) {
         this.deliveries = deliveries; this.jobs = jobs; this.outputs = outputs; this.devices = devices;
-        this.batches = batches; this.contextProvider = contextProvider; this.orderSheetScope = orderSheetScope;
+        this.batches = batches; this.contextProvider = contextProvider; this.outputAccess = outputAccess;
     }
 
     public enum Outcome { SUBMITTED, NOT_EXECUTED, UNCERTAIN }
@@ -163,13 +163,7 @@ public class DesktopPrintDeliveryService {
                 .orElseThrow(() -> notFound("PRINT_DELIVERY_NOT_FOUND", "未找到打印投递记录"));
         PrintJob job = jobs.findByIdAndTenantId(delivery.jobId(), context.tenantId()).orElseThrow();
         PrintOutput output = outputs.findByIdAndTenantId(job.outputId(), context.tenantId()).orElseThrow();
-        if ("INPATIENT_ORDER_SHEET".equals(output.sourceType())) {
-            orderSheetScope.require(context, output.organizationId(), output.departmentId());
-        } else if (output.organizationId() == null || output.departmentId() == null
-                || !context.canAccessOrganization(output.organizationId())
-                || !context.canAccessDepartment(output.departmentId())) {
-            throw forbidden("PRINT_SOURCE_FORBIDDEN", "无权打印当前工作上下文之外的业务文件");
-        }
+        outputAccess.require(context, output);
         ClinicalPrintBatch batch = delivery.batchId() == null ? null
                 : batches.lockByIdAndTenantId(delivery.batchId(), context.tenantId()).orElseThrow();
         return new Located(delivery, job, output, batch);

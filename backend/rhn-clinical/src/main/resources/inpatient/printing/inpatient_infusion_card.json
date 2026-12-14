@@ -1,0 +1,89 @@
+{
+  "paper": {
+    "widthMm": 148,
+    "heightMm": 210,
+    "marginTopMm": 10,
+    "marginRightMm": 10,
+    "marginBottomMm": 10,
+    "marginLeftMm": 10
+  },
+  "header": {
+    "title": "住院输液卡",
+    "subtitle": "{{patientName}} · {{admissionNo}} · 床号 {{bedNo}}",
+    "showDivider": true
+  },
+  "footer": {
+    "leftTemplate": "输液组次 {{occurrenceCode}}",
+    "showPageNumber": true
+  },
+  "blocks": [
+    {
+      "id": "planInfo",
+      "type": "fieldGrid",
+      "columns": 2,
+      "fields": [
+        {
+          "id": "when",
+          "label": "计划时间",
+          "path": "scheduledTime"
+        },
+        {
+          "id": "speed",
+          "label": "滴速",
+          "path": "rateText",
+          "visibleWhen": {
+            "path": "rateText",
+            "op": "NOT_EMPTY"
+          }
+        }
+      ]
+    },
+    {
+      "id": "drugRows",
+      "type": "table",
+      "path": "medications",
+      "repeatHeader": true,
+      "columns": [
+        {
+          "id": "itemName",
+          "path": "itemName",
+          "label": "药品",
+          "width": 3
+        },
+        {
+          "id": "doseText",
+          "path": "doseText",
+          "label": "剂量",
+          "width": 1.5
+        },
+        {
+          "id": "routeText",
+          "path": "routeText",
+          "label": "途径",
+          "width": 1.5
+        },
+        {
+          "id": "supplyText",
+          "path": "supplyText",
+          "label": "供药状态",
+          "width": 1.6
+        }
+      ]
+    },
+    {
+      "id": "signatures",
+      "type": "signature",
+      "columns": 2,
+      "items": [
+        {
+          "id": "checked",
+          "label": "核对签名"
+        },
+        {
+          "id": "executed",
+          "label": "执行签名"
+        }
+      ]
+    }
+  ]
+}

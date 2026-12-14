@@ -9394,6 +9394,11 @@
           "quantity": {
             "type": "number"
           },
+          "reversesChargeItemId": {
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
           "sourceId": {
             "example": "824633720832983041",
             "pattern": "^[1-9][0-9]{0,18}$",
@@ -10999,6 +11004,16 @@
             "minLength": 0,
             "type": "string"
           },
+          "infusionGroupId": {
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "infusionRateText": {
+            "maxLength": 80,
+            "minLength": 0,
+            "type": "string"
+          },
           "instructions": {
             "maxLength": 2000,
             "minLength": 0,
@@ -11023,6 +11038,9 @@
             "maxLength": 64,
             "minLength": 0,
             "type": "string"
+          },
+          "startInfusionGroup": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -21281,6 +21299,51 @@
         },
         "type": "object"
       },
+      "IdentificationFields": {
+        "properties": {
+          "admissionNo": {
+            "type": "string"
+          },
+          "ageText": {
+            "type": "string"
+          },
+          "allergyText": {
+            "type": "string"
+          },
+          "genderText": {
+            "type": "string"
+          },
+          "nursingLevelText": {
+            "type": "string"
+          },
+          "patientName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "IdentificationPreview": {
+        "properties": {
+          "fields": {
+            "$ref": "#/components/schemas/IdentificationFields"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "IdentificationPrintPreview": {
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/IdentificationPreview"
+          },
+          "template": {
+            "$ref": "#/components/schemas/PrintSelectionTemplate"
+          }
+        },
+        "type": "object"
+      },
       "Identifier": {
         "properties": {
           "id": {
@@ -21727,6 +21790,120 @@
           },
           "name": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "InfusionDocumentPreview": {
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/InfusionPreview"
+          },
+          "template": {
+            "$ref": "#/components/schemas/PrintSelectionTemplate"
+          }
+        },
+        "type": "object"
+      },
+      "InfusionPreview": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "admissionNo": {
+            "type": "string"
+          },
+          "bedNo": {
+            "type": "string"
+          },
+          "departmentId": {
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "encounterId": {
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "episodeId": {
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "organizationId": {
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "patientName": {
+            "type": "string"
+          },
+          "printable": {
+            "type": "boolean"
+          },
+          "rateText": {
+            "type": "string"
+          },
+          "residentId": {
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/InfusionPrintRow"
+            },
+            "type": "array"
+          },
+          "scheduledTime": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "InfusionPrintRow": {
+        "properties": {
+          "doseText": {
+            "type": "string"
+          },
+          "drugReady": {
+            "type": "boolean"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "routeText": {
+            "type": "string"
+          },
+          "taskId": {
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "taskRevision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "InfusionScanView": {
+        "properties": {
+          "admissionNo": {
+            "type": "string"
+          },
+          "occurrenceCode": {
+            "type": "string"
+          },
+          "taskIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -27516,6 +27693,12 @@
           "action": {
             "type": "string"
           },
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/MedicationStopBatchView"
+            },
+            "type": "array"
+          },
           "consumedQuantity": {
             "type": "number"
           },
@@ -29088,6 +29271,43 @@
             "type": "array"
           },
           "version": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MedicationStopBatchView": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "consumedQuantity": {
+            "type": "number"
+          },
+          "deliveryNo": {
+            "type": "string"
+          },
+          "deliveryStatus": {
+            "type": "string"
+          },
+          "dispensedQuantity": {
+            "type": "number"
+          },
+          "originalDispenseLineId": {
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "pendingReturnQuantity": {
+            "type": "number"
+          },
+          "returnableQuantity": {
+            "type": "number"
+          },
+          "returnedQuantity": {
+            "type": "number"
+          },
+          "unitCode": {
             "type": "string"
           }
         },
@@ -30740,6 +30960,14 @@
           "id": {
             "example": "824633720832983041",
             "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "infusionGroupId": {
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "infusionRateText": {
             "type": "string"
           },
           "instructions": {
@@ -38446,6 +38674,30 @@
         },
         "type": "object"
       },
+      "PrintConfirmation": {
+        "properties": {
+          "commandCode": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "templateVersionId": {
+            "pattern": "[0-9]{1,20}",
+            "type": "string"
+          },
+          "token": {
+            "minLength": 1,
+            "pattern": "[a-f0-9]{64}",
+            "type": "string"
+          }
+        },
+        "required": [
+          "commandCode",
+          "templateVersionId",
+          "token"
+        ],
+        "type": "object"
+      },
       "PrintDataContract": {
         "properties": {
           "contractHash": {
@@ -38764,6 +39016,20 @@
             "type": "string"
           },
           "label": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PrintSelectionTemplate": {
+        "properties": {
+          "mediaName": {
+            "type": "string"
+          },
+          "templateName": {
+            "type": "string"
+          },
+          "templateVersionId": {
             "type": "string"
           }
         },
@@ -51632,6 +51898,11 @@
             "pattern": "^[1-9][0-9]{0,18}$",
             "type": "string"
           },
+          "infusionOccurrenceId": {
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
           "instructions": {
             "type": "string"
           },
@@ -56932,6 +57203,17 @@
         },
         "type": "object"
       },
+      "WardDocumentPreview": {
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/WardPrintPreview"
+          },
+          "template": {
+            "$ref": "#/components/schemas/PrintSelectionTemplate"
+          }
+        },
+        "type": "object"
+      },
       "WardMedicationReturnEventView": {
         "properties": {
           "commandCode": {
@@ -57307,6 +57589,76 @@
           },
           "wardName": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "WardPrintPreview": {
+        "properties": {
+          "businessDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "categoryText": {
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/WardPrintRow"
+            },
+            "type": "array"
+          },
+          "shiftText": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          },
+          "unclassifiedCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "wardName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "WardPrintRow": {
+        "properties": {
+          "admissionNo": {
+            "type": "string"
+          },
+          "bedNo": {
+            "type": "string"
+          },
+          "doseText": {
+            "type": "string"
+          },
+          "episodeRevision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "patientName": {
+            "type": "string"
+          },
+          "scheduledTime": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string"
+          },
+          "taskId": {
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": "string"
+          },
+          "taskRevision": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -83414,6 +83766,911 @@
         },
         "tags": [
           "inpatient-temperature-chart-controller"
+        ]
+      }
+    },
+    "/api/inpatient/nursing-print/episodes/{episodeId}": {
+      "post": {
+        "operationId": "generateIdentificationPrint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episodeId",
+            "required": true,
+            "schema": {
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "enum": [
+                "WRISTBAND",
+                "BEDSIDE_CARD"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前县域医共体租户标识",
+            "in": "header",
+            "name": "X-Tenant-Id",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "调用链关联号；未提供时由服务端生成",
+            "in": "header",
+            "name": "X-Correlation-Id",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "in": "header",
+            "name": "X-Organization-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "in": "header",
+            "name": "X-Department-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintReceipt"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "inpatient-nursing-print-controller"
+        ]
+      }
+    },
+    "/api/inpatient/nursing-print/episodes/{episodeId}/preview": {
+      "get": {
+        "operationId": "previewIdentificationPrint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episodeId",
+            "required": true,
+            "schema": {
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "enum": [
+                "WRISTBAND",
+                "BEDSIDE_CARD"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前县域医共体租户标识",
+            "in": "header",
+            "name": "X-Tenant-Id",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "调用链关联号；未提供时由服务端生成",
+            "in": "header",
+            "name": "X-Correlation-Id",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "in": "header",
+            "name": "X-Organization-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "in": "header",
+            "name": "X-Department-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentificationPrintPreview"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "inpatient-nursing-print-controller"
+        ]
+      }
+    },
+    "/api/inpatient/nursing-print/episodes/{episodeId}/records": {
+      "get": {
+        "operationId": "identificationPrintRecords",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "episodeId",
+            "required": true,
+            "schema": {
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前县域医共体租户标识",
+            "in": "header",
+            "name": "X-Tenant-Id",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "调用链关联号；未提供时由服务端生成",
+            "in": "header",
+            "name": "X-Correlation-Id",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "in": "header",
+            "name": "X-Organization-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "in": "header",
+            "name": "X-Department-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PrintRecordView"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "inpatient-nursing-print-controller"
+        ]
+      }
+    },
+    "/api/inpatient/nursing-print/infusions/{occurrenceId}": {
+      "post": {
+        "operationId": "generateInfusionPrint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "occurrenceId",
+            "required": true,
+            "schema": {
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "enum": [
+                "LABEL",
+                "CARD"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前县域医共体租户标识",
+            "in": "header",
+            "name": "X-Tenant-Id",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "调用链关联号；未提供时由服务端生成",
+            "in": "header",
+            "name": "X-Correlation-Id",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "in": "header",
+            "name": "X-Organization-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "in": "header",
+            "name": "X-Department-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintReceipt"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "inpatient-nursing-print-controller"
+        ]
+      }
+    },
+    "/api/inpatient/nursing-print/infusions/{occurrenceId}/preview": {
+      "get": {
+        "operationId": "previewInfusionPrint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "occurrenceId",
+            "required": true,
+            "schema": {
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "enum": [
+                "LABEL",
+                "CARD"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前县域医共体租户标识",
+            "in": "header",
+            "name": "X-Tenant-Id",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "调用链关联号；未提供时由服务端生成",
+            "in": "header",
+            "name": "X-Correlation-Id",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "in": "header",
+            "name": "X-Organization-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "in": "header",
+            "name": "X-Department-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfusionDocumentPreview"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "inpatient-nursing-print-controller"
+        ]
+      }
+    },
+    "/api/inpatient/nursing-print/infusions/{occurrenceId}/records": {
+      "get": {
+        "operationId": "infusionPrintRecords",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "occurrenceId",
+            "required": true,
+            "schema": {
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前县域医共体租户标识",
+            "in": "header",
+            "name": "X-Tenant-Id",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "调用链关联号；未提供时由服务端生成",
+            "in": "header",
+            "name": "X-Correlation-Id",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "in": "header",
+            "name": "X-Organization-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "in": "header",
+            "name": "X-Department-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PrintRecordView"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "inpatient-nursing-print-controller"
+        ]
+      }
+    },
+    "/api/inpatient/nursing-print/infusions/{occurrenceId}/scan": {
+      "get": {
+        "operationId": "scanInfusionCode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "occurrenceId",
+            "required": true,
+            "schema": {
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前县域医共体租户标识",
+            "in": "header",
+            "name": "X-Tenant-Id",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "调用链关联号；未提供时由服务端生成",
+            "in": "header",
+            "name": "X-Correlation-Id",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "in": "header",
+            "name": "X-Organization-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "in": "header",
+            "name": "X-Department-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfusionScanView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "inpatient-nursing-print-controller"
+        ]
+      }
+    },
+    "/api/inpatient/nursing-print/wards/{wardId}": {
+      "post": {
+        "operationId": "generateWardNursingPrint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wardId",
+            "required": true,
+            "schema": {
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "enum": [
+                "EXECUTION",
+                "ORAL_PREPARATION"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "shift",
+            "required": true,
+            "schema": {
+              "enum": [
+                "NIGHT",
+                "DAY",
+                "EVENING"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "enum": [
+                "ORAL",
+                "INJECTION",
+                "INFUSION",
+                "TREATMENT",
+                "NURSING"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前县域医共体租户标识",
+            "in": "header",
+            "name": "X-Tenant-Id",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "调用链关联号；未提供时由服务端生成",
+            "in": "header",
+            "name": "X-Correlation-Id",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "in": "header",
+            "name": "X-Organization-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "in": "header",
+            "name": "X-Department-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintReceipt"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "inpatient-nursing-print-controller"
+        ]
+      }
+    },
+    "/api/inpatient/nursing-print/wards/{wardId}/preview": {
+      "get": {
+        "operationId": "previewWardNursingPrint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wardId",
+            "required": true,
+            "schema": {
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "enum": [
+                "EXECUTION",
+                "ORAL_PREPARATION"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "shift",
+            "required": true,
+            "schema": {
+              "enum": [
+                "NIGHT",
+                "DAY",
+                "EVENING"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": true,
+            "schema": {
+              "enum": [
+                "ORAL",
+                "INJECTION",
+                "INFUSION",
+                "TREATMENT",
+                "NURSING"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前县域医共体租户标识",
+            "in": "header",
+            "name": "X-Tenant-Id",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "调用链关联号；未提供时由服务端生成",
+            "in": "header",
+            "name": "X-Correlation-Id",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "in": "header",
+            "name": "X-Organization-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "in": "header",
+            "name": "X-Department-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/WardDocumentPreview"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "inpatient-nursing-print-controller"
+        ]
+      }
+    },
+    "/api/inpatient/nursing-print/wards/{wardId}/records": {
+      "get": {
+        "operationId": "wardNursingPrintRecords",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wardId",
+            "required": true,
+            "schema": {
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前县域医共体租户标识",
+            "in": "header",
+            "name": "X-Tenant-Id",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "调用链关联号；未提供时由服务端生成",
+            "in": "header",
+            "name": "X-Correlation-Id",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "in": "header",
+            "name": "X-Organization-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "in": "header",
+            "name": "X-Department-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PrintRecordView"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "inpatient-nursing-print-controller"
         ]
       }
     },

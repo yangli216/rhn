@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { formatDateTimeParts } from '../../shared/format'
 import type { InpatientWardBoard as WardBoardValue, InpatientWardPatient } from '../../shared/api/inpatientApi'
 import { dictionaryText } from '../../shared/presentation'
@@ -57,6 +58,29 @@ export function currentWardShiftWindow(reference = new Date()) {
   const from = new Date(businessWallTimeToIso(`${wall.slice(0, 10)}T${String(shiftStartHour).padStart(2, '0')}:00:00`))
   const to = new Date(from.getTime() + 8 * 3_600_000)
   return { from: from.toISOString(), to: to.toISOString() }
+}
+
+/** 在换班边界切换查询窗口，后台挂起后回到页面立即校正。 */
+export function useWardShiftWindow() {
+  const [shift, setShift] = useState(() => currentWardShiftWindow())
+  useEffect(() => {
+    let timer: number
+    const sync = () => {
+      window.clearTimeout(timer)
+      const next = currentWardShiftWindow()
+      setShift((current) => current.from === next.from ? current : next)
+      timer = window.setTimeout(sync, Math.max(1, Date.parse(next.to) - Date.now()))
+    }
+    sync()
+    window.addEventListener('focus', sync)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('focus', sync)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [])
+  return shift
 }
 
 function WardPatientRow({ value, active, onClick }: {

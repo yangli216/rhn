@@ -283,7 +283,7 @@ public class InpatientBillingService {
         String category = value.sourceType().contains("BED") ? "BED" : "ORDER";
         return new CostLineView(category, value.sourceType(), value.id(), value.itemCode(),
                 value.itemName(), value.status(), value.quantity(), value.unitCode(), value.unitPrice(),
-                money(value.totalAmount()), value.currencyCode(), value.occurredAt(), true);
+                money(value.totalAmount()), value.currencyCode(), value.occurredAt(), true, value.reversesChargeItemId());
     }
 
     private List<CostLineView> orderEstimateLines(ExecutionContext context, InpatientCareRequest request, String currency) {
@@ -302,13 +302,13 @@ public class InpatientBillingService {
             return planned.stream().map(task -> new CostLineView(
                     "ORDER", "INPATIENT_ORDER_TASK_ESTIMATE", task.id(), request.itemCodeSnapshot(),
                     request.itemNameSnapshot(), task.status().name(), BigDecimal.ONE, request.unitCodeSnapshot(),
-                    price, price, request.currencyCode(), task.scheduledAt(), false)).toList();
+                    price, price, request.currencyCode(), task.scheduledAt(), false, null)).toList();
         }
         if (request.status() != InpatientCareRequestStatus.ACTIVE) return List.of();
         return List.of(new CostLineView("ORDER", "CARE_REQUEST_ESTIMATE", request.id(),
                 request.itemCodeSnapshot(), request.itemNameSnapshot(), request.status().name(), BigDecimal.ONE,
                 request.unitCodeSnapshot(), money(request.unitPrice()), money(request.totalAmount()),
-                request.currencyCode(), request.authoredAt(), false));
+                request.currencyCode(), request.authoredAt(), false, null));
     }
 
     private List<CostLineView> bedEstimateLines(ExecutionContext context, EpisodeContext inpatient, String currency) {
@@ -346,7 +346,7 @@ public class InpatientBillingService {
             result.add(new CostLineView("BED", "INPATIENT_BED_ESTIMATE", history.id(),
                     bedCode, bedName + "床位费",
                     history.status().name(), BigDecimal.ONE, "床日", rate, rate, currency,
-                    date.atStartOfDay(BusinessTime.ZONE).toInstant(), false));
+                    date.atStartOfDay(BusinessTime.ZONE).toInstant(), false, null));
         }
         return List.copyOf(result);
     }

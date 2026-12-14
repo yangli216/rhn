@@ -569,11 +569,13 @@ public class PrintTemplateAuthoringService implements PrintAuthoringDirectory {
 
     private PrintMediaProfile defaultMediaFor(PrintDataContract contract, List<PrintMediaProfile> available) {
         String code = switch (contract.documentType()) {
-            case "OUTPATIENT_NOTE", "OUTPATIENT_PRESCRIPTION" -> "A5_LANDSCAPE";
+            case "OUTPATIENT_NOTE", "OUTPATIENT_PRESCRIPTION", "INPATIENT_BEDSIDE_CARD" -> "A5_LANDSCAPE";
+            case "INPATIENT_WRISTBAND" -> "WRISTBAND_ADULT_25_4X279_4";
             case "INFUSION_LABEL" -> "LABEL_70X50";
+            case "INPATIENT_INFUSION_LABEL" -> "LABEL_80X60";
             case "SPECIMEN_LABEL" -> "LABEL_60X40";
             case "ORAL_MEDICATION_CARD", "OUTPATIENT_REGISTRATION_TICKET" -> "THERMAL_80_CONTINUOUS";
-            case "INFUSION_PATROL_CARD" -> "A5_PORTRAIT";
+            case "INFUSION_PATROL_CARD", "INPATIENT_INFUSION_CARD" -> "A5_PORTRAIT";
             default -> "A4_PORTRAIT";
         };
         return available.stream().filter(m -> code.equals(m.mediaCode())).findFirst()

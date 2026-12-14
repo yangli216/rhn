@@ -34,6 +34,8 @@ import {
   InpatientAdmissionQueryWorkspace as AdmissionQueryWorkspaceView,
   PatientRow,
 } from './InpatientAdmissionQueryWorkspace'
+import { useRetryableCommand } from '../../shared/hooks/useRetryableCommand'
+import { useDoctorEdit } from './useDoctorStationGuard'
 import { QuickResidentCreateDialog } from './QuickResidentCreateDialog'
 
 export { AdmissionBedPickerDialog, BedBoard, EpisodeDetail, PatientRow, QuickResidentCreateDialog }
@@ -1442,10 +1444,11 @@ export function TransferDialog({ api, episode, beds: initialBeds, onClose, onSuc
   </Dialog>
 }
 
-export function DischargeDialog({ api, episode, onClose, onSuccess }: {
+export function DischargeDialog({ api, episode, onClose, onSuccess, onNavigate }: {
   api: RhnApi
   episode: InpatientEpisode
   onClose: () => void
+  onNavigate?: (target: 'ORDERS' | 'RECORDS') => void
   onSuccess: (value: InpatientEpisode) => void | Promise<void>
 }) {
   const [disposition, setDisposition] = useState<'HOME' | 'TRANSFER' | 'DEATH' | 'OTHER' | ''>('')
@@ -1453,8 +1456,8 @@ export function DischargeDialog({ api, episode, onClose, onSuccess }: {
   const [note, setNote] = useState('')
   const [diagnosisQuery, setDiagnosisQuery] = useState('')
   const [diagnosisSearch, setDiagnosisSearch] = useState('')
-  const [diagnoses, setDiagnoses] = useState<InpatientDischargeDiagnosis[]>([])
-  const [diagnosesInitialized, setDiagnosesInitialized] = useState(false)
+  const command = useRetryableCommand()
+  const [draft, setDraft] = useState<InpatientDischargeDiagnosis[]>()
   const readiness = useQuery({
     queryKey: ['inpatient-discharge-readiness', episode.id, disposition],
     queryFn: () => (disposition
@@ -1466,53 +1469,72 @@ export function DischargeDialog({ api, episode, onClose, onSuccess }: {
     queryFn: () => api.masterData.diseases(diagnosisSearch, '', 'ACTIVE'),
     enabled: diagnosisSearch.length >= 2,
   })
-  useEffect(() => {
-    if (!diagnosesInitialized && readiness.data) {
-      setDiagnoses(readiness.data.dischargeDiagnoses)
-      setDiagnosesInitialized(true)
-    }
-  }, [diagnosesInitialized, readiness.data])
+  const persisted = readiness.data?.dischargeDiagnoses ?? []
+  const diagnoses = draft ?? persisted
+  const dirty = draft !== undefined && JSON.stringify(draft) !== JSON.stringify(persisted)
+  const readOnly = episode.status !== 'ADMITTED' || readiness.data?.dischargeCompleted === true
+    || (readiness.isSuccess && readiness.data.episodeStatus !== 'ADMITTED')
   const saveDiagnoses = useMutation({
-    mutationFn: () => api.inpatient.saveDischargeDiagnoses(episode.id, {
+    mutationFn: () => command(`DISCHARGE-DIAGNOSIS-${episode.id}`, {
       expectedEpisodeRevision: episode.revision,
       diagnoses: diagnoses.map(({ code, display, diagnosisType, conceptId, diagnosisDomain }) => ({ code, display, diagnosisType, conceptId, diagnosisDomain })),
-      commandCode: `DISCHARGE-DIAGNOSIS-${crypto.randomUUID()}`,
-    }),
+    }, (input) => api.inpatient.saveDischargeDiagnoses(episode.id, input)),
     onSuccess: async (value) => {
-      setDiagnoses(value.diagnoses)
-      await readiness.refetch()
+      setDraft(value.diagnoses)
+      const checked = await readiness.refetch()
+      if (checked.isSuccess) setDraft(undefined)
     },
   })
   const discharge = useMutation({ mutationFn: () => {
     if (!disposition) throw new Error('请选择出院转归')
-    return api.inpatient.discharge(episode.id, {
+    return command(`DISCHARGE-${episode.id}`, {
       expectedRevision: episode.revision, dispositionCode: disposition, note: note.trim() || undefined,
-      commandCode: `DISCHARGE-${crypto.randomUUID()}`,
-    })
+    }, (input) => api.inpatient.discharge(episode.id, input))
   }, onSuccess })
   const primaryDiagnosis = diagnoses.find((value) => value.diagnosisType === 'PRIMARY')
-  const ready = readiness.isSuccess && !readiness.isFetching && readiness.data.ready === true
+  const busy = saveDiagnoses.isPending || discharge.isPending
+  const locked = readOnly || busy || !readiness.isSuccess || readiness.isFetching
+  const ready = !locked && !dirty && Boolean(primaryDiagnosis) && readiness.data?.ready === true
+  const request = useDoctorEdit('出院信息', dirty || Boolean(disposition || note.trim()), busy)
+  const leave = (label: string, run: () => void) => {
+    if (busy) return
+    if (request) request(label, run, '出院信息')
+    else run()
+  }
+  const close = () => leave('关闭出院窗口', onClose)
+  const blockers = readiness.data?.blockers ?? []
+  const orderIssue = blockers.some((issue) => ['INPATIENT_ORDER', 'INPATIENT_ORDER_TASK', 'MEDICATION_REQUEST', 'WARD_DELIVERY'].includes(issue.objectType))
+  const recordIssue = blockers.some((issue) => issue.objectType === 'CLINICAL_DOCUMENT')
   const addDiagnosis = (disease: DiseaseConcept) => {
+    if (locked) return
     const { code, display } = disease
     if (diagnoses.some((value) => value.code.toUpperCase() === code.toUpperCase())) return
-    setDiagnoses((current) => [...current, {
+    setDraft([...diagnoses, {
       diagnosisStage: 'DISCHARGE', code, display, conceptId: disease.id, diagnosisDomain: disease.sdDiagnosisDomain,
-      diagnosisType: current.some((value) => value.diagnosisType === 'PRIMARY') ? 'SECONDARY' : 'PRIMARY',
+      diagnosisType: diagnoses.some((value) => value.diagnosisType === 'PRIMARY') ? 'SECONDARY' : 'PRIMARY',
     }])
   }
   return <Dialog title="办理出院" eyebrow={`${episode.residentName} · ${episode.episodeNo}`} size="wide"
-    closeOnBackdrop={false} onClose={onClose}
+    closeOnBackdrop={false} onClose={close}
     description="请先完成医嘱处理、出院记录签署和出院诊断；欠费仅提示，不影响出院。"
-    footer={<><Button variant="secondary" onClick={onClose}>取消</Button><Button busy={discharge.isPending}
+    footer={<><Button variant="secondary" disabled={busy} onClick={close}>取消</Button><Button busy={discharge.isPending}
       disabled={!ready || !disposition} title={!ready ? '请先处理出院条件中的待办项' : !disposition ? '请选择出院转归' : '确认出院'}
       onClick={() => { if (ready && disposition) discharge.mutate() }}>确认出院</Button></>}>
     {(readiness.error || saveDiagnoses.error || discharge.error) && <Alert>
       {errorMessage(readiness.error || saveDiagnoses.error || discharge.error)}</Alert>}
-    {readiness.isError && <Button variant="secondary" onClick={() => void readiness.refetch()}>重新核对出院条件</Button>}
+    <div className="ui-query-filters__actions">
+      <Button variant="secondary" disabled={busy || readiness.isFetching} onClick={() => void readiness.refetch()}>重新核对出院条件</Button>
+      {onNavigate && orderIssue && <Button variant="secondary" disabled={busy}
+        onClick={() => leave('查看医嘱', () => onNavigate('ORDERS'))}>查看医嘱</Button>}
+      {onNavigate && recordIssue && <Button variant="secondary" disabled={busy}
+        onClick={() => leave('查看病历', () => onNavigate('RECORDS'))}>查看病历</Button>}
+    </div>
     {readiness.isFetching ? <LoadingState label="正在核对出院条件…" /> : readiness.isSuccess && readiness.data && <section
       className={`inpatient-discharge-readiness ${ready ? 'is-ready' : 'is-blocked'}`}>
-      <header><div><span>出院条件</span><strong>{ready ? '临床条件已满足' : `还有 ${readiness.data.blockers.length} 项待处理`}</strong></div>
-        <StatusBadge tone={ready ? 'success' : 'warning'}>{ready ? '可以出院' : '暂不可出院'}</StatusBadge></header>
+      <header><div><span>出院条件</span><strong>{readOnly ? '已出院，仅供查阅'
+          : dirty ? '出院诊断尚未保存' : busy ? '提交中' : ready ? '临床条件已满足'
+            : blockers.length ? `还有 ${blockers.length} 项待处理` : '请核对主要出院诊断'}</strong></div>
+        <StatusBadge tone={ready ? 'success' : 'warning'}>{readOnly ? '只读' : ready ? '可以出院' : '暂不可出院'}</StatusBadge></header>
       <div className="inpatient-discharge-checks">
         <span className={readiness.data.openLongTermOrderCount === 0 ? 'is-ready' : ''}>医嘱处理
           <small>{readiness.data.openLongTermOrderCount ? `${readiness.data.openLongTermOrderCount} 条长期医嘱未停止` : '长期医嘱已停止'}</small></span>
@@ -1535,30 +1557,30 @@ export function DischargeDialog({ api, episode, onClose, onSuccess }: {
     <section className="inpatient-discharge-diagnoses"><header><div><span>出院诊断</span>
       <strong>{diagnoses.length ? `${diagnoses.length} 条` : '尚未录入'}</strong></div>
       <Button size="sm" variant="secondary" busy={saveDiagnoses.isPending}
-        disabled={!primaryDiagnosis || diagnoses.length === 0} onClick={() => saveDiagnoses.mutate()}>保存诊断</Button></header>
+        disabled={locked || !dirty || !primaryDiagnosis} onClick={() => saveDiagnoses.mutate()}>保存诊断</Button></header>
       <form className="ui-query-filters__group" onSubmit={(event) => { event.preventDefault(); setDiagnosisSearch(diagnosisQuery.trim()) }}>
-        <SearchField label="搜索出院诊断" value={diagnosisQuery} onChange={setDiagnosisQuery}
+        <SearchField disabled={locked} label="搜索出院诊断" value={diagnosisQuery} onChange={setDiagnosisQuery}
           onClear={() => { setDiagnosisQuery(''); setDiagnosisSearch('') }}
           placeholder="输入疾病名称、ICD 编码或拼音码" /><Button type="submit" variant="secondary"
-          disabled={diagnosisQuery.trim().length < 2}>查询</Button>
+          disabled={locked || diagnosisQuery.trim().length < 2}>查询</Button>
       </form>
-      {diseaseResults.data && <SelectableList label="出院诊断候选" className="inpatient-disease-results">
+      {!locked && diseaseResults.data && <SelectableList label="出院诊断候选" className="inpatient-disease-results">
         {diseaseResults.data.slice(0, 8).map((disease) => <ListItemButton key={disease.id} title={disease.display}
           meta={`${disease.code} · ${disease.systemName}`} onSelect={() => addDiagnosis(disease)} />)}</SelectableList>}
       <div className="inpatient-selected-diagnoses">{diagnoses.map((diagnosis) => <article key={diagnosis.code}>
         <span><StatusBadge tone={diagnosis.diagnosisType === 'PRIMARY' ? 'info' : 'neutral'}>
           {diagnosis.diagnosisType === 'PRIMARY' ? '主要' : '次要'}</StatusBadge><strong>{diagnosis.display}</strong>
           <small>{diagnosis.code} · {diagnosisDomainLabel(diagnosis.diagnosisDomain)}</small></span><div>{diagnosis.diagnosisType !== 'PRIMARY' && <Button size="sm" variant="text"
-            onClick={() => setDiagnoses((current) => current.map((value) => ({ ...value,
+            disabled={locked} onClick={() => setDraft(diagnoses.map((value) => ({ ...value,
               diagnosisType: value.code === diagnosis.code ? 'PRIMARY' : value.diagnosisType === 'PRIMARY' ? 'SECONDARY' : value.diagnosisType })))}>
-              设为主要</Button>}<Button size="sm" variant="text" onClick={() => setDiagnoses((current) =>
-                current.filter((value) => value.code !== diagnosis.code))}>移除</Button></div></article>)}</div>
+              设为主要</Button>}<Button size="sm" variant="text" disabled={locked} onClick={() => setDraft(
+                diagnoses.filter((value) => value.code !== diagnosis.code))}>移除</Button></div></article>)}</div>
     </section>
-    <div className="inpatient-form-grid"><FormField label="出院转归" required><Select aria-label="出院转归" value={disposition}
+    <div className="inpatient-form-grid"><FormField label="出院转归" required><Select disabled={busy || readOnly} aria-label="出院转归" value={disposition}
       placeholder="请选择出院转归" clearable={false} searchable={false}
       options={dispositions.options}
       onChange={(value) => setDisposition(value as typeof disposition)} /></FormField>
-      <FormField label="出院说明" className="is-wide"><textarea rows={3} value={note}
+      <FormField label="出院说明" className="is-wide"><textarea disabled={busy || readOnly} rows={3} value={note}
         placeholder="病情、用药和随访交代" onChange={(event) => setNote(event.target.value)} /></FormField></div>
   </Dialog>
 }

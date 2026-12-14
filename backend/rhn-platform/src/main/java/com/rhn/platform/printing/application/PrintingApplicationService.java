@@ -8,6 +8,7 @@ import com.rhn.platform.printing.api.PrintDataRequest;
 import com.rhn.platform.printing.api.PrintDataSnapshot;
 import com.rhn.platform.printing.api.PrintTaskCodes;
 import com.rhn.platform.printing.api.PrintReceipt;
+import com.rhn.platform.printing.api.PrintSourceRef;
 import com.rhn.platform.printing.api.PrintRequest;
 import com.rhn.platform.printing.api.PrintRecordView;
 import com.rhn.platform.printing.api.PrintTemplateView;
@@ -27,6 +28,7 @@ import com.rhn.platform.printing.infrastructure.PrintJobRepository;
 import com.rhn.platform.printing.infrastructure.PrintImplementationBindingRepository;
 import com.rhn.platform.printing.infrastructure.PrintImplementationRepository;
 import com.rhn.platform.printing.infrastructure.PrintOutputRepository;
+import com.rhn.platform.printing.infrastructure.PrintMediaProfileRepository;
 import com.rhn.platform.printing.infrastructure.PrintTemplateRepository;
 import com.rhn.platform.printing.infrastructure.PrintTemplateVersionRepository;
 import com.rhn.shared.context.ExecutionContext;
@@ -56,6 +58,7 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 public class PrintingApplicationService implements PrintingService, OrderSheetPrinting {
     private static final Set<String> PURPOSES = Set.of("CLINICAL_USE", "PATIENT_COPY", "ARCHIVE_COPY");
     private final PrintTemplateRepository templateRepository;
+    private final PrintMediaProfileRepository mediaProfiles;
     private final PrintTemplateVersionRepository versionRepository;
     private final PrintOutputRepository outputRepository;
     private final PrintJobRepository jobRepository;
@@ -64,6 +67,7 @@ public class PrintingApplicationService implements PrintingService, OrderSheetPr
     private final PrintDeviceRepository deviceRepository;
     private final ClinicalPdfRenderer renderer;
     private final OrderSheetPrintScope orderSheetScope;
+    private final PrintOutputAccess outputAccess;
     private final JsonCodec jsonCodec;
     private final ExecutionContextProvider contextProvider;
     private final PrintTaskResolutionService taskResolutionService;
@@ -87,10 +91,13 @@ public class PrintingApplicationService implements PrintingService, OrderSheetPr
                                       PrintImplementationRepository implementationRepository,
                                       PrintImplementationBindingRepository implementationBindingRepository,
                                       IdempotencyService idempotencyService,
-                                      List<PrintDataProvider> dataProviders,
+                                      List<PrintDataProvider> dataProviders, PrintOutputAccess outputAccess,
+                                      PrintMediaProfileRepository mediaProfiles,
                                       com.rhn.platform.identityaccess.api.IdentityAccessDirectory identities,
                                       com.rhn.platform.organization.api.OrganizationDirectory organizations) {
         this.identities = identities; this.organizations = organizations;
+        this.outputAccess = outputAccess;
+        this.mediaProfiles = mediaProfiles;
         this.templateRepository = templateRepository; this.versionRepository = versionRepository;
         this.outputRepository = outputRepository; this.jobRepository = jobRepository;
         this.deliveryRepository = deliveryRepository; this.bindingRepository = bindingRepository;
@@ -106,11 +113,49 @@ public class PrintingApplicationService implements PrintingService, OrderSheetPr
 
     @Override
     @Transactional
+    public PrintReceipt submitOrReprint(StandardPrintCommand command, long sourceVersion, String repeatReason) {
+        validate(command);
+        var reservation = idempotencyService.reserve("STANDARD_PRINT_OR_REPRINT", command.idempotencyKey(),
+                jsonCodec.write(Map.of("taskCode", command.taskCode(), "sourceType", command.source().sourceType(),
+                        "sourceId", command.source().sourceId(), "purpose", command.purpose(), "copies", command.copies(),
+                        "selection", new java.util.TreeMap<>(command.source().selection()))));
+        if (reservation.replay()) return jsonCodec.read(reservation.responseJson(), PrintReceipt.class);
+        var context = requireContext();
+        String templateId = command.source().selection().get("templateVersionId");
+        var resolved = taskResolutionService.resolve(command.taskCode(), command.purpose(), context);
+        if (!resolved.version().id().toString().equals(templateId)) {
+            throw com.rhn.shared.api.BusinessErrors.conflict("PRINT_TEMPLATE_SELECTION_CHANGED", "打印模板已变化，请重新预览");
+        }
+        var existing = outputRepository.findFirstByTenantIdAndOrganizationIdAndDepartmentIdAndSourceTypeAndSourceIdAndSourceVersionAndTaskCodeAndTemplateVersionIdOrderByGeneratedAtDesc(
+                context.tenantId(), context.organizationId(), context.departmentId(), command.source().sourceType(),
+                command.source().sourceId(), sourceVersion, command.taskCode(), Long.valueOf(templateId));
+        PrintReceipt receipt;
+        if (existing.isPresent()) {
+            var output = existing.get();
+            var original = jobRepository.findByTenantIdAndOutputIdOrderByRequestedAtDesc(context.tenantId(), output.id())
+                    .stream().filter(job -> "ORIGINAL".equals(job.requestType())).findFirst()
+                    .orElseThrow(() -> notFound("PRINT_JOB_NOT_FOUND", "原始打印任务不存在"));
+            receipt = reprint(original.id(), command.copies(), repeatReason, null);
+        } else {
+            receipt = submit(new StandardPrintCommand(command.taskCode(), command.source(), command.purpose(),
+                    command.copies(), null));
+        }
+        idempotencyService.complete("STANDARD_PRINT_OR_REPRINT", command.idempotencyKey(), "PRINT_JOB", receipt.jobId(), 201,
+                jsonCodec.write(receipt));
+        return receipt;
+    }
+
+    @Override
+    @Transactional
     public PrintReceipt submit(StandardPrintCommand command) {
         ExecutionContext context = requireContext();
         validate(command);
         PrintTaskResolutionService.ResolvedPrintTask resolved = taskResolutionService
                 .resolve(command.taskCode(), command.purpose(), context);
+        String expectedTemplate = command.source().selection().get("templateVersionId");
+        if (expectedTemplate != null && !resolved.version().id().toString().equals(expectedTemplate)) {
+            throw com.rhn.shared.api.BusinessErrors.conflict("PRINT_TEMPLATE_SELECTION_CHANGED", "打印模板已变化，请重新预览");
+        }
         PrintDataProvider provider = dataProviders.get(resolved.task().dataProviderCode());
         if (provider == null) throw notFound("PRINT_DATA_PROVIDER_NOT_FOUND", "标准打印任务的数据提供器未注册");
         PrintDataSnapshot data = provider.load(new PrintDataRequest(resolved.task().taskCode(), command.source()));
@@ -120,9 +165,14 @@ public class PrintingApplicationService implements PrintingService, OrderSheetPr
         String key = Strings.trimToNull(command.idempotencyKey());
         String operation = "STANDARD_PRINT:" + resolved.task().taskCode();
         if (key != null) {
-            var reservation = idempotencyService.reserve(operation, key, jsonCodec.write(Map.of(
-                    "taskCode", resolved.task().taskCode(), "sourceType", command.source().sourceType(),
-                    "sourceId", command.source().sourceId(), "purpose", command.purpose(), "copies", command.copies())));
+            Map<String, Object> arguments = Map.of("taskCode", resolved.task().taskCode(),
+                    "sourceType", command.source().sourceType(), "sourceId", command.source().sourceId(),
+                    "purpose", command.purpose(), "copies", command.copies());
+            if (!command.source().selection().isEmpty()) {
+                arguments = new LinkedHashMap<>(arguments);
+                arguments.put("selection", new java.util.TreeMap<>(command.source().selection()));
+            }
+            var reservation = idempotencyService.reserve(operation, key, jsonCodec.write(arguments));
             if (reservation.replay()) return jsonCodec.read(reservation.responseJson(), PrintReceipt.class);
         }
 
@@ -208,7 +258,9 @@ public class PrintingApplicationService implements PrintingService, OrderSheetPr
         snapshot.put("payloadSchema", resolved.task().payloadSchema());
         addSignerName(snapshot, "signedBy", context.tenantId());
         addSignerName(snapshot, "authoredBy", context.tenantId());
-        byte[] pdf = renderer.render(template.documentType(), version.layoutSchema(), version.configJson(), snapshot);
+        byte[] pdf = outputAccess.requiresUnclippedOutput(data.sourceType())
+                ? renderer.renderWithoutClipping(version.layoutSchema(), version.configJson(), snapshot)
+                : renderer.render(template.documentType(), version.layoutSchema(), version.configJson(), snapshot);
         return storeGenerated(context, resolved, data, purpose, copies, snapshot, pdf, null, null);
     }
 
@@ -264,6 +316,7 @@ public class PrintingApplicationService implements PrintingService, OrderSheetPr
         if ("INPATIENT_ORDER_SHEET".equals(output.sourceType())) {
             throw badRequest("PRINT_ORDER_SHEET_REPRINT_IN_WORKSPACE", "请在住院医嘱单原页登记整页重打");
         }
+        outputAccess.requireReprint(output);
         String explanation = Strings.trimToNull(reason);
         if (PrintTaskCodes.SPECIMEN_LABEL.equals(output.taskCode()) && explanation == null)
             throw badRequest("PRINT_REPRINT_REASON_REQUIRED", "标本标签补打必须填写原因");
@@ -319,6 +372,26 @@ public class PrintingApplicationService implements PrintingService, OrderSheetPr
         return outputRepository.findByTenantIdAndEncounterIdOrderByGeneratedAtDesc(context.tenantId(), encounterId)
                 .stream().filter(output -> sourceId.equals(output.sourceId()) && sourceType.equals(output.sourceType()))
                 .filter(output -> context.canAccessOrganization(output.organizationId()) && context.canAccessDepartment(output.departmentId()))
+                .map(output -> record(output, context)).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PrintSelectionTemplate selectionTemplate(String taskCode, String purpose) {
+        var resolved = taskResolutionService.resolve(taskCode, purpose, requireContext());
+        var mediaId = resolved.version().mediaProfileId();
+        String mediaName = mediaId == null ? null : mediaProfiles.findById(mediaId)
+                .map(media -> media.mediaName()).orElse(null);
+        return new PrintSelectionTemplate(resolved.version().id().toString(), resolved.template().templateName(), mediaName);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PrintRecordView> recordsBySource(PrintSourceRef source) {
+        var context = requireContext();
+        return outputRepository.findTop30ByTenantIdAndOrganizationIdAndDepartmentIdAndSourceTypeAndSourceIdOrderByGeneratedAtDesc(
+                        context.tenantId(), context.organizationId(), context.departmentId(), source.sourceType(), source.sourceId())
+                .stream().filter(output -> java.util.Objects.equals(source.encounterId(), output.encounterId()))
                 .map(output -> record(output, context)).toList();
     }
 
@@ -392,11 +465,7 @@ public class PrintingApplicationService implements PrintingService, OrderSheetPr
     }
 
     private void requireOutputScope(ExecutionContext context, PrintOutput output) {
-        if ("INPATIENT_ORDER_SHEET".equals(output.sourceType())) {
-            orderSheetScope.require(context, output.organizationId(), output.departmentId());
-        } else {
-            requireScope(context, output.organizationId(), output.departmentId());
-        }
+        outputAccess.require(context, output);
     }
 
     private void requireScope(ExecutionContext context, Long organizationId, Long departmentId) {

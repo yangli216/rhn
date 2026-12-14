@@ -1,0 +1,100 @@
+{
+  "paper": {
+    "widthMm": 210,
+    "heightMm": 148,
+    "marginMm": 10
+  },
+  "elements": [
+    {
+      "id": "title",
+      "type": "text",
+      "template": "住院床头卡",
+      "xMm": 10,
+      "yMm": 12,
+      "widthMm": 190,
+      "heightMm": 18,
+      "fontSize": 28,
+      "align": "LEFT",
+      "overflow": "SHRINK",
+      "bold": true
+    },
+    {
+      "id": "name",
+      "type": "text",
+      "template": "姓名：{{patientName}}",
+      "xMm": 10,
+      "yMm": 33,
+      "widthMm": 190,
+      "heightMm": 24,
+      "fontSize": 25,
+      "align": "LEFT",
+      "overflow": "SHRINK",
+      "bold": true
+    },
+    {
+      "id": "gender",
+      "type": "text",
+      "template": "性别：{{genderText}}",
+      "xMm": 10,
+      "yMm": 60,
+      "widthMm": 85,
+      "heightMm": 13,
+      "fontSize": 16,
+      "align": "LEFT",
+      "overflow": "SHRINK",
+      "bold": false
+    },
+    {
+      "id": "age",
+      "type": "text",
+      "template": "年龄：{{ageText}}",
+      "xMm": 100,
+      "yMm": 60,
+      "widthMm": 100,
+      "heightMm": 13,
+      "fontSize": 16,
+      "align": "LEFT",
+      "overflow": "SHRINK",
+      "bold": false
+    },
+    {
+      "id": "admission",
+      "type": "text",
+      "template": "住院号：{{admissionNo}}",
+      "xMm": 10,
+      "yMm": 76,
+      "widthMm": 190,
+      "heightMm": 15,
+      "fontSize": 16,
+      "align": "LEFT",
+      "overflow": "SHRINK",
+      "bold": false
+    },
+    {
+      "id": "level",
+      "type": "text",
+      "template": "护理级别：{{nursingLevelText}}",
+      "xMm": 10,
+      "yMm": 94,
+      "widthMm": 190,
+      "heightMm": 15,
+      "fontSize": 17,
+      "align": "LEFT",
+      "overflow": "SHRINK",
+      "bold": false
+    },
+    {
+      "id": "allergy",
+      "type": "text",
+      "template": "{{allergyText}}",
+      "xMm": 10,
+      "yMm": 114,
+      "widthMm": 190,
+      "heightMm": 20,
+      "fontSize": 21,
+      "align": "LEFT",
+      "overflow": "SHRINK",
+      "bold": true
+    }
+  ]
+}

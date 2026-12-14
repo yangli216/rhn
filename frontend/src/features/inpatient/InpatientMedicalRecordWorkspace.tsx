@@ -10,6 +10,7 @@ import {
 import { errorMessage, type RhnApi } from '../../shared/rhnApi'
 import { Alert, Button, Dialog, EmptyState, FormField, LoadingState, PanelHead, StatusBadge } from '../../shared/ui'
 import { WorkspaceColumns, WorkspacePane } from '../../shared/ui/templates/PageTemplates'
+import { useDoctorEdit } from './useDoctorStationGuard'
 import { CanvasMedicalRecordEditor, type CanvasEditorSnapshot } from './CanvasMedicalRecordEditor'
 import { InpatientMedicalRecordCatalog, groupDocumentTypes, mostRecentFirst } from './InpatientMedicalRecordCatalog'
 import { InpatientMedicalRecordVersions } from './InpatientMedicalRecordVersions'
@@ -172,6 +173,9 @@ export function InpatientMedicalRecordWorkspace({ api, episode, organizationName
     onSuccess: async () => { resetEditor(); await refresh() },
   })
 
+  const busy = save.isPending || sign.isPending || countersign.isPending || amend.isPending
+  useDoctorEdit('住院病历', dirty, busy)
+
   if (documents.isPending || types.isPending) return <LoadingState label="正在加载住院病历…" />
   if (documents.error || types.error) return <Alert placement="inline" tone="error">
     {errorMessage(documents.error ?? types.error)}
@@ -202,7 +206,7 @@ export function InpatientMedicalRecordWorkspace({ api, episode, organizationName
     label="住院病历" className={`inpatient-record-workspace ${catalogCollapsed ? 'is-catalog-collapsed' : ''}`.trim()}>
     <InpatientMedicalRecordCatalog groups={groups} documents={knownDocuments}
       selectedTypeCode={type.code} selectedDocumentId={document?.id} creating={newInstanceDraft}
-      locked={dirty} readOnly={episodeReadOnly} collapsed={catalogCollapsed}
+      locked={dirty || busy} readOnly={episodeReadOnly} collapsed={catalogCollapsed}
       requiredDocumentCodes={requiredDocumentCodes}
       onToggleCollapsed={() => setCatalogCollapsed((value) => !value)}
       onSelectType={(code) => switchTo(code, undefined, false)}
@@ -247,7 +251,7 @@ export function InpatientMedicalRecordWorkspace({ api, episode, organizationName
       {document && !savedContent ? <EmptyState icon="clinical" title="病历格式暂不兼容"
         copy="该病历不是当前 Canvas Editor 文档，已保持只读，避免覆盖历史内容。" /> :
         <CanvasMedicalRecordEditor key={editorKey} template={template} initialData={savedContent?.editorData}
-          readOnly={editorReadOnly} onSnapshot={(value) => {
+          readOnly={editorReadOnly || busy} onSnapshot={(value) => {
             setSnapshot(value)
             if (value.changed) setDirty(true)
           }} />}

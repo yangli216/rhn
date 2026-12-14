@@ -1,0 +1,73 @@
+{
+  "paper": {
+    "widthMm": 80,
+    "heightMm": 60,
+    "marginMm": 2
+  },
+  "elements": [
+    {
+      "id": "who",
+      "type": "text",
+      "template": "{{patientName}}  床号：{{bedNo}}",
+      "xMm": 2,
+      "yMm": 2,
+      "widthMm": 76,
+      "heightMm": 5,
+      "fontSize": 10,
+      "align": "LEFT",
+      "overflow": "SHRINK"
+    },
+    {
+      "id": "when",
+      "type": "text",
+      "template": "{{admissionNo}}  {{scheduledTime}}",
+      "xMm": 2,
+      "yMm": 8,
+      "widthMm": 76,
+      "heightMm": 5,
+      "fontSize": 8,
+      "align": "LEFT",
+      "overflow": "SHRINK"
+    },
+    {
+      "id": "meds",
+      "type": "text",
+      "template": "{{medicationLines}}",
+      "xMm": 2,
+      "yMm": 14,
+      "widthMm": 76,
+      "heightMm": 26,
+      "fontSize": 8,
+      "align": "LEFT",
+      "overflow": "WRAP"
+    },
+    {
+      "id": "speed",
+      "type": "text",
+      "template": "滴速：{{rateText}}",
+      "xMm": 2,
+      "yMm": 41,
+      "widthMm": 42,
+      "heightMm": 5,
+      "fontSize": 8,
+      "align": "LEFT",
+      "overflow": "SHRINK",
+      "visibleWhen": {
+        "path": "rateText",
+        "op": "NOT_EMPTY"
+      }
+    },
+    {
+      "id": "code",
+      "type": "barcode",
+      "path": "occurrenceCode",
+      "xMm": 2,
+      "yMm": 47,
+      "widthMm": 76,
+      "heightMm": 11,
+      "moduleWidthMm": 0.25,
+      "quietZoneMm": 2.5,
+      "showText": true
+    }
+  ]
+}

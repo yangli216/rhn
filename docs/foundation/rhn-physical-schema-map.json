@@ -8994,6 +8994,11 @@
         "logical": "updated_by",
         "physical": "ID_USER_UPDATED",
         "comment": "更新人标识"
+      },
+      {
+        "logical": "infusion_occurrence_id",
+        "physical": "ID_INFUS_OCC",
+        "comment": "该输液组次的首条执行任务标识，未成组为空"
       }
     ]
   },
@@ -9105,6 +9110,16 @@
         "logical": "medication_base_unit",
         "physical": "MED_BASE_UNIT",
         "comment": "药品基础单位"
+      },
+      {
+        "logical": "infusion_group_id",
+        "physical": "ID_INFUS_GRP",
+        "comment": "同组首条住院医嘱请求标识，未成组为空"
+      },
+      {
+        "logical": "infusion_rate_text",
+        "physical": "DES_INFUS_RATE",
+        "comment": "医嘱确认的组内滴速描述，可为空"
       }
     ]
   },

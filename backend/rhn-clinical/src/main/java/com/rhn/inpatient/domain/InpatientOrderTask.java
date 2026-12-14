@@ -34,6 +34,14 @@ public class InpatientOrderTask {
     @Column(name = "DT_UPDATED", nullable = false) private Instant updatedAt;
     @Column(name = "ID_USER_UPDATED", nullable = false) private Long updatedBy;
 
+    @Column(name = "ID_INFUS_OCC") private Long infusionOccurrenceId;
+
+    public Long infusionOccurrenceId() { return infusionOccurrenceId; }
+
+    public void assignInfusionOccurrence(Long groupOccurrenceId) {
+        this.infusionOccurrenceId = groupOccurrenceId == null ? id : groupOccurrenceId;
+    }
+
     protected InpatientOrderTask() {
     }
 

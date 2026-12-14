@@ -10,6 +10,7 @@ import com.rhn.inpatient.api.InpatientOrderViews.DoctorWorklistView;
 import com.rhn.inpatient.api.InpatientOrderViews.NurseWorklistView;
 import com.rhn.inpatient.api.InpatientOrderViews.MedicationConsumptionView;
 import com.rhn.inpatient.api.InpatientOrderViews.MedicationClosureView;
+import com.rhn.inpatient.api.InpatientOrderViews.MedicationStopBatchView;
 import com.rhn.inpatient.api.InpatientOrderViews.OrderView;
 import com.rhn.inpatient.api.InpatientOrderViews.TaskView;
 import com.rhn.inpatient.domain.CareEpisode;
@@ -19,6 +20,7 @@ import com.rhn.inpatient.domain.InpatientEncounter;
 import com.rhn.inpatient.domain.InpatientEncounterStatus;
 import com.rhn.inpatient.domain.InpatientOrderEvent;
 import com.rhn.inpatient.domain.InpatientOrderTask;
+import com.rhn.inpatient.domain.InpatientOrderTaskStatus;
 import com.rhn.inpatient.domain.InpatientOrderWorkflow;
 import com.rhn.inpatient.infrastructure.CareEpisodeRepository;
 import com.rhn.inpatient.infrastructure.InpatientCareRequestRepository;
@@ -38,11 +40,13 @@ import com.rhn.pharmacy.api.MedicationFulfillmentDirectory.ConsumptionCommand;
 import com.rhn.pharmacy.api.MedicationFulfillmentDirectory.FulfillmentSnapshot;
 import com.rhn.pharmacy.api.WardDeliveryDirectory;
 import com.rhn.platform.eventing.api.DomainEventPublisher;
+import com.rhn.platform.masterdata.api.MedicationRouteDirectory;
 import com.rhn.platform.masterdata.api.MedicationTerminologyDirectory;
 import com.rhn.shared.api.BusinessException;
 import com.rhn.shared.context.ExecutionContext;
 import com.rhn.shared.context.ExecutionContextProvider;
 import com.rhn.shared.text.Strings;
+import com.rhn.shared.time.BusinessTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -76,6 +80,7 @@ public class InpatientOrderApplicationService {
     private final WorkContextDirectory workContexts;
     private final ResidentDirectory residents;
     private final AllergyDirectory allergies;
+    private final MedicationRouteDirectory medicationRoutes;
     private final MedicationTerminologyDirectory terminologyDirectory;
     private final CareEpisodeRepository episodes;
     private final InpatientEncounterRepository encounters;
@@ -96,7 +101,7 @@ public class InpatientOrderApplicationService {
             OrganizationDirectory organizations,
             WorkContextDirectory workContexts,
             ResidentDirectory residents,
-            AllergyDirectory allergies,
+            AllergyDirectory allergies, MedicationRouteDirectory medicationRoutes,
             MedicationTerminologyDirectory terminologyDirectory,
             CareEpisodeRepository episodes,
             InpatientEncounterRepository encounters,
@@ -116,6 +121,7 @@ public class InpatientOrderApplicationService {
         this.workContexts = workContexts;
         this.residents = residents;
         this.allergies = allergies;
+        this.medicationRoutes = medicationRoutes;
         this.terminologyDirectory = terminologyDirectory;
         this.episodes = episodes;
         this.encounters = encounters;
@@ -149,6 +155,7 @@ public class InpatientOrderApplicationService {
         InpatientEncounter encounter = requireActiveEncounter(context, episode.id());
         requireDepartmentScope(context, encounter.departmentId());
         Long actorId = requireActor(context);
+        InpatientOrderWorkflow group = draftInfusionGroup(context, input, episode.id(), category, durationType);
         Long requestId = requestStore.create(new CreateFact(context.tenantId(), episode.id(), encounter.id(),
                 episode.residentId(), episode.organizationId(), encounter.departmentId(), category,
                 input.catalogItemId(), input.itemCode(), input.itemName(), input.dosageAmount(),
@@ -156,12 +163,45 @@ public class InpatientOrderApplicationService {
                 Strings.trimToNull(input.instructions()), actorId));
         InpatientCareRequest request = requireRequest(context, requestId);
         RequestDetails details = requestStore.details(context.tenantId(), requestId, category);
-        InpatientOrderWorkflow workflow = workflows.saveAndFlush(new InpatientOrderWorkflow(
+        InpatientOrderWorkflow workflow = new InpatientOrderWorkflow(
                 requestId, context.tenantId(), episode.id(), durationType, context.practitionerId(),
-                details.quantity(), details.quantityUnit(), details.baseQuantity(), details.baseUnit(), actorId));
+                details.quantity(), details.quantityUnit(), details.baseQuantity(), details.baseUnit(), actorId);
+        if (group != null) workflow.assignInfusionGroup(group.requestId(), group.infusionRateText());
+        if (Boolean.TRUE.equals(input.startInfusionGroup())) {
+            workflow.assignInfusionGroup(requestId, Strings.trimToNull(input.infusionRateText()));
+        }
+        workflows.saveAndFlush(workflow);
         events.save(event(context, workflow, null, "ORDER_CREATED", null, "DRAFT", null, null,
                 commandCode, null));
         return orderView(context, workflow, request);
+    }
+
+    private InpatientOrderWorkflow draftInfusionGroup(ExecutionContext context, CreateOrderCommand input,
+                                                      Long episodeId, String category, String durationType) {
+        boolean start = Boolean.TRUE.equals(input.startInfusionGroup());
+        if (!start && input.infusionGroupId() == null && Strings.trimToNull(input.infusionRateText()) == null) return null;
+        if (start && input.infusionGroupId() != null || !start && Strings.trimToNull(input.infusionRateText()) != null) {
+            throw badRequest("INPATIENT_INFUSION_GROUP_SELECTION_INVALID", "请新建输液组或加入已有组，滴速由首条医嘱录入");
+        }
+        if (!"MEDICATION".equals(category) || input.routeCode() == null
+                || !medicationRoutes.requireActive(context.tenantId(), input.routeCode(), "INPATIENT", BusinessTime.today()).infusion()) {
+            throw badRequest("INPATIENT_INFUSION_GROUP_ROUTE_INVALID", "只有输液途径的药品医嘱可以成组");
+        }
+        if (start) return null;
+        var group = requireLockedWorkflow(context, input.infusionGroupId());
+        if (!episodeId.equals(group.episodeId()) || !group.requestId().equals(group.infusionGroupId())
+                || !durationType.equals(group.durationType())) {
+            throw badRequest("INPATIENT_INFUSION_GROUP_MISMATCH", "输液组须属于当前住院记录且组内时效一致");
+        }
+        var members = workflows.findByTenantIdAndInfusionGroupIdOrderByRequestId(context.tenantId(), group.requestId());
+        if (members.stream().anyMatch(member -> !"DRAFT".equals(member.workflowStatus()))) {
+            throw conflict("INPATIENT_INFUSION_GROUP_SEALED", "该输液组已有签署医嘱，请新建输液组");
+        }
+        var leader = requestStore.details(context.tenantId(), group.requestId(), "MEDICATION");
+        if (!java.util.Objects.equals(normalizeOptional(input.frequencyCode()), leader.frequencyCode())) {
+            throw badRequest("INPATIENT_INFUSION_GROUP_FREQUENCY_MISMATCH", "同组医嘱的给药频次必须一致");
+        }
+        return group;
     }
 
     @Transactional
@@ -170,6 +210,8 @@ public class InpatientOrderApplicationService {
         String commandCode = requireCommand(input.commandCode());
         OrderView replay = replayOrder(context, commandCode);
         if (replay != null) return replay;
+        var candidate = requireWorkflow(context, requestId);
+        if (candidate.infusionGroupId() != null) requireLockedWorkflow(context, candidate.infusionGroupId());
         InpatientOrderWorkflow workflow = requireLockedWorkflow(context, requestId);
         InpatientCareRequest request = requireLockedRequest(context, requestId);
         AllergyReview allergyReview = requireMedicationAllergyReview(request, input);
@@ -207,25 +249,38 @@ public class InpatientOrderApplicationService {
         OrderView replay = replayOrder(context, commandCode);
         if (replay != null) return replay;
         List<Instant> plannedTimes = requirePlannedTimes(input.plannedTimes());
-        InpatientOrderWorkflow workflow = requireLockedWorkflow(context, requestId);
-        InpatientCareRequest request = requireLockedRequest(context, requestId);
-        workflow.recordPlan(input.expectedRevision(), requireActor(context));
-        List<InpatientOrderTask> existing = tasks.findLockedByRequest(context.tenantId(), requestId);
-        for (Instant plannedAt : plannedTimes) {
-            if (tasks.existsByTenantIdAndRequestIdAndScheduledAt(context.tenantId(), requestId, plannedAt)) {
-                throw conflict("INPATIENT_TASK_TIME_DUPLICATE", "该医嘱已存在相同时间的执行计划");
+        var selected = requireWorkflow(context, requestId);
+        Long groupId = selected.infusionGroupId();
+        if (groupId != null) requireLockedWorkflow(context, groupId);
+        var members = groupId == null ? List.of(selected)
+                : workflows.findByTenantIdAndInfusionGroupIdOrderByRequestId(context.tenantId(), groupId);
+        var selectedRequest = requireRequest(context, requestId);
+        var occurrenceIds = new LinkedHashMap<Instant, Long>();
+        for (var member : members) {
+            var workflow = requireLockedWorkflow(context, member.requestId());
+            requireLockedRequest(context, member.requestId());
+            long expected = member.requestId().equals(requestId) ? input.expectedRevision() : workflow.revision();
+            workflow.recordPlan(expected, requireActor(context));
+            var existing = tasks.findByTenantIdAndRequestIdOrderByOccurrenceNoAsc(context.tenantId(), member.requestId());
+            int occurrence = existing.stream().mapToInt(InpatientOrderTask::occurrenceNo).max().orElse(0);
+            for (Instant plannedAt : plannedTimes) {
+                if (tasks.existsByTenantIdAndRequestIdAndScheduledAt(context.tenantId(), member.requestId(), plannedAt)) {
+                    throw conflict("INPATIENT_TASK_TIME_DUPLICATE", "该医嘱已存在相同时间的执行计划");
+                }
+                var task = new InpatientOrderTask(workflow, ++occurrence, plannedAt, requireActor(context));
+                if (groupId != null) {
+                    task.assignInfusionOccurrence(occurrenceIds.get(plannedAt));
+                    occurrenceIds.putIfAbsent(plannedAt, task.infusionOccurrenceId());
+                }
+                tasks.save(task);
             }
         }
-        int occurrence = existing.stream().mapToInt(InpatientOrderTask::occurrenceNo).max().orElse(0);
-        for (Instant plannedAt : plannedTimes) {
-            tasks.save(new InpatientOrderTask(workflow, ++occurrence, plannedAt, requireActor(context)));
-        }
-        events.save(event(context, workflow, null, "TASKS_PLANNED", workflow.workflowStatus(),
-                workflow.workflowStatus(), null, "PLANNED", commandCode,
-                "生成执行任务 " + plannedTimes.size() + " 项"));
+        events.save(event(context, selected, null, "TASKS_PLANNED", selected.workflowStatus(),
+                selected.workflowStatus(), null, "PLANNED", commandCode,
+                "生成执行任务 " + plannedTimes.size() * members.size() + " 项"));
         tasks.flush();
         workflows.flush();
-        return orderView(context, workflow, request);
+        return orderView(context, selected, selectedRequest);
     }
 
     @Transactional
@@ -417,9 +472,10 @@ public class InpatientOrderApplicationService {
             if (workflow == null) throw notFound("INPATIENT_ORDER_NOT_FOUND", "住院医嘱不存在");
             InpatientCareRequest request = requestById.get(task.requestId());
             if (request == null) throw notFound("INPATIENT_ORDER_NOT_FOUND", "住院医嘱事实不存在");
-            InpatientEncounter encounter = requireRequestScope(context, request, encounterById, authorizedDepartments);
             if (episodeId != null && !episodeId.equals(workflow.episodeId())) continue;
-            if (!targetDepartmentId.equals(encounter.departmentId())) continue;
+            InpatientEncounter encounter = encounterById.get(request.encounterId());
+            if (encounter != null && !targetDepartmentId.equals(encounter.departmentId())) continue;
+            requireRequestScope(context, request, encounterById, authorizedDepartments);
             visible.add(new TaskContext(task, workflow, request));
         }
         if (visible.isEmpty()) return new NurseWorklistView(List.of());
@@ -433,6 +489,40 @@ public class InpatientOrderApplicationService {
                 .toList();
         return new NurseWorklistView(values);
     }
+
+    @Transactional(readOnly = true)
+    public InfusionOccurrence infusionOccurrence(Long occurrenceId) {
+        var context = requireContext();
+        var occurrence = tasks.findByTenantIdAndInfusionOccurrenceIdOrderByRequestId(context.tenantId(), occurrenceId);
+        if (occurrence.isEmpty() || !occurrenceId.equals(occurrence.getFirst().id())) {
+            throw notFound("INPATIENT_INFUSION_OCCURRENCE_NOT_FOUND", "输液执行组次不存在");
+        }
+        var leader = requireWorkflow(context, occurrence.getFirst().requestId());
+        var expectedMembers = workflows.findByTenantIdAndInfusionGroupIdOrderByRequestId(context.tenantId(), leader.infusionGroupId());
+        List<Long> expectedIds = expectedMembers.stream().map(InpatientOrderWorkflow::requestId).toList();
+        if (!expectedIds.equals(occurrence.stream().map(InpatientOrderTask::requestId).toList())) {
+            throw conflict("INPATIENT_INFUSION_OCCURRENCE_INCOMPLETE", "该输液组次的执行明细不完整");
+        }
+        var first = requireRequest(context, leader.requestId());
+        var remaining = new ArrayList<TaskContext>();
+        for (int index = 0; index < occurrence.size(); index++) {
+            var workflow = expectedMembers.get(index);
+            var task = occurrence.get(index);
+            var request = requireRequest(context, task.requestId());
+            if (!first.encounterId().equals(request.encounterId()) || !task.scheduledAt().equals(occurrence.getFirst().scheduledAt())) {
+                throw conflict("INPATIENT_INFUSION_OCCURRENCE_INCOMPLETE", "输液组次与原医嘱不一致");
+            }
+            remaining.add(new TaskContext(task, workflow, request));
+        }
+        var assembly = taskAssembly(context, remaining);
+        String name = residents.requireSnapshot(first.residentId()).fullName();
+        var values = remaining.stream().map(value -> taskView(value.task(), value.workflow(), value.request(), name, assembly)).toList();
+        boolean active = remaining.stream().allMatch(value -> "ACTIVE".equals(value.workflow().workflowStatus())
+                && value.task().status() == InpatientOrderTaskStatus.PLANNED);
+        return new InfusionOccurrence(leader.episodeId(), first.encounterId(), leader.infusionRateText(), active, values);
+    }
+
+    public record InfusionOccurrence(Long episodeId, Long encounterId, String rateText, boolean active, List<TaskView> tasks) {}
 
     /** 为工作台列表一次性预取药品明细、消费者供药快照与核销记录，避免逐任务查询。 */
     private TaskAssembly taskAssembly(ExecutionContext context, List<TaskContext> items) {
@@ -559,7 +649,7 @@ public class InpatientOrderApplicationService {
                 details.dosageAmount(), details.dosageUnit(), details.routeCode(), details.frequencyCode(),
                 request.reasonText(), workflow.authoredPractitionerId(), request.authoredBy(), request.authoredAt(),
                 workflow.signedBy(), workflow.signedAt(), workflow.verifiedBy(), workflow.verifiedAt(),
-                workflow.stoppedBy(), workflow.stoppedAt(), workflow.stopReason(), medicationClosure, taskViews);
+                workflow.stoppedBy(), workflow.stoppedAt(), workflow.stopReason(), medicationClosure, taskViews, workflow.infusionGroupId(), workflow.infusionRateText());
     }
 
     private MedicationClosureView medicationClosure(InpatientOrderWorkflow workflow, InpatientCareRequest request) {
@@ -568,7 +658,10 @@ public class InpatientOrderApplicationService {
         return new MedicationClosureView(closure.status(), closure.dispenseTaskId(), closure.pharmacyTaskStatus(),
                 closure.dispensedQuantity(), closure.consumedQuantity(), closure.returnedQuantity(),
                 closure.returnableQuantity(), closure.unitCode(), closure.deliveryId(), closure.deliveryStatus(),
-                closure.action());
+                closure.action(), closure.batches().stream().map(batch -> new MedicationStopBatchView(
+                        batch.originalDispenseLineId(), batch.deliveryNo(), batch.deliveryStatus(), batch.dispensedQuantity(),
+                        batch.consumedQuantity(), batch.returnedQuantity(), batch.pendingReturnQuantity(),
+                        batch.returnableQuantity(), batch.unitCode(), batch.action())).toList());
     }
 
     private TaskView taskView(InpatientOrderTask task, InpatientOrderWorkflow workflow,
@@ -616,7 +709,7 @@ public class InpatientOrderApplicationService {
                 task.completedBy(), task.cancelledAt(), task.cancelReason(), fulfillmentRequired,
                 fulfillment.completed() || !medicationConsumptions.isEmpty(),
                 fulfillment.dispenseId(), fulfillment.netDispensedQuantity(),
-                fulfillment.status(), medicationConsumptions);
+                fulfillment.status(), medicationConsumptions, task.infusionOccurrenceId());
     }
 
     private void consumeMedication(InpatientOrderTask task, InpatientOrderWorkflow workflow,
@@ -897,7 +990,8 @@ public class InpatientOrderApplicationService {
     public record CreateOrderCommand(Long episodeId, String orderCategory, String durationType,
                                      Long catalogItemId, String itemCode, String itemName,
                                      BigDecimal dosageAmount, String dosageUnit, String routeCode,
-                                     String frequencyCode, String instructions, String commandCode) {}
+                                     String frequencyCode, String instructions, String commandCode,
+                                     Boolean startInfusionGroup, Long infusionGroupId, String infusionRateText) {}
     public record OrderCommand(long expectedRevision, String commandCode) {}
     public record SignOrderCommand(long expectedRevision, Boolean allergyReviewConfirmed,
                                    String allergyOverrideReason, String commandCode) {}

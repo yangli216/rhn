@@ -60,7 +60,7 @@ public class InpatientOrderController {
         return service.createDraft(new CreateOrderCommand(input.episodeId(), input.orderCategory(),
                 input.durationType(), input.catalogItemId(), input.itemCode(), input.itemName(),
                 input.dosageAmount(), input.dosageUnit(), input.routeCode(), input.frequencyCode(),
-                input.instructions(), input.commandCode()));
+                input.instructions(), input.commandCode(), input.startInfusionGroup(), input.infusionGroupId(), input.infusionRateText()));
     }
 
     @PostMapping("/orders/{orderId}/sign")
@@ -138,6 +138,7 @@ public class InpatientOrderController {
             @Size(max = 64) String routeCode,
             @Size(max = 64) String frequencyCode,
             @Size(max = 2000) String instructions,
+            Boolean startInfusionGroup, Long infusionGroupId, @Size(max = 80) String infusionRateText,
             @NotBlank @Size(max = 128) String commandCode) {
     }
 

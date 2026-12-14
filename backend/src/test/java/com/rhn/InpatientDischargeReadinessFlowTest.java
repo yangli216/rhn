@@ -287,6 +287,12 @@ class InpatientDischargeReadinessFlowTest extends RhnIntegrationTestSupport {
                 .andExpect(jsonPath("$.diagnoses.length()").value(2));
         putDiagnoses(episodeId, initial)
                 .andExpect(jsonPath("$.diagnoses.length()").value(2));
+        mockMvc.perform(get("/api/inpatient/episodes/{episodeId}/discharge-readiness", episodeId)
+                        .with(rhnWorkContext()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dischargeDiagnoses.length()").value(2))
+                .andExpect(jsonPath("$.dischargeDiagnoses[?(@.diagnosisType == 'SECONDARY')].code")
+                        .value(org.hamcrest.Matchers.hasItem("R50.900")));
         putDiagnoses(episodeId, """
                 {
                   "expectedEpisodeRevision":0,

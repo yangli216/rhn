@@ -31,7 +31,7 @@ public final class InpatientOrderViews {
             Long authoredPractitionerId, Long authoredBy, Instant authoredAt,
             Long signedBy, Instant signedAt, Long verifiedBy, Instant verifiedAt,
             Long stoppedBy, Instant stoppedAt, String stopReason,
-            MedicationClosureView medicationClosure, List<TaskView> tasks) {
+            MedicationClosureView medicationClosure, List<TaskView> tasks, Long infusionGroupId, String infusionRateText) {
         public OrderView {
             tasks = List.copyOf(tasks);
         }
@@ -41,7 +41,12 @@ public final class InpatientOrderViews {
             String status, Long dispenseTaskId, String pharmacyTaskStatus,
             BigDecimal dispensedQuantity, BigDecimal consumedQuantity,
             BigDecimal returnedQuantity, BigDecimal returnableQuantity, String unitCode,
-            Long deliveryId, String deliveryStatus, String action) {
+            Long deliveryId, String deliveryStatus, String action, List<MedicationStopBatchView> batches) {
+    }
+
+    public record MedicationStopBatchView(Long originalDispenseLineId, String deliveryNo, String deliveryStatus,
+            BigDecimal dispensedQuantity, BigDecimal consumedQuantity, BigDecimal returnedQuantity,
+            BigDecimal pendingReturnQuantity, BigDecimal returnableQuantity, String unitCode, String action) {
     }
 
     public record TaskView(
@@ -56,7 +61,7 @@ public final class InpatientOrderViews {
             boolean pharmacyFulfillmentRequired, boolean pharmacyFulfilled,
             Long dispenseId, BigDecimal netDispensedQuantity,
             @DictionaryBinding("SUP_MEDICATION_FULFILLMENT_STATUS") String pharmacyFulfillmentStatus,
-            List<MedicationConsumptionView> medicationConsumptions) {
+            List<MedicationConsumptionView> medicationConsumptions, Long infusionOccurrenceId) {
         public TaskView {
             medicationConsumptions = List.copyOf(medicationConsumptions);
         }

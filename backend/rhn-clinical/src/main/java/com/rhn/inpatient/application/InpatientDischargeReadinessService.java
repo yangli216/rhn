@@ -130,11 +130,11 @@ public class InpatientDischargeReadinessService {
                 .map(rule -> documentReadiness(encounter.id(), rule, blockers))
                 .toList();
         List<DischargeDiagnosisView> dischargeDiagnoses = encounterDiagnoses
-                .findActivePrimaryDiagnoses(episode.tenantId(), encounter.id(), "DISCHARGE").stream()
+                .findActiveDiagnoses(episode.tenantId(), encounter.id(), "DISCHARGE").stream()
                 .map(value -> new DischargeDiagnosisView(value.id(), value.diagnosisStage(), value.code(), value.display(),
                         value.diagnosisType(), value.verificationStatus(), value.diagnosisStatus(), value.conceptId(), value.diagnosisDomain()))
                 .toList();
-        if (dischargeDiagnoses.isEmpty()) {
+        if (dischargeDiagnoses.stream().noneMatch(value -> "PRIMARY".equals(value.diagnosisType()))) {
             blockers.add(new DischargeIssueView(
                     "INPATIENT_DISCHARGE_DIAGNOSIS_MISSING", "缺少有效的主要出院诊断",
                     "ENCOUNTER_DIAGNOSIS", 1, List.of()));

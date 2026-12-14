@@ -47,9 +47,9 @@ describe('WardMedicationReturnInbox', () => {
     }
     const api = { pharmacy: {
       wardMedicationReturns: vi.fn().mockResolvedValue([inTransit]),
-      receiveWardMedicationReturn: vi.fn().mockResolvedValue(received),
+      receiveWardMedicationReturn: vi.fn().mockRejectedValueOnce(new Error('接收超时')).mockResolvedValue(received),
     } } as unknown as RhnApi
-    vi.stubGlobal('crypto', { randomUUID: () => 'receive-command' })
+    vi.stubGlobal('crypto', { randomUUID: vi.fn().mockReturnValueOnce('receive-command').mockReturnValue('unexpected') })
     renderInbox(api)
 
     const card = await screen.findByRole('article', { name: '病区退药 WMR001' })
@@ -57,6 +57,10 @@ describe('WardMedicationReturnInbox', () => {
     expect(within(card).getByRole('combobox', { name: '退药处置 阿莫西林胶囊' })).toHaveTextContent('验收合格，重新入库')
     await userEvent.type(within(card).getByLabelText('验收说明'), '包装完好，重新入库')
     await userEvent.click(within(card).getByRole('button', { name: '逐项验收并接收' }))
+    expect(await screen.findByText(/接收超时/)).toBeInTheDocument()
+    await userEvent.click(within(card).getByRole('button', { name: '逐项验收并接收' }))
+    const attempts = vi.mocked(api.pharmacy.receiveWardMedicationReturn).mock.calls
+    expect(attempts[1]).toEqual(attempts[0])
 
     await waitFor(() => expect(api.pharmacy.receiveWardMedicationReturn).toHaveBeenCalledWith('ward-return-1', {
       expectedRevision: 1,

@@ -6,6 +6,7 @@ import { diagnosisDomainLabel, inpatientDiagnosisVerificationPresentation } from
 import { errorMessage, type RhnApi } from '../../shared/rhnApi'
 import { Alert, Button, ClinicalResourceSearch, EmptyState, LoadingState, Panel, PanelHead, Select, StatusBadge,
   type ClinicalResourceOption } from '../../shared/ui'
+import { useDoctorEdit } from './useDoctorStationGuard'
 import './inpatient-diagnoses.css'
 
 function nextDiagnosisCommandCode() {
@@ -21,6 +22,7 @@ export function InpatientAdmissionDiagnosisPanel({ api, episode, variant = 'edit
   const queryClient = useQueryClient()
   const readOnly = episode.status !== 'ADMITTED'
   const canEdit = !readOnly && variant === 'editor'
+  const [dirty, setDirty] = useState(false)
   const [diagnoses, setDiagnoses] = useState<InpatientAdmissionDiagnosis[]>([])
   const [selected, setSelected] = useState<ClinicalResourceOption<DiseaseConcept>>()
   const [initializedEpisode, setInitializedEpisode] = useState('')
@@ -40,6 +42,7 @@ export function InpatientAdmissionDiagnosisPanel({ api, episode, variant = 'edit
       commandCode: commandCodeRef.current,
     }),
     onSuccess: async (value) => {
+      setDirty(false)
       setDiagnoses(value.diagnoses)
       commandCodeRef.current = nextDiagnosisCommandCode()
       await Promise.all([
@@ -49,8 +52,11 @@ export function InpatientAdmissionDiagnosisPanel({ api, episode, variant = 'edit
     },
   })
 
+  useDoctorEdit('入院诊断', canEdit && dirty, save.isPending)
+
   // 切换患者时立即清空前一位患者的本地诊断缓存并重置幂等键，防止跨患者串单或误覆盖。
   useEffect(() => {
+    setDirty(false)
     setDiagnoses([])
     setSelected(undefined)
     setInitializedEpisode('')
@@ -75,6 +81,8 @@ export function InpatientAdmissionDiagnosisPanel({ api, episode, variant = 'edit
   }, [episode.id, initializedEpisode, query.data, query.isError])
 
   const updateDiagnoses = (updater: (current: InpatientAdmissionDiagnosis[]) => InpatientAdmissionDiagnosis[]) => {
+    if (save.isPending) return
+    setDirty(true)
     setDiagnoses(updater)
     commandCodeRef.current = nextDiagnosisCommandCode()
   }

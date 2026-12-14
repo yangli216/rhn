@@ -24,14 +24,14 @@ public interface InpatientBillingDirectory {
             Long id, Long requestId, String sourceType, Long sourceId, String requestCode, String status,
             Long catalogItemId, String itemCode, String itemName, BigDecimal quantity, String unitCode,
             BigDecimal unitPrice, BigDecimal totalAmount, String currencyCode, Instant occurredAt,
-            String accountingCategory) {
+            String accountingCategory, Long reversesChargeItemId) {
 
         public PostedCharge(
                 Long id, Long requestId, String sourceType, Long sourceId, String requestCode, String status,
                 Long catalogItemId, String itemCode, String itemName, BigDecimal quantity, String unitCode,
                 BigDecimal unitPrice, BigDecimal totalAmount, String currencyCode, Instant occurredAt) {
             this(id, requestId, sourceType, sourceId, requestCode, status, catalogItemId, itemCode, itemName,
-                    quantity, unitCode, unitPrice, totalAmount, currencyCode, occurredAt, null);
+                    quantity, unitCode, unitPrice, totalAmount, currencyCode, occurredAt, null, null);
         }
     }
 

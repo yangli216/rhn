@@ -9,12 +9,13 @@ import com.rhn.pharmacy.domain.InpatientMedicationSupplyLineStatus;
 import com.rhn.pharmacy.domain.InpatientMedicationSupplyTaskStatus;
 import com.rhn.pharmacy.domain.InventoryBalance;
 import com.rhn.pharmacy.domain.InventoryReservation;
-import com.rhn.pharmacy.domain.MedicationDispense;
+import com.rhn.pharmacy.domain.MedicationDispenseLine;
 import com.rhn.pharmacy.infrastructure.DispenseTaskLineRepository;
 import com.rhn.pharmacy.infrastructure.DispenseTaskRepository;
 import com.rhn.pharmacy.infrastructure.InventoryReservationRepository;
 import com.rhn.pharmacy.infrastructure.MedicationDispenseConsumptionRepository;
-import com.rhn.pharmacy.infrastructure.MedicationDispenseRepository;
+import com.rhn.pharmacy.infrastructure.MedicationDispenseLineRepository;
+import com.rhn.pharmacy.infrastructure.WardMedicationReturnLineRepository;
 import com.rhn.pharmacy.infrastructure.InpatientMedicationSupplyLineRepository;
 import com.rhn.pharmacy.infrastructure.InpatientMedicationSupplyTaskRepository;
 import org.springframework.stereotype.Service;
@@ -37,7 +38,8 @@ public class InpatientMedicationStopApplicationService implements InpatientMedic
     private final InventoryReservationRepository reservations;
     private final InventoryAvailabilityService availability;
     private final MedicationDispenseConsumptionRepository consumptions;
-    private final MedicationDispenseRepository dispenses;
+    private final MedicationDispenseLineRepository dispenseLines;
+    private final WardMedicationReturnLineRepository returns;
     private final WardDeliveryDirectory wardDeliveries;
     private final InpatientMedicationSupplyLineRepository supplyLines;
     private final InpatientMedicationSupplyTaskRepository supplyTasks;
@@ -49,7 +51,8 @@ public class InpatientMedicationStopApplicationService implements InpatientMedic
             InventoryReservationRepository reservations,
             InventoryAvailabilityService availability,
             MedicationDispenseConsumptionRepository consumptions,
-            MedicationDispenseRepository dispenses,
+            MedicationDispenseLineRepository dispenseLines,
+            WardMedicationReturnLineRepository returns,
             WardDeliveryDirectory wardDeliveries,
             InpatientMedicationSupplyLineRepository supplyLines,
             InpatientMedicationSupplyTaskRepository supplyTasks) {
@@ -59,7 +62,8 @@ public class InpatientMedicationStopApplicationService implements InpatientMedic
         this.reservations = reservations;
         this.availability = availability;
         this.consumptions = consumptions;
-        this.dispenses = dispenses;
+        this.dispenseLines = dispenseLines;
+        this.returns = returns;
         this.wardDeliveries = wardDeliveries;
         this.supplyLines = supplyLines;
         this.supplyTasks = supplyTasks;
@@ -135,8 +139,7 @@ public class InpatientMedicationStopApplicationService implements InpatientMedic
         DispenseTaskLine first = requestLines.getFirst();
         DispenseTask firstTask = tasks.findByIdAndTenantId(first.taskId(), tenantId)
                 .orElseThrow(() -> notFound("DISPENSE_TASK_NOT_FOUND", "住院停嘱对应的药房任务不存在"));
-        return stoppedClosure(requestLines, firstTask, consumedQuantities(tenantId, requestLines),
-                latestDeliveries(tenantId, requestLines));
+        return stoppedClosure(requestLines, firstTask, loadBatches(tenantId, requestLines));
     }
 
     @Override
@@ -149,10 +152,14 @@ public class InpatientMedicationStopApplicationService implements InpatientMedic
         Map<Long, MedicationRequestDirectory.MedicationRequestSnapshot> routing =
                 requests.routingSnapshots(tenantId, ids);
         if (routing == null || routing.isEmpty()) return result;
+        List<Long> stoppedIds = ids.stream().filter(id -> routing.get(id) != null
+                && "CANCELLED".equals(routing.get(id).status())).toList();
         Map<Long, List<DispenseTaskLine>> linesByRequest = new java.util.LinkedHashMap<>();
-        for (DispenseTaskLine line : lines.findByTenantIdAndRequestIdIn(tenantId, ids).stream()
-                .sorted(Comparator.comparing(DispenseTaskLine::id)).toList()) {
-            linesByRequest.computeIfAbsent(line.requestId(), ignored -> new java.util.ArrayList<>()).add(line);
+        if (!stoppedIds.isEmpty()) {
+            lines.findByTenantIdAndRequestIdIn(tenantId, stoppedIds).stream()
+                    .sorted(Comparator.comparing(DispenseTaskLine::id))
+                    .forEach(line -> linesByRequest.computeIfAbsent(line.requestId(),
+                            ignored -> new java.util.ArrayList<>()).add(line));
         }
         List<DispenseTaskLine> allLines = linesByRequest.values().stream().flatMap(List::stream).toList();
         List<Long> taskIds = allLines.stream().map(DispenseTaskLine::taskId).distinct().toList();
@@ -162,8 +169,7 @@ public class InpatientMedicationStopApplicationService implements InpatientMedic
                 taskById.putIfAbsent(task.id(), task);
             }
         }
-        Map<Long, BigDecimal> consumedByLine = consumedQuantities(tenantId, allLines);
-        Map<Long, Delivery> deliveryByLine = latestDeliveries(tenantId, allLines);
+        var batches = loadBatches(tenantId, allLines);
         for (Long id : ids) {
             MedicationRequestDirectory.MedicationRequestSnapshot request = routing.get(id);
             if (request == null) continue;
@@ -177,91 +183,123 @@ public class InpatientMedicationStopApplicationService implements InpatientMedic
                 continue;
             }
             result.put(id, stoppedClosure(requestLines, taskById.get(requestLines.getFirst().taskId()),
-                    consumedByLine, deliveryByLine));
+                    batches));
         }
         return result;
     }
 
+    /** 逐原发药行保留责任和数量。申请仍占用实物，直到药房接收冲销才解除出院阻断。 */
     private StopClosure stoppedClosure(List<DispenseTaskLine> requestLines, DispenseTask firstTask,
-                                       Map<Long, BigDecimal> consumedByLine, Map<Long, Delivery> deliveryByLine) {
+                                       Map<Long, List<BatchBalance>> balances) {
         if (firstTask == null) throw notFound("DISPENSE_TASK_NOT_FOUND", "住院停嘱对应的药房任务不存在");
         DispenseTaskLine first = requestLines.getFirst();
         BigDecimal dispensed = BigDecimal.ZERO;
         BigDecimal returned = BigDecimal.ZERO;
         BigDecimal consumed = BigDecimal.ZERO;
         BigDecimal returnable = BigDecimal.ZERO;
-        Delivery latest = new Delivery(null, null);
+        var batches = new java.util.ArrayList<StopBatch>();
+        var actions = new java.util.LinkedHashSet<String>();
+        var gates = new java.util.LinkedHashSet<WardDeliveryDirectory.DeliveryGate>();
         for (DispenseTaskLine line : requestLines) {
-            BigDecimal factor = line.baseQuantityFactor();
-            BigDecimal lineDispensed = line.dispensedQuantity().multiply(factor);
-            BigDecimal lineReturned = line.returnedQuantity().multiply(factor);
-            BigDecimal lineConsumed = consumedByLine.getOrDefault(line.id(), BigDecimal.ZERO);
-            dispensed = dispensed.add(lineDispensed);
-            returned = returned.add(lineReturned);
-            consumed = consumed.add(lineConsumed);
-            returnable = returnable.add(lineDispensed.subtract(lineReturned).subtract(lineConsumed)
-                    .max(BigDecimal.ZERO));
-            Delivery candidate = deliveryByLine.getOrDefault(line.id(), new Delivery(null, null));
-            if (candidate.id() != null) latest = candidate;
-        }
-        BigDecimal factor = first.baseQuantityFactor();
-        if (dispensed.signum() == 0) return cancelled(firstTask, first.dispenseUnitCode());
-        String status = returnable.signum() > 0 ? "RETURN_REQUIRED" : "STOPPED";
-        String action = action(status, latest.status());
-        return new StopClosure(status, firstTask.id(), firstTask.status().name(),
-                operationQuantity(dispensed, factor), operationQuantity(consumed, factor),
-                operationQuantity(returned, factor), operationQuantity(returnable, factor),
-                first.dispenseUnitCode(), latest.id(), latest.status(), action);
-    }
-
-    private Map<Long, BigDecimal> consumedQuantities(Long tenantId, List<DispenseTaskLine> requestLines) {
-        Map<Long, BigDecimal> consumedByLine = new java.util.HashMap<>();
-        if (requestLines.isEmpty()) return consumedByLine;
-        for (var value : consumptions.consumedBaseQuantityByTaskLineIds(tenantId, requestLines.stream()
-                .map(DispenseTaskLine::id).distinct().toList())) {
-            consumedByLine.put(value.getTaskLineId(), value.getConsumedQuantity());
-        }
-        return consumedByLine;
-    }
-
-    /** 一次装载各发药行的最近发药与配送闸门；语义与逐行 {@code latestDelivery} 一致。 */
-    private Map<Long, Delivery> latestDeliveries(Long tenantId, List<DispenseTaskLine> requestLines) {
-        List<Long> taskIds = requestLines.stream().map(DispenseTaskLine::taskId).distinct().toList();
-        Map<Long, Long> latestDispenseByTask = new java.util.HashMap<>();
-        for (MedicationDispense value : dispenses.findByTenantIdAndTaskIdInOrderByOccurredAtAscIdAsc(tenantId,
-                taskIds)) {
-            if ("DISPENSE".equals(value.dispenseType()) || "REDISPENSE".equals(value.dispenseType())) {
-                latestDispenseByTask.put(value.taskId(), value.id());
+            BigDecimal issued = BigDecimal.ZERO;
+            for (BatchBalance balance : balances.getOrDefault(line.id(), List.of())) {
+                var batch = balance.batch();
+                issued = issued.add(batch.dispensedQuantity());
+                returned = returned.add(batch.returnedQuantity().multiply(balance.factor()));
+                consumed = consumed.add(balance.consumedBase());
+                returnable = returnable.add(batch.returnableQuantity().multiply(balance.factor()));
+                batches.add(batch);
+                gates.add(balance.gate());
+                if (!"NONE".equals(batch.action())) actions.add(batch.action());
             }
+            if (issued.compareTo(line.dispensedQuantity()) != 0) actions.add("CHECK_BALANCE");
+            dispensed = dispensed.add(line.dispensedQuantity().multiply(line.baseQuantityFactor()));
         }
-        Map<Long, WardDeliveryDirectory.DeliveryGate> gates = latestDispenseByTask.isEmpty() ? Map.of()
-                : wardDeliveries.deliveryGates(tenantId, latestDispenseByTask.values());
-        Map<Long, Delivery> result = new java.util.HashMap<>();
-        for (DispenseTaskLine line : requestLines) {
-            Long dispenseId = latestDispenseByTask.get(line.taskId());
-            WardDeliveryDirectory.DeliveryGate gate = dispenseId == null ? null : gates.get(dispenseId);
-            result.put(line.id(), gate == null || gate.deliveryId() == null ? new Delivery(null, null)
-                    : new Delivery(gate.deliveryId(), gate.status()));
+        if (dispensed.signum() == 0 && actions.isEmpty()) return cancelled(firstTask, first.dispenseUnitCode());
+        var gate = gates.size() == 1 ? gates.iterator().next() : null;
+        String action = actions.isEmpty() ? "NONE" : actions.size() == 1 ? actions.iterator().next() : "MIXED";
+        BigDecimal factor = first.baseQuantityFactor();
+        return new StopClosure(actions.isEmpty() ? "STOPPED" : "RETURN_REQUIRED", firstTask.id(), firstTask.status().name(),
+                operationQuantity(dispensed, factor), operationQuantity(consumed, factor),
+                operationQuantity(returned, factor), operationQuantity(returnable, factor), first.dispenseUnitCode(),
+                gate == null ? null : gate.deliveryId(), gate == null ? null : gate.status(), action, List.copyOf(batches));
+    }
+
+    private Map<Long, List<BatchBalance>> loadBatches(Long tenantId, List<DispenseTaskLine> requestLines) {
+        Map<Long, List<BatchBalance>> result = new java.util.HashMap<>();
+        if (requestLines.isEmpty()) return result;
+        var issued = dispenseLines.findIssuedLinesByTaskLineIds(tenantId,
+                requestLines.stream().map(DispenseTaskLine::id).distinct().toList());
+        var ids = issued.stream().map(MedicationDispenseLine::id).toList();
+        Map<Long, BigDecimal> returned = new java.util.HashMap<>();
+        Map<Long, BigDecimal> consumed = new java.util.HashMap<>();
+        Map<Long, BigDecimal> pending = new java.util.HashMap<>();
+        Map<Long, WardDeliveryDirectory.DeliveryGate> gates = new java.util.HashMap<>();
+        for (int from = 0; from < ids.size(); from += 500) {
+            int to = Math.min(from + 500, ids.size());
+            var chunk = ids.subList(from, to);
+            dispenseLines.returnedQuantities(tenantId, chunk).forEach(row ->
+                    returned.put(row.getDispenseLineId(), row.getReturnedQuantity()));
+            consumptions.consumedBaseQuantitiesByDispenseLineIds(tenantId, chunk).forEach(row ->
+                    consumed.put(row.getDispenseLineId(), row.getConsumedBaseQuantity()));
+            returns.pendingBaseQuantities(tenantId, chunk).forEach(row ->
+                    pending.put(row.getDispenseLineId(), row.getPendingBaseQuantity()));
+            gates.putAll(wardDeliveries.deliveryGates(tenantId, issued.subList(from, to).stream()
+                    .map(MedicationDispenseLine::medicationDispenseId).distinct().toList()));
+        }
+        // 与病区退药签收分配顺序一致，同一配送实收数只能分摊一次。
+        Map<Long, BigDecimal> remaining = new java.util.HashMap<>();
+        for (var line : issued) {
+            Long id = line.medicationDispenseId();
+            var gate = gates.getOrDefault(id, WardDeliveryDirectory.DeliveryGate.notRequired());
+            BigDecimal left = remaining.getOrDefault(id, gate.receivedQuantity());
+            BigDecimal signed = left.min(line.quantityDispensed()).max(BigDecimal.ZERO);
+            remaining.put(id, left.subtract(signed));
+            var value = batch(line, gate, signed, returned.getOrDefault(line.id(), BigDecimal.ZERO),
+                    consumed.getOrDefault(line.id(), BigDecimal.ZERO), pending.getOrDefault(line.id(), BigDecimal.ZERO));
+            result.computeIfAbsent(line.taskLineId(), ignored -> new java.util.ArrayList<>()).add(value);
         }
         return result;
     }
 
+    private BatchBalance batch(MedicationDispenseLine line, WardDeliveryDirectory.DeliveryGate gate,
+                               BigDecimal signed, BigDecimal returned, BigDecimal used, BigDecimal pending) {
+        BigDecimal factor = line.baseQuantityFactor();
+        BigDecimal outstanding = line.quantityDispensed().subtract(returned).multiply(factor).subtract(used);
+        BigDecimal available = outstanding.subtract(pending);
+        String action = "NONE";
+        if (available.signum() < 0) action = "CHECK_BALANCE";
+        else if (pending.signum() > 0 && available.signum() == 0) action = "RETURN_PENDING";
+        else if (available.signum() > 0) {
+            action = switch (gate.status()) {
+                case "IN_TRANSIT", "DISCREPANCY" -> "WAIT_RECEIPT";
+                case "RECEIVED", "RESOLVED" -> "WARD_RETURN";
+                case "NOT_REQUIRED", "PENDING_DISPATCH" -> "PHARMACY_RETURN";
+                default -> "CHECK_BALANCE";
+            };
+            if ("WARD_RETURN".equals(action) && signed.compareTo(line.quantityDispensed()) < 0) {
+                available = signed.subtract(returned).multiply(factor).subtract(used).subtract(pending);
+                action = "CHECK_BALANCE";
+            } else if ("WAIT_RECEIPT".equals(action) || "CHECK_BALANCE".equals(action)) available = BigDecimal.ZERO;
+        }
+        var batch = new StopBatch(line.id(), gate.deliveryNo(), gate.status(), line.quantityDispensed(),
+                operationQuantity(used, factor), returned, operationQuantity(pending, factor),
+                available.max(BigDecimal.ZERO).divide(factor, 8, RoundingMode.DOWN).stripTrailingZeros(),
+                line.dispenseUnitCode(), action);
+        return new BatchBalance(batch, gate, factor, used);
+    }
+
+    private record BatchBalance(StopBatch batch, WardDeliveryDirectory.DeliveryGate gate,
+                                BigDecimal factor, BigDecimal consumedBase) {}
+
     private StopClosure cancelled(DispenseTask task, String unitCode) {
         return new StopClosure("CANCELLED", task == null ? null : task.id(),
                 task == null ? null : task.status().name(), BigDecimal.ZERO, BigDecimal.ZERO,
-                BigDecimal.ZERO, BigDecimal.ZERO, unitCode, null, null, "AUTO_CANCELLED");
+                BigDecimal.ZERO, BigDecimal.ZERO, unitCode, null, null, "AUTO_CANCELLED", List.of());
     }
 
     private BigDecimal operationQuantity(BigDecimal baseQuantity, BigDecimal factor) {
         return baseQuantity.divide(factor, 8, RoundingMode.HALF_UP).stripTrailingZeros();
     }
 
-    private String action(String status, String deliveryStatus) {
-        if (!"RETURN_REQUIRED".equals(status)) return "NONE";
-        if ("IN_TRANSIT".equals(deliveryStatus) || "DISCREPANCY".equals(deliveryStatus)) return "WAIT_RECEIPT";
-        if ("RECEIVED".equals(deliveryStatus) || "RESOLVED".equals(deliveryStatus)) return "WARD_RETURN";
-        return "PHARMACY_RETURN";
-    }
-
-    private record Delivery(Long id, String status) {}
 }

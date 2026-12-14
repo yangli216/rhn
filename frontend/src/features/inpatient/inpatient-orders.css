@@ -47,6 +47,7 @@
 .inpatient-order-inline__confirm { display: flex; align-items: center; gap: var(--space-2); }
 
 /* 药品去向 */
+.inpatient-medication-batches { flex: 1; display: grid; gap: var(--space-2); }
 .inpatient-medication-closure { flex: 1 1 100%; display: flex; align-items: center; gap: var(--space-3); }
 .inpatient-medication-closure > .ui-cell-stack { flex: 1; }
 

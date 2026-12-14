@@ -4726,6 +4726,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inpatient/nursing-print/episodes/{episodeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["generateIdentificationPrint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inpatient/nursing-print/episodes/{episodeId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewIdentificationPrint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inpatient/nursing-print/episodes/{episodeId}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["identificationPrintRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inpatient/nursing-print/infusions/{occurrenceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["generateInfusionPrint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inpatient/nursing-print/infusions/{occurrenceId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewInfusionPrint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inpatient/nursing-print/infusions/{occurrenceId}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["infusionPrintRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inpatient/nursing-print/infusions/{occurrenceId}/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["scanInfusionCode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inpatient/nursing-print/wards/{wardId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["generateWardNursingPrint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inpatient/nursing-print/wards/{wardId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewWardNursingPrint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inpatient/nursing-print/wards/{wardId}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["wardNursingPrintRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inpatient/order-tasks/execute-batch": {
         parameters: {
             query?: never;
@@ -17447,6 +17607,8 @@ export interface components {
             posted?: boolean;
             quantity?: number;
             /** @example 824633720832983041 */
+            reversesChargeItemId?: string;
+            /** @example 824633720832983041 */
             sourceId?: string;
             sourceType?: string;
             status?: string;
@@ -17904,11 +18066,15 @@ export interface components {
             /** @example 824633720832983041 */
             episodeId: string;
             frequencyCode?: string;
+            /** @example 824633720832983041 */
+            infusionGroupId?: string;
+            infusionRateText?: string;
             instructions?: string;
             itemCode?: string;
             itemName?: string;
             orderCategory: string;
             routeCode?: string;
+            startInfusionGroup?: boolean;
         };
         CreateOrganizationUnitRequest: {
             code: string;
@@ -21238,6 +21404,22 @@ export interface components {
             title?: string;
             verificationStatus?: string;
         };
+        IdentificationFields: {
+            admissionNo?: string;
+            ageText?: string;
+            allergyText?: string;
+            genderText?: string;
+            nursingLevelText?: string;
+            patientName?: string;
+        };
+        IdentificationPreview: {
+            fields?: components["schemas"]["IdentificationFields"];
+            token?: string;
+        };
+        IdentificationPrintPreview: {
+            document?: components["schemas"]["IdentificationPreview"];
+            template?: components["schemas"]["PrintSelectionTemplate"];
+        };
         Identifier: {
             /** @example 824633720832983041 */
             id?: string;
@@ -21405,6 +21587,46 @@ export interface components {
             code?: string;
             important?: boolean;
             name?: string;
+        };
+        InfusionDocumentPreview: {
+            document?: components["schemas"]["InfusionPreview"];
+            template?: components["schemas"]["PrintSelectionTemplate"];
+        };
+        InfusionPreview: {
+            active?: boolean;
+            admissionNo?: string;
+            bedNo?: string;
+            /** @example 824633720832983041 */
+            departmentId?: string;
+            /** @example 824633720832983041 */
+            encounterId?: string;
+            /** @example 824633720832983041 */
+            episodeId?: string;
+            /** @example 824633720832983041 */
+            organizationId?: string;
+            patientName?: string;
+            printable?: boolean;
+            rateText?: string;
+            /** @example 824633720832983041 */
+            residentId?: string;
+            rows?: components["schemas"]["InfusionPrintRow"][];
+            scheduledTime?: string;
+            token?: string;
+        };
+        InfusionPrintRow: {
+            doseText?: string;
+            drugReady?: boolean;
+            itemName?: string;
+            routeText?: string;
+            /** @example 824633720832983041 */
+            taskId?: string;
+            /** Format: int64 */
+            taskRevision?: number;
+        };
+        InfusionScanView: {
+            admissionNo?: string;
+            occurrenceCode?: string;
+            taskIds?: string[];
         };
         Ingredient: {
             code?: string;
@@ -23093,6 +23315,7 @@ export interface components {
         };
         MedicationClosureView: {
             action?: string;
+            batches?: components["schemas"]["MedicationStopBatchView"][];
             consumedQuantity?: number;
             /** @example 824633720832983041 */
             deliveryId?: string;
@@ -23670,6 +23893,19 @@ export interface components {
             routes?: components["schemas"]["RouteSnapshot"][];
             version?: string;
         };
+        MedicationStopBatchView: {
+            action?: string;
+            consumedQuantity?: number;
+            deliveryNo?: string;
+            deliveryStatus?: string;
+            dispensedQuantity?: number;
+            /** @example 824633720832983041 */
+            originalDispenseLineId?: string;
+            pendingReturnQuantity?: number;
+            returnableQuantity?: number;
+            returnedQuantity?: number;
+            unitCode?: string;
+        };
         MedicationView: {
             aliasName?: string;
             allergenConceptIds?: string[];
@@ -24190,6 +24426,9 @@ export interface components {
             frequencyCode?: string;
             /** @example 824633720832983041 */
             id?: string;
+            /** @example 824633720832983041 */
+            infusionGroupId?: string;
+            infusionRateText?: string;
             instructions?: string;
             itemCode?: string;
             itemName?: string;
@@ -26828,6 +27067,11 @@ export interface components {
             supportedLayoutSchemas?: string[];
             version?: string;
         };
+        PrintConfirmation: {
+            commandCode: string;
+            templateVersionId: string;
+            token: string;
+        };
         PrintDataContract: {
             contractHash?: string;
             documentType?: string;
@@ -26937,6 +27181,11 @@ export interface components {
             description?: string;
             key?: string;
             label?: string;
+        };
+        PrintSelectionTemplate: {
+            mediaName?: string;
+            templateName?: string;
+            templateVersionId?: string;
         };
         PrintSnapshotPreviewResult: {
             configHash?: string;
@@ -31278,6 +31527,8 @@ export interface components {
             frequencyCode?: string;
             /** @example 824633720832983041 */
             id?: string;
+            /** @example 824633720832983041 */
+            infusionOccurrenceId?: string;
             instructions?: string;
             itemCode?: string;
             itemName?: string;
@@ -32938,6 +33189,10 @@ export interface components {
             id?: string;
             name?: string;
         };
+        WardDocumentPreview: {
+            document?: components["schemas"]["WardPrintPreview"];
+            template?: components["schemas"]["PrintSelectionTemplate"];
+        };
         WardMedicationReturnEventView: {
             commandCode?: string;
             eventType?: string;
@@ -33088,6 +33343,32 @@ export interface components {
             /** Format: int32 */
             serviceTaskCount?: number;
             wardName?: string;
+        };
+        WardPrintPreview: {
+            /** Format: date */
+            businessDate?: string;
+            categoryText?: string;
+            rows?: components["schemas"]["WardPrintRow"][];
+            shiftText?: string;
+            token?: string;
+            /** Format: int32 */
+            unclassifiedCount?: number;
+            wardName?: string;
+        };
+        WardPrintRow: {
+            admissionNo?: string;
+            bedNo?: string;
+            doseText?: string;
+            /** Format: int64 */
+            episodeRevision?: number;
+            itemName?: string;
+            patientName?: string;
+            scheduledTime?: string;
+            signature?: string;
+            /** @example 824633720832983041 */
+            taskId?: string;
+            /** Format: int64 */
+            taskRevision?: number;
         };
         WeekView: {
             /** @example 824633720832983041 */
@@ -43985,6 +44266,346 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["VitalObservationView"];
+                };
+            };
+        };
+    };
+    generateIdentificationPrint: {
+        parameters: {
+            query: {
+                type: "WRISTBAND" | "BEDSIDE_CARD";
+            };
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                episodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintConfirmation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintReceipt"];
+                };
+            };
+        };
+    };
+    previewIdentificationPrint: {
+        parameters: {
+            query: {
+                type: "WRISTBAND" | "BEDSIDE_CARD";
+            };
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                episodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["IdentificationPrintPreview"];
+                };
+            };
+        };
+    };
+    identificationPrintRecords: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                episodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintRecordView"][];
+                };
+            };
+        };
+    };
+    generateInfusionPrint: {
+        parameters: {
+            query: {
+                type: "LABEL" | "CARD";
+            };
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                occurrenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintConfirmation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintReceipt"];
+                };
+            };
+        };
+    };
+    previewInfusionPrint: {
+        parameters: {
+            query: {
+                type: "LABEL" | "CARD";
+            };
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                occurrenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InfusionDocumentPreview"];
+                };
+            };
+        };
+    };
+    infusionPrintRecords: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                occurrenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintRecordView"][];
+                };
+            };
+        };
+    };
+    scanInfusionCode: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                occurrenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InfusionScanView"];
+                };
+            };
+        };
+    };
+    generateWardNursingPrint: {
+        parameters: {
+            query: {
+                type: "EXECUTION" | "ORAL_PREPARATION";
+                date: string;
+                shift: "NIGHT" | "DAY" | "EVENING";
+                category: "ORAL" | "INJECTION" | "INFUSION" | "TREATMENT" | "NURSING";
+            };
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                wardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintConfirmation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintReceipt"];
+                };
+            };
+        };
+    };
+    previewWardNursingPrint: {
+        parameters: {
+            query: {
+                type: "EXECUTION" | "ORAL_PREPARATION";
+                date: string;
+                shift: "NIGHT" | "DAY" | "EVENING";
+                category: "ORAL" | "INJECTION" | "INFUSION" | "TREATMENT" | "NURSING";
+            };
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                wardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WardDocumentPreview"];
+                };
+            };
+        };
+    };
+    wardNursingPrintRecords: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path: {
+                wardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PrintRecordView"][];
                 };
             };
         };
