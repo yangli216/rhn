@@ -29,6 +29,7 @@ import java.util.concurrent.TimeUnit;
 @Service
 public class ClinicalRealtimeSpeechService {
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final String REALTIME_MODEL = "qwen-audio-3.0-asr-flash-streaming";
     private static final int MAX_SESSIONS = 64;
     private static final int MAX_CHUNK = 32000;
     private static final long IDLE_MILLIS = 30_000;
@@ -48,6 +49,7 @@ public class ClinicalRealtimeSpeechService {
     private final ExecutionContextProvider contexts;
     private final JsonCodec json;
     private final HttpClient http;
+    private final ModelCallRecorder recorder;
     private final Map<String, Session> sessions = new ConcurrentHashMap<>();
     private final ScheduledExecutorService cleaner = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "rhn-speech-cleaner"); t.setDaemon(true); return t;
@@ -55,11 +57,16 @@ public class ClinicalRealtimeSpeechService {
 
     @org.springframework.beans.factory.annotation.Autowired
     public ClinicalRealtimeSpeechService(ClinicalAssistantApplicationService assistant,
-                                         ExecutionContextProvider contexts, JsonCodec json) {
-        this(assistant, contexts, json, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
+                                         ExecutionContextProvider contexts, JsonCodec json, ModelCallRecorder recorder) {
+        this(assistant, contexts, json, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build(), recorder);
     }
     ClinicalRealtimeSpeechService(ClinicalAssistantApplicationService assistant, ExecutionContextProvider contexts,
                                  JsonCodec json, HttpClient http) {
+        this(assistant, contexts, json, http, ModelCallRecorder.noop());
+    }
+    ClinicalRealtimeSpeechService(ClinicalAssistantApplicationService assistant, ExecutionContextProvider contexts,
+                                 JsonCodec json, HttpClient http, ModelCallRecorder recorder) {
+        this.recorder = recorder;
         this.assistant = assistant; this.contexts = contexts; this.json = json; this.http = http;
         cleaner.scheduleAtFixedRate(this::expire, 10, 10, TimeUnit.SECONDS);
     }
@@ -94,14 +101,12 @@ public class ClinicalRealtimeSpeechService {
             sessions.put(session.id, session);
         }
         try {
-            session.socket = http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(5))
+            WebSocket socket = http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(5))
                     .header("Authorization", "Bearer " + settings.apiKey()).buildAsync(uri, session).join();
-            session.socket.sendText(json.write(Map.of("header", Map.of("action", "run-task", "task_id", session.taskId, "streaming", "duplex"),
-                    "payload", Map.of("task_group", "audio", "task", "asr", "function", "recognition",
-                            "model", realtimeModel, "parameters", REALTIME_ASR_PARAMETERS, "input", Map.of()))), true).join();
+            session.runTask(socket, settings.provider(), realtimeModel).join();
             return new RealtimeSpeechStarted(session.id);
         } catch (RuntimeException ex) {
-            sessions.remove(session.id); session.close();
+            sessions.remove(session.id); session.close(SpeechCallMetadata.failureOutcome(ex));
             throw failure("AI_REALTIME_SPEECH_CONNECT_FAILED", "实时语音连接失败，请检查百炼配置。", HttpStatus.BAD_GATEWAY);
         }
     }
@@ -118,12 +123,12 @@ public class ClinicalRealtimeSpeechService {
                     throw failure("AI_REALTIME_SPEECH_AUDIO_INVALID", "音频数据格式或大小不正确。", HttpStatus.BAD_REQUEST);
                 if (!s.ready || s.closed || s.finishing) throw failure("AI_REALTIME_SPEECH_NOT_READY", "实时语音连接尚未就绪或已经结束。", HttpStatus.CONFLICT);
                 try { s.socket.sendBinary(ByteBuffer.wrap(audio), true).join(); }
-                catch (RuntimeException ex) { s.fail(); }
+                catch (RuntimeException ex) { s.fail(SpeechCallMetadata.failureOutcome(ex)); }
             }
             if (finish && !s.finishing && !s.closed) {
                 s.finishing = true;
                 try { s.socket.sendText(json.write(Map.of("header", Map.of("action", "finish-task", "task_id", s.taskId, "streaming", "duplex"), "payload", Map.of("input", Map.of()))), true).join(); }
-                catch (RuntimeException ex) { s.fail(); }
+                catch (RuntimeException ex) { s.fail(SpeechCallMetadata.failureOutcome(ex)); }
             }
             List<RealtimeSpeechEvent> events = List.copyOf(s.events); s.events.clear();
             if (s.closed) sessions.remove(id, s);
@@ -171,7 +176,7 @@ public class ClinicalRealtimeSpeechService {
                 throw failure("AI_REALTIME_SPEECH_NOT_READY", "实时语音连接尚未就绪或已经结束。", HttpStatus.CONFLICT);
             }
             try { s.socket.sendBinary(ByteBuffer.wrap(audio), true).join(); }
-            catch (RuntimeException ex) { s.fail(); }
+            catch (RuntimeException ex) { s.fail("FAILED"); }
         }
     }
 
@@ -185,7 +190,7 @@ public class ClinicalRealtimeSpeechService {
                 try {
                     s.socket.sendText(json.write(Map.of("header", Map.of("action", "finish-task", "task_id", s.taskId, "streaming", "duplex"),
                             "payload", Map.of("input", Map.of()))), true).join();
-                } catch (RuntimeException ex) { s.fail(); }
+                } catch (RuntimeException ex) { s.fail("FAILED"); }
             }
         }
     }
@@ -201,7 +206,7 @@ public class ClinicalRealtimeSpeechService {
             }
         }
         if (shouldClose && sessions.remove(id, s)) {
-            s.close();
+            s.close("CANCELLED");
         }
     }
 
@@ -210,7 +215,7 @@ public class ClinicalRealtimeSpeechService {
         Session s = sessions.get(id);
         if (s == null || !s.owner.equals(owner(contexts.requireCurrent(), encounter)))
             throw failure("AI_REALTIME_SPEECH_SESSION_NOT_FOUND", "实时语音会话不存在或已结束。", HttpStatus.NOT_FOUND);
-        if (sessions.remove(id, s)) s.close();
+        if (sessions.remove(id, s)) s.close("CANCELLED");
     }
 
     public static boolean isEndpointAllowed(URI endpoint) {
@@ -339,37 +344,63 @@ public class ClinicalRealtimeSpeechService {
     private BusinessException failure(String code, String message, HttpStatus status) { return new BusinessException(code, message, status); }
     void expire() {
         long now = System.currentTimeMillis();
-        sessions.forEach((id, s) -> { if (now - s.lastActivity > IDLE_MILLIS || now - s.created > MAX_MILLIS) { if (sessions.remove(id, s)) s.close(); } });
+        sessions.forEach((id, s) -> { if (now - s.lastActivity > IDLE_MILLIS || now - s.created > MAX_MILLIS) { if (sessions.remove(id, s)) s.close("TIMEOUT"); } });
     }
-    @PreDestroy public void shutdown() { cleaner.shutdownNow(); sessions.values().forEach(Session::close); sessions.clear(); }
+    @PreDestroy public void shutdown() { cleaner.shutdownNow(); sessions.values().forEach(s -> s.close("CANCELLED")); sessions.clear(); }
 
     private final class Session implements WebSocket.Listener {
         final String id = randomId(false); final String taskId = randomId(true);
         final Owner owner; final long created = System.currentTimeMillis(); volatile long lastActivity = created;
         final List<RealtimeSpeechEvent> events = new ArrayList<>(); final StringBuilder fragments = new StringBuilder();
         volatile WebSocket socket; volatile ClientBridge clientBridge; boolean ready; boolean finishing; boolean closed;
+        ModelCallRecorder.Attempt attempt;
         Session(Owner owner) { this.owner = owner; }
+
+        synchronized CompletableFuture<WebSocket> runTask(WebSocket connected, String provider, String realtimeModel) {
+            socket = connected;
+            if (closed) {
+                socket.abort();
+                throw new IllegalStateException("Realtime speech session already closed");
+            }
+            String message = json.write(Map.of("header", Map.of("action", "run-task", "task_id", taskId, "streaming", "duplex"),
+                    "payload", Map.of("task_group", "audio", "task", "asr", "function", "recognition",
+                            "model", realtimeModel, "parameters", REALTIME_ASR_PARAMETERS, "input", Map.of())));
+            attempt = recorder.begin("SPEECH_REALTIME", provider, realtimeModel);
+            return socket.sendText(message, true);
+        }
+
         @Override public void onOpen(WebSocket ws) { ws.request(1); }
         @Override public synchronized java.util.concurrent.CompletionStage<?> onText(WebSocket ws, CharSequence data, boolean last) {
+            if (closed) return CompletableFuture.completedFuture(null);
             fragments.append(data);
             if (last) {
                 try {
                     JsonNode root = json.readTree(fragments.toString());
                     String type = root.path("header").path("event").asString("");
+                    if (attempt != null) SpeechCallMetadata.recordUsage(attempt, root.path("payload").path("usage"));
                     if ("task-started".equals(type)) { ready = true; add(new RealtimeSpeechEvent("ready", "", false)); }
                     else if ("result-generated".equals(type)) {
                         JsonNode sentence = root.path("payload").path("output").path("sentence");
                         String text = sentence.path("text").asString("");
-                        if (!text.isBlank()) add(new RealtimeSpeechEvent("text", text, sentence.path("sentence_end").asBoolean(false)));
-                    } else if ("task-finished".equals(type)) { closed = true; add(new RealtimeSpeechEvent("finished", "", true)); ws.sendClose(WebSocket.NORMAL_CLOSURE, "finished"); }
-                    else if ("task-failed".equals(type)) fail();
-                } catch (RuntimeException ex) { fail(); }
+                        if (!text.isBlank()) {
+                            if (attempt != null) attempt.firstVisible();
+                            add(new RealtimeSpeechEvent("text", text, sentence.path("sentence_end").asBoolean(false)));
+                        }
+                    } else if ("task-finished".equals(type)) {
+                        if (!closed) {
+                            finish("SUCCESS");
+                            add(new RealtimeSpeechEvent("finished", "", true));
+                            ws.sendClose(WebSocket.NORMAL_CLOSURE, "finished");
+                        }
+                    }
+                    else if ("task-failed".equals(type)) fail("FAILED");
+                } catch (RuntimeException ex) { fail(SpeechCallMetadata.failureOutcome(ex)); }
                 fragments.setLength(0);
             }
             ws.request(1); return CompletableFuture.completedFuture(null);
         }
-        @Override public synchronized java.util.concurrent.CompletionStage<?> onClose(WebSocket ws, int code, String reason) { if (!closed) fail(); return CompletableFuture.completedFuture(null); }
-        @Override public synchronized void onError(WebSocket ws, Throwable error) { fail(); }
+        @Override public synchronized java.util.concurrent.CompletionStage<?> onClose(WebSocket ws, int code, String reason) { if (!closed) fail("FAILED"); return CompletableFuture.completedFuture(null); }
+        @Override public synchronized void onError(WebSocket ws, Throwable error) { if (!closed) fail(SpeechCallMetadata.failureOutcome(error)); }
         synchronized void add(RealtimeSpeechEvent e) {
             ClientBridge bridge = clientBridge;
             if (bridge != null) {
@@ -381,12 +412,17 @@ public class ClinicalRealtimeSpeechService {
                 }
                 return;
             }
-            if (events.size() >= 256) { fail(); return; }
+            if (events.size() >= 256) { fail("FAILED"); return; }
             events.add(e);
         }
-        synchronized void fail() {
+        private void finish(String outcome) {
+            if (closed) return;
+            closed = true;
+            if (attempt != null) attempt.finish(outcome);
+        }
+        synchronized void fail(String outcome) {
             if (!closed) {
-                closed = true;
+                finish(outcome);
                 RealtimeSpeechEvent err = new RealtimeSpeechEvent("error", "实时语音连接中断，请重新开始。", false);
                 ClientBridge bridge = clientBridge;
                 if (bridge != null) {
@@ -401,8 +437,8 @@ public class ClinicalRealtimeSpeechService {
             }
             if (socket != null) socket.abort();
         }
-        synchronized void close() {
-            closed = true;
+        synchronized void close(String outcome) {
+            finish(outcome);
             ClientBridge bridge = clientBridge;
             clientBridge = null;
             if (bridge != null) bridge.close();

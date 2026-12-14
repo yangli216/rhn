@@ -4,6 +4,7 @@ import com.rhn.billing.domain.*;
 import com.rhn.billing.infrastructure.*;
 import com.rhn.outpatient.api.MedicationRequestDirectory;
 import com.rhn.platform.eventing.api.*;
+import com.rhn.shared.api.BusinessException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -38,16 +39,29 @@ class ChargeClassificationTruthTest {
         var captured=org.mockito.ArgumentCaptor.forClass(ChargeItem.class);verify(charges).save(captured.capture());assertEquals("CUSTOM_REHAB",captured.getValue().accountingCategory());
     }
     @Test void request_lookup_failure_cannot_become_a_western_medicine_category() {
-        var service=mock(BillingApplicationService.class,CALLS_REAL_METHODS);var directory=mock(MedicationRequestDirectory.class);
-        ReflectionTestUtils.setField(service,"medicationRequestDirectory",directory);
-        var failure=new IllegalStateException("request unavailable");when(directory.requireForPharmacy(7L)).thenThrow(failure);
-        assertSame(failure,assertThrows(IllegalStateException.class,()->ReflectionTestUtils.invokeMethod(service,"resolveMedicationCategory",7L,Map.of())));
+        var service = mock(BillingApplicationService.class, CALLS_REAL_METHODS);
+        var directory = mock(MedicationRequestDirectory.class);
+        ReflectionTestUtils.setField(service, "medicationRequestDirectory", directory);
+        var failure = new IllegalStateException("request unavailable");
+        when(directory.requireForPharmacy(7L)).thenThrow(failure);
+
+        var actual = assertThrows(IllegalStateException.class,
+                () -> ReflectionTestUtils.invokeMethod(service, "resolveMedicationCategory", 7L, Map.of()));
+        assertSame(failure, actual);
+        verify(directory).requireForPharmacy(7L);
     }
+
     @Test void missing_request_cannot_certify_a_category() {
-        var service=mock(BillingApplicationService.class,CALLS_REAL_METHODS);var directory=mock(MedicationRequestDirectory.class);
-        ReflectionTestUtils.setField(service,"medicationRequestDirectory",directory);
-        assertThrows(com.rhn.shared.api.BusinessException.class,()->ReflectionTestUtils.invokeMethod(service,"resolveMedicationCategory",7L,Map.of()));
+        var service = mock(BillingApplicationService.class, CALLS_REAL_METHODS);
+        var directory = mock(MedicationRequestDirectory.class);
+        ReflectionTestUtils.setField(service, "medicationRequestDirectory", directory);
+
+        var failure = assertThrows(BusinessException.class,
+                () -> ReflectionTestUtils.invokeMethod(service, "resolveMedicationCategory", 7L, Map.of()));
+        assertEquals("BILLING_MEDICATION_REQUEST_REQUIRED", failure.code());
+        verify(directory).requireForPharmacy(7L);
     }
+
     Map<String,Object> payload() {
         var data=new HashMap<String,Object>();data.put("encounterId",4L);data.put("residentId",3L);data.put("encounterOrganizationId",1L);data.put("encounterDepartmentId",1L);
         data.put("catalogItemId",5L);data.put("authoredBy",8L);data.put("chargeQuantity",BigDecimal.ONE);data.put("unitPrice",BigDecimal.TEN);data.put("totalAmount",BigDecimal.TEN);data.put("currencyCode","CNY");

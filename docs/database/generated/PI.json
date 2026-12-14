@@ -1,5 +1,5 @@
 {
-  "fingerprint": "2ac44c59c09d47ce55feecb682bbf03adca39e330143972ee177665e32405279",
+  "fingerprint": "3aa87c7d4c1929bde47ac33b6abb278af218887df913c072f4dd5dff12328994",
   "tables": [
     {
       "logical": "pi.resident_address",
@@ -1247,7 +1247,7 @@
         },
         {
           "path": "backend/rhn-health-core/src/main/java/com/rhn/healthcore/mpi/ResidentIdentifier.java",
-          "line": 12
+          "line": 13
         }
       ]
     },
@@ -2405,7 +2405,7 @@
           "unique": false
         },
         {
-          "name": "PRIMARY_KEY_B79",
+          "name": "PRIMARY_KEY_B7",
           "columns": [
             {
               "position": 1,
@@ -3121,7 +3121,7 @@
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/pharmacy/application/WardDeliveryApplicationService.java",
-          "line": 292
+          "line": 291
         },
         {
           "path": "backend/rhn-health-core/src/main/java/com/rhn/healthcore/maintenance/HealthCoreMaintenanceTables.java",

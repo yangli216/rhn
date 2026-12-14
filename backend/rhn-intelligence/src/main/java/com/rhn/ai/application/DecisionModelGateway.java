@@ -12,6 +12,8 @@ public interface DecisionModelGateway {
         public ChoiceQuestion { criteria = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(criteria)); }
     }
     record Request(String version, JsonNode state, List<ChoiceQuestion> questions) {
+        public static final String CONFIGURATION_PROBE_VERSION = "RHN-CATALOG-PROBE-V1";
+
         public Request { state = state.deepCopy(); questions = List.copyOf(questions); }
         @Override public JsonNode state() { return state.deepCopy(); }
     }

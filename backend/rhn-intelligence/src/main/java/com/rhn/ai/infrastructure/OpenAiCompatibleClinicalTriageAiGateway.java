@@ -1,6 +1,7 @@
 package com.rhn.ai.infrastructure;
 
 import com.rhn.ai.application.ClinicalAiModelException;
+import com.rhn.ai.application.ModelCallRecorder;
 import com.rhn.ai.application.ClinicalAiRequestOptions;
 import com.rhn.ai.application.ClinicalAssistantSettings;
 import com.rhn.ai.application.ClinicalTriageAiGateway;
@@ -36,8 +37,16 @@ final class OpenAiCompatibleClinicalTriageAiGateway implements ClinicalTriageAiG
     private final ClinicalAssistantSettings settings;
     private final JsonCodec jsonCodec;
     private final HttpClient httpClient;
+    private final ModelCallRecorder recorder;
 
     OpenAiCompatibleClinicalTriageAiGateway(ClinicalAssistantSettings settings, JsonCodec jsonCodec) {
+        this(settings, jsonCodec, ModelCallRecorder.noop());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    OpenAiCompatibleClinicalTriageAiGateway(ClinicalAssistantSettings settings, JsonCodec jsonCodec,
+                                            ModelCallRecorder recorder) {
+        this.recorder = recorder;
         this.settings = settings;
         this.jsonCodec = jsonCodec;
         this.httpClient = HttpClient.newBuilder().connectTimeout(settings.requestTimeout()).build();
@@ -68,17 +77,23 @@ final class OpenAiCompatibleClinicalTriageAiGateway implements ClinicalTriageAiG
         if (active.apiKey() != null) builder.header("Authorization", "Bearer " + active.apiKey());
 
         try {
-            HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                int status = response.statusCode();
-                Reason reason = status == 401 || status == 403 ? Reason.AUTHENTICATION
-                        : status == 429 ? Reason.RATE_LIMIT : Reason.PROVIDER_REJECTED;
-                throw new ClinicalAiModelException(reason, status, "模型服务返回非成功状态：" + status, null);
-            }
-            Result result = jsonCodec.read(extractContent(response.body()), Result.class);
-            if (result == null) throw new ClinicalAiModelException(Reason.INVALID_RESPONSE, null,
-                    "模型服务返回空结果", null);
-            return result;
+            HttpRequest outbound = builder.build();
+            return ModelProviderCall.execute(recorder, "OUTPATIENT_TRIAGE", active.provider(), active.model(), attempt -> {
+                HttpResponse<String> response = httpClient.send(outbound, HttpResponse.BodyHandlers.ofString());
+                if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                    int status = response.statusCode();
+                    ModelProviderCall.openAiUsage(attempt, ModelProviderCall.readErrorBody(jsonCodec, response.body()));
+                    Reason reason = status == 401 || status == 403 ? Reason.AUTHENTICATION
+                            : status == 429 ? Reason.RATE_LIMIT : Reason.PROVIDER_REJECTED;
+                    throw new ClinicalAiModelException(reason, status, "模型服务返回非成功状态：" + status, null);
+                }
+                JsonNode root = jsonCodec.readTree(response.body());
+                ModelProviderCall.openAiUsage(attempt, root);
+                Result result = jsonCodec.read(extractContent(root), Result.class);
+                if (result == null) throw new ClinicalAiModelException(Reason.INVALID_RESPONSE, null,
+                        "模型服务返回空结果", null);
+                return result;
+            });
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new ClinicalAiModelException(Reason.INTERRUPTED, null, "模型请求被中断", exception);
@@ -92,8 +107,7 @@ final class OpenAiCompatibleClinicalTriageAiGateway implements ClinicalTriageAiG
         }
     }
 
-    private String extractContent(String responseBody) {
-        JsonNode root = jsonCodec.readTree(responseBody);
+    private String extractContent(JsonNode root) {
         JsonNode first = root == null ? null : root.path("choices").path(0);
         if (first != null && "length".equals(first.path("finish_reason").asString())) {
             throw new ClinicalAiModelException(Reason.OUTPUT_LIMIT, null, "模型输出被长度上限截断", null);

@@ -33425,36 +33425,303 @@
     "domain": "META",
     "comment": "打印模板制作候选；一行代表一次由内置AI生成或外部智能体导入预检的模板候选记录",
     "columns": [
-      { "logical": "id", "physical": "ID_PRINT_CAND", "comment": "打印模板制作候选主键" },
-      { "logical": "tenant_id", "physical": "ID_TNT", "comment": "租户标识" },
-      { "logical": "document_definition_id", "physical": "ID_PRINT_DOC_DEF", "comment": "目标单据定义标识" },
-      { "logical": "media_profile_id", "physical": "ID_PRINT_MEDIA", "comment": "目标打印介质标识" },
-      { "logical": "baseline_draft_id", "physical": "ID_DRAFT_BASE", "comment": "基线草稿标识，新建导入时为空" },
-      { "logical": "applied_draft_id", "physical": "ID_DRAFT_APPL", "comment": "已应用落库的草稿标识" },
-      { "logical": "task_code", "physical": "CD_TASK", "comment": "标准打印任务编码" },
-      { "logical": "document_type", "physical": "CD_DOC_TYPE", "comment": "单据类型编码" },
-      { "logical": "source_kind", "physical": "CD_SRC_KIND", "comment": "候选来源方式" },
-      { "logical": "source_tool", "physical": "NA_SRC_TOOL", "comment": "声明来源工具名称" },
-      { "logical": "artifact_version", "physical": "CD_ARTF_VER", "comment": "产物封装协议版本" },
-      { "logical": "artifact_id", "physical": "ID_ARTF", "comment": "产物逻辑标识" },
-      { "logical": "contract_hash", "physical": "CD_CNTRCT_HASH", "comment": "业务数据契约摘要" },
-      { "logical": "config_hash", "physical": "CD_CFG_HASH", "comment": "规范化布局配置摘要" },
-      { "logical": "baseline_revision", "physical": "QTY_BASE_REV", "comment": "生成时的基线草稿修订号" },
-      { "logical": "baseline_hash", "physical": "CD_BASE_HASH", "comment": "生成时的基线配置摘要" },
-      { "logical": "idempotency_key", "physical": "CD_IDEMP_KEY", "comment": "应用操作幂等键" },
-      { "logical": "ai_run_id", "physical": "ID_AI_RUN", "comment": "内置AI运行追踪标识" },
-      { "logical": "prompt_version", "physical": "CD_PROMPT_VER", "comment": "内置AI提示词版本" },
-      { "logical": "suggested_template_name", "physical": "NA_TMPL_SUGG", "comment": "建议模板名称" },
-      { "logical": "suggested_template_code", "physical": "CD_TMPL_SUGG", "comment": "建议模板编码" },
-      { "logical": "layout_schema", "physical": "JSON_LAYOUT_SCHEMA", "comment": "布局协议版本" },
-      { "logical": "artifact_json", "physical": "JSON_ARTF", "comment": "规范化模板产物JSON" },
-      { "logical": "validation_report_json", "physical": "JSON_VLDN_RPT", "comment": "结构化校验报告JSON" },
-      { "logical": "candidate_status", "physical": "SD_STATUS", "comment": "候选状态" },
-      { "logical": "revision", "physical": "REVISION", "comment": "乐观锁修订号" },
-      { "logical": "created_at", "physical": "DT_CREATED", "comment": "创建时间" },
-      { "logical": "created_by", "physical": "ID_USER_CREATED", "comment": "创建人标识" },
-      { "logical": "updated_at", "physical": "DT_UPDATED", "comment": "更新时间" },
-      { "logical": "updated_by", "physical": "ID_USER_UPDATED", "comment": "更新人标识" }
+      {
+        "logical": "id",
+        "physical": "ID_PRINT_CAND",
+        "comment": "打印模板制作候选主键"
+      },
+      {
+        "logical": "tenant_id",
+        "physical": "ID_TNT",
+        "comment": "租户标识"
+      },
+      {
+        "logical": "document_definition_id",
+        "physical": "ID_PRINT_DOC_DEF",
+        "comment": "目标单据定义标识"
+      },
+      {
+        "logical": "media_profile_id",
+        "physical": "ID_PRINT_MEDIA",
+        "comment": "目标打印介质标识"
+      },
+      {
+        "logical": "baseline_draft_id",
+        "physical": "ID_DRAFT_BASE",
+        "comment": "基线草稿标识，新建导入时为空"
+      },
+      {
+        "logical": "applied_draft_id",
+        "physical": "ID_DRAFT_APPL",
+        "comment": "已应用落库的草稿标识"
+      },
+      {
+        "logical": "task_code",
+        "physical": "CD_TASK",
+        "comment": "标准打印任务编码"
+      },
+      {
+        "logical": "document_type",
+        "physical": "CD_DOC_TYPE",
+        "comment": "单据类型编码"
+      },
+      {
+        "logical": "source_kind",
+        "physical": "CD_SRC_KIND",
+        "comment": "候选来源方式"
+      },
+      {
+        "logical": "source_tool",
+        "physical": "NA_SRC_TOOL",
+        "comment": "声明来源工具名称"
+      },
+      {
+        "logical": "artifact_version",
+        "physical": "CD_ARTF_VER",
+        "comment": "产物封装协议版本"
+      },
+      {
+        "logical": "artifact_id",
+        "physical": "ID_ARTF",
+        "comment": "产物逻辑标识"
+      },
+      {
+        "logical": "contract_hash",
+        "physical": "CD_CNTRCT_HASH",
+        "comment": "业务数据契约摘要"
+      },
+      {
+        "logical": "config_hash",
+        "physical": "CD_CFG_HASH",
+        "comment": "规范化布局配置摘要"
+      },
+      {
+        "logical": "baseline_revision",
+        "physical": "QTY_BASE_REV",
+        "comment": "生成时的基线草稿修订号"
+      },
+      {
+        "logical": "baseline_hash",
+        "physical": "CD_BASE_HASH",
+        "comment": "生成时的基线配置摘要"
+      },
+      {
+        "logical": "idempotency_key",
+        "physical": "CD_IDEMP_KEY",
+        "comment": "应用操作幂等键"
+      },
+      {
+        "logical": "ai_run_id",
+        "physical": "ID_AI_RUN",
+        "comment": "内置AI运行追踪标识"
+      },
+      {
+        "logical": "prompt_version",
+        "physical": "CD_PROMPT_VER",
+        "comment": "内置AI提示词版本"
+      },
+      {
+        "logical": "suggested_template_name",
+        "physical": "NA_TMPL_SUGG",
+        "comment": "建议模板名称"
+      },
+      {
+        "logical": "suggested_template_code",
+        "physical": "CD_TMPL_SUGG",
+        "comment": "建议模板编码"
+      },
+      {
+        "logical": "layout_schema",
+        "physical": "JSON_LAYOUT_SCHEMA",
+        "comment": "布局协议版本"
+      },
+      {
+        "logical": "artifact_json",
+        "physical": "JSON_ARTF",
+        "comment": "规范化模板产物JSON"
+      },
+      {
+        "logical": "validation_report_json",
+        "physical": "JSON_VLDN_RPT",
+        "comment": "结构化校验报告JSON"
+      },
+      {
+        "logical": "candidate_status",
+        "physical": "SD_STATUS",
+        "comment": "候选状态"
+      },
+      {
+        "logical": "revision",
+        "physical": "REVISION",
+        "comment": "乐观锁修订号"
+      },
+      {
+        "logical": "created_at",
+        "physical": "DT_CREATED",
+        "comment": "创建时间"
+      },
+      {
+        "logical": "created_by",
+        "physical": "ID_USER_CREATED",
+        "comment": "创建人标识"
+      },
+      {
+        "logical": "updated_at",
+        "physical": "DT_UPDATED",
+        "comment": "更新时间"
+      },
+      {
+        "logical": "updated_by",
+        "physical": "ID_USER_UPDATED",
+        "comment": "更新人标识"
+      }
+    ]
+  },
+  {
+    "logical": "aud.ai_model_call",
+    "legacy": "ai_model_call",
+    "physical": "RHN_AUD_AI_CALL",
+    "domain": "AUD",
+    "comment": "大模型调用事实；一行代表一次已发送的业务请求，保留数值和受控维度",
+    "columns": [
+      {
+        "logical": "id",
+        "physical": "ID_CALL",
+        "comment": "模型请求尝试标识，同一次真实发送只记录一次"
+      },
+      {
+        "logical": "tenant_id",
+        "physical": "ID_TNT",
+        "comment": "发起请求时已确认的租户标识"
+      },
+      {
+        "logical": "organization_id",
+        "physical": "ID_ORG",
+        "comment": "发起时服务端工作机构，缺少可信机构时为空"
+      },
+      {
+        "logical": "feature",
+        "physical": "SD_FEATURE",
+        "comment": "请求所属业务功能编码"
+      },
+      {
+        "logical": "provider",
+        "physical": "CD_PROV",
+        "comment": "模型供应商编码，未提供时为空"
+      },
+      {
+        "logical": "model",
+        "physical": "CD_MODEL",
+        "comment": "本次调用的模型标识，未提供时为空"
+      },
+      {
+        "logical": "started_at",
+        "physical": "DT_START",
+        "comment": "本次请求发起时间，请求频率按此时间归属"
+      },
+      {
+        "logical": "ended_at",
+        "physical": "DT_END",
+        "comment": "本次请求完成时间，Token 吞吐按此时间归属"
+      },
+      {
+        "logical": "duration_ms",
+        "physical": "NO_LATENCY",
+        "comment": "整次请求耗时（毫秒）"
+      },
+      {
+        "logical": "first_visible_ms",
+        "physical": "NO_FIRST",
+        "comment": "首个非空可见内容的等待时长（毫秒），未采集时为空"
+      },
+      {
+        "logical": "input_tokens",
+        "physical": "NO_INPUT",
+        "comment": "供应商上报的输入 Token 数，未上报时为空"
+      },
+      {
+        "logical": "output_tokens",
+        "physical": "NO_OUTPUT",
+        "comment": "供应商上报的输出 Token 数，未上报时为空"
+      },
+      {
+        "logical": "total_tokens",
+        "physical": "NO_TOTAL",
+        "comment": "供应商上报的总 Token 数，未上报时为空"
+      },
+      {
+        "logical": "outcome",
+        "physical": "SD_OUTCOME",
+        "comment": "已发送调用的结局：成功、失败、超时或取消"
+      }
+    ]
+  },
+  {
+    "logical": "aud.ai_model_collection",
+    "legacy": "ai_model_collection",
+    "physical": "RHN_AUD_AI_COLLECT",
+    "domain": "AUD",
+    "comment": "大模型调用采集启用记录；一行代表全库共享的采集起点，由服务启用时确定",
+    "columns": [
+      {
+        "logical": "id",
+        "physical": "ID_COLLECT",
+        "comment": "固定值 1 对应本数据库的唯一采集启用记录"
+      },
+      {
+        "logical": "started_at",
+        "physical": "DT_START",
+        "comment": "应用首次启用采集的时间，启用前为空"
+      }
+    ]
+  },
+  {
+    "logical": "aud.ai_model_call_gap",
+    "legacy": "ai_model_call_gap",
+    "physical": "RHN_AUD_AI_CALL_GAP",
+    "domain": "AUD",
+    "comment": "调用事实写入缺口；一行代表一次未能持久化的调用，保留统计筛选维度和时刻",
+    "columns": [
+      {
+        "logical": "id",
+        "physical": "ID_CALL",
+        "comment": "模型请求尝试标识，同一次真实发送只记录一次"
+      },
+      {
+        "logical": "tenant_id",
+        "physical": "ID_TNT",
+        "comment": "发起请求时已确认的租户标识"
+      },
+      {
+        "logical": "organization_id",
+        "physical": "ID_ORG",
+        "comment": "发起时服务端工作机构，缺少可信机构时为空"
+      },
+      {
+        "logical": "feature",
+        "physical": "SD_FEATURE",
+        "comment": "请求所属业务功能编码"
+      },
+      {
+        "logical": "provider",
+        "physical": "CD_PROV",
+        "comment": "模型供应商编码，未提供时为空"
+      },
+      {
+        "logical": "model",
+        "physical": "CD_MODEL",
+        "comment": "本次调用的模型标识，未提供时为空"
+      },
+      {
+        "logical": "started_at",
+        "physical": "DT_START",
+        "comment": "本次请求发起时间，请求频率按此时间归属"
+      },
+      {
+        "logical": "ended_at",
+        "physical": "DT_END",
+        "comment": "本次请求完成时间，Token 吞吐按此时间归属"
+      }
     ]
   }
 ]

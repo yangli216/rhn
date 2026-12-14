@@ -1,5 +1,5 @@
 {
-  "fingerprint": "2ac44c59c09d47ce55feecb682bbf03adca39e330143972ee177665e32405279",
+  "fingerprint": "3aa87c7d4c1929bde47ac33b6abb278af218887df913c072f4dd5dff12328994",
   "tables": [
     {
       "logical": "meta.outpatient_note_form_version",
@@ -4382,7 +4382,7 @@
       "codeReferences": [
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/printing/domain/PrintMediaProfile.java",
-          "line": 12
+          "line": 15
         }
       ]
     },
@@ -5709,6 +5709,460 @@
         {
           "path": "backend/rhn-platform/src/main/java/com/rhn/platform/printing/domain/PrintDeviceBinding.java",
           "line": 16
+        }
+      ]
+    },
+    {
+      "logical": "meta.print_template_candidate",
+      "legacy": "print_template_candidates",
+      "physical": "RHN_META_PRINT_CAND",
+      "domain": "META",
+      "comment": "打印模板制作候选；一行代表一次由内置AI生成或外部智能体导入预检的模板候选记录",
+      "columns": [
+        {
+          "physical": "ID_PRINT_CAND",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 1,
+          "comment": "打印模板制作候选主键",
+          "logical": "id",
+          "catalogComment": "打印模板制作候选主键"
+        },
+        {
+          "physical": "ID_TNT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 2,
+          "comment": "租户标识",
+          "logical": "tenant_id",
+          "catalogComment": "租户标识"
+        },
+        {
+          "physical": "ID_PRINT_DOC_DEF",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 3,
+          "comment": "目标单据定义标识",
+          "logical": "document_definition_id",
+          "catalogComment": "目标单据定义标识"
+        },
+        {
+          "physical": "ID_PRINT_MEDIA",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 4,
+          "comment": "目标打印介质标识",
+          "logical": "media_profile_id",
+          "catalogComment": "目标打印介质标识"
+        },
+        {
+          "physical": "ID_DRAFT_BASE",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 5,
+          "comment": "基线草稿标识，新建导入时为空",
+          "logical": "baseline_draft_id",
+          "catalogComment": "基线草稿标识，新建导入时为空"
+        },
+        {
+          "physical": "ID_DRAFT_APPL",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 6,
+          "comment": "已应用落库的草稿标识",
+          "logical": "applied_draft_id",
+          "catalogComment": "已应用落库的草稿标识"
+        },
+        {
+          "physical": "CD_TASK",
+          "type": "CHARACTER VARYING",
+          "size": 100,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 7,
+          "comment": "标准打印任务编码",
+          "logical": "task_code",
+          "catalogComment": "标准打印任务编码"
+        },
+        {
+          "physical": "CD_DOC_TYPE",
+          "type": "CHARACTER VARYING",
+          "size": 80,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 8,
+          "comment": "单据类型编码",
+          "logical": "document_type",
+          "catalogComment": "单据类型编码"
+        },
+        {
+          "physical": "CD_SRC_KIND",
+          "type": "CHARACTER VARYING",
+          "size": 32,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 9,
+          "comment": "候选来源方式",
+          "logical": "source_kind",
+          "catalogComment": "候选来源方式"
+        },
+        {
+          "physical": "NA_SRC_TOOL",
+          "type": "CHARACTER VARYING",
+          "size": 100,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 10,
+          "comment": "声明来源工具名称",
+          "logical": "source_tool",
+          "catalogComment": "声明来源工具名称"
+        },
+        {
+          "physical": "CD_ARTF_VER",
+          "type": "CHARACTER VARYING",
+          "size": 40,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 11,
+          "comment": "产物封装协议版本",
+          "logical": "artifact_version",
+          "catalogComment": "产物封装协议版本"
+        },
+        {
+          "physical": "ID_ARTF",
+          "type": "CHARACTER VARYING",
+          "size": 120,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 12,
+          "comment": "产物逻辑标识",
+          "logical": "artifact_id",
+          "catalogComment": "产物逻辑标识"
+        },
+        {
+          "physical": "CD_CNTRCT_HASH",
+          "type": "CHARACTER VARYING",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 13,
+          "comment": "业务数据契约摘要",
+          "logical": "contract_hash",
+          "catalogComment": "业务数据契约摘要"
+        },
+        {
+          "physical": "CD_CFG_HASH",
+          "type": "CHARACTER VARYING",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 14,
+          "comment": "规范化布局配置摘要",
+          "logical": "config_hash",
+          "catalogComment": "规范化布局配置摘要"
+        },
+        {
+          "physical": "QTY_BASE_REV",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 15,
+          "comment": "生成时的基线草稿修订号",
+          "logical": "baseline_revision",
+          "catalogComment": "生成时的基线草稿修订号"
+        },
+        {
+          "physical": "CD_BASE_HASH",
+          "type": "CHARACTER VARYING",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 16,
+          "comment": "生成时的基线配置摘要",
+          "logical": "baseline_hash",
+          "catalogComment": "生成时的基线配置摘要"
+        },
+        {
+          "physical": "CD_IDEMP_KEY",
+          "type": "CHARACTER VARYING",
+          "size": 128,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 17,
+          "comment": "应用操作幂等键",
+          "logical": "idempotency_key",
+          "catalogComment": "应用操作幂等键"
+        },
+        {
+          "physical": "ID_AI_RUN",
+          "type": "CHARACTER VARYING",
+          "size": 120,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 18,
+          "comment": "内置AI运行追踪标识",
+          "logical": "ai_run_id",
+          "catalogComment": "内置AI运行追踪标识"
+        },
+        {
+          "physical": "CD_PROMPT_VER",
+          "type": "CHARACTER VARYING",
+          "size": 60,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 19,
+          "comment": "内置AI提示词版本",
+          "logical": "prompt_version",
+          "catalogComment": "内置AI提示词版本"
+        },
+        {
+          "physical": "NA_TMPL_SUGG",
+          "type": "CHARACTER VARYING",
+          "size": 200,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 20,
+          "comment": "建议模板名称",
+          "logical": "suggested_template_name",
+          "catalogComment": "建议模板名称"
+        },
+        {
+          "physical": "CD_TMPL_SUGG",
+          "type": "CHARACTER VARYING",
+          "size": 100,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 21,
+          "comment": "建议模板编码",
+          "logical": "suggested_template_code",
+          "catalogComment": "建议模板编码"
+        },
+        {
+          "physical": "JSON_LAYOUT_SCHEMA",
+          "type": "CHARACTER VARYING",
+          "size": 80,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 22,
+          "comment": "布局协议版本",
+          "logical": "layout_schema",
+          "catalogComment": "布局协议版本"
+        },
+        {
+          "physical": "JSON_ARTF",
+          "type": "CHARACTER LARGE OBJECT",
+          "size": 2147483647,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 23,
+          "comment": "规范化模板产物JSON",
+          "logical": "artifact_json",
+          "catalogComment": "规范化模板产物JSON"
+        },
+        {
+          "physical": "JSON_VLDN_RPT",
+          "type": "CHARACTER LARGE OBJECT",
+          "size": 2147483647,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 24,
+          "comment": "结构化校验报告JSON",
+          "logical": "validation_report_json",
+          "catalogComment": "结构化校验报告JSON"
+        },
+        {
+          "physical": "SD_STATUS",
+          "type": "CHARACTER VARYING",
+          "size": 24,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 25,
+          "comment": "候选状态",
+          "logical": "candidate_status",
+          "catalogComment": "候选状态"
+        },
+        {
+          "physical": "REVISION",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": "0",
+          "ordinal": 26,
+          "comment": "乐观锁修订号",
+          "logical": "revision",
+          "catalogComment": "乐观锁修订号"
+        },
+        {
+          "physical": "DT_CREATED",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 27,
+          "comment": "创建时间",
+          "logical": "created_at",
+          "catalogComment": "创建时间"
+        },
+        {
+          "physical": "ID_USER_CREATED",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 28,
+          "comment": "创建人标识",
+          "logical": "created_by",
+          "catalogComment": "创建人标识"
+        },
+        {
+          "physical": "DT_UPDATED",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 29,
+          "comment": "更新时间",
+          "logical": "updated_at",
+          "catalogComment": "更新时间"
+        },
+        {
+          "physical": "ID_USER_UPDATED",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 30,
+          "comment": "更新人标识",
+          "logical": "updated_by",
+          "catalogComment": "更新人标识"
+        }
+      ],
+      "kind": "BASE TABLE",
+      "primaryKey": [
+        "ID_PRINT_CAND"
+      ],
+      "uniqueKeys": [],
+      "indexes": [
+        {
+          "name": "IX_META_PRINT_CAND_HASH",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "CD_CFG_HASH",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "IX_META_PRINT_CAND_TNT",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_PRINT_DOC_DEF",
+              "direction": "A"
+            },
+            {
+              "position": 3,
+              "name": "DT_CREATED",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "PRIMARY_KEY_74",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_PRINT_CAND",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "CK_META_PRINT_CAND_STATUS",
+          "expression": "\"sd_status\" IN('VALIDATED', 'INVALID', 'APPLIED', 'CONFLICT')"
+        }
+      ],
+      "catalogComment": "打印模板制作候选；一行代表一次由内置AI生成或外部智能体导入预检的模板候选记录",
+      "catalogAvailable": true,
+      "structureAvailable": true,
+      "catalogMissingColumns": [],
+      "annotation": {
+        "revision": 0,
+        "owner": "",
+        "purpose": "",
+        "grain": "",
+        "lifecycle": "",
+        "writeEntry": "",
+        "notes": "",
+        "reviewState": "draft",
+        "reviewer": "",
+        "reviewedAt": null,
+        "relations": [],
+        "fieldNotes": []
+      },
+      "codeReferences": [
+        {
+          "path": "backend/rhn-platform/src/main/java/com/rhn/platform/printing/domain/PrintAuthoringCandidate.java",
+          "line": 15
         }
       ]
     }

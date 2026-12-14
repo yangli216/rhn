@@ -55,6 +55,7 @@ const InsuranceDebugPage = lazy(() => import('../features/settings/InsuranceDebu
   .then((module) => ({ default: module.InsuranceDebugPage })))
 const PaymentChannelManagement = lazy(() => import('../features/settings/PaymentChannelManagement')
   .then((module) => ({ default: module.PaymentChannelManagement })))
+const ModelStatisticsPage = lazy(() => import('../features/settings/model-statistics/ModelStatisticsPage'))
 const AiConfigurationManagement = lazy(() => import('../features/settings/AiConfigurationManagement')
   .then((module) => ({ default: module.AiConfigurationManagement })))
 const PrintConfigurationPage = lazy(() => import('../features/settings/PrintConfigurationPage')
@@ -376,6 +377,8 @@ export const NAVIGATION_NODES: NavigationNode[] = [
       }] : []),
       { id: 'insurance-debug', label: '医保调试控制台', icon: 'card', to: '/settings/insurance-debug', requiredAuthority: 'INSURANCE_DEBUG.VIEW' },
       { id: 'ai-assistant', label: 'AI助理配置', icon: 'sparkles', to: '/settings/ai-assistant', requiredAuthority: 'AI_CONFIGURATION.MANAGE' },
+      { id: 'ai-usage', label: '大模型用量分析', icon: 'sparkles', to: '/settings/ai-usage', requiredAuthority: 'AI_USAGE.VIEW' },
+      { id: 'ai-monitor', label: '大模型运行监控', icon: 'clinical', to: '/settings/ai-monitor', requiredAuthority: 'AI_MONITOR.VIEW' },
       { id: 'system-parameters', label: '系统运行参数', icon: 'sparkles', to: '/settings/system-parameters', requiredAuthority: 'AI_CONFIGURATION.MANAGE' },
       { id: 'business-maintenance', label: '业务初始化与清理', icon: 'refresh', to: '/settings/business-maintenance', requiredAuthority: 'MAINTENANCE.VIEW' },
       { id: 'presence', label: '在线用户', icon: 'user', to: '/settings/presence', requiredAuthority: 'PRESENCE.USER.READ' },
@@ -530,6 +533,8 @@ export function tabForPath(pathname: string): WorkspaceTab | null {
   if (pathname === '/settings/print-config') return { id: pathname, path: pathname, title: '打印配置', icon: 'print', closeable: true }
   if (pathname === '/settings/print-studio') return { id: pathname, path: pathname, title: '打印设计', icon: 'print', closeable: true }
   if (pathname === '/settings/payment-channels') return { id: pathname, path: pathname, title: '支付渠道', icon: 'settings', closeable: true }
+  if (pathname === '/settings/ai-usage') return { id: pathname, path: pathname, title: '大模型用量分析', icon: 'sparkles', closeable: true }
+  if (pathname === '/settings/ai-monitor') return { id: pathname, path: pathname, title: '大模型运行监控', icon: 'clinical', closeable: true }
   if (pathname === '/settings/ai-assistant') return { id: pathname, path: pathname, title: 'AI助理配置', icon: 'sparkles', closeable: true }
   if (pathname === '/settings/dictionaries') return { id: pathname, path: pathname, title: '字典管理', icon: 'settings', closeable: true }
   if (pathname === '/settings/dictionary-attributes') return { id: pathname, path: pathname, title: '字典扩展配置', icon: 'settings', closeable: true }
@@ -1299,6 +1304,12 @@ export function AppShell() {
                     contextKey={JSON.stringify([session.tenantId, session.userId, tabSlot.clinicalContext, [...tabAuthorities].sort()])}
                     preferredOrganizationId={tabSlot.clinicalContext.organization.id}
                     canManage={tabAuthorities.has('PAYMENT_CONFIGURATION.MANAGE') || tabAuthorities.has('ROLE_ADMIN')} reconciliationAuthorities={[...tabAuthorities]} />} />
+                  {(['usage', 'monitor'] as const).map((module) => {
+                    const identity = JSON.stringify([session.tenantId, session.userId, workContextKey(tabSlot.option), [...tabAuthorities].sort()])
+                    return <Route key={module} path={`/settings/ai-${module}`} element={<ModelStatisticsPage
+                      key={identity} api={tabSlot.api} module={module} organizationName={tabSlot.option.organizationName}
+                      contextKey={identity} />} />
+                  })}
                   <Route path="/settings/ai-assistant" element={<AiConfigurationManagement api={tabSlot.api} />} />
                   <Route path="/settings/dictionaries" element={<DictionaryManagement api={tabSlot.api}
                     onOpenAttributeConfiguration={(dictionaryId) => navigate(`/settings/dictionary-attributes?dictionaryId=${dictionaryId}`)} />} />

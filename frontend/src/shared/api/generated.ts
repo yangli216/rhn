@@ -628,6 +628,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai/statistics/monitor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["monitor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/statistics/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/allergen-terms": {
         parameters: {
             query?: never;
@@ -24034,6 +24066,91 @@ export interface components {
             pollIntervalSeconds?: number;
             qrContent?: string;
         };
+        ModelMonitorMinute: {
+            minute?: string;
+            totals?: components["schemas"]["ModelMonitorTotals"];
+        };
+        ModelMonitorResponse: {
+            context?: components["schemas"]["ModelStatisticsContext"];
+            summary?: components["schemas"]["ModelMonitorTotals"];
+            trend?: components["schemas"]["ModelMonitorMinute"][];
+            unassigned?: components["schemas"]["ModelMonitorTotals"];
+        };
+        ModelMonitorTotals: {
+            /** Format: double */
+            averageFirstVisibleMs?: number | null;
+            /** Format: double */
+            averageLatencyMs?: number | null;
+            /** Format: double */
+            averageOutputTokensPerSecond?: number | null;
+            /** Format: int64 */
+            cancelled?: number;
+            /** Format: int64 */
+            completed?: number;
+            /** Format: int64 */
+            failed?: number;
+            /** Format: int64 */
+            firstVisibleSamples?: number;
+            /** Format: int64 */
+            outputSpeedSamples?: number;
+            p95LatencyMs?: number | null;
+            /** Format: int64 */
+            requests?: number;
+            /** Format: int64 */
+            success?: number;
+            /** Format: int64 */
+            timeouts?: number;
+            /** Format: int64 */
+            totalSamples?: number;
+            totalTokens?: number | null;
+        };
+        ModelStatisticsContext: {
+            canViewTenant?: boolean;
+            /** Format: date-time */
+            collectionStartedAt?: string | null;
+            /** Format: date-time */
+            from?: string;
+            /** Format: int64 */
+            gapCount?: number;
+            historyStatus?: string;
+            /** @example 824633720832983041 */
+            organizationId?: string | null;
+            scope?: string;
+            timezone?: string;
+            /** Format: date-time */
+            to?: string;
+        };
+        ModelUsageBucket: {
+            bucket?: string;
+            totals?: components["schemas"]["ModelUsageTotals"];
+        };
+        ModelUsageGroup: {
+            displayName?: string | null;
+            key?: string | null;
+            totals?: components["schemas"]["ModelUsageTotals"];
+        };
+        ModelUsageResponse: {
+            byFeature?: components["schemas"]["ModelUsageGroup"][];
+            byModel?: components["schemas"]["ModelUsageGroup"][];
+            context?: components["schemas"]["ModelStatisticsContext"];
+            granularity?: string;
+            summary?: components["schemas"]["ModelUsageTotals"];
+            trend?: components["schemas"]["ModelUsageBucket"][];
+            unassigned?: components["schemas"]["ModelUsageTotals"];
+        };
+        ModelUsageTotals: {
+            /** Format: int64 */
+            calls?: number;
+            /** Format: int64 */
+            inputSamples?: number;
+            inputTokens?: number | null;
+            /** Format: int64 */
+            outputSamples?: number;
+            outputTokens?: number | null;
+            /** Format: int64 */
+            totalSamples?: number;
+            totalTokens?: number | null;
+        };
         MovementRequest: {
             commandCode: string;
             /** @example 824633720832983041 */
@@ -34870,6 +34987,78 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PrintAiModelStatusView"];
+                };
+            };
+        };
+    };
+    monitor: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                model?: string;
+                feature?: string;
+                scope?: string;
+                organizationId?: string;
+            };
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ModelMonitorResponse"];
+                };
+            };
+        };
+    };
+    usage: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                model?: string;
+                feature?: string;
+                scope?: string;
+                organizationId?: string;
+            };
+            header: {
+                /** @description 当前县域医共体租户标识 */
+                "X-Tenant-Id": string;
+                /** @description 调用链关联号；未提供时由服务端生成 */
+                "X-Correlation-Id"?: string;
+                /** @description 当前受信工作机构；任务、通知和门户聚合接口必须提供 */
+                "X-Organization-Id"?: string;
+                /** @description 当前受信工作科室；必须属于当前机构且在用户有效授权范围内 */
+                "X-Department-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ModelUsageResponse"];
                 };
             };
         };

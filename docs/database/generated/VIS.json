@@ -1,5 +1,5 @@
 {
-  "fingerprint": "2ac44c59c09d47ce55feecb682bbf03adca39e330143972ee177665e32405279",
+  "fingerprint": "3aa87c7d4c1929bde47ac33b6abb278af218887df913c072f4dd5dff12328994",
   "tables": [
     {
       "logical": "vis.allergy_intolerance",
@@ -1081,6 +1081,244 @@
       ]
     },
     {
+      "logical": "vis.clinical_document_signature",
+      "legacy": "clinical_document_signatures",
+      "physical": "RHN_VIS_CLIN_DOC_SIGN",
+      "domain": "VIS",
+      "comment": "临床文书签名；一行代表一名签署人对一个文书版本的一次签名",
+      "columns": [
+        {
+          "physical": "ID_CLIN_DOC_SIGN",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 1,
+          "comment": "临床文书签名主键",
+          "logical": "id",
+          "catalogComment": "临床文书签名主键"
+        },
+        {
+          "physical": "ID_TNT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 2,
+          "comment": "租户标识",
+          "logical": "tenant_id",
+          "catalogComment": "租户标识"
+        },
+        {
+          "physical": "ID_CLIN_DOC",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 3,
+          "comment": "文书标识",
+          "logical": "document_id",
+          "catalogComment": "文书标识"
+        },
+        {
+          "physical": "CD_VER_NUMBER",
+          "type": "INTEGER",
+          "size": 32,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 4,
+          "comment": "被签署的文书版本编号",
+          "logical": "version_number",
+          "catalogComment": "被签署的文书版本编号"
+        },
+        {
+          "physical": "SD_SIGN_MEANING",
+          "type": "CHARACTER VARYING",
+          "size": 100,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 5,
+          "comment": "签名含义：AUTHOR 书写者签名，ATTENDING_REVIEW 主治医师审签，CHIEF_REVIEW 主任（副主任）医师审签",
+          "logical": "meaning",
+          "catalogComment": "签名含义：AUTHOR 书写者签名，ATTENDING_REVIEW 主治医师审签，CHIEF_REVIEW 主任（副主任）医师审签"
+        },
+        {
+          "physical": "ID_USER_SIGNED",
+          "type": "CHARACTER VARYING",
+          "size": 100,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 6,
+          "comment": "签署人标识",
+          "logical": "signed_by",
+          "catalogComment": "签署人标识"
+        },
+        {
+          "physical": "ID_PRACT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 7,
+          "comment": "签署人执业人员标识",
+          "logical": "practitioner_id",
+          "catalogComment": "签署人执业人员标识"
+        },
+        {
+          "physical": "SD_PROF_TITLE",
+          "type": "CHARACTER VARYING",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 8,
+          "comment": "签名时的职称快照，字典 PRACT_PROF_TITLE",
+          "logical": "professional_title",
+          "catalogComment": "签名时的职称快照，字典 PRACT_PROF_TITLE"
+        },
+        {
+          "physical": "DT_SIGNED",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 9,
+          "comment": "签署时间",
+          "logical": "signed_at",
+          "catalogComment": "签署时间"
+        },
+        {
+          "physical": "ID_CRYPTO_EVID_SIGN",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 10,
+          "comment": "签名证据标识",
+          "logical": "signature_evidence_id",
+          "catalogComment": "签名证据标识"
+        }
+      ],
+      "kind": "BASE TABLE",
+      "primaryKey": [
+        "ID_CLIN_DOC_SIGN"
+      ],
+      "uniqueKeys": [
+        {
+          "name": "UK_VIS_CLIN_DOC_SIGN_SIGNER",
+          "columns": [
+            "ID_CLIN_DOC",
+            "CD_VER_NUMBER",
+            "ID_USER_SIGNED"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "FK_VIS_CLIN_DOC_SIGN_DOC_INDEX_A",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_CLIN_DOC",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "IX_VIS_CLIN_DOC_SIGN_DOC",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_CLIN_DOC",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "PRIMARY_KEY_A5B",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_CLIN_DOC_SIGN",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        },
+        {
+          "name": "UK_VIS_CLIN_DOC_SIGN_SIGNER_INDEX_A",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_CLIN_DOC",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "CD_VER_NUMBER",
+              "direction": "A"
+            },
+            {
+              "position": 3,
+              "name": "ID_USER_SIGNED",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        }
+      ],
+      "checks": [],
+      "catalogComment": "临床文书签名；一行代表一名签署人对一个文书版本的一次签名",
+      "catalogAvailable": true,
+      "structureAvailable": true,
+      "catalogMissingColumns": [],
+      "annotation": {
+        "revision": 0,
+        "owner": "",
+        "purpose": "",
+        "grain": "",
+        "lifecycle": "",
+        "writeEntry": "",
+        "notes": "",
+        "reviewState": "draft",
+        "reviewer": "",
+        "reviewedAt": null,
+        "relations": [],
+        "fieldNotes": []
+      },
+      "codeReferences": [
+        {
+          "path": "backend/rhn-health-core/src/main/java/com/rhn/healthcore/clinicaldocument/ClinicalDocumentSignature.java",
+          "line": 16
+        },
+        {
+          "path": "backend/rhn-health-core/src/main/java/com/rhn/healthcore/maintenance/HealthCoreMaintenanceTables.java",
+          "line": 25
+        }
+      ]
+    },
+    {
       "logical": "vis.clinical_document_version",
       "legacy": "clinical_document_versions",
       "physical": "RHN_VIS_CLIN_DOC_VER",
@@ -1496,7 +1734,7 @@
         },
         {
           "path": "backend/rhn-health-core/src/main/java/com/rhn/healthcore/maintenance/HealthCoreMaintenanceTables.java",
-          "line": 25
+          "line": 26
         }
       ]
     },
@@ -3990,7 +4228,7 @@
       "codeReferences": [
         {
           "path": "backend/rhn-analytics/src/main/java/com/rhn/analytics/semantic/plan/QueryPlanner.java",
-          "line": 439
+          "line": 440
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/outpatient/encounter/EncounterDiagnosis.java",
@@ -4930,6 +5168,78 @@
           "comment": "变更人标识",
           "logical": "changed_by",
           "catalogComment": "变更人标识"
+        },
+        {
+          "physical": "ID_SVC_LOC_WARD",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 10,
+          "comment": "病区位置标识快照",
+          "logical": "ward_location_id",
+          "catalogComment": "病区位置标识快照"
+        },
+        {
+          "physical": "NA_WARD_SNAP",
+          "type": "CHARACTER VARYING",
+          "size": 200,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 11,
+          "comment": "病区名称快照",
+          "logical": "ward_name_snapshot",
+          "catalogComment": "病区名称快照"
+        },
+        {
+          "physical": "ID_SVC_LOC_ROOM",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 12,
+          "comment": "病房位置标识快照",
+          "logical": "room_location_id",
+          "catalogComment": "病房位置标识快照"
+        },
+        {
+          "physical": "NA_ROOM_SNAP",
+          "type": "CHARACTER VARYING",
+          "size": 200,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 13,
+          "comment": "病房名称快照",
+          "logical": "room_name_snapshot",
+          "catalogComment": "病房名称快照"
+        },
+        {
+          "physical": "CD_BED_SNAP",
+          "type": "CHARACTER VARYING",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 14,
+          "comment": "床位编码快照",
+          "logical": "bed_code_snapshot",
+          "catalogComment": "床位编码快照"
+        },
+        {
+          "physical": "NA_BED_SNAP",
+          "type": "CHARACTER VARYING",
+          "size": 200,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 15,
+          "comment": "床号名称快照",
+          "logical": "bed_name_snapshot",
+          "catalogComment": "床号名称快照"
         }
       ],
       "kind": "BASE TABLE",
@@ -4947,7 +5257,7 @@
       ],
       "indexes": [
         {
-          "name": "FK_VIS_ENC_LOC_HI_SYS_TNT_ENC__INDEX_D",
+          "name": "FK_VIS_ENC_LOC_HI_SYS_TNT_ENC__INDEX_C",
           "columns": [
             {
               "position": 1,
@@ -4958,7 +5268,7 @@
           "unique": false
         },
         {
-          "name": "FK_VIS_ENC_LOC_HI_VIS_ENC_ENC__INDEX_D",
+          "name": "FK_VIS_ENC_LOC_HI_VIS_ENC_ENC__INDEX_C",
           "columns": [
             {
               "position": 1,
@@ -4974,7 +5284,7 @@
           "unique": false
         },
         {
-          "name": "FK_VIS_ENC_LOC_HI_VIS_SVC_ENC__INDEX_D",
+          "name": "FK_VIS_ENC_LOC_HI_VIS_SVC_ENC__INDEX_C",
           "columns": [
             {
               "position": 1,
@@ -5037,7 +5347,7 @@
           "unique": false
         },
         {
-          "name": "PRIMARY_KEY_D8",
+          "name": "PRIMARY_KEY_CBE",
           "columns": [
             {
               "position": 1,
@@ -5048,7 +5358,7 @@
           "unique": true
         },
         {
-          "name": "UK_VIS_ENC_LOC_HI_ENC_LOC_HIST_INDEX_D",
+          "name": "UK_VIS_ENC_LOC_HI_ENC_LOC_HIST_INDEX_C",
           "columns": [
             {
               "position": 1,
@@ -6435,7 +6745,7 @@
       "codeReferences": [
         {
           "path": "backend/rhn-analytics/src/main/java/com/rhn/analytics/semantic/plan/QueryPlanner.java",
-          "line": 438
+          "line": 439
         },
         {
           "path": "backend/rhn-app/src/main/java/com/rhn/portal/dashboard/PortalSummaryService.java",
@@ -6475,7 +6785,7 @@
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/outpatient/encounter/Encounter.java",
-          "line": 16
+          "line": 17
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/outpatient/encounter/JpaEncounterDiagnosisDirectory.java",
@@ -6547,7 +6857,7 @@
         },
         {
           "path": "backend/rhn-health-core/src/main/java/com/rhn/healthcore/allergy/AllergyService.java",
-          "line": 200
+          "line": 205
         }
       ]
     },
@@ -6877,7 +7187,7 @@
       "codeReferences": [
         {
           "path": "backend/rhn-health-core/src/main/java/com/rhn/healthcore/maintenance/HealthCoreMaintenanceTables.java",
-          "line": 26
+          "line": 27
         },
         {
           "path": "backend/rhn-health-core/src/main/java/com/rhn/healthcore/timeline/HealthEvent.java",
@@ -7690,25 +8000,13 @@
           "catalogComment": "responsiblenurse标识"
         },
         {
-          "physical": "PRICE_BED_DAY",
-          "type": "DECIMAL",
-          "size": 18,
-          "scale": 2,
-          "nullable": true,
-          "defaultValue": null,
-          "ordinal": 9,
-          "comment": "daily床位rate",
-          "logical": "daily_bed_rate",
-          "catalogComment": "daily床位rate"
-        },
-        {
           "physical": "DT_UPDATED",
           "type": "TIMESTAMP WITH TIME ZONE",
           "size": 32,
           "scale": 6,
           "nullable": false,
           "defaultValue": null,
-          "ordinal": 10,
+          "ordinal": 9,
           "comment": "更新时间",
           "logical": "updated_at",
           "catalogComment": "更新时间"
@@ -7720,7 +8018,7 @@
           "scale": 0,
           "nullable": false,
           "defaultValue": null,
-          "ordinal": 11,
+          "ordinal": 10,
           "comment": "更新人标识",
           "logical": "updated_by",
           "catalogComment": "更新人标识"
@@ -7732,7 +8030,7 @@
           "scale": 0,
           "nullable": true,
           "defaultValue": null,
-          "ordinal": 12,
+          "ordinal": 11,
           "comment": "收费目录项目标识",
           "logical": "charge_catalog_item_id",
           "catalogComment": "收费目录项目标识"
@@ -7753,7 +8051,7 @@
       ],
       "indexes": [
         {
-          "name": "FK_VIS_INP_BED_PR_BD_CATAL_IP__INDEX_4",
+          "name": "FK_VIS_INP_BED_PR_BD_CATAL_IP__INDEX_C",
           "columns": [
             {
               "position": 1,
@@ -7790,7 +8088,7 @@
           "unique": false
         },
         {
-          "name": "PRIMARY_KEY_41",
+          "name": "PRIMARY_KEY_CC",
           "columns": [
             {
               "position": 1,
@@ -7801,7 +8099,7 @@
           "unique": true
         },
         {
-          "name": "UK_VIS_INP_BED_PR_INP_BED_TENA_INDEX_4",
+          "name": "UK_VIS_INP_BED_PR_INP_BED_TENA_INDEX_C",
           "columns": [
             {
               "position": 1,
@@ -7821,10 +8119,6 @@
         {
           "name": "CK_VIS_INP_BED_PR_INP_BED_GEND",
           "expression": "\"sd_gender_rstrct\" IN('ANY', '1', '2')"
-        },
-        {
-          "name": "CK_VIS_INP_BED_PR_INP_BED_RATE",
-          "expression": "(\"price_bed_day\" IS NULL)\n    OR (\"price_bed_day\" >= CAST(0 AS NUMERIC(1)))"
         },
         {
           "name": "CK_VIS_INP_BED_PR_INP_BED_STAT",
@@ -7856,7 +8150,450 @@
       "codeReferences": [
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/inpatient/domain/InpatientBedProfile.java",
-          "line": 13
+          "line": 12
+        }
+      ]
+    },
+    {
+      "logical": "vis.inpatient_room_profile",
+      "legacy": "inpatient_room_profiles",
+      "physical": "RHN_VIS_INP_ROOM_PROF",
+      "domain": "VIS",
+      "comment": "住院病房档案；一行代表一个住院病房的业务属性配置",
+      "columns": [
+        {
+          "physical": "ID_SVC_LOC_ROOM",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 1,
+          "comment": "病房位置标识",
+          "logical": "room_location_id",
+          "catalogComment": "病房位置标识"
+        },
+        {
+          "physical": "REVISION",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": "0",
+          "ordinal": 2,
+          "comment": "乐观锁修订号",
+          "logical": "revision",
+          "catalogComment": "乐观锁修订号"
+        },
+        {
+          "physical": "ID_TNT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 3,
+          "comment": "租户标识",
+          "logical": "tenant_id",
+          "catalogComment": "租户标识"
+        },
+        {
+          "physical": "SD_ROOM_TYPE",
+          "type": "CHARACTER VARYING",
+          "size": 32,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 4,
+          "comment": "病房类型",
+          "logical": "room_type",
+          "catalogComment": "病房类型"
+        },
+        {
+          "physical": "SD_GENDER_RSTRCT",
+          "type": "CHARACTER VARYING",
+          "size": 16,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 5,
+          "comment": "性别限制",
+          "logical": "gender_restriction",
+          "catalogComment": "性别限制"
+        },
+        {
+          "physical": "DT_UPDATED",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 6,
+          "comment": "更新时间",
+          "logical": "updated_at",
+          "catalogComment": "更新时间"
+        },
+        {
+          "physical": "ID_USER_UPDATED",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 7,
+          "comment": "更新人标识",
+          "logical": "updated_by",
+          "catalogComment": "更新人标识"
+        }
+      ],
+      "kind": "BASE TABLE",
+      "primaryKey": [
+        "ID_SVC_LOC_ROOM"
+      ],
+      "uniqueKeys": [
+        {
+          "name": "UK_VIS_INP_ROOM_PR_TENANT",
+          "columns": [
+            "ID_TNT",
+            "ID_SVC_LOC_ROOM"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY_KEY_9",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_SVC_LOC_ROOM",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        },
+        {
+          "name": "UK_VIS_INP_ROOM_PR_TENANT_INDEX_9",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_SVC_LOC_ROOM",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "CK_VIS_INP_ROOM_PR_GEND",
+          "expression": "\"sd_gender_rstrct\" IN('ANY', '1', '2')"
+        },
+        {
+          "name": "CK_VIS_INP_ROOM_PR_TYPE",
+          "expression": "\"sd_room_type\" IN('ORDINARY', 'SINGLE', 'ISOLATION', 'RESCUE')"
+        }
+      ],
+      "catalogComment": "住院病房档案；一行代表一个住院病房的业务属性配置",
+      "catalogAvailable": true,
+      "structureAvailable": true,
+      "catalogMissingColumns": [],
+      "annotation": {
+        "revision": 0,
+        "owner": "",
+        "purpose": "",
+        "grain": "",
+        "lifecycle": "",
+        "writeEntry": "",
+        "notes": "",
+        "reviewState": "draft",
+        "reviewer": "",
+        "reviewedAt": null,
+        "relations": [],
+        "fieldNotes": []
+      },
+      "codeReferences": [
+        {
+          "path": "backend/rhn-clinical/src/main/java/com/rhn/inpatient/domain/InpatientRoomProfile.java",
+          "line": 12
+        }
+      ]
+    },
+    {
+      "logical": "vis.ward_department",
+      "legacy": "ward_departments",
+      "physical": "RHN_VIS_WARD_DEPT",
+      "domain": "VIS",
+      "comment": "病区关联科室；一行代表一个病区与一个临床科室的收治关联关系",
+      "columns": [
+        {
+          "physical": "ID_WARD_DEPT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 1,
+          "comment": "主键",
+          "logical": "id",
+          "catalogComment": "主键"
+        },
+        {
+          "physical": "ID_TNT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 2,
+          "comment": "租户标识",
+          "logical": "tenant_id",
+          "catalogComment": "租户标识"
+        },
+        {
+          "physical": "ID_ORG",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 3,
+          "comment": "机构标识",
+          "logical": "organization_id",
+          "catalogComment": "机构标识"
+        },
+        {
+          "physical": "ID_WARD",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 4,
+          "comment": "病区服务位置标识",
+          "logical": "ward_id",
+          "catalogComment": "病区服务位置标识"
+        },
+        {
+          "physical": "ID_DEPT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 5,
+          "comment": "关联临床科室标识",
+          "logical": "department_id",
+          "catalogComment": "关联临床科室标识"
+        },
+        {
+          "physical": "DT_CREATED",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 6,
+          "comment": "创建时间",
+          "logical": "created_at",
+          "catalogComment": "创建时间"
+        },
+        {
+          "physical": "ID_USER_CREATED",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 7,
+          "comment": "创建人标识",
+          "logical": "created_by",
+          "catalogComment": "创建人标识"
+        }
+      ],
+      "kind": "BASE TABLE",
+      "primaryKey": [
+        "ID_WARD_DEPT"
+      ],
+      "uniqueKeys": [
+        {
+          "name": "UK_VIS_WARD_DEPT_PAIR",
+          "columns": [
+            "ID_TNT",
+            "ID_WARD",
+            "ID_DEPT"
+          ]
+        },
+        {
+          "name": "UK_VIS_WARD_DEPT_TENANT",
+          "columns": [
+            "ID_TNT",
+            "ID_WARD_DEPT"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "FK_VIS_WARD_DEPT_DEPT_INDEX_2",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_ORG",
+              "direction": "A"
+            },
+            {
+              "position": 3,
+              "name": "ID_DEPT",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "FK_VIS_WARD_DEPT_ORG_INDEX_2",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_ORG",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "FK_VIS_WARD_DEPT_TNT_INDEX_2",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "FK_VIS_WARD_DEPT_WARD_INDEX_2",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_WARD",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "IX_VIS_WARD_DEPT_ORG_DEPT",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_ORG",
+              "direction": "A"
+            },
+            {
+              "position": 3,
+              "name": "ID_DEPT",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "PRIMARY_KEY_257",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_WARD_DEPT",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        },
+        {
+          "name": "UK_VIS_WARD_DEPT_PAIR_INDEX_2",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_WARD",
+              "direction": "A"
+            },
+            {
+              "position": 3,
+              "name": "ID_DEPT",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        },
+        {
+          "name": "UK_VIS_WARD_DEPT_TENANT_INDEX_2",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_WARD_DEPT",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        }
+      ],
+      "checks": [],
+      "catalogComment": "病区关联科室；一行代表一个病区与一个临床科室的收治关联关系",
+      "catalogAvailable": true,
+      "structureAvailable": true,
+      "catalogMissingColumns": [],
+      "annotation": {
+        "revision": 0,
+        "owner": "",
+        "purpose": "",
+        "grain": "",
+        "lifecycle": "",
+        "writeEntry": "",
+        "notes": "",
+        "reviewState": "draft",
+        "reviewer": "",
+        "reviewedAt": null,
+        "relations": [],
+        "fieldNotes": []
+      },
+      "codeReferences": [
+        {
+          "path": "backend/rhn-clinical/src/main/java/com/rhn/inpatient/domain/InpatientWardDepartment.java",
+          "line": 12
         }
       ]
     },
@@ -8503,6 +9240,30 @@
           "comment": "入院备注",
           "logical": "admission_note",
           "catalogComment": "入院备注"
+        },
+        {
+          "physical": "ID_DEPT_ADM",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 22,
+          "comment": "入院科室标识（收治的临床科室）；历史记录为空",
+          "logical": "admission_department_id",
+          "catalogComment": "入院科室标识（收治的临床科室）；历史记录为空"
+        },
+        {
+          "physical": "ID_SVC_LOC_WARD",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 23,
+          "comment": "入院病区标识（服务位置 WARD 节点）；跨病区转床时随之更新为当前病区；历史记录为空",
+          "logical": "ward_location_id",
+          "catalogComment": "入院病区标识（服务位置 WARD 节点）；跨病区转床时随之更新为当前病区；历史记录为空"
         }
       ],
       "kind": "BASE TABLE",
@@ -8520,7 +9281,7 @@
       ],
       "indexes": [
         {
-          "name": "FK_VIS_INP_EPISOD_VIS_SVC_INP__INDEX_D",
+          "name": "FK_VIS_INP_EPISOD_VIS_SVC_INP__INDEX_2",
           "columns": [
             {
               "position": 1,
@@ -8536,7 +9297,7 @@
           "unique": false
         },
         {
-          "name": "FK_VIS_INP_EPISOD_VIS_SVC_IN_1_INDEX_D",
+          "name": "FK_VIS_INP_EPISOD_VIS_SVC_IN_1_INDEX_2",
           "columns": [
             {
               "position": 1,
@@ -8552,7 +9313,7 @@
           "unique": false
         },
         {
-          "name": "PRIMARY_KEY_D98",
+          "name": "PRIMARY_KEY_27C",
           "columns": [
             {
               "position": 1,
@@ -8563,7 +9324,7 @@
           "unique": true
         },
         {
-          "name": "UK_VIS_INP_EPISOD_INP_EP_DETAI_INDEX_D",
+          "name": "UK_VIS_INP_EPISOD_INP_EP_DETAI_INDEX_2",
           "columns": [
             {
               "position": 1,
@@ -8941,7 +9702,7 @@
       "checks": [
         {
           "name": "CK_VIS_INP_EVT_INP_EVT_TYPE",
-          "expression": "\"sd_evt_type\" IN('ADMITTED', 'TRANSFERRED', 'DISCHARGED', 'BED_STATUS_CHANGED')"
+          "expression": "\"sd_evt_type\" IN('ADMITTED', 'TRANSFERRED', 'DISCHARGED', 'BED_STATUS_CHANGED', 'BED_ASSIGNED')"
         }
       ],
       "catalogComment": "住院事件；一行代表一条住院事件记录",
@@ -10281,7 +11042,7 @@
           "unique": false
         },
         {
-          "name": "PRIMARY_KEY_12699",
+          "name": "PRIMARY_KEY_1269A",
           "columns": [
             {
               "position": 1,
@@ -12152,11 +12913,929 @@
       "codeReferences": [
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/inpatient/domain/ServiceLocation.java",
-          "line": 14
+          "line": 15
+        }
+      ]
+    },
+    {
+      "logical": "vis.inpatient_insurance_registration",
+      "legacy": "inpatient_insurance_registrations",
+      "physical": "RHN_VIS_INP_INS_REG",
+      "domain": "VIS",
+      "comment": "住院医保登记结果；一行代表一次住院周期在医保平台的住院登记（2401）结果",
+      "columns": [
+        {
+          "physical": "ID_INP_INS_REG",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 1,
+          "comment": "主键",
+          "logical": "id",
+          "catalogComment": "主键"
         },
         {
-          "path": "backend/rhn-clinical/src/main/java/com/rhn/pharmacy/application/WardDeliveryApplicationService.java",
-          "line": 289
+          "physical": "REVISION",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": "0",
+          "ordinal": 2,
+          "comment": "乐观锁版本",
+          "logical": "revision",
+          "catalogComment": "乐观锁版本"
+        },
+        {
+          "physical": "ID_TNT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 3,
+          "comment": "租户标识",
+          "logical": "tenant_id",
+          "catalogComment": "租户标识"
+        },
+        {
+          "physical": "ID_ORG",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 4,
+          "comment": "机构标识",
+          "logical": "organization_id",
+          "catalogComment": "机构标识"
+        },
+        {
+          "physical": "ID_CARE_EPISODE",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 5,
+          "comment": "住院周期标识",
+          "logical": "episode_id",
+          "catalogComment": "住院周期标识"
+        },
+        {
+          "physical": "ID_PAT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 6,
+          "comment": "患者标识",
+          "logical": "resident_id",
+          "catalogComment": "患者标识"
+        },
+        {
+          "physical": "ID_PAT_COVER",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 7,
+          "comment": "登记所用的患者保障标识；未取得参保身份时为空",
+          "logical": "coverage_id",
+          "catalogComment": "登记所用的患者保障标识；未取得参保身份时为空"
+        },
+        {
+          "physical": "CD_INS_TYPE",
+          "type": "CHARACTER VARYING",
+          "size": 16,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 8,
+          "comment": "险种类型编码，如 310、390",
+          "logical": "insurance_type_code",
+          "catalogComment": "险种类型编码，如 310、390"
+        },
+        {
+          "physical": "CD_PSN_NO",
+          "type": "CHARACTER VARYING",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 9,
+          "comment": "医保人员编号",
+          "logical": "person_no",
+          "catalogComment": "医保人员编号"
+        },
+        {
+          "physical": "SD_STATUS",
+          "type": "CHARACTER VARYING",
+          "size": 32,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 10,
+          "comment": "登记状态：REGISTERED 已登记，FAILED 失败",
+          "logical": "status",
+          "catalogComment": "登记状态：REGISTERED 已登记，FAILED 失败"
+        },
+        {
+          "physical": "CD_MDTRT",
+          "type": "CHARACTER VARYING",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 11,
+          "comment": "医保就诊标识 mdtrt_id；失败时为空",
+          "logical": "insurance_visit_no",
+          "catalogComment": "医保就诊标识 mdtrt_id；失败时为空"
+        },
+        {
+          "physical": "CD_EXT_REF",
+          "type": "CHARACTER VARYING",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 12,
+          "comment": "医保平台返回的外部流水；平台未返回时为空",
+          "logical": "external_ref",
+          "catalogComment": "医保平台返回的外部流水；平台未返回时为空"
+        },
+        {
+          "physical": "CD_FAIL",
+          "type": "CHARACTER VARYING",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 13,
+          "comment": "失败原因编码",
+          "logical": "failure_code",
+          "catalogComment": "失败原因编码"
+        },
+        {
+          "physical": "DES_FAIL_REASON",
+          "type": "CHARACTER VARYING",
+          "size": 1000,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 14,
+          "comment": "失败原因说明",
+          "logical": "failure_reason",
+          "catalogComment": "失败原因说明"
+        },
+        {
+          "physical": "QTY_ATTEMPT",
+          "type": "INTEGER",
+          "size": 32,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": "0",
+          "ordinal": 15,
+          "comment": "累计尝试次数",
+          "logical": "attempt_count",
+          "catalogComment": "累计尝试次数"
+        },
+        {
+          "physical": "DT_REG",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 16,
+          "comment": "医保登记成功时间",
+          "logical": "registered_at",
+          "catalogComment": "医保登记成功时间"
+        },
+        {
+          "physical": "DT_LAST_TRY",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 17,
+          "comment": "最近一次尝试时间",
+          "logical": "last_attempted_at",
+          "catalogComment": "最近一次尝试时间"
+        },
+        {
+          "physical": "CD_IDEM_KEY",
+          "type": "CHARACTER VARYING",
+          "size": 128,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 18,
+          "comment": "幂等键：租户、周期与登记类型的组合",
+          "logical": "idempotency_key",
+          "catalogComment": "幂等键：租户、周期与登记类型的组合"
+        },
+        {
+          "physical": "DT_CREATED",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 19,
+          "comment": "创建时间",
+          "logical": "created_at",
+          "catalogComment": "创建时间"
+        },
+        {
+          "physical": "ID_USER_CREATED",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 20,
+          "comment": "创建人标识",
+          "logical": "created_by",
+          "catalogComment": "创建人标识"
+        },
+        {
+          "physical": "DT_UPDATED",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 21,
+          "comment": "更新时间",
+          "logical": "updated_at",
+          "catalogComment": "更新时间"
+        },
+        {
+          "physical": "ID_USER_UPDATED",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 22,
+          "comment": "更新人标识",
+          "logical": "updated_by",
+          "catalogComment": "更新人标识"
+        }
+      ],
+      "kind": "BASE TABLE",
+      "primaryKey": [
+        "ID_INP_INS_REG"
+      ],
+      "uniqueKeys": [
+        {
+          "name": "UK_VIS_INP_INS_REG_EPISODE",
+          "columns": [
+            "ID_TNT",
+            "ID_CARE_EPISODE"
+          ]
+        },
+        {
+          "name": "UK_VIS_INP_INS_REG_IDEM",
+          "columns": [
+            "ID_TNT",
+            "CD_IDEM_KEY"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY_KEY_C6",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_INP_INS_REG",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        },
+        {
+          "name": "UK_VIS_INP_INS_REG_EPISODE_INDEX_C",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_CARE_EPISODE",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        },
+        {
+          "name": "UK_VIS_INP_INS_REG_IDEM_INDEX_C",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "CD_IDEM_KEY",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "CK_VIS_INP_INS_REG_STATUS",
+          "expression": "\"sd_status\" IN('REGISTERED', 'FAILED')"
+        }
+      ],
+      "catalogComment": "住院医保登记结果；一行代表一次住院周期在医保平台的住院登记（2401）结果",
+      "catalogAvailable": true,
+      "structureAvailable": true,
+      "catalogMissingColumns": [],
+      "annotation": {
+        "revision": 0,
+        "owner": "",
+        "purpose": "",
+        "grain": "",
+        "lifecycle": "",
+        "writeEntry": "",
+        "notes": "",
+        "reviewState": "draft",
+        "reviewer": "",
+        "reviewedAt": null,
+        "relations": [],
+        "fieldNotes": []
+      },
+      "codeReferences": [
+        {
+          "path": "backend/rhn-clinical/src/main/java/com/rhn/inpatient/domain/InpatientInsuranceRegistration.java",
+          "line": 14
+        }
+      ]
+    },
+    {
+      "logical": "vis.inpatient_appointment",
+      "legacy": "inpatient_appointments",
+      "physical": "RHN_VIS_INP_APPT",
+      "domain": "VIS",
+      "comment": "住院预约；一行代表门诊医生为患者开立的一次住院预约记录",
+      "columns": [
+        {
+          "physical": "ID_INP_APPT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 1,
+          "comment": "主键",
+          "logical": "id",
+          "catalogComment": "主键"
+        },
+        {
+          "physical": "REVISION",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": "0",
+          "ordinal": 2,
+          "comment": "乐观锁版本",
+          "logical": "revision",
+          "catalogComment": "乐观锁版本"
+        },
+        {
+          "physical": "ID_TNT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 3,
+          "comment": "租户标识",
+          "logical": "tenant_id",
+          "catalogComment": "租户标识"
+        },
+        {
+          "physical": "ID_ORG",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 4,
+          "comment": "机构标识",
+          "logical": "organization_id",
+          "catalogComment": "机构标识"
+        },
+        {
+          "physical": "ID_PAT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 5,
+          "comment": "患者标识",
+          "logical": "resident_id",
+          "catalogComment": "患者标识"
+        },
+        {
+          "physical": "CD_APPT_NO",
+          "type": "CHARACTER VARYING",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 6,
+          "comment": "住院预约编号",
+          "logical": "appointment_no",
+          "catalogComment": "住院预约编号"
+        },
+        {
+          "physical": "ID_SRC_ENC",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 7,
+          "comment": "来源门诊就诊标识",
+          "logical": "source_encounter_id",
+          "catalogComment": "来源门诊就诊标识"
+        },
+        {
+          "physical": "ID_ORD_PRAC",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 8,
+          "comment": "开单医生人员标识",
+          "logical": "ordering_practitioner_id",
+          "catalogComment": "开单医生人员标识"
+        },
+        {
+          "physical": "ID_ORD_DEPT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 9,
+          "comment": "开单科室标识",
+          "logical": "ordering_department_id",
+          "catalogComment": "开单科室标识"
+        },
+        {
+          "physical": "ID_ADM_DEPT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 10,
+          "comment": "拟入院科室标识",
+          "logical": "admission_department_id",
+          "catalogComment": "拟入院科室标识"
+        },
+        {
+          "physical": "ID_WARD",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 11,
+          "comment": "拟入院病区标识；可选，未指定时为空",
+          "logical": "ward_id",
+          "catalogComment": "拟入院病区标识；可选，未指定时为空"
+        },
+        {
+          "physical": "DT_EXP_ADM",
+          "type": "DATE",
+          "size": 10,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 12,
+          "comment": "预计入院日期",
+          "logical": "expected_admission_date",
+          "catalogComment": "预计入院日期"
+        },
+        {
+          "physical": "CD_DIAG",
+          "type": "CHARACTER VARYING",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 13,
+          "comment": "入院主诊断编码；未选择编码时为空",
+          "logical": "diagnosis_code",
+          "catalogComment": "入院主诊断编码；未选择编码时为空"
+        },
+        {
+          "physical": "NA_DIAG",
+          "type": "CHARACTER VARYING",
+          "size": 255,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 14,
+          "comment": "入院主诊断名称",
+          "logical": "diagnosis_display",
+          "catalogComment": "入院主诊断名称"
+        },
+        {
+          "physical": "ID_DIAG_CONCPT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 15,
+          "comment": "入院主诊断疾病概念标识；未关联术语时为空",
+          "logical": "diagnosis_concept_id",
+          "catalogComment": "入院主诊断疾病概念标识；未关联术语时为空"
+        },
+        {
+          "physical": "CD_DIAG_DOM",
+          "type": "CHARACTER VARYING",
+          "size": 32,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 16,
+          "comment": "入院主诊断领域编码；如 WESTERN 或 TCM",
+          "logical": "diagnosis_domain",
+          "catalogComment": "入院主诊断领域编码；如 WESTERN 或 TCM"
+        },
+        {
+          "physical": "JSON_DIAG_LIST",
+          "type": "CHARACTER VARYING",
+          "size": 1000000000,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 17,
+          "comment": "入院诊断列表快照（JSON）；默认带入门诊诊断且可调整",
+          "logical": "diagnosis_list_json",
+          "catalogComment": "入院诊断列表快照（JSON）；默认带入门诊诊断且可调整"
+        },
+        {
+          "physical": "DES_ADM_RSN",
+          "type": "CHARACTER VARYING",
+          "size": 1000,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 18,
+          "comment": "入院原因或备注说明",
+          "logical": "admission_reason",
+          "catalogComment": "入院原因或备注说明"
+        },
+        {
+          "physical": "SD_STATUS",
+          "type": "CHARACTER VARYING",
+          "size": 32,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 19,
+          "comment": "预约状态：PENDING 待入院，ADMITTED 已入院，CANCELLED 已取消，EXPIRED 已过期",
+          "logical": "status",
+          "catalogComment": "预约状态：PENDING 待入院，ADMITTED 已入院，CANCELLED 已取消，EXPIRED 已过期"
+        },
+        {
+          "physical": "CD_ACT_LOCK",
+          "type": "CHARACTER VARYING",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 20,
+          "comment": "待入院患者唯一锁键（PENDING 时为租户与患者组合，其余状态为空）",
+          "logical": "active_lock_key",
+          "catalogComment": "待入院患者唯一锁键（PENDING 时为租户与患者组合，其余状态为空）"
+        },
+        {
+          "physical": "DES_CNCL_RSN",
+          "type": "CHARACTER VARYING",
+          "size": 1000,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 21,
+          "comment": "取消预约原因；未取消时为空",
+          "logical": "cancel_reason",
+          "catalogComment": "取消预约原因；未取消时为空"
+        },
+        {
+          "physical": "ID_USER_CNCL",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 22,
+          "comment": "取消操作人用户标识；未取消时为空",
+          "logical": "cancelled_by_user_id",
+          "catalogComment": "取消操作人用户标识；未取消时为空"
+        },
+        {
+          "physical": "DT_CNCL",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 23,
+          "comment": "取消预约时间；未取消时为空",
+          "logical": "cancelled_at",
+          "catalogComment": "取消预约时间；未取消时为空"
+        },
+        {
+          "physical": "ID_CARE_EPISODE",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 24,
+          "comment": "关联住院周期标识；未办理入院时为空",
+          "logical": "care_episode_id",
+          "catalogComment": "关联住院周期标识；未办理入院时为空"
+        },
+        {
+          "physical": "CD_IDEM_KEY",
+          "type": "CHARACTER VARYING",
+          "size": 128,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 25,
+          "comment": "开立命令幂等键",
+          "logical": "idempotency_key",
+          "catalogComment": "开立命令幂等键"
+        },
+        {
+          "physical": "DT_CREATED",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 26,
+          "comment": "创建时间",
+          "logical": "created_at",
+          "catalogComment": "创建时间"
+        },
+        {
+          "physical": "ID_USER_CREATED",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 27,
+          "comment": "创建人标识",
+          "logical": "created_by",
+          "catalogComment": "创建人标识"
+        },
+        {
+          "physical": "DT_UPDATED",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 28,
+          "comment": "更新时间",
+          "logical": "updated_at",
+          "catalogComment": "更新时间"
+        },
+        {
+          "physical": "ID_USER_UPDATED",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 29,
+          "comment": "更新人标识",
+          "logical": "updated_by",
+          "catalogComment": "更新人标识"
+        }
+      ],
+      "kind": "BASE TABLE",
+      "primaryKey": [
+        "ID_INP_APPT"
+      ],
+      "uniqueKeys": [
+        {
+          "name": "UK_VIS_INP_APPT_ACT",
+          "columns": [
+            "CD_ACT_LOCK"
+          ]
+        },
+        {
+          "name": "UK_VIS_INP_APPT_IDEM",
+          "columns": [
+            "ID_TNT",
+            "CD_IDEM_KEY"
+          ]
+        },
+        {
+          "name": "UK_VIS_INP_APPT_NO",
+          "columns": [
+            "ID_TNT",
+            "ID_ORG",
+            "CD_APPT_NO"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "FK_VIS_INP_APPT_EPISODE_INDEX_F",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_CARE_EPISODE",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "IX_VIS_INP_APPT_ORG_STAT",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_ORG",
+              "direction": "A"
+            },
+            {
+              "position": 3,
+              "name": "SD_STATUS",
+              "direction": "A"
+            },
+            {
+              "position": 4,
+              "name": "DT_EXP_ADM",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "IX_VIS_INP_APPT_PAT_STAT",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_PAT",
+              "direction": "A"
+            },
+            {
+              "position": 3,
+              "name": "SD_STATUS",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "IX_VIS_INP_APPT_SRC_ENC",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_SRC_ENC",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "PRIMARY_KEY_FE",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_INP_APPT",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        },
+        {
+          "name": "UK_VIS_INP_APPT_ACT_INDEX_F",
+          "columns": [
+            {
+              "position": 1,
+              "name": "CD_ACT_LOCK",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        },
+        {
+          "name": "UK_VIS_INP_APPT_IDEM_INDEX_F",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "CD_IDEM_KEY",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        },
+        {
+          "name": "UK_VIS_INP_APPT_NO_INDEX_F",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_ORG",
+              "direction": "A"
+            },
+            {
+              "position": 3,
+              "name": "CD_APPT_NO",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "CK_VIS_INP_APPT_STATUS",
+          "expression": "\"sd_status\" IN('PENDING', 'ADMITTED', 'CANCELLED', 'EXPIRED')"
+        }
+      ],
+      "catalogComment": "住院预约；一行代表门诊医生为患者开立的一次住院预约记录",
+      "catalogAvailable": true,
+      "structureAvailable": true,
+      "catalogMissingColumns": [],
+      "annotation": {
+        "revision": 0,
+        "owner": "",
+        "purpose": "",
+        "grain": "",
+        "lifecycle": "",
+        "writeEntry": "",
+        "notes": "",
+        "reviewState": "draft",
+        "reviewer": "",
+        "reviewedAt": null,
+        "relations": [],
+        "fieldNotes": []
+      },
+      "codeReferences": [
+        {
+          "path": "backend/rhn-clinical/src/main/java/com/rhn/inpatient/domain/InpatientAppointment.java",
+          "line": 16
         }
       ]
     }
@@ -12322,6 +14001,25 @@
       "sourceColumns": [
         "ID_TNT",
         "ID_CARE_EPISODE"
+      ],
+      "targetColumns": [
+        "ID_TNT",
+        "ID_CARE_EPISODE"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_VIS_CARE_EPISODE",
+      "deleteRule": "NO ACTION",
+      "cardinality": "MANY_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
+    {
+      "id": "FK_INP_SHEET_PRINT_EP",
+      "sourceTable": "RHN_EX_INP_ORD_SHEET_PRINT",
+      "sourceColumns": [
+        "ID_TNT",
+        "ID_CARE_EP"
       ],
       "targetColumns": [
         "ID_TNT",
@@ -13026,6 +14724,25 @@
       ],
       "kind": "foreign-key",
       "targetTable": "RHN_VIS_ENC",
+      "deleteRule": "NO ACTION",
+      "cardinality": "MANY_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
+    {
+      "id": "FK_VIS_CLIN_DOC_SIGN_DOC",
+      "sourceTable": "RHN_VIS_CLIN_DOC_SIGN",
+      "sourceColumns": [
+        "ID_TNT",
+        "ID_CLIN_DOC"
+      ],
+      "targetColumns": [
+        "ID_TNT",
+        "ID_CLIN_DOC"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_VIS_CLIN_DOC",
       "deleteRule": "NO ACTION",
       "cardinality": "MANY_TO_ONE",
       "reviewState": "database",
@@ -14333,6 +16050,25 @@
       "description": ""
     },
     {
+      "id": "FK_VIS_INP_APPT_EPISODE",
+      "sourceTable": "RHN_VIS_INP_APPT",
+      "sourceColumns": [
+        "ID_TNT",
+        "ID_CARE_EPISODE"
+      ],
+      "targetColumns": [
+        "ID_TNT",
+        "ID_CARE_EPISODE"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_VIS_CARE_EPISODE",
+      "deleteRule": "NO ACTION",
+      "cardinality": "MANY_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
+    {
       "id": "FK_VIS_INP_BED_DA_SYS_TNT_IP_B",
       "sourceTable": "RHN_VIS_INP_BED_DAY_FACT",
       "sourceColumns": [
@@ -14840,6 +16576,25 @@
       "description": ""
     },
     {
+      "id": "FK_VIS_INP_INS_REG_EPISODE",
+      "sourceTable": "RHN_VIS_INP_INS_REG",
+      "sourceColumns": [
+        "ID_TNT",
+        "ID_CARE_EPISODE"
+      ],
+      "targetColumns": [
+        "ID_TNT",
+        "ID_CARE_EPISODE"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_VIS_CARE_EPISODE",
+      "deleteRule": "NO ACTION",
+      "cardinality": "ONE_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
+    {
       "id": "FK_VIS_INP_NURS_R_AUD_CRYP_INR",
       "sourceTable": "RHN_VIS_INP_NURS_RECORD",
       "sourceColumns": [
@@ -15021,6 +16776,25 @@
       "targetTable": "RHN_VIS_ENC",
       "deleteRule": "NO ACTION",
       "cardinality": "MANY_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
+    {
+      "id": "FK_VIS_INP_ROOM_PR_LOC",
+      "sourceTable": "RHN_VIS_INP_ROOM_PROF",
+      "sourceColumns": [
+        "ID_TNT",
+        "ID_SVC_LOC_ROOM"
+      ],
+      "targetColumns": [
+        "ID_TNT",
+        "ID_SVC_LOC"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_VIS_SVC_LOC",
+      "deleteRule": "NO ACTION",
+      "cardinality": "ONE_TO_ONE",
       "reviewState": "database",
       "evidence": "迁移验证库外键",
       "description": ""
@@ -15369,6 +17143,82 @@
       "sourceColumns": [
         "ID_TNT",
         "ID_SVC_LOC_PARENT"
+      ],
+      "targetColumns": [
+        "ID_TNT",
+        "ID_SVC_LOC"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_VIS_SVC_LOC",
+      "deleteRule": "NO ACTION",
+      "cardinality": "MANY_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
+    {
+      "id": "FK_VIS_WARD_DEPT_DEPT",
+      "sourceTable": "RHN_VIS_WARD_DEPT",
+      "sourceColumns": [
+        "ID_TNT",
+        "ID_ORG",
+        "ID_DEPT"
+      ],
+      "targetColumns": [
+        "ID_TNT",
+        "ID_ORG",
+        "ID_DEPT"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_SYS_DEPT",
+      "deleteRule": "NO ACTION",
+      "cardinality": "MANY_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
+    {
+      "id": "FK_VIS_WARD_DEPT_ORG",
+      "sourceTable": "RHN_VIS_WARD_DEPT",
+      "sourceColumns": [
+        "ID_TNT",
+        "ID_ORG"
+      ],
+      "targetColumns": [
+        "ID_TNT",
+        "ID_ORG"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_SYS_ORG",
+      "deleteRule": "NO ACTION",
+      "cardinality": "MANY_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
+    {
+      "id": "FK_VIS_WARD_DEPT_TNT",
+      "sourceTable": "RHN_VIS_WARD_DEPT",
+      "sourceColumns": [
+        "ID_TNT"
+      ],
+      "targetColumns": [
+        "ID_TNT"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_SYS_TNT",
+      "deleteRule": "NO ACTION",
+      "cardinality": "MANY_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
+    {
+      "id": "FK_VIS_WARD_DEPT_WARD",
+      "sourceTable": "RHN_VIS_WARD_DEPT",
+      "sourceColumns": [
+        "ID_TNT",
+        "ID_WARD"
       ],
       "targetColumns": [
         "ID_TNT",

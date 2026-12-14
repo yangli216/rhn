@@ -29715,6 +29715,260 @@
         },
         "type": "object"
       },
+      "ModelMonitorMinute": {
+        "properties": {
+          "minute": {
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ModelMonitorTotals"
+          }
+        },
+        "type": "object"
+      },
+      "ModelMonitorResponse": {
+        "properties": {
+          "context": {
+            "$ref": "#/components/schemas/ModelStatisticsContext"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ModelMonitorTotals"
+          },
+          "trend": {
+            "items": {
+              "$ref": "#/components/schemas/ModelMonitorMinute"
+            },
+            "type": "array"
+          },
+          "unassigned": {
+            "$ref": "#/components/schemas/ModelMonitorTotals"
+          }
+        },
+        "type": "object"
+      },
+      "ModelMonitorTotals": {
+        "properties": {
+          "averageFirstVisibleMs": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "averageLatencyMs": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "averageOutputTokensPerSecond": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cancelled": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "completed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "failed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "firstVisibleSamples": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "outputSpeedSamples": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "p95LatencyMs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "requests": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "success": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "timeouts": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalSamples": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalTokens": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ModelStatisticsContext": {
+        "properties": {
+          "canViewTenant": {
+            "type": "boolean"
+          },
+          "collectionStartedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "gapCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "historyStatus": {
+            "type": "string"
+          },
+          "organizationId": {
+            "example": "824633720832983041",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "to": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ModelUsageBucket": {
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ModelUsageTotals"
+          }
+        },
+        "type": "object"
+      },
+      "ModelUsageGroup": {
+        "properties": {
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ModelUsageTotals"
+          }
+        },
+        "type": "object"
+      },
+      "ModelUsageResponse": {
+        "properties": {
+          "byFeature": {
+            "items": {
+              "$ref": "#/components/schemas/ModelUsageGroup"
+            },
+            "type": "array"
+          },
+          "byModel": {
+            "items": {
+              "$ref": "#/components/schemas/ModelUsageGroup"
+            },
+            "type": "array"
+          },
+          "context": {
+            "$ref": "#/components/schemas/ModelStatisticsContext"
+          },
+          "granularity": {
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ModelUsageTotals"
+          },
+          "trend": {
+            "items": {
+              "$ref": "#/components/schemas/ModelUsageBucket"
+            },
+            "type": "array"
+          },
+          "unassigned": {
+            "$ref": "#/components/schemas/ModelUsageTotals"
+          }
+        },
+        "type": "object"
+      },
+      "ModelUsageTotals": {
+        "properties": {
+          "calls": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "inputSamples": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "inputTokens": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "outputSamples": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "outputTokens": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "totalSamples": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalTokens": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "MovementRequest": {
         "properties": {
           "commandCode": {
@@ -61277,6 +61531,234 @@
         },
         "tags": [
           "print-template-ai-controller"
+        ]
+      }
+    },
+    "/api/ai/statistics/monitor": {
+      "get": {
+        "operationId": "monitor",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "feature",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "organizationId",
+            "required": false,
+            "schema": {
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前县域医共体租户标识",
+            "in": "header",
+            "name": "X-Tenant-Id",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "调用链关联号；未提供时由服务端生成",
+            "in": "header",
+            "name": "X-Correlation-Id",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "in": "header",
+            "name": "X-Organization-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "in": "header",
+            "name": "X-Department-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelMonitorResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "model-statistics-controller"
+        ]
+      }
+    },
+    "/api/ai/statistics/usage": {
+      "get": {
+        "operationId": "usage",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "feature",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "organizationId",
+            "required": false,
+            "schema": {
+              "example": "824633720832983041",
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前县域医共体租户标识",
+            "in": "header",
+            "name": "X-Tenant-Id",
+            "required": true,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "调用链关联号；未提供时由服务端生成",
+            "in": "header",
+            "name": "X-Correlation-Id",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作机构；任务、通知和门户聚合接口必须提供",
+            "in": "header",
+            "name": "X-Organization-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "当前受信工作科室；必须属于当前机构且在用户有效授权范围内",
+            "in": "header",
+            "name": "X-Department-Id",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelUsageResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "model-statistics-controller"
         ]
       }
     },

@@ -5,6 +5,7 @@ import com.rhn.ai.api.ClinicalAssistantContracts.SuggestionContent;
 import com.rhn.ai.application.ClinicalAiModelException;
 import com.rhn.ai.application.ClinicalAiModelGateway;
 import com.rhn.ai.application.ClinicalAiMetrics;
+import com.rhn.ai.application.ModelCallRecorder;
 import com.rhn.ai.application.ClinicalAiCircuitBreaker;
 import com.rhn.ai.application.ClinicalAssistantSettings;
 import com.rhn.ai.application.TreatmentUsageIntents;
@@ -371,14 +372,15 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
     private final JsonCodec jsonCodec;
     private final HttpClient httpClient;
     private final ClinicalAiMetrics metrics;
+    private final ModelCallRecorder recorder;
     private final ClinicalAiCircuitBreaker circuitBreaker;
 
     @Autowired
     OpenAiCompatibleClinicalAiModelGateway(ClinicalAssistantSettings settings, JsonCodec jsonCodec,
                                             ClinicalAiMetrics metrics, ClinicalAiCircuitBreaker circuitBreaker,
-                                            com.rhn.shared.context.ExecutionContextProvider contextProvider) {
+                                            com.rhn.shared.context.ExecutionContextProvider contextProvider, ModelCallRecorder recorder) {
         this(settings, jsonCodec, HttpClient.newBuilder().connectTimeout(settings.connectTimeout()).build(),
-                metrics, circuitBreaker);
+                metrics, circuitBreaker, recorder);
         this.contextProvider = contextProvider;
     }
 
@@ -399,6 +401,13 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
     OpenAiCompatibleClinicalAiModelGateway(ClinicalAssistantSettings settings, JsonCodec jsonCodec,
                                            HttpClient httpClient, ClinicalAiMetrics metrics,
                                            ClinicalAiCircuitBreaker circuitBreaker) {
+        this(settings, jsonCodec, httpClient, metrics, circuitBreaker, ModelCallRecorder.noop());
+    }
+
+    OpenAiCompatibleClinicalAiModelGateway(ClinicalAssistantSettings settings, JsonCodec jsonCodec,
+                                           HttpClient httpClient, ClinicalAiMetrics metrics,
+                                           ClinicalAiCircuitBreaker circuitBreaker, ModelCallRecorder recorder) {
+        this.recorder = recorder;
         this.settings = settings;
         this.jsonCodec = jsonCodec;
         this.httpClient = httpClient;
@@ -522,23 +531,29 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
         var timing = new ModelTiming(started, correlationId());
         try {
             beforeRequest(active);
-            HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                int status = response.statusCode();
-                Reason reason = providerFailureReason(status, response.body());
-                throw new ClinicalAiModelException(reason, status, "模型服务返回非成功状态：" + status, null);
-            }
-            recordUsage(response.body(), active);
-            timing.usage(jsonCodec.readTree(response.body()));
-            String text = extractContent(response.body());
-            timing.outputChars = text.length();
-            T content = SuggestionContent.class.equals(responseType)
-                    ? responseType.cast(readSuggestion(text)) : jsonCodec.read(text, responseType);
-            if (content == null) throw new ClinicalAiModelException(Reason.INVALID_RESPONSE, null,
-                    "模型服务返回空结果", null);
-            recordRequest(active, promptVersion, requestKind, "SUCCESS", started);
-            timing.outcome = "SUCCESS";
-            return content;
+            HttpRequest outbound = builder.build();
+            return ModelProviderCall.execute(recorder, requestKind, active.provider(), active.model(), attempt -> {
+                HttpResponse<String> response = httpClient.send(outbound, HttpResponse.BodyHandlers.ofString());
+                if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                    int status = response.statusCode();
+                    JsonNode error = ModelProviderCall.readErrorBody(jsonCodec, response.body());
+                    ModelProviderCall.openAiUsage(attempt, error);
+                    Reason reason = providerFailureReason(status, error);
+                    throw new ClinicalAiModelException(reason, status, "模型服务返回非成功状态：" + status, null);
+                }
+                recordUsage(response.body(), active);
+                timing.usage(jsonCodec.readTree(response.body()));
+                timing.copyUsageTo(attempt);
+                String text = extractContent(response.body());
+                timing.outputChars = text.length();
+                T content = SuggestionContent.class.equals(responseType)
+                        ? responseType.cast(readSuggestion(text)) : jsonCodec.read(text, responseType);
+                if (content == null) throw new ClinicalAiModelException(Reason.INVALID_RESPONSE, null,
+                        "模型服务返回空结果", null);
+                recordRequest(active, promptVersion, requestKind, "SUCCESS", started);
+                timing.outcome = "SUCCESS";
+                return content;
+            });
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             recordRequest(active, promptVersion, requestKind, Reason.INTERRUPTED.name(), started);
@@ -621,16 +636,22 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
         long started = System.nanoTime();
         try {
             beforeRequest(active);
-            HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                int status = response.statusCode();
-                Reason reason = providerFailureReason(status, response.body());
-                throw new ClinicalAiModelException(reason, status, "模型服务返回非成功状态：" + status, null);
-            }
-            recordUsage(response.body(), active);
-            PlanIntent result = validatePlanIntent(jsonCodec.read(extractContent(response.body()), PlanIntent.class));
-            recordRequest(active, request.promptVersion(), "PLAN", "SUCCESS", started);
-            return result;
+            HttpRequest outbound = builder.build();
+            return ModelProviderCall.execute(recorder, "PLAN", active.provider(), active.model(), attempt -> {
+                HttpResponse<String> response = httpClient.send(outbound, HttpResponse.BodyHandlers.ofString());
+                if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                    int status = response.statusCode();
+                    JsonNode error = ModelProviderCall.readErrorBody(jsonCodec, response.body());
+                    ModelProviderCall.openAiUsage(attempt, error);
+                    Reason reason = providerFailureReason(status, error);
+                    throw new ClinicalAiModelException(reason, status, "模型服务返回非成功状态：" + status, null);
+                }
+                recordUsage(response.body(), active);
+                ModelProviderCall.openAiUsage(attempt, jsonCodec.readTree(response.body()));
+                PlanIntent result = validatePlanIntent(jsonCodec.read(extractContent(response.body()), PlanIntent.class));
+                recordRequest(active, request.promptVersion(), "PLAN", "SUCCESS", started);
+                return result;
+            });
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             recordRequest(active, request.promptVersion(), "PLAN", Reason.INTERRUPTED.name(), started);
@@ -694,8 +715,9 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
         java.util.concurrent.atomic.AtomicBoolean timedOut = new java.util.concurrent.atomic.AtomicBoolean();
         java.util.concurrent.atomic.AtomicBoolean firstVisibleTimedOut = new java.util.concurrent.atomic.AtomicBoolean();
         try {
-            var response = openSseStream(active, () -> planRequestBuilder(request, active, null, true));
-            return readSseEvents(active, "PLAN", request.promptVersion(), started, response, deadline,
+            beforeRequest(active);
+            var outbound = planRequestBuilder(request, active, null, true).build();
+            return streamResponse(active, "PLAN", request.promptVersion(), started, outbound, deadline,
                     timedOut, firstVisibleTimedOut, onDelta,
                     data -> validatePlanIntent(jsonCodec.read(data, PlanIntent.class)));
         } catch (InterruptedException exception) {
@@ -788,8 +810,9 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
         java.util.concurrent.atomic.AtomicBoolean timedOut = new java.util.concurrent.atomic.AtomicBoolean();
         java.util.concurrent.atomic.AtomicBoolean firstVisibleTimedOut = new java.util.concurrent.atomic.AtomicBoolean();
         try {
-            var response = openSseStream(active, () -> requestBuilder(request, active, true));
-            return readSseEvents(active, requestKind(request), request.promptVersion(), started, response, deadline,
+            beforeRequest(active);
+            var outbound = requestBuilder(request, active, true).build();
+            return streamResponse(active, requestKind(request), request.promptVersion(), started, outbound, deadline,
                     timedOut, firstVisibleTimedOut, onDelta, data -> {
                         SuggestionContent result = readSuggestion(data);
                         if (result == null) throw new IllegalArgumentException("模型返回空结果");
@@ -820,21 +843,34 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
         }
     }
 
-    private Reason providerFailureReason(int status, String body) {
-        try {
-            JsonNode root = jsonCodec.readTree(body);
+    private Reason providerFailureReason(int status, JsonNode root) {
+        if (root != null) {
             String code = root.path("error").path("code").asString(root.path("code").asString(""));
             if ("insufficient_quota".equalsIgnoreCase(code)) return Reason.QUOTA_EXHAUSTED;
-        } catch (RuntimeException ignored) { /* Provider error details remain private. */ }
+        }
         return status == 401 || status == 403 ? Reason.AUTHENTICATION
                 : status == 429 ? Reason.RATE_LIMIT : Reason.PROVIDER_REJECTED;
     }
 
-    private HttpResponse<java.io.InputStream> openSseStream(ClinicalAssistantSettings active,
-                                                            java.util.function.Supplier<HttpRequest.Builder> requestSupplier)
-            throws IOException, InterruptedException {
-        beforeRequest(active);
-        return httpClient.send(requestSupplier.get().build(), HttpResponse.BodyHandlers.ofInputStream());
+    private <T> T streamResponse(ClinicalAssistantSettings active, String kind, String promptVersion, long started,
+                                 HttpRequest outbound, java.util.concurrent.ScheduledExecutorService deadline,
+                                 java.util.concurrent.atomic.AtomicBoolean timedOut,
+                                 java.util.concurrent.atomic.AtomicBoolean firstVisibleTimedOut,
+                                 java.util.function.Consumer<String> onDelta,
+                                 java.util.function.Function<String, T> decoder) throws IOException, InterruptedException {
+        return ModelProviderCall.execute(recorder, kind, active.provider(), active.model(), attempt -> {
+            var response = httpClient.send(outbound, HttpResponse.BodyHandlers.ofInputStream());
+            try {
+                return readSseEvents(active, kind, promptVersion, started, response, deadline,
+                        timedOut, firstVisibleTimedOut, onDelta, decoder, attempt);
+            } catch (IOException exception) {
+                if (firstVisibleTimedOut.get() || timedOut.get()) {
+                    Reason reason = firstVisibleTimedOut.get() ? Reason.FIRST_VISIBLE_TIMEOUT : Reason.TIMEOUT;
+                    throw new ClinicalAiModelException(reason, null, "模型流式连接中断", exception);
+                }
+                throw exception;
+            }
+        });
     }
 
     private <T> T readSseEvents(ClinicalAssistantSettings active, String requestKind, String promptVersion, long started,
@@ -843,7 +879,7 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
                                 java.util.concurrent.atomic.AtomicBoolean timedOut,
                                 java.util.concurrent.atomic.AtomicBoolean firstVisibleTimedOut,
                                 java.util.function.Consumer<String> onDelta,
-                                java.util.function.Function<String, T> decoder) throws IOException {
+                                java.util.function.Function<String, T> decoder, ModelCallRecorder.Attempt attempt) throws IOException {
         java.util.concurrent.atomic.AtomicBoolean firstVisible = new java.util.concurrent.atomic.AtomicBoolean();
         java.util.concurrent.atomic.AtomicReference<java.util.concurrent.ScheduledFuture<?>> firstVisibleDeadline =
                 new java.util.concurrent.atomic.AtomicReference<>();
@@ -851,7 +887,10 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
         try (var input = response.body()) {
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 int status = response.statusCode();
-                Reason reason = providerFailureReason(status, new String(input.readNBytes(8192), java.nio.charset.StandardCharsets.UTF_8));
+                String body = new String(input.readNBytes(8192), java.nio.charset.StandardCharsets.UTF_8);
+                JsonNode error = ModelProviderCall.readErrorBody(jsonCodec, body);
+                if (error != null) timing.usage(error);
+                Reason reason = providerFailureReason(status, error);
                 throw new ClinicalAiModelException(reason, status, "模型服务返回非成功状态：" + status, null);
             }
             long remaining = active.requestTimeout().toNanos() - (System.nanoTime() - started);
@@ -884,9 +923,8 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
                     event.setLength(0);
                     if ("[DONE]".equals(data)) { done = true; break; }
                     JsonNode chunk = jsonCodec.readTree(data);
-                    if (chunk.has("error")) throw new IllegalArgumentException("模型流式服务返回错误");
-                    recordUsage(data, active);
                     timing.usage(chunk);
+                    if (chunk.has("error")) throw new IllegalArgumentException("模型流式服务返回错误");
                     JsonNode choice = chunk.path("choices").path(0);
                     JsonNode deltaNode = choice.path("delta");
                     String delta = deltaNode.path("content").asString("");
@@ -896,7 +934,10 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
                         if (firstDeadline != null) firstDeadline.cancel(false);
                     }
                     if (!delta.isEmpty()) {
-                        if (timing.firstContentMs < 0) timing.firstContentMs = (System.nanoTime() - started) / 1_000_000;
+                        if (timing.firstContentMs < 0) {
+                            timing.firstContentMs = (System.nanoTime() - started) / 1_000_000;
+                            attempt.firstVisible();
+                        }
                         timing.outputChars += delta.length();
                         content.append(delta);
                         if (content.length() > 262144) throw new IllegalArgumentException("模型流式结果过大");
@@ -919,6 +960,8 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
             return result;
         } finally {
             timing.write(active, requestKind, true);
+            timing.recordStreamTokens(metrics, active);
+            timing.copyUsageTo(attempt);
         }
     }
 
@@ -949,6 +992,20 @@ final class OpenAiCompatibleClinicalAiModelGateway implements ClinicalAiModelGat
         }
         private long count(JsonNode value, long previous) {
             return value.isIntegralNumber() && value.canConvertToLong() && value.asLong() >= 0 ? value.asLong() : previous;
+        }
+        void copyUsageTo(ModelCallRecorder.Attempt attempt) {
+            attempt.usage(promptTokens < 0 ? null : promptTokens, completionTokens < 0 ? null : completionTokens,
+                    totalTokens < 0 ? null : totalTokens);
+        }
+        void recordStreamTokens(ClinicalAiMetrics metrics, ClinicalAssistantSettings active) {
+            if (metrics == null) return;
+            try {
+                metrics.recordProviderTokens(active.provider(), active.model(), "prompt", promptTokens);
+                metrics.recordProviderTokens(active.provider(), active.model(), "completion", completionTokens);
+                metrics.recordProviderTokens(active.provider(), active.model(), "total", totalTokens);
+            } catch (RuntimeException ignored) {
+                // Optional telemetry must not replace the stream result or its original failure.
+            }
         }
         void write(ClinicalAssistantSettings active, String requestKind, boolean streaming) {
             long totalMs = (System.nanoTime() - started) / 1_000_000;

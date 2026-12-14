@@ -15,6 +15,7 @@ export type PresetKey =
   | 'THIS_MONTH'
   | 'LAST_MONTH'
   | 'LAST_30_DAYS'
+  | 'LAST_31_DAYS'
   | 'NEXT_7_DAYS'
   | 'NEXT_WEEK'
   | 'NEXT_14_DAYS'

@@ -1,5 +1,5 @@
 {
-  "fingerprint": "2ac44c59c09d47ce55feecb682bbf03adca39e330143972ee177665e32405279",
+  "fingerprint": "3aa87c7d4c1929bde47ac33b6abb278af218887df913c072f4dd5dff12328994",
   "tables": [
     {
       "logical": "ex.care_request",
@@ -975,11 +975,11 @@
       "codeReferences": [
         {
           "path": "backend/rhn-analytics/src/main/java/com/rhn/analytics/semantic/plan/QueryPlanner.java",
-          "line": 182
+          "line": 183
         },
         {
           "path": "backend/rhn-analytics/src/main/java/com/rhn/analytics/semantic/plan/QueryPlanner.java",
-          "line": 437
+          "line": 438
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/billing/reporting/BillingReportSources.java",
@@ -1003,7 +1003,7 @@
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/inpatient/infrastructure/InpatientCareRequestStore.java",
-          "line": 107
+          "line": 108
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/outpatient/ordering/ClinicalSemanticUsageService.java",
@@ -3101,6 +3101,370 @@
       ]
     },
     {
+      "logical": "ex.inpatient_order_sheet_print",
+      "legacy": "inpatient_order_sheet_prints",
+      "physical": "RHN_EX_INP_ORD_SHEET_PRINT",
+      "domain": "EX",
+      "comment": "住院医嘱单打印批次；一行代表一次受控打印的页位快照和纸面确认记录",
+      "columns": [
+        {
+          "physical": "ID_SHEET_PRINT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 1,
+          "comment": "医嘱单打印批次主键",
+          "logical": "id",
+          "catalogComment": "医嘱单打印批次主键"
+        },
+        {
+          "physical": "ID_TNT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 2,
+          "comment": "租户标识",
+          "logical": "tenant_id",
+          "catalogComment": "租户标识"
+        },
+        {
+          "physical": "ID_CARE_EP",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 3,
+          "comment": "住院记录标识",
+          "logical": "care_episode_id",
+          "catalogComment": "住院记录标识"
+        },
+        {
+          "physical": "SD_SHEET_TYPE",
+          "type": "CHARACTER VARYING",
+          "size": 16,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 4,
+          "comment": "长期或临时医嘱单类型",
+          "logical": "sheet_type",
+          "catalogComment": "长期或临时医嘱单类型"
+        },
+        {
+          "physical": "SN_PAGE",
+          "type": "INTEGER",
+          "size": 32,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 5,
+          "comment": "医嘱单逻辑页码",
+          "logical": "page_no",
+          "catalogComment": "医嘱单逻辑页码"
+        },
+        {
+          "physical": "SN_START_LINE",
+          "type": "INTEGER",
+          "size": 32,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 6,
+          "comment": "本批次起始物理行位，从零开始",
+          "logical": "start_line",
+          "catalogComment": "本批次起始物理行位，从零开始"
+        },
+        {
+          "physical": "SN_NEXT_LINE",
+          "type": "INTEGER",
+          "size": 32,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 7,
+          "comment": "本批次完成后下一物理行位",
+          "logical": "next_line",
+          "catalogComment": "本批次完成后下一物理行位"
+        },
+        {
+          "physical": "SD_ACTION",
+          "type": "CHARACTER VARYING",
+          "size": 16,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 8,
+          "comment": "新页、续打或整页重打",
+          "logical": "action",
+          "catalogComment": "新页、续打或整页重打"
+        },
+        {
+          "physical": "SD_PAPER_RESULT",
+          "type": "CHARACTER VARYING",
+          "size": 16,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 9,
+          "comment": "人工核对的纸面结果",
+          "logical": "paper_result",
+          "catalogComment": "人工核对的纸面结果"
+        },
+        {
+          "physical": "CD_COMMAND",
+          "type": "CHARACTER VARYING",
+          "size": 128,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 10,
+          "comment": "防重复生成的业务请求编码",
+          "logical": "command_code",
+          "catalogComment": "防重复生成的业务请求编码"
+        },
+        {
+          "physical": "ID_PRINT_JOB",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 11,
+          "comment": "平台受控打印任务标识",
+          "logical": "print_job_id",
+          "catalogComment": "平台受控打印任务标识"
+        },
+        {
+          "physical": "JSON_TMPL",
+          "type": "CHARACTER LARGE OBJECT",
+          "size": 2147483647,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 12,
+          "comment": "锁定模板版本和版式快照",
+          "logical": "template_snapshot",
+          "catalogComment": "锁定模板版本和版式快照"
+        },
+        {
+          "physical": "JSON_PAGE",
+          "type": "CHARACTER LARGE OBJECT",
+          "size": 2147483647,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 13,
+          "comment": "本页表头和医嘱快照",
+          "logical": "page_snapshot",
+          "catalogComment": "本页表头和医嘱快照"
+        },
+        {
+          "physical": "ID_USER_CREATED",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 14,
+          "comment": "生成操作人标识",
+          "logical": "created_by",
+          "catalogComment": "生成操作人标识"
+        },
+        {
+          "physical": "DT_CREATED",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 15,
+          "comment": "打印文件生成时间",
+          "logical": "created_at",
+          "catalogComment": "打印文件生成时间"
+        },
+        {
+          "physical": "DT_DSPCH_START",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 16,
+          "comment": "发起打印提交时间",
+          "logical": "dispatch_started_at",
+          "catalogComment": "发起打印提交时间"
+        },
+        {
+          "physical": "DT_SBMT",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 17,
+          "comment": "登记已提交时间",
+          "logical": "submitted_at",
+          "catalogComment": "登记已提交时间"
+        },
+        {
+          "physical": "ID_USER_CNFRM",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 18,
+          "comment": "纸面核对人标识",
+          "logical": "confirmed_by",
+          "catalogComment": "纸面核对人标识"
+        },
+        {
+          "physical": "DT_CNFRM",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 19,
+          "comment": "纸面核对登记时间",
+          "logical": "confirmed_at",
+          "catalogComment": "纸面核对登记时间"
+        },
+        {
+          "physical": "DES_RESULT",
+          "type": "CHARACTER VARYING",
+          "size": 500,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 20,
+          "comment": "纸面结果说明",
+          "logical": "result_note",
+          "catalogComment": "纸面结果说明"
+        }
+      ],
+      "kind": "BASE TABLE",
+      "primaryKey": [
+        "ID_SHEET_PRINT"
+      ],
+      "uniqueKeys": [
+        {
+          "name": "UK_INP_SHEET_PRINT_COMMAND",
+          "columns": [
+            "ID_TNT",
+            "ID_CARE_EP",
+            "SD_SHEET_TYPE",
+            "CD_COMMAND"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "FK_INP_SHEET_PRINT_EP_INDEX_E",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_CARE_EP",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "FK_INP_SHEET_PRINT_JOB_INDEX_E",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_PRINT_JOB",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "PRIMARY_KEY_E53",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_SHEET_PRINT",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        },
+        {
+          "name": "UK_INP_SHEET_PRINT_COMMAND_INDEX_E",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_CARE_EP",
+              "direction": "A"
+            },
+            {
+              "position": 3,
+              "name": "SD_SHEET_TYPE",
+              "direction": "A"
+            },
+            {
+              "position": 4,
+              "name": "CD_COMMAND",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "CK_INP_SHEET_PRINT_ACTION",
+          "expression": "\"sd_action\" IN('FIRST', 'CONTINUE', 'REPRINT')"
+        },
+        {
+          "name": "CK_INP_SHEET_PRINT_RESULT",
+          "expression": "\"sd_paper_result\" IN('PRINTED', 'NOT_PRINTED', 'PARTIAL', 'UNCERTAIN')"
+        }
+      ],
+      "catalogComment": "住院医嘱单打印批次；一行代表一次受控打印的页位快照和纸面确认记录",
+      "catalogAvailable": true,
+      "structureAvailable": true,
+      "catalogMissingColumns": [],
+      "annotation": {
+        "revision": 0,
+        "owner": "",
+        "purpose": "",
+        "grain": "",
+        "lifecycle": "",
+        "writeEntry": "",
+        "notes": "",
+        "reviewState": "draft",
+        "reviewer": "",
+        "reviewedAt": null,
+        "relations": [],
+        "fieldNotes": []
+      },
+      "codeReferences": [
+        {
+          "path": "backend/rhn-clinical/src/main/java/com/rhn/inpatient/domain/InpatientOrderSheetPrint.java",
+          "line": 13
+        }
+      ]
+    },
+    {
       "logical": "ex.inpatient_order_event",
       "legacy": "inpatient_order_events",
       "physical": "RHN_EX_INP_ORDER_EVT",
@@ -3385,7 +3749,7 @@
       "checks": [
         {
           "name": "CK_EX_INP_ORDER_E_IP_EVT_TYPE",
-          "expression": "\"sd_evt_type\" IN('ORDER_CREATED', 'ORDER_SIGNED', 'ORDER_VERIFIED', 'TASKS_PLANNED', 'TASK_EXECUTED', 'TASK_SKIPPED', 'ORDER_STOPPED')"
+          "expression": "\"sd_evt_type\" IN('ORDER_CREATED', 'ORDER_SIGNED', 'ORDER_VERIFIED', 'TASKS_PLANNED', 'TASK_EXECUTED', 'TASK_SKIPPED', 'ORDER_STOPPED', 'ORDER_STOP_VERIFIED')"
         }
       ],
       "catalogComment": "住院医嘱事件；一行代表一条住院医嘱事件记录",
@@ -3623,6 +3987,18 @@
           "comment": "更新人标识",
           "logical": "updated_by",
           "catalogComment": "更新人标识"
+        },
+        {
+          "physical": "ID_INFUS_OCC",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 18,
+          "comment": "该输液组次的首条执行任务标识，未成组为空",
+          "logical": "infusion_occurrence_id",
+          "catalogComment": "该输液组次的首条执行任务标识，未成组为空"
         }
       ],
       "kind": "BASE TABLE",
@@ -3643,7 +4019,7 @@
           "columns": [
             "ID_TNT",
             "ID_CARE_REQ",
-            "CD_OCCURRENCE_NO"
+            "CD_OCC_NO"
           ]
         },
         {
@@ -3651,7 +4027,7 @@
           "columns": [
             "ID_TNT",
             "ID_CARE_REQ",
-            "DT_SCHEDULED"
+            "DT_SCHEDD"
           ]
         },
         {
@@ -3664,7 +4040,7 @@
       ],
       "indexes": [
         {
-          "name": "FK_EX_INP_ORDER_T_EX_INP_O_IP__INDEX_D",
+          "name": "FK_EX_INP_ORDER_T_EX_INP_O_IP__INDEX_6",
           "columns": [
             {
               "position": 1,
@@ -3701,7 +4077,23 @@
           "unique": false
         },
         {
-          "name": "PRIMARY_KEY_DA",
+          "name": "IX_IP_ORDER_TASK_INFUSION",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_INFUS_OCC",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "PRIMARY_KEY_6F",
           "columns": [
             {
               "position": 1,
@@ -3712,7 +4104,7 @@
           "unique": true
         },
         {
-          "name": "UK_EX_INP_ORDER_T_IP_TASK_ID_R_INDEX_D",
+          "name": "UK_EX_INP_ORDER_T_IP_TASK_ID_R_INDEX_6",
           "columns": [
             {
               "position": 1,
@@ -3733,7 +4125,7 @@
           "unique": true
         },
         {
-          "name": "UK_EX_INP_ORDER_T_IP_TASK_OCCU_INDEX_D",
+          "name": "UK_EX_INP_ORDER_T_IP_TASK_OCCU_INDEX_6",
           "columns": [
             {
               "position": 1,
@@ -3754,7 +4146,7 @@
           "unique": true
         },
         {
-          "name": "UK_EX_INP_ORDER_T_IP_TASK_SCHE_INDEX_D",
+          "name": "UK_EX_INP_ORDER_T_IP_TASK_SCHE_INDEX_6",
           "columns": [
             {
               "position": 1,
@@ -3775,7 +4167,7 @@
           "unique": true
         },
         {
-          "name": "UK_EX_INP_ORDER_T_IP_TASK_TENA_INDEX_D",
+          "name": "UK_EX_INP_ORDER_T_IP_TASK_TENA_INDEX_6",
           "columns": [
             {
               "position": 1,
@@ -4080,6 +4472,30 @@
           "comment": "药品基础单位",
           "logical": "medication_base_unit",
           "catalogComment": "药品基础单位"
+        },
+        {
+          "physical": "ID_INFUS_GRP",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 21,
+          "comment": "同组首条住院医嘱请求标识，未成组为空",
+          "logical": "infusion_group_id",
+          "catalogComment": "同组首条住院医嘱请求标识，未成组为空"
+        },
+        {
+          "physical": "DES_INFUS_RATE",
+          "type": "CHARACTER VARYING",
+          "size": 80,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 22,
+          "comment": "医嘱确认的组内滴速描述，可为空",
+          "logical": "infusion_rate_text",
+          "catalogComment": "医嘱确认的组内滴速描述，可为空"
         }
       ],
       "kind": "BASE TABLE",
@@ -4097,7 +4513,7 @@
       ],
       "indexes": [
         {
-          "name": "FK_EX_INP_ORDER_W_VIS_CARE_IP__INDEX_F",
+          "name": "FK_EX_INP_ORDER_W_VIS_CARE_IP__INDEX_2",
           "columns": [
             {
               "position": 1,
@@ -4134,7 +4550,23 @@
           "unique": false
         },
         {
-          "name": "PRIMARY_KEY_F6",
+          "name": "IX_IP_ORDER_WF_INFUSION",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_INFUS_GRP",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "PRIMARY_KEY_2A3",
           "columns": [
             {
               "position": 1,
@@ -4145,7 +4577,7 @@
           "unique": true
         },
         {
-          "name": "UK_EX_INP_ORDER_W_IP_WF_TENANT_INDEX_F",
+          "name": "UK_EX_INP_ORDER_W_IP_WF_TENANT_INDEX_2",
           "columns": [
             {
               "position": 1,
@@ -5424,15 +5856,15 @@
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/inpatient/infrastructure/InpatientCareRequestStore.java",
-          "line": 138
+          "line": 139
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/inpatient/infrastructure/InpatientCareRequestStore.java",
-          "line": 161
+          "line": 162
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/inpatient/infrastructure/InpatientCareRequestStore.java",
-          "line": 273
+          "line": 274
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/outpatient/ordering/ClinicalSemanticUsageService.java",
@@ -8085,11 +8517,11 @@
       "codeReferences": [
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/inpatient/infrastructure/InpatientCareRequestStore.java",
-          "line": 174
+          "line": 175
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/inpatient/infrastructure/InpatientCareRequestStore.java",
-          "line": 296
+          "line": 297
         },
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/outpatient/ordering/ServiceRequest.java",
@@ -12739,6 +13171,42 @@
       ],
       "kind": "foreign-key",
       "targetTable": "RHN_VIS_CARE_EPISODE",
+      "deleteRule": "NO ACTION",
+      "cardinality": "MANY_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
+    {
+      "id": "FK_INP_SHEET_PRINT_EP",
+      "sourceTable": "RHN_EX_INP_ORD_SHEET_PRINT",
+      "sourceColumns": [
+        "ID_TNT",
+        "ID_CARE_EP"
+      ],
+      "targetColumns": [
+        "ID_TNT",
+        "ID_CARE_EPISODE"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_VIS_CARE_EPISODE",
+      "deleteRule": "NO ACTION",
+      "cardinality": "MANY_TO_ONE",
+      "reviewState": "database",
+      "evidence": "迁移验证库外键",
+      "description": ""
+    },
+    {
+      "id": "FK_INP_SHEET_PRINT_JOB",
+      "sourceTable": "RHN_EX_INP_ORD_SHEET_PRINT",
+      "sourceColumns": [
+        "ID_PRINT_JOB"
+      ],
+      "targetColumns": [
+        "ID_PRINT_JOB"
+      ],
+      "kind": "foreign-key",
+      "targetTable": "RHN_SYS_PRINT_JOB",
       "deleteRule": "NO ACTION",
       "cardinality": "MANY_TO_ONE",
       "reviewState": "database",

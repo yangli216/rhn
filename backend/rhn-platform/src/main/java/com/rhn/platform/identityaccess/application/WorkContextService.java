@@ -55,6 +55,13 @@ class WorkContextService implements WorkContextDirectory {
 
     @Override
     @Transactional(readOnly = true)
+    public Set<String> tenantAuthoritiesFor(Long tenantId, Long userId) {
+        if (tenantId == null || userId == null) return Set.of();
+        return Set.copyOf(authorityRepository.findAuthorities(tenantId, userId, Instant.now()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Set<String> authoritiesFor(Long tenantId, Long userId, Long organizationId, Long departmentId) {
         if (tenantId == null || userId == null || organizationId == null) return Set.of();
         boolean authorized = repository.findAvailable(tenantId, userId).stream()

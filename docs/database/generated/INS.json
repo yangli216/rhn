@@ -1,5 +1,5 @@
 {
-  "fingerprint": "2ac44c59c09d47ce55feecb682bbf03adca39e330143972ee177665e32405279",
+  "fingerprint": "3aa87c7d4c1929bde47ac33b6abb278af218887df913c072f4dd5dff12328994",
   "tables": [
     {
       "logical": "ins.insurance_claim_line",
@@ -1541,6 +1541,14 @@
         {
           "path": "backend/rhn-clinical/src/main/java/com/rhn/billing/domain/InsuranceClaim.java",
           "line": 15
+        },
+        {
+          "path": "backend/rhn-clinical/src/main/java/com/rhn/billing/infrastructure/InsuranceDebugStore.java",
+          "line": 26
+        },
+        {
+          "path": "backend/rhn-clinical/src/main/java/com/rhn/billing/infrastructure/InsuranceDebugStore.java",
+          "line": 100
         }
       ]
     },
@@ -1852,6 +1860,577 @@
         {
           "path": "backend/rhn-health-core/src/main/java/com/rhn/healthcore/mpi/ResidentProfileEntities.java",
           "line": 187
+        }
+      ]
+    },
+    {
+      "logical": "ins.insurance_debug_setting",
+      "legacy": "insurance_debug_settings",
+      "physical": "RHN_INS_DBG_CFG",
+      "domain": "INS",
+      "comment": "医保调试控制台配置；一行代表一个租户的调试开关与记录范围",
+      "columns": [
+        {
+          "physical": "ID_DBG_CFG",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 1,
+          "comment": "主键",
+          "logical": "id",
+          "catalogComment": "主键"
+        },
+        {
+          "physical": "REVISION",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": "0",
+          "ordinal": 2,
+          "comment": "乐观锁版本",
+          "logical": "revision",
+          "catalogComment": "乐观锁版本"
+        },
+        {
+          "physical": "ID_TNT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 3,
+          "comment": "租户标识",
+          "logical": "tenant_id",
+          "catalogComment": "租户标识"
+        },
+        {
+          "physical": "FG_ENABLED",
+          "type": "BOOLEAN",
+          "size": 1,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": "FALSE",
+          "ordinal": 4,
+          "comment": "调试开关",
+          "logical": "enabled",
+          "catalogComment": "调试开关"
+        },
+        {
+          "physical": "SD_SCOPE",
+          "type": "CHARACTER VARYING",
+          "size": 32,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": "'IMPORTANT'",
+          "ordinal": 5,
+          "comment": "记录范围：ALL 所有交易、IMPORTANT 重要交易、SELECTED 指定交易",
+          "logical": "scope",
+          "catalogComment": "记录范围：ALL 所有交易、IMPORTANT 重要交易、SELECTED 指定交易"
+        },
+        {
+          "physical": "CD_SEL_INFNO",
+          "type": "CHARACTER VARYING",
+          "size": 512,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 6,
+          "comment": "指定交易号，逗号分隔",
+          "logical": "selected_infno_codes",
+          "catalogComment": "指定交易号，逗号分隔"
+        },
+        {
+          "physical": "SD_RETAIN",
+          "type": "CHARACTER VARYING",
+          "size": 32,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": "'REDACTED'",
+          "ordinal": 7,
+          "comment": "报文留存级别：SUMMARY 仅摘要、REDACTED 脱敏报文、RAW 原始报文",
+          "logical": "retention_level",
+          "catalogComment": "报文留存级别：SUMMARY 仅摘要、REDACTED 脱敏报文、RAW 原始报文"
+        },
+        {
+          "physical": "QTY_KEEP_DAYS",
+          "type": "INTEGER",
+          "size": 32,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": "7",
+          "ordinal": 8,
+          "comment": "记录保留天数",
+          "logical": "keep_days",
+          "catalogComment": "记录保留天数"
+        },
+        {
+          "physical": "DT_ENABLED_UNTIL",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 9,
+          "comment": "调试自动关闭时间；为空表示不自动关闭",
+          "logical": "enabled_until",
+          "catalogComment": "调试自动关闭时间；为空表示不自动关闭"
+        },
+        {
+          "physical": "DT_UPDATED",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 10,
+          "comment": "最近修改时间",
+          "logical": "updated_at",
+          "catalogComment": "最近修改时间"
+        },
+        {
+          "physical": "ID_USER_UPDATED",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 11,
+          "comment": "最近修改人",
+          "logical": "updated_by",
+          "catalogComment": "最近修改人"
+        }
+      ],
+      "kind": "BASE TABLE",
+      "primaryKey": [
+        "ID_DBG_CFG"
+      ],
+      "uniqueKeys": [
+        {
+          "name": "UK_INS_DBG_CFG_TNT",
+          "columns": [
+            "ID_TNT"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY_KEY_A4B",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_DBG_CFG",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        },
+        {
+          "name": "UK_INS_DBG_CFG_TNT_INDEX_A",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "CK_INS_DBG_CFG_KEEP",
+          "expression": "\"qty_keep_days\" BETWEEN 1 AND 90"
+        },
+        {
+          "name": "CK_INS_DBG_CFG_RETAIN",
+          "expression": "\"sd_retain\" IN('SUMMARY', 'REDACTED', 'RAW')"
+        },
+        {
+          "name": "CK_INS_DBG_CFG_SCOPE",
+          "expression": "\"sd_scope\" IN('ALL', 'IMPORTANT', 'SELECTED')"
+        }
+      ],
+      "catalogComment": "医保调试控制台配置；一行代表一个租户的调试开关与记录范围",
+      "catalogAvailable": true,
+      "structureAvailable": true,
+      "catalogMissingColumns": [],
+      "annotation": {
+        "revision": 0,
+        "owner": "",
+        "purpose": "",
+        "grain": "",
+        "lifecycle": "",
+        "writeEntry": "",
+        "notes": "",
+        "reviewState": "draft",
+        "reviewer": "",
+        "reviewedAt": null,
+        "relations": [],
+        "fieldNotes": []
+      },
+      "codeReferences": [
+        {
+          "path": "backend/rhn-clinical/src/main/java/com/rhn/billing/infrastructure/InsuranceDebugStore.java",
+          "line": 34
+        },
+        {
+          "path": "backend/rhn-clinical/src/main/java/com/rhn/billing/infrastructure/InsuranceDebugStore.java",
+          "line": 40
+        },
+        {
+          "path": "backend/rhn-clinical/src/main/java/com/rhn/billing/infrastructure/InsuranceDebugStore.java",
+          "line": 48
+        }
+      ]
+    },
+    {
+      "logical": "ins.insurance_exchange_log",
+      "legacy": "insurance_exchange_logs",
+      "physical": "RHN_INS_EXCH_LOG",
+      "domain": "INS",
+      "comment": "医保网关往返记录；一行代表一次与医保网关的报文往返",
+      "columns": [
+        {
+          "physical": "ID_EXCH_LOG",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 1,
+          "comment": "主键",
+          "logical": "id",
+          "catalogComment": "主键"
+        },
+        {
+          "physical": "ID_TNT",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 2,
+          "comment": "租户标识",
+          "logical": "tenant_id",
+          "catalogComment": "租户标识"
+        },
+        {
+          "physical": "CD_INFNO",
+          "type": "CHARACTER VARYING",
+          "size": 16,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 3,
+          "comment": "交易号",
+          "logical": "infno",
+          "catalogComment": "交易号"
+        },
+        {
+          "physical": "DT_STARTED",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 4,
+          "comment": "发起时间",
+          "logical": "started_at",
+          "catalogComment": "发起时间"
+        },
+        {
+          "physical": "QTY_ELAPSED_MS",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 5,
+          "comment": "耗时毫秒",
+          "logical": "elapsed_ms",
+          "catalogComment": "耗时毫秒"
+        },
+        {
+          "physical": "QTY_HTTP_STATUS",
+          "type": "INTEGER",
+          "size": 32,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 6,
+          "comment": "HTTP 状态码",
+          "logical": "http_code",
+          "catalogComment": "HTTP 状态码"
+        },
+        {
+          "physical": "CD_INFCODE",
+          "type": "CHARACTER VARYING",
+          "size": 32,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 7,
+          "comment": "医保返回码",
+          "logical": "infcode",
+          "catalogComment": "医保返回码"
+        },
+        {
+          "physical": "DES_ERR_MSG",
+          "type": "CHARACTER VARYING",
+          "size": 1000,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 8,
+          "comment": "医保返回的错误信息",
+          "logical": "error_message",
+          "catalogComment": "医保返回的错误信息"
+        },
+        {
+          "physical": "SD_OUTCOME",
+          "type": "CHARACTER VARYING",
+          "size": 32,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 9,
+          "comment": "往返结果分类",
+          "logical": "outcome",
+          "catalogComment": "往返结果分类"
+        },
+        {
+          "physical": "SD_RETAIN",
+          "type": "CHARACTER VARYING",
+          "size": 32,
+          "scale": 0,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 10,
+          "comment": "本条记录的报文留存级别",
+          "logical": "retention_level",
+          "catalogComment": "本条记录的报文留存级别"
+        },
+        {
+          "physical": "ID_USER",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 11,
+          "comment": "操作人标识",
+          "logical": "user_id",
+          "catalogComment": "操作人标识"
+        },
+        {
+          "physical": "NA_ACTOR",
+          "type": "CHARACTER VARYING",
+          "size": 128,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 12,
+          "comment": "操作人名称",
+          "logical": "actor_name",
+          "catalogComment": "操作人名称"
+        },
+        {
+          "physical": "ID_ORG",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 13,
+          "comment": "机构标识",
+          "logical": "organization_id",
+          "catalogComment": "机构标识"
+        },
+        {
+          "physical": "ID_CORR",
+          "type": "CHARACTER VARYING",
+          "size": 128,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 14,
+          "comment": "请求关联号",
+          "logical": "correlation_id",
+          "catalogComment": "请求关联号"
+        },
+        {
+          "physical": "JSON_REQ",
+          "type": "CHARACTER VARYING",
+          "size": 1000000000,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 15,
+          "comment": "请求报文，按留存级别脱敏或原样保存",
+          "logical": "request_payload",
+          "catalogComment": "请求报文，按留存级别脱敏或原样保存"
+        },
+        {
+          "physical": "JSON_RESP",
+          "type": "CHARACTER VARYING",
+          "size": 1000000000,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 16,
+          "comment": "响应报文，按留存级别脱敏或原样保存",
+          "logical": "response_payload",
+          "catalogComment": "响应报文，按留存级别脱敏或原样保存"
+        },
+        {
+          "physical": "DT_EXPIRES",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 17,
+          "comment": "到期清理时间",
+          "logical": "expires_at",
+          "catalogComment": "到期清理时间"
+        },
+        {
+          "physical": "DT_CREATED",
+          "type": "TIMESTAMP WITH TIME ZONE",
+          "size": 32,
+          "scale": 6,
+          "nullable": false,
+          "defaultValue": null,
+          "ordinal": 18,
+          "comment": "记录时间",
+          "logical": "created_at",
+          "catalogComment": "记录时间"
+        },
+        {
+          "physical": "ID_INS_CLAIM",
+          "type": "BIGINT",
+          "size": 64,
+          "scale": 0,
+          "nullable": true,
+          "defaultValue": null,
+          "ordinal": 19,
+          "comment": "关联的医保申请标识；不在申请操作内发起的往返为空",
+          "logical": "claim_id",
+          "catalogComment": "关联的医保申请标识；不在申请操作内发起的往返为空"
+        }
+      ],
+      "kind": "BASE TABLE",
+      "primaryKey": [
+        "ID_EXCH_LOG"
+      ],
+      "uniqueKeys": [],
+      "indexes": [
+        {
+          "name": "IX_INS_EXCH_LOG_CLAIM",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "ID_INS_CLAIM",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "IX_INS_EXCH_LOG_EXPIRES",
+          "columns": [
+            {
+              "position": 1,
+              "name": "DT_EXPIRES",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "IX_INS_EXCH_LOG_TNT_TIME",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_TNT",
+              "direction": "A"
+            },
+            {
+              "position": 2,
+              "name": "DT_STARTED",
+              "direction": "A"
+            }
+          ],
+          "unique": false
+        },
+        {
+          "name": "PRIMARY_KEY_24E",
+          "columns": [
+            {
+              "position": 1,
+              "name": "ID_EXCH_LOG",
+              "direction": "A"
+            }
+          ],
+          "unique": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "CK_INS_EXCH_LOG_OUTCOME",
+          "expression": "\"sd_outcome\" IN('OK', 'REJECTED', 'TIMEOUT', 'NETWORK', 'HTTP_STATUS', 'BAD_JSON', 'INCOMPLETE')"
+        },
+        {
+          "name": "CK_INS_EXCH_LOG_RETAIN",
+          "expression": "\"sd_retain\" IN('SUMMARY', 'REDACTED', 'RAW')"
+        }
+      ],
+      "catalogComment": "医保网关往返记录；一行代表一次与医保网关的报文往返",
+      "catalogAvailable": true,
+      "structureAvailable": true,
+      "catalogMissingColumns": [],
+      "annotation": {
+        "revision": 0,
+        "owner": "",
+        "purpose": "",
+        "grain": "",
+        "lifecycle": "",
+        "writeEntry": "",
+        "notes": "",
+        "reviewState": "draft",
+        "reviewer": "",
+        "reviewedAt": null,
+        "relations": [],
+        "fieldNotes": []
+      },
+      "codeReferences": [
+        {
+          "path": "backend/rhn-clinical/src/main/java/com/rhn/billing/infrastructure/InsuranceDebugStore.java",
+          "line": 56
+        },
+        {
+          "path": "backend/rhn-clinical/src/main/java/com/rhn/billing/infrastructure/InsuranceDebugStore.java",
+          "line": 67
+        },
+        {
+          "path": "backend/rhn-clinical/src/main/java/com/rhn/billing/infrastructure/InsuranceDebugStore.java",
+          "line": 76
+        },
+        {
+          "path": "backend/rhn-clinical/src/main/java/com/rhn/billing/infrastructure/InsuranceDebugStore.java",
+          "line": 81
+        },
+        {
+          "path": "backend/rhn-clinical/src/main/java/com/rhn/billing/infrastructure/InsuranceDebugStore.java",
+          "line": 86
         }
       ]
     }

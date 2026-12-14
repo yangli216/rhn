@@ -4,6 +4,8 @@ import com.rhn.ai.application.DecisionModelGateway;
 import com.rhn.ai.application.DecisionModelSettings;
 import com.rhn.ai.application.DecisionProvider;
 import com.rhn.ai.application.ClinicalAiMetrics;
+import com.rhn.ai.application.ModelCallRecorder;
+import com.rhn.ai.application.RecordQualityDecisionService;
 import com.rhn.shared.json.JsonCodec;
 import com.rhn.shared.api.BusinessException;
 import com.sun.net.httpserver.HttpServer;
@@ -23,6 +25,8 @@ class SystemOneDecisionModelGatewayTest {
     DecisionModelSettings settings;
     String response;
     ClinicalAiMetrics metrics;
+    ModelCallRecorder recorder;
+    ModelCallRecorder.Attempt attempt;
     int status = 200;
     final AtomicReference<String> body = new AtomicReference<>();
     final AtomicReference<String> auth = new AtomicReference<>();
@@ -31,9 +35,13 @@ class SystemOneDecisionModelGatewayTest {
         var mapper = JsonMapper.builder().build();
         var json = mock(JsonCodec.class);
         when(json.write(any())).thenAnswer(call -> mapper.writeValueAsString(call.getArgument(0)));
+        when(json.readTree(anyString())).thenAnswer(call -> mapper.readTree((String) call.getArgument(0)));
         when(json.readStrictTree(anyString())).thenAnswer(call -> mapper.readTree((String) call.getArgument(0)));
         metrics = mock(ClinicalAiMetrics.class);
-        gateway = new SystemOneDecisionModelGateway(json, metrics);
+        recorder = mock(ModelCallRecorder.class);
+        attempt = mock(ModelCallRecorder.Attempt.class);
+        when(recorder.begin(anyString(), anyString(), anyString())).thenReturn(attempt);
+        gateway = new SystemOneDecisionModelGateway(json, metrics, recorder);
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/systemone", exchange -> {
             body.set(new String(exchange.getRequestBody().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
@@ -51,6 +59,7 @@ class SystemOneDecisionModelGatewayTest {
     }
     @AfterEach void stop() { if (server != null) server.stop(0); }
     @Test void sendsNativeTypedApiAndPreservesRawDistribution() {
+        request = new DecisionModelGateway.Request(RecordQualityDecisionService.VERSION, request.state(), request.questions());
         var result = gateway.decide(request, settings);
         assertEquals("Bearer fake-jev-key", auth.get());
         assertTrue(body.get().contains("\"type\":\"choice\""));
@@ -58,7 +67,26 @@ class SystemOneDecisionModelGatewayTest {
         assertEquals(0.95, result.answers().get("q").probabilities().get("LAB|101"));
         assertEquals(0.92, result.answers().get("q").confidence());
         assertNotNull(result.traceId());
+        verify(recorder).begin("RECORD_QUALITY", settings.provider().metricName(), settings.model());
+        verify(attempt).usage(100L, null, null);
+        verify(attempt).finish("SUCCESS");
     }
+    @Test void successfulConfigurationProbeReturnsAnswerWithoutRecordingBusinessCall() {
+        var probe = new DecisionModelGateway.Request(DecisionModelGateway.Request.CONFIGURATION_PROBE_VERSION, request.state(), request.questions());
+        var result = gateway.decide(probe, settings);
+        assertEquals("LAB|101", result.answers().get("q").choice());
+        verifyNoInteractions(recorder, attempt);
+    }
+
+    @Test void failedConfigurationProbeReturnsDiagnosticWithoutRecordingBusinessCall() {
+        var probe = new DecisionModelGateway.Request(DecisionModelGateway.Request.CONFIGURATION_PROBE_VERSION, request.state(), request.questions());
+        status = 503;
+        var error = assertThrows(BusinessException.class, () -> gateway.decide(probe, settings));
+        assertEquals("DECISION_PROVIDER_FAILED", error.code());
+        assertTrue(error.getMessage().contains("503"));
+        verifyNoInteractions(recorder, attempt);
+    }
+
     @Test void rejectsInventedCandidateMissingFieldsAndInvalidDistribution() {
         String valid = response;
         response = valid.replace("\"choice\":\"LAB|101\"", "\"choice\":\"LAB|999\"");
@@ -73,6 +101,19 @@ class SystemOneDecisionModelGatewayTest {
         var error = assertThrows(BusinessException.class, () -> gateway.decide(request, settings));
         assertFalse(error.getMessage().contains("fake-jev-key"));
         assertTrue(error.getMessage().contains("401"));
+        verify(attempt).finish("FAILED");
+    }
+
+    @Test void rejectedDecisionKeepsReportedUsageAndOriginalFailure() {
+        status = 503;
+        response = """
+                {"usage":{"input_tokens":17,"output_tokens":0,"total_tokens":-1},"message":"private detail"}
+                """;
+        var error = assertThrows(BusinessException.class, () -> gateway.decide(request, settings));
+        assertEquals("DECISION_PROVIDER_FAILED", error.code());
+        assertFalse(error.getMessage().contains("private detail"));
+        verify(attempt).usage(17L, 0L, null);
+        verify(attempt).finish("FAILED");
     }
 
     private void lingdt() {
@@ -113,5 +154,6 @@ class SystemOneDecisionModelGatewayTest {
         assertEquals("DECISION_INPUT_TOO_LARGE", assertThrows(BusinessException.class,
                 () -> gateway.decide(new DecisionModelGateway.Request("V1", state, request.questions()), settings)).code());
         assertNull(body.get());
+        verify(recorder, never()).begin(anyString(), anyString(), anyString());
     }
 }

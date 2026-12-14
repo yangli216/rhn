@@ -4,6 +4,11 @@ import com.rhn.ai.application.DecisionModelGateway;
 import com.rhn.ai.application.DecisionModelSettings;
 import com.rhn.ai.application.DecisionProvider;
 import com.rhn.ai.application.ClinicalAiMetrics;
+import com.rhn.ai.application.ClinicalTriageDecisionService;
+import com.rhn.ai.application.DecisionScene;
+import com.rhn.ai.application.ModelCallRecorder;
+import com.rhn.ai.application.RecordQualityDecisionService;
+import com.rhn.ai.application.TreatmentCatalogDecisionService;
 import com.rhn.shared.json.JsonCodec;
 import org.springframework.stereotype.Component;
 import java.net.http.*;
@@ -15,8 +20,18 @@ import static com.rhn.shared.api.BusinessErrors.badRequest;
 public class SystemOneDecisionModelGateway implements DecisionModelGateway {
     private final JsonCodec json;
     private final ClinicalAiMetrics metrics;
+    private final ModelCallRecorder recorder;
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
-    public SystemOneDecisionModelGateway(JsonCodec json, ClinicalAiMetrics metrics) { this.json = json; this.metrics = metrics; }
+    public SystemOneDecisionModelGateway(JsonCodec json, ClinicalAiMetrics metrics) {
+        this(json, metrics, ModelCallRecorder.noop());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public SystemOneDecisionModelGateway(JsonCodec json, ClinicalAiMetrics metrics, ModelCallRecorder recorder) {
+        this.json = json;
+        this.metrics = metrics;
+        this.recorder = recorder;
+    }
 
     public Result decide(Request input, DecisionModelSettings settings) {
         if (!settings.ready()) throw badRequest("DECISION_NOT_READY", "决策模型地址、模型或独立 API Key 未配置完整。");
@@ -40,11 +55,17 @@ public class SystemOneDecisionModelGateway implements DecisionModelGateway {
                 .POST(HttpRequest.BodyPublishers.ofString(body)).build();
         long start = System.nanoTime();
         String outcome = "FAILED";
+        var callRecorder = Request.CONFIGURATION_PROBE_VERSION.equals(input.version()) ? ModelCallRecorder.noop() : recorder;
+        var attempt = callRecorder.begin(feature(input.version()), settings.provider().metricName(), settings.model());
+        String factOutcome = "FAILED";
         try {
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300)
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                recordUsage(attempt, ModelProviderCall.readErrorBody(json, response.body()));
                 throw badRequest("DECISION_PROVIDER_FAILED", "决策服务调用失败（HTTP " + response.statusCode() + "）。");
+            }
             var root = json.readStrictTree(response.body());
+            recordUsage(attempt, root);
             if (settings.provider() == DecisionProvider.LINGDT && root.has("errorCode")
                     && !"0".equals(root.path("errorCode").asString()))
                 throw badRequest("DECISION_PROVIDER_REJECTED", "决策供应商未完成本次判断。");
@@ -75,15 +96,35 @@ public class SystemOneDecisionModelGateway implements DecisionModelGateway {
             if (model.isBlank() || model.length() > 200) throw invalidOutput();
             outcome = "COMPLETED";
             metrics.recordProviderTokens(settings.provider().metricName(), model, "input", root.path("usage").path("input_tokens").asLong(-1));
+            factOutcome = "SUCCESS";
             return new Result(traceId, model, answers, (System.nanoTime() - start) / 1_000_000);
         } catch (InterruptedException e) {
+            factOutcome = "CANCELLED";
             Thread.currentThread().interrupt();
             throw badRequest("DECISION_INTERRUPTED", "决策模型请求已中断。");
         } catch (java.io.IOException e) {
+            if (e instanceof HttpTimeoutException) factOutcome = "TIMEOUT";
             throw badRequest("DECISION_CONNECTION", "决策模型连接失败或超时。");
         } finally {
+            attempt.finish(factOutcome);
             metrics.recordProviderRequest(settings.provider().metricName(), settings.model(), input.version(), "CHOICE", outcome, System.nanoTime() - start);
         }
+    }
+
+    private static void recordUsage(ModelCallRecorder.Attempt attempt, tools.jackson.databind.JsonNode response) {
+        if (response == null) return;
+        var usage = response.path("usage");
+        attempt.usage(ModelProviderCall.count(usage.path("input_tokens")), ModelProviderCall.count(usage.path("output_tokens")),
+                ModelProviderCall.count(usage.path("total_tokens")));
+    }
+
+    private static String feature(String version) {
+        if (ClinicalTriageDecisionService.VERSION.equals(version)) return DecisionScene.OUTPATIENT_TRIAGE.name();
+        if (RecordQualityDecisionService.VERSION.equals(version)) return DecisionScene.RECORD_QUALITY.name();
+        for (DecisionScene scene : DecisionScene.values()) {
+            if ((TreatmentCatalogDecisionService.VERSION + ":" + scene.name()).equals(version)) return scene.name();
+        }
+        return "SYSTEM_ONE_DECISION";
     }
 
     private static boolean probability(double value) { return Double.isFinite(value) && value >= 0 && value <= 1; }
