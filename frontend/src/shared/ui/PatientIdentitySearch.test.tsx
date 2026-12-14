@@ -101,3 +101,20 @@ describe('PatientIdentitySearch', () => {
     expect(onSelect).toHaveBeenCalledWith(resident2)
   })
 })
+
+it('discards stale empty actions and ignores late identity responses after editing', async () => {
+  let resolveLate!: (value: Resident[]) => void
+  const search = vi.fn().mockResolvedValueOnce([]).mockReturnValueOnce(new Promise<Resident[]>(resolve => { resolveLate = resolve }))
+  const { onSelect } = renderSearch({ search, emptyAction: query => `新建${query}` })
+  const input = screen.getByLabelText('患者姓名、证件或卡号')
+  await userEvent.type(input, '模拟{Enter}')
+  expect(await screen.findByText('新建模拟')).toBeVisible()
+  await userEvent.type(input, '甲')
+  expect(screen.queryByText('新建模拟')).toBeNull()
+  await userEvent.clear(input)
+  await userEvent.type(input, 'HR12345678{Enter}9')
+  resolveLate([resident])
+  await screen.findByText(/请按回车重新查询/)
+  expect(onSelect).not.toHaveBeenCalled()
+  expect(screen.queryByText('张三')).toBeNull()
+})

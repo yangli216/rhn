@@ -251,6 +251,143 @@ describe('InpatientAdmissionWorkspace appointment import', () => {
     await waitFor(() => {
       expect(cancelMock).toHaveBeenCalledWith('appt-1', '患者改期住院')
     })
-    expect(await screen.findByText('暂无待入院住院预约')).toBeTruthy()
+    expect(await screen.findByText('暂无待入院预约')).toBeTruthy()
+  })
+})
+
+describe('预约调入操作保护', () => {
+  const press = async (name: string) => userEvent.click(await screen.findByRole('button', { name }))
+  const reason = () => screen.getByLabelText('入院情况 / 入院诊断描述') as HTMLTextAreaElement
+  const start = async (overrides = {}) => {
+    renderWorkspace({ appointments: vi.fn().mockResolvedValue([pendingAppointment()]), ...overrides })
+    await press('预约调入')
+    await press('调入登记')
+    await userEvent.type(reason(), '人工补充')
+  }
+
+  it('变更检索词收起旧结果，查询失败保留关键词并可重试', async () => {
+    let failed = true
+    const appointments = vi.fn(async ({ keyword }: { keyword?: string }) => {
+      if (!keyword) return [pendingAppointment()]
+      if (failed) throw new Error('查询异常')
+      return []
+    })
+    renderWorkspace({ appointments })
+    await press('预约调入')
+    await screen.findByText(/李四 · HR0002 · 男 · 1985-05-12/)
+    const input = screen.getByLabelText('检索待入院预约')
+    await userEvent.type(input, '王五')
+    expect(screen.queryByText('调入登记')).toBeNull()
+    expect(screen.queryByText('取消预约')).toBeNull()
+    await userEvent.keyboard('{Enter}')
+    await screen.findByText('查询异常')
+    expect(screen.queryByText('未找到匹配预约')).toBeNull()
+    expect(input).toHaveValue('王五')
+    failed = false
+    await press('重试查询')
+    await screen.findByText('未找到匹配预约')
+    expect(appointments).toHaveBeenLastCalledWith({ status: 'PENDING', keyword: '王五' })
+  })
+
+  it('取消中锁定操作，失败后保留原因，重试成功清除当前关联', async () => {
+    let rejectCancel!: (error: Error) => void
+    let active = true
+    const cancelAppointment = vi.fn().mockImplementationOnce(() => new Promise((_, reject) => { rejectCancel = reject }))
+      .mockImplementationOnce(async () => {
+        active = false
+        return pendingAppointment({ status: 'CANCELLED' })
+      })
+    await start({ cancelAppointment, appointments: async () => active ? [pendingAppointment()] : [] })
+    await press('预约调入')
+    await press('取消预约')
+    await userEvent.type(screen.getByLabelText('取消原因'), '改期')
+    await press('确认取消预约')
+    expect(screen.getByRole('button', { name: '返回登记' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '暂不取消' })).toBeDisabled()
+    expect(screen.getByLabelText('检索待入院预约')).toBeDisabled()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    rejectCancel(new Error('取消失败'))
+    await screen.findByText('取消失败')
+    expect(screen.getByLabelText('取消原因')).toHaveValue('改期')
+    await press('确认取消预约')
+    await screen.findByText('暂无待入院预约')
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByText(/已调入住院预约/)).toBeNull()
+    expect(reason().value).toContain('人工补充')
+  })
+
+  it('重复调入、解除后恢复关联均保留填写内容', async () => {
+    await start()
+    await press('预约调入')
+    await press('返回登记')
+    expect(reason().value).toContain('人工补充')
+    await press('解除关联，保留已填内容')
+    await screen.findByText(/直接手工办理将自动作废原预约/)
+    await press('恢复关联，保留已填内容')
+    await screen.findByText(/已调入住院预约/)
+    expect(reason().value).toContain('人工补充')
+  })
+
+  it('换人前允许返回，确认换人后不带入原患者信息', async () => {
+    let current = pendingAppointment()
+    await start({ appointments: async () => [current] })
+    current = pendingAppointment({ id: 'other', appointmentNo: 'AP2', residentName: '王五', residentId: 'r3', healthRecordNo: 'HR3' })
+    await press('预约调入')
+    await press('调入登记')
+    await screen.findByText(/将调入 王五（HR3）的预约 AP2/)
+    await press('返回登记')
+    expect(reason().value).toContain('人工补充')
+    await press('预约调入')
+    await press('调入登记')
+    await press('清空并调入')
+    await screen.findByText('王五')
+    expect(reason().value).not.toContain('人工补充')
+  })
+
+  it('手工提交前确认作废单号，允许转回预约或明确手工办理', async () => {
+    const admit = vi.fn().mockResolvedValue(admittedEpisode)
+    await start({ admit })
+    await pick('护理级别', '二级护理')
+    await pick('付费方式', '自费')
+    await press('解除关联，保留已填内容')
+    await press('确认入院登记')
+    await screen.findByText(/将自动作废 李四 的预约 IPA26112600001/)
+    expect(admit).not.toHaveBeenCalled()
+    await press('转为预约调入')
+    expect(reason().value).toContain('人工补充')
+    await press('解除关联，保留已填内容')
+    await press('确认入院登记')
+    await press('确认手工办理')
+    await waitFor(() => expect(admit).toHaveBeenCalledWith(expect.objectContaining({ appointmentId: undefined })))
+  })
+
+  it('取消请求返回前禁止调入及切换到其他预约', async () => {
+    const second = pendingAppointment({ id: 'second', residentId: 'r3', appointmentNo: 'AP2' })
+    const cancelAppointment = vi.fn(() => new Promise(() => {}))
+    renderWorkspace({ appointments: async () => [pendingAppointment(), second], cancelAppointment })
+    await press('预约调入')
+    await userEvent.click((await screen.findAllByRole('button', { name: '取消预约' }))[0])
+    await userEvent.type(screen.getByLabelText('取消原因'), '改期')
+    await press('确认取消预约')
+    await waitFor(() => expect(cancelAppointment).toHaveBeenCalledTimes(1))
+    for (const button of screen.getAllByRole('button', { name: /^(调入登记|取消预约)$/ })) {
+      expect(button).toBeDisabled()
+    }
+  })
+
+  it('混合诊断保留无编码描述并去重提交编码', async () => {
+    const coded = pendingAppointment().diagnoses[0]
+    const appointment = pendingAppointment({ diagnoses: [coded, { ...coded, code: 'k35.800' },
+      { ...coded, code: null, display: '无编码描述', diagnosisType: 'SECONDARY' }] })
+    const admit = vi.fn().mockResolvedValue(admittedEpisode)
+    await start({ appointments: async () => [appointment], admit })
+    expect(reason().value).toContain('无编码描述')
+    await pick('护理级别', '二级护理')
+    await pick('付费方式', '自费')
+    await press('确认入院登记')
+    await waitFor(() => expect(admit).toHaveBeenCalledWith(expect.objectContaining({
+      initialDiagnoses: [expect.objectContaining({ code: 'K35.800', diagnosisType: 'PRIMARY' })],
+    })))
   })
 })

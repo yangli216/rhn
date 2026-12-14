@@ -568,20 +568,20 @@
 .ui-patient-search__results > header { min-height: 2.5rem; padding: 0 var(--space-3); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); border-bottom: 1px solid var(--color-border); background: var(--color-surface-subtle); font-size: var(--font-size-small); }
 .ui-patient-search__results > header span { color: var(--color-text-secondary); }
 .ui-patient-search__results > div { max-height: 24rem; padding: var(--space-1); overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1); }
-.ui-patient-search__results button { min-width: 0; min-height: 3.25rem; padding: var(--space-2); display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); border: 1px solid transparent; border-radius: var(--radius-md); color: var(--color-text-primary); background: transparent; font: inherit; text-align: left; }
-.ui-patient-search__results button:hover:not(:disabled), .ui-patient-search__results button:focus-visible { border-color: var(--color-border); outline: 0; background: var(--color-surface-subtle); }
-.ui-patient-search__results button.is-keyboard-focused { border-color: var(--color-brand-primary); background: var(--color-brand-soft); box-shadow: inset 3px 0 var(--color-brand-primary), 0 0 0 2px var(--color-focus-ring); outline: 0; }
-.ui-patient-search__results button.is-selected { border-color: var(--color-brand-primary); background: var(--color-brand-soft); box-shadow: inset 3px 0 var(--color-brand-primary); }
-.ui-patient-search__results button:disabled { color: var(--color-text-disabled); background: var(--color-surface-muted); }
-.ui-patient-search__results button > span:nth-child(2) { min-width: 0; display: grid; gap: .125rem; }
-.ui-patient-search__results button > span:nth-child(2) > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-patient-search__results > div > button { min-width: 0; min-height: 3.25rem; padding: var(--space-2); display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); border: 1px solid transparent; border-radius: var(--radius-md); color: var(--color-text-primary); background: transparent; font: inherit; text-align: left; }
+.ui-patient-search__results > div > button:hover:not(:disabled), .ui-patient-search__results > div > button:focus-visible { border-color: var(--color-border); outline: 0; background: var(--color-surface-subtle); }
+.ui-patient-search__results > div > button.is-keyboard-focused { border-color: var(--color-brand-primary); background: var(--color-brand-soft); box-shadow: inset 3px 0 var(--color-brand-primary), 0 0 0 2px var(--color-focus-ring); outline: 0; }
+.ui-patient-search__results > div > button.is-selected { border-color: var(--color-brand-primary); background: var(--color-brand-soft); box-shadow: inset 3px 0 var(--color-brand-primary); }
+.ui-patient-search__results > div > button:disabled { color: var(--color-text-disabled); background: var(--color-surface-muted); }
+.ui-patient-search__results > div > button > span:nth-child(2) { min-width: 0; display: grid; gap: .125rem; }
+.ui-patient-search__results > div > button > span:nth-child(2) > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-patient-search__candidate-title { min-width: 0; display: flex; align-items: baseline; gap: var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-patient-search__candidate-title strong { flex-shrink: 0; }
 .ui-patient-search__candidate-title small { color: var(--color-text-secondary); font-size: var(--font-size-small); white-space: nowrap; }
 .ui-patient-search__candidate-meta { min-width: 0; display: flex; align-items: baseline; gap: var(--space-3); overflow: hidden; white-space: nowrap; }
 .ui-patient-search__candidate-meta small { color: var(--color-text-secondary); font-size: var(--font-size-small); }
-.ui-patient-search__results button small { color: var(--color-text-secondary); font-size: var(--font-size-small); }
-.ui-patient-search__results button > .ui-icon { color: var(--color-brand-primary); }
+.ui-patient-search__results > div > button small { color: var(--color-text-secondary); font-size: var(--font-size-small); }
+.ui-patient-search__results > div > button > .ui-icon { color: var(--color-brand-primary); }
 .ui-patient-search__disabled-reason { max-width: 7rem; color: var(--color-danger) !important; text-align: right; }
 .ui-patient-search__empty { min-height: 5rem; padding: var(--space-3); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--space-3); border: 1px dashed var(--color-border); border-radius: var(--radius-lg); color: var(--color-text-secondary); background: var(--color-surface-subtle); }
 .ui-patient-search__empty-action { flex: none; margin-left: auto; }

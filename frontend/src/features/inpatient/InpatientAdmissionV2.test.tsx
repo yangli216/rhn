@@ -133,8 +133,27 @@ describe('入院登记 V2 验收覆盖 (AC1-AC12)', () => {
     await userEvent.type(screen.getByLabelText('联系人姓名'), '张家属')
     await userEvent.type(screen.getByLabelText('快捷预交金'), '800')
 
-    // 点击“重新选择”后，前一位患者的科室、联系人、快捷预交金全部清空重置
+    await userEvent.click(screen.getByLabelText('床位'))
+    await userEvent.click(screen.getByRole('option', { name: /01床/ }))
+    await userEvent.type(screen.getByLabelText('登记备注'), '保留备注')
+    expect(screen.getByText(/内科 · 内一病区 · 占用 101房 01床 · 基本医疗保险 · 收取预交金 ¥800.00/)).toBeInTheDocument()
+    for (const action of ['重新选择', '重置表单']) {
+      await userEvent.click(screen.getByRole('button', { name: action }))
+      const keep = screen.getByRole('button', { name: '继续填写' })
+      expect(keep).toHaveFocus()
+      if (action === '重新选择') await userEvent.keyboard('{Escape}')
+      else await userEvent.click(keep)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.getByLabelText('床位')).toHaveTextContent('01床')
+      expect(screen.getByLabelText('联系人姓名')).toHaveValue('张家属')
+      expect(screen.getByLabelText('快捷预交金')).toHaveValue('800')
+      expect(screen.getByLabelText('登记备注')).toHaveValue('保留备注')
+    }
     await userEvent.click(screen.getByRole('button', { name: '重新选择' }))
+    await userEvent.click(screen.getByRole('button', { name: '清空并重选' }))
+    expect(screen.getByLabelText('患者姓名、证件或卡号')).toHaveFocus()
+    expect(screen.getByLabelText('登记备注')).toHaveValue('')
+    expect(screen.queryByText(/占用 101房/)).not.toBeInTheDocument()
     expect(screen.getByLabelText('入院科室')).toHaveTextContent('请选择')
     expect(screen.getByLabelText('联系人姓名')).toHaveValue('')
     expect(screen.getByLabelText('快捷预交金')).toHaveValue('')
@@ -216,7 +235,7 @@ describe('入院登记 V2 验收覆盖 (AC1-AC12)', () => {
         admissionOptions: vi.fn().mockResolvedValue(admissionOptionsFixture),
         appointments: vi.fn().mockResolvedValue([]),
       },
-      residents: { search, create: createResident },
+      residents: { search, page: vi.fn().mockResolvedValue({ content: [], last: true }), create: createResident },
       dictionaries: { resolve: vi.fn().mockResolvedValue([]), applicable: vi.fn().mockResolvedValue([]), systemEnum: inpatientSystemEnumMock() },
     } as unknown as RhnApi
 

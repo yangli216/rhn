@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { genderLabel } from '../format'
 import { formatAge } from '../utils/displayFormat'
@@ -54,6 +54,7 @@ export interface PatientIdentitySearchProps {
   /** 候选行附加状态标签（如已在院标示）。 */
   renderOptionBadge?: (resident: Resident) => ReactNode
   /** 无匹配结果时的空态操作按钮（如快捷建档入口）。 */
+  candidateAction?: (query: string) => ReactNode
   emptyAction?: (query: string) => ReactNode
   inputRef?: React.Ref<HTMLInputElement>
 }
@@ -114,6 +115,7 @@ export function PatientIdentitySearch({
   className = '',
   getOptionDisabledReason,
   renderOptionBadge,
+  candidateAction,
   emptyAction,
   inputRef,
 }: PatientIdentitySearchProps) {
@@ -125,6 +127,7 @@ export function PatientIdentitySearch({
   const [methodError, setMethodError] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const [shortQueryAttempted, setShortQueryAttempted] = useState(false)
+  const [needsSearch, setNeedsSearch] = useState(false)
   const normalized = query.trim()
   const residents = useQuery({
     queryKey: ['patient-identity-search', queryKey, submitted],
@@ -136,24 +139,24 @@ export function PatientIdentitySearch({
   const selectableCandidates = useMemo(() => candidates.filter((resident) =>
     !getOptionDisabledReason?.(resident)), [candidates, getOptionDisabledReason])
 
-  const dispatchSelect = (resident: Resident, meta: PatientIntakeMeta) => {
+  const dispatchSelect = useCallback((resident: Resident, meta: PatientIntakeMeta) => {
     onSelect(resident)
     onSelectWithMeta?.(resident, meta)
-  }
+  }, [onSelect, onSelectWithMeta])
 
   useEffect(() => {
     setActiveIndex(0)
   }, [submitted, candidates.length])
 
   useEffect(() => {
-    if (!lookupKind || !submitted || residents.isFetching || selectableCandidates.length !== 1) return
+    if (!lookupKind || !submitted || residents.isError || residents.isFetching || selectableCandidates.length !== 1) return
     const match = selectableCandidates[0]
     if (selected?.id !== match.id) {
       const channel = inferIntakeChannel(submitted)
       dispatchSelect(match, { channel, identifier: submitted })
     }
     setAutoResolvedQuery(submitted)
-  }, [lookupKind, onSelect, onSelectWithMeta, residents.isFetching, selectableCandidates, selected?.id, submitted])
+  }, [dispatchSelect, lookupKind, residents.isError, residents.isFetching, selectableCandidates, selected?.id, submitted])
 
   function submit() {
     if (normalized.length < minimumQueryLength) {
@@ -164,6 +167,7 @@ export function PatientIdentitySearch({
     setAutoResolvedQuery('')
     setMethodError('')
     setShortQueryAttempted(false)
+    setNeedsSearch(false)
     setSubmitted(normalized)
     setActiveIndex(0)
   }
@@ -196,7 +200,7 @@ export function PatientIdentitySearch({
     }
   }
 
-  const showCandidates = submitted && autoResolvedQuery !== submitted && !residents.isFetching
+  const showCandidates = submitted && autoResolvedQuery !== submitted && !residents.isFetching && !residents.isError
     && !(hideResultsWhenSelected && selected)
   const hasDuplicateUniqueMatches = Boolean(lookupKind && candidates.length > 1)
 
@@ -244,6 +248,7 @@ export function PatientIdentitySearch({
 
   function clearSearchInput() {
     setQuery('')
+    setNeedsSearch(false)
     setSubmitted('')
     setAutoResolvedQuery('')
     setLookupKind(null)
@@ -274,8 +279,8 @@ export function PatientIdentitySearch({
               const nextValue = event.target.value
               setQuery(nextValue)
               if (shortQueryAttempted) setShortQueryAttempted(false)
-              // 输入长度不足检索阈值时，立即清空前次搜索残留浮层。
-              if (nextValue.trim().length < minimumQueryLength && submitted) {
+              if (submitted && nextValue.trim() !== submitted) {
+                setNeedsSearch(true)
                 setSubmitted('')
                 setAutoResolvedQuery('')
                 setLookupKind(null)
@@ -293,6 +298,9 @@ export function PatientIdentitySearch({
               至少输入 {minimumQueryLength} 个字符后检索
             </p>
           )}
+          {needsSearch && normalized.length >= minimumQueryLength && <p className="ui-patient-search__message" role="status">
+            检索条件已更改，请按回车重新查询
+          </p>}
           {(methodError || residents.error) && <p className="ui-patient-search__message is-error" role="alert">
             {methodError || errorText(residents.error)}
           </p>}
@@ -339,6 +347,7 @@ export function PatientIdentitySearch({
                   : <Icon name={selected?.id === resident.id ? 'check' : 'chevron-right'} />}
               </button>
             })}</div>
+            {!lookupKind && candidateAction?.(submitted)}
           </div> : <div className="ui-patient-search__empty">
             <Icon name="residents" />
             <div>
