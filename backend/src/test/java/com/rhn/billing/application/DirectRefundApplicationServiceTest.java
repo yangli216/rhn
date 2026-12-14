@@ -82,8 +82,9 @@ class DirectRefundApplicationServiceTest {
 
         service = new DirectRefundApplicationService(
                 payments, accounts, charges, components, ledger,
-                settlements, receipts, pharmacy,
-                paymentOrchestration, receiptService, preCheckService, mock(com.rhn.billing.api.RefundDiagnosticDirectory.class), contextProvider,
+                settlements, receipts, new com.rhn.coordination.application.RefundFulfillmentService(pharmacy,
+                        mock(com.rhn.billing.api.RefundDiagnosticDirectory.class), mock(com.rhn.billing.api.RefundTreatmentDirectory.class)),
+                paymentOrchestration, receiptService, preCheckService, contextProvider,
                 relief, rounding, mock(org.springframework.transaction.PlatformTransactionManager.class)
         );
         when(relief.reverseForChargeReversals(any(), any(), any(), any(), any())).thenReturn(java.math.BigDecimal.ZERO);

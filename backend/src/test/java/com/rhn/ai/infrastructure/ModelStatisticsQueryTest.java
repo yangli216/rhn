@@ -31,7 +31,7 @@ class ModelStatisticsQueryTest {
         jdbc = new JdbcTemplate(db);
         jdbc.execute("create table RHN_SYS_TNT (ID_TNT bigint primary key)");
         jdbc.execute("create table RHN_SYS_ORG (ID_TNT bigint, ID_ORG bigint, primary key (ID_TNT, ID_ORG))");
-        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V1_131_14__ai_model_call_history.sql")).execute(db);
+        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V1_131_26__ai_model_call_history.sql")).execute(db);
         jdbc.update("insert into RHN_SYS_TNT values (1),(2)");
         jdbc.update("insert into RHN_SYS_ORG values (1,10),(1,11),(2,20)");
         var access = mock(ModelStatisticsAccess.class);

@@ -589,7 +589,7 @@ class OpenAiCompatibleClinicalAiModelGatewayTest {
         assertTokenSample(registry, "total", 165);
         String timing = timingLogs.list.stream().map(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage)
                 .filter(value -> value.startsWith("clinical_ai_model_timing")).findFirst().orElseThrow();
-        assertTrue(timing.contains("promptTokens=120 completionTokens=45 totalTokens=165"));
+        assertTrue(timing.contains("promptTokens=120 cachedTokens=-1 completionTokens=45 totalTokens=165 reasoningTokens=-1"));
         assertTrue(timing.contains("usageReported=true"));
         assertTrue(timing.contains("completionTokensPerSecond="));
         assertFalse(timing.contains("firstContentMs=-1"));
@@ -633,7 +633,7 @@ class OpenAiCompatibleClinicalAiModelGatewayTest {
         String timing = timingLogs.list.stream().map(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage)
                 .filter(value -> value.startsWith("clinical_ai_model_timing")).findFirst().orElseThrow();
         assertTrue(timing.contains("usageReported=false"));
-        assertTrue(timing.contains("promptTokens=-1 completionTokens=-1 totalTokens=-1"));
+        assertTrue(timing.contains("promptTokens=-1 cachedTokens=-1 completionTokens=-1 totalTokens=-1 reasoningTokens=-1"));
         assertTrue(timing.contains("completionTokensPerSecond=-1.0"));
         assertTrue(registry.find("rhn.ai.clinical.tokens").meters().isEmpty());
     }

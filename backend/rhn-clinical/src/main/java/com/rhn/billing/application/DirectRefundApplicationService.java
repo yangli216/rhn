@@ -17,7 +17,7 @@ import com.rhn.billing.infrastructure.PatientAccountRepository;
 import com.rhn.billing.infrastructure.PaymentRepository;
 import com.rhn.billing.infrastructure.ReceiptRepository;
 import com.rhn.billing.infrastructure.SettlementRepository;
-import com.rhn.pharmacy.api.RefundPharmacyDirectory;
+import com.rhn.billing.api.RefundBillingDirectory;
 import com.rhn.shared.api.BusinessException;
 import com.rhn.shared.context.ExecutionContext;
 import com.rhn.shared.context.ExecutionContextProvider;
@@ -41,10 +41,10 @@ import static com.rhn.shared.api.BusinessErrors.badRequest;
 
 /**
  * 门诊直接退费与协同逆向作废编排服务。
- * billing 仅通过 pharmacy.api 请求药房逆向处理，不再修改药房内部实体或仓储。
+ * 在账户事务内调用协同模块的履约校验与撤销。
  */
 @Service
-public class DirectRefundApplicationService {
+public class DirectRefundApplicationService implements RefundBillingDirectory {
     private static final String REFUND_SUCCEEDED = "REFUNDED";
     private static final Logger log = LoggerFactory.getLogger(DirectRefundApplicationService.class);
 
@@ -55,11 +55,10 @@ public class DirectRefundApplicationService {
     private final LedgerEntryRepository ledger;
     private final SettlementRepository settlements;
     private final ReceiptRepository receipts;
-    private final RefundPharmacyDirectory pharmacy;
+    private final RefundBillingDirectory.Fulfillment fulfillment;
     private final PaymentOrchestrationService paymentOrchestration;
     private final ReceiptApplicationService receiptService;
     private final RefundPreCheckService preCheckService;
-    private final com.rhn.billing.api.RefundDiagnosticDirectory diagnostics;
     private final ExecutionContextProvider contextProvider;
     private final SettlementReliefService relief;
     private final SettlementRoundingLedger rounding;
@@ -72,11 +71,10 @@ public class DirectRefundApplicationService {
                                           LedgerEntryRepository ledger,
                                           SettlementRepository settlements,
                                           ReceiptRepository receipts,
-                                          RefundPharmacyDirectory pharmacy,
+                                          RefundBillingDirectory.Fulfillment fulfillment,
                                           PaymentOrchestrationService paymentOrchestration,
                                           ReceiptApplicationService receiptService,
                                           RefundPreCheckService preCheckService,
-                                          com.rhn.billing.api.RefundDiagnosticDirectory diagnostics,
                                           ExecutionContextProvider contextProvider,
                                           SettlementReliefService relief,
                                           SettlementRoundingLedger rounding,
@@ -88,11 +86,10 @@ public class DirectRefundApplicationService {
         this.ledger = ledger;
         this.settlements = settlements;
         this.receipts = receipts;
-        this.pharmacy = pharmacy;
+        this.fulfillment = fulfillment;
         this.paymentOrchestration = paymentOrchestration;
         this.receiptService = receiptService;
         this.preCheckService = preCheckService;
-        this.diagnostics = diagnostics;
         this.contextProvider = contextProvider;
         this.relief = relief;
         this.rounding = rounding;
@@ -154,16 +151,7 @@ public class DirectRefundApplicationService {
                 RefundItemPreCheckView::sourceId, "REFUND_ORDER_LINES_INCOMPLETE", "同一检查申请的收费明细须一并退费");
 
         assertPreCheckPasses(preCheck, itemsToCheck);
-        diagnostics.requireUnexecutedForRefund(context.tenantId(), itemsToCheck.stream()
-                .filter(item -> "SERVICE_REQUEST".equals(item.sourceType()) && item.sourceId() != null)
-                .map(RefundItemPreCheckView::sourceId).toList());
-        // 先停药房发药再放钱：最坏结果是患者有余额无药，不会既退款又发药。已发药会抛冲突并整体回滚。
-        for (RefundItemPreCheckView item : itemsToCheck) {
-            if ("MEDICATION_REQUEST".equals(item.sourceType()) && item.sourceId() != null) {
-                pharmacy.cancelUnfulfilledForRefund(context.tenantId(), item.sourceId());
-                log.info("Direct refund requested pharmacy cancellation for request {}", item.sourceId());
-            }
-        }
+        fulfillment.prepare(context.tenantId(), itemsToCheck);
         if (account != null) {
             ensureSufficientCredit(context, account, resolved.refundAmount(), targetItemIds);
         }

@@ -62,7 +62,8 @@ class RefundPreCheckServiceTest {
         contextProvider = mock(ExecutionContextProvider.class);
         when(contextProvider.requireCurrent()).thenReturn(context);
         service = new RefundPreCheckService(
-                accounts, charges, payments, pharmacy, diagnostics, treatment, refundPolicy, encounterDirectory, contextProvider);
+                accounts, charges, payments, new com.rhn.coordination.application.RefundFulfillmentService(
+                        pharmacy, diagnostics, treatment), refundPolicy, encounterDirectory, contextProvider);
     }
 
     @Test

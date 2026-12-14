@@ -22,10 +22,6 @@ import com.rhn.billing.application.SettlementApplicationService;
 import com.rhn.billing.application.PaymentOrchestrationService.CreatePaymentOrderCommand;
 import com.rhn.billing.application.PaymentOrchestrationService.CreateRefundOrderCommand;
 import com.rhn.billing.api.PaymentResultDirectory.PaymentOrderView;
-import com.rhn.billing.api.RefundPreCheckViews.DirectRefundCommand;
-import com.rhn.billing.api.RefundPreCheckViews.RefundPreCheckSummaryView;
-import com.rhn.billing.application.DirectRefundApplicationService;
-import com.rhn.billing.application.RefundPreCheckService;
 import com.rhn.billing.application.SettlementCancellationService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -57,20 +53,14 @@ public class BillingController {
     private final BillingApplicationService service;
     private final PaymentOrchestrationService payments;
     private final SettlementApplicationService settlements;
-    private final RefundPreCheckService refundPreCheckService;
-    private final DirectRefundApplicationService directRefundService;
     private final SettlementCancellationService cancellations;
     private final com.rhn.billing.application.SettlementExceptionService settlementExceptions;
 
     public BillingController(BillingApplicationService service, PaymentOrchestrationService payments,
                              SettlementApplicationService settlements,
-                             RefundPreCheckService refundPreCheckService,
-                             DirectRefundApplicationService directRefundService,
                              SettlementCancellationService cancellations,
                              com.rhn.billing.application.SettlementExceptionService settlementExceptions) {
         this.service = service; this.payments = payments; this.settlements = settlements;
-        this.refundPreCheckService = refundPreCheckService;
-        this.directRefundService = directRefundService;
         this.cancellations = cancellations;
         this.settlementExceptions = settlementExceptions;
     }
@@ -246,25 +236,6 @@ public class BillingController {
         return service.dailyReconciliation(businessDate);
     }
 
-    @GetMapping("/encounters/{encounterId}/refund-precheck")
-    public RefundPreCheckSummaryView getRefundPreCheck(@PathVariable Long encounterId,
-                                                       @RequestParam(required = false) Long accountId) {
-        return refundPreCheckService.preCheck(encounterId, accountId);
-    }
-
-    @PostMapping("/payments/{paymentId}/direct-refund")
-    @ResponseStatus(HttpStatus.CREATED)
-    public PaymentOrderView directRefund(@PathVariable Long paymentId,
-                                         @Valid @RequestBody DirectRefundRequest input) {
-        return directRefundService.directRefund(paymentId, new DirectRefundCommand(
-                input.idempotencyKey(),
-                input.refundAmount(),
-                input.reason(),
-                input.terminalCode(),
-                input.chargeItemIds()
-        ));
-    }
-
     record ManualReliefRequest(@NotNull Long policyId,
                                @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 18, fraction = 2) BigDecimal amount,
                                @NotBlank @Size(max = 1000) String reason, @Size(max = 1000) String evidence) {}
@@ -317,14 +288,6 @@ public class BillingController {
             @NotBlank @Size(max = 1000) String reason,
             @Size(max = 128) String correlationId,
             @Size(max = 128) String terminalCode) {}
-    record DirectRefundRequest(
-            @NotBlank @Size(max = 128) String idempotencyKey,
-            @NotNull @DecimalMin(value = "0", inclusive = false) @Digits(integer = 18, fraction = 6)
-            BigDecimal refundAmount,
-            @NotBlank @Size(max = 1000) String reason,
-            @Size(max = 128) String correlationId,
-            @Size(max = 128) String terminalCode,
-            List<Long> chargeItemIds) {}
     record PaymentRecoveryRequest(@NotBlank @Size(max = 128) String batchCode,
                                   @NotNull @jakarta.validation.constraints.Min(1)
                                   @jakarta.validation.constraints.Max(100) Integer limit) {}

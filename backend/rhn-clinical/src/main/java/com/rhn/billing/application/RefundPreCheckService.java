@@ -9,13 +9,12 @@ import com.rhn.billing.domain.Payment;
 import com.rhn.billing.infrastructure.ChargeItemRepository;
 import com.rhn.billing.infrastructure.PatientAccountRepository;
 import com.rhn.billing.infrastructure.PaymentRepository;
-import com.rhn.billing.api.RefundDiagnosticDirectory;
-import com.rhn.pharmacy.api.RefundPharmacyDirectory;
+import com.rhn.billing.api.RefundBillingDirectory;
+import com.rhn.billing.api.RefundBillingDirectory.RefundChargeSnapshot;
 import com.rhn.outpatient.api.EncounterDirectory;
 import com.rhn.outpatient.api.EncounterDirectory.EncounterSnapshot;
 import com.rhn.shared.context.ExecutionContext;
 import com.rhn.shared.context.ExecutionContextProvider;
-import com.rhn.billing.api.RefundTreatmentDirectory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,13 +36,11 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
  */
 @Service
 @Transactional(readOnly = true)
-public class RefundPreCheckService {
+public class RefundPreCheckService implements RefundBillingDirectory.PreCheck {
     private final PatientAccountRepository accounts;
     private final ChargeItemRepository charges;
     private final PaymentRepository payments;
-    private final RefundPharmacyDirectory pharmacy;
-    private final RefundDiagnosticDirectory diagnostics;
-    private final RefundTreatmentDirectory treatment;
+    private final RefundBillingDirectory.Fulfillment fulfillment;
     private final RefundPolicy refundPolicy;
     private final EncounterDirectory encounterDirectory;
     private final ExecutionContextProvider contextProvider;
@@ -51,18 +48,14 @@ public class RefundPreCheckService {
     public RefundPreCheckService(PatientAccountRepository accounts,
                                  ChargeItemRepository charges,
                                  PaymentRepository payments,
-                                 RefundPharmacyDirectory pharmacy,
-                                 RefundDiagnosticDirectory diagnostics,
-                                 RefundTreatmentDirectory treatment,
+                                 RefundBillingDirectory.Fulfillment fulfillment,
                                  RefundPolicy refundPolicy,
                                  EncounterDirectory encounterDirectory,
                                  ExecutionContextProvider contextProvider) {
         this.accounts = accounts;
         this.charges = charges;
         this.payments = payments;
-        this.pharmacy = pharmacy;
-        this.diagnostics = diagnostics;
-        this.treatment = treatment;
+        this.fulfillment = fulfillment;
         this.refundPolicy = refundPolicy;
         this.encounterDirectory = encounterDirectory;
         this.contextProvider = contextProvider;
@@ -255,19 +248,12 @@ public class RefundPreCheckService {
             return evaluateRegistration(charge, sourceType, sourceId);
         }
 
-        if ("MEDICATION_REQUEST".equals(sourceType)) {
-            return evaluateMedicationRequest(context, charge, sourceType, sourceId, unexecutedDirectRefundAllowed);
-        }
-
-        if ("SERVICE_REQUEST".equals(sourceType)) {
-            return evaluateServiceRequest(context, charge, sourceType, sourceId, unexecutedDirectRefundAllowed);
-        }
-
-        return refundItem(charge, sourceType, sourceId,
-                "OTHER", "就诊服务", true, "允许直接退款", "success", null);
+        return fulfillment.evaluate(context.tenantId(), new RefundChargeSnapshot(
+                charge.id(), charge.encounterId(), sourceType, sourceId, charge.requestCode(),
+                charge.itemNameSnapshot(), charge.itemCodeSnapshot(), charge.quantity(), charge.unitCode(),
+                charge.totalAmount()), unexecutedDirectRefundAllowed);
     }
 
-    /** 挂号费不在收费处直接退：未接诊走退号流程（返还号源），已接诊不予退还。 */
     private RefundItemPreCheckView evaluateRegistration(ChargeItem charge, String sourceType, Long sourceId) {
         String status = charge.encounterId() == null ? null
                 : encounterDirectory.findOrganizationAccessible(List.of(charge.encounterId())).stream()
@@ -282,74 +268,6 @@ public class RefundPreCheckService {
                 "REGISTRATION_IN_SERVICE", "已接诊", false,
                 "已接诊 · 不可退号", "danger",
                 "就诊已接诊或已开立医嘱，挂号费不予退还。");
-    }
-
-    private RefundItemPreCheckView evaluateMedicationRequest(ExecutionContext context, ChargeItem charge,
-                                                            String sourceType, Long sourceId,
-                                                            boolean unexecutedDirectRefundAllowed) {
-        RefundPharmacyDirectory.RefundFulfillmentStatus fulfillment =
-                pharmacy.statusForRequest(context.tenantId(), sourceId);
-        if (fulfillment.dispensed()) {
-            return refundItem(charge, sourceType, sourceId,
-                    "DISPENSED", "已发药", false,
-                    "已发药 · 阻断(需药房退药)", "danger",
-                    "药房已发药出库，严禁直接退款！请先指引患者前往药房办理实物退药核收。");
-        }
-        // 已发药阻断优先；其余仍可退的用药再叠加治疗执行（注射/输液先发药后治疗）阻断。
-        RefundItemPreCheckView executed = treatmentStartedBlock(context, charge, sourceType, sourceId);
-        if (executed != null) return executed;
-        if (fulfillment.returned()) {
-            return refundItem(charge, sourceType, sourceId,
-                    "RETURNED", "已退药", true,
-                    "已实物退药 · 允许退款", "info", null);
-        }
-
-        if (unexecutedDirectRefundAllowed) {
-            return refundItem(charge, sourceType, sourceId,
-                    "UNDISPENSED", "未发药", true,
-                    "未发药 · 允许直接退款", "success", null);
-        }
-        return refundItem(charge, sourceType, sourceId,
-                "UNDISPENSED_NEED_CANCEL", "未发药(需作废)", false,
-                "未发药 · 需医生先作废处方", "warning",
-                "根据系统策略配置，未发药处方需先由开单医生在门诊工作站作废处方后方可退费。");
-    }
-
-    private RefundItemPreCheckView evaluateServiceRequest(ExecutionContext context, ChargeItem charge,
-                                                          String sourceType, Long sourceId,
-                                                          boolean unexecutedDirectRefundAllowed) {
-        if (diagnostics.hasReportForRequest(context.tenantId(), sourceId)) {
-            return refundItem(charge, sourceType, sourceId,
-                    "REPORTED", "已出具报告", false,
-                    "已出报告 · 阻断(需医技撤销)", "danger",
-                    "检验检查已出具诊断报告，严禁直接退款！需由医技科室撤销执行或作废报告。");
-        }
-        if (diagnostics.hasExecutionForRequest(context.tenantId(), sourceId)) {
-            return refundItem(charge, sourceType, sourceId, "EXECUTED", "已采集或已执行", false,
-                    "已执行 · 需医技核对", "danger", "该申请已有实际采集或执行记录，不能作为未执行医嘱直接退费。");
-        }
-        RefundItemPreCheckView executed = treatmentStartedBlock(context, charge, sourceType, sourceId);
-        if (executed != null) return executed;
-
-        if (unexecutedDirectRefundAllowed) {
-            return refundItem(charge, sourceType, sourceId,
-                    "UNEXECUTED", "未出报告/未执行", true,
-                    "未执行 · 允许直接退款", "success", null);
-        }
-        return refundItem(charge, sourceType, sourceId,
-                "UNEXECUTED_NEED_CANCEL", "未执行(需作废)", false,
-                "未执行 · 需医生先作废申请单", "warning",
-                "根据系统策略配置，未执行检查申请单需先由开单医生作废后方可退费。");
-    }
-
-    /** 治疗执行已开始（含执行后异常、已处置）的医嘱不能在收费处直接退费，需由治疗科室处理。 */
-    private RefundItemPreCheckView treatmentStartedBlock(ExecutionContext context, ChargeItem charge,
-                                                         String sourceType, Long sourceId) {
-        if (sourceId == null || !treatment.isExecutedOrInProgress(context.tenantId(), sourceType, sourceId)) return null;
-        return refundItem(charge, sourceType, sourceId,
-                "EXECUTED", "已执行", false,
-                "已执行 · 阻断", "danger",
-                "治疗已开始执行或已完成，严禁直接退款！需由治疗科室处理。");
     }
 
     private RefundItemPreCheckView refundItem(ChargeItem charge, String sourceType, Long sourceId,
