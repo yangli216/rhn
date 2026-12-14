@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useInRouterContext, useLocation } from 'react-router-dom'
 import { isoToBusinessWallTime } from '../../shared/businessTime'
 import type { ClinicalContext } from '../../shared/clinical/workContext'
@@ -15,6 +15,7 @@ import {
 import { MasterDetailPage } from '../../shared/ui/templates/PageTemplates'
 import { useLoadedSystemEnumName, useSystemEnum } from '../../shared/ui/useSystemEnum'
 import type { DateRange } from '../../shared/utils/dateRange'
+import { useInsuranceRetry } from './useInsuranceRetry'
 import { InpatientOrderSheetPanel } from './InpatientOrderSheetPanel'
 
 async function loadInpatientBootstrap(api: RhnApi, status: 'ACTIVE' | 'ALL', keyword?: string) {
@@ -102,7 +103,7 @@ export function EpisodeDetail({
               : '医保住院登记（2401）尚未完成，请核实参保信息后重试。'}
           </span>
           {onRetryInsurance && <Button size="sm" variant="secondary" busy={retryingInsurance}
-            onClick={onRetryInsurance}>重试医保登记</Button>}
+            onClick={onRetryInsurance}>{retryingInsurance ? '医保登记中' : '重试医保登记'}</Button>}
         </div>
       </Alert>
       {Boolean(retryInsuranceError) && <Alert tone="error">{errorMessage(retryInsuranceError)}</Alert>}
@@ -182,14 +183,14 @@ function InpatientAdmissionQueryWorkspaceContent({
     queryKey: ['inpatient-bootstrap', clinicalContext.organization.id, history, submittedKeyword],
     queryFn: () => loadInpatientBootstrap(api, history ? 'ALL' : 'ACTIVE', submittedKeyword),
   })
-  const retryInsurance = useMutation({
-    mutationFn: (episodeId: string) => api.inpatient.retryInsuranceRegistration(episodeId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['inpatient-bootstrap'] })
-    },
-  })
-
-  const allEpisodes = useMemo(() => bootstrap.data?.episodes ?? [], [bootstrap.data?.episodes])
+  const { retries, submit, dismiss } = useInsuranceRetry(api, clinicalContext.organization.id)
+  const [receiptId, setReceiptId] = useState('')
+  const allEpisodes = useMemo(() => (bootstrap.data?.episodes ?? []).map((episode) => {
+    const registration = retries[episode.id]?.receipt?.insuranceRegistration
+    if (!registration || episode.insuranceRegistration?.status === 'REGISTERED') return episode
+    return { ...episode, insuranceRegistration: registration }
+  }), [bootstrap.data?.episodes, retries])
+  const receiptDetail = allEpisodes.find((episode) => episode.id === receiptId)
   const wardOptions = useMemo(() => {
     const map = new Map<string, string>()
     ;(bootstrap.data?.beds ?? []).forEach((bed) => {
@@ -266,13 +267,9 @@ function InpatientAdmissionQueryWorkspaceContent({
 
   useEffect(() => {
     setSelectedId('')
+    setReceiptId('')
     handledUrlEpisode.current = ''
   }, [clinicalContext.organization.id])
-
-  useEffect(() => {
-    retryInsurance.reset()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected?.id])
 
   const handleReset = () => {
     const unchanged = !submittedKeyword && !history
@@ -324,6 +321,26 @@ function InpatientAdmissionQueryWorkspaceContent({
   const feedback = <>
     {bootstrap.error && <Alert>{errorMessage(bootstrap.error)}</Alert>}
     {filterBar}
+    {Object.values(retries).map(({ receipt, dismissed }) => {
+      const registration = receipt?.insuranceRegistration
+      if (!receipt || registration?.status !== 'REGISTERED') return null
+      const row = bootstrap.data?.episodes.find((episode) => episode.id === receipt.id)
+      const listed = row?.insuranceRegistration
+      const mismatch = bootstrap.isError || (row && (listed?.status !== 'REGISTERED'
+        || listed.insuranceVisitNo !== registration.insuranceVisitNo))
+      if (!row || dismissed) return null
+      return <Alert key={receipt.id} tone={mismatch ? 'warning' : 'success'} placement="inline">
+        <div className="inpatient-alert-row">
+          <span>{`${receipt.residentName} · 住院号 ${receipt.episodeNo} · 医保登记成功 · 医保住院号 ${registration.insuranceVisitNo || '—'}`}
+            {registration.registeredAt && ` · ${formatDateTime(registration.registeredAt)}`}
+            {mismatch && ' · 列表待核对'}</span>
+          {mismatch && <Button size="sm" variant="secondary" busy={bootstrap.isFetching}
+            onClick={() => void bootstrap.refetch()}>刷新查询</Button>}
+          <Button size="sm" variant="secondary" onClick={() => setReceiptId(receipt.id)}>查看该记录</Button>
+          <Button size="sm" variant="text" onClick={() => dismiss(receipt.id)}>关闭回执</Button>
+        </div>
+      </Alert>
+    })}
   </>
 
   return <>
@@ -359,14 +376,17 @@ function InpatientAdmissionQueryWorkspaceContent({
           value={selected}
           onAssignBed={() => setAssignOpen(true)}
           onViewOrderSheet={selected.status === 'DISCHARGED' ? () => setOrderSheetId(selected.id) : undefined}
-          onRetryInsurance={() => retryInsurance.mutate(selected.id)}
-          retryingInsurance={retryInsurance.isPending}
-          retryInsuranceError={retryInsurance.error}
+          onRetryInsurance={() => submit(selected)}
+          retryingInsurance={retries[selected.id]?.pending}
+          retryInsuranceError={retries[selected.id]?.error}
         />
       ) : (
         <EmptyState icon="residents" title="请选择登记记录" copy="选择后查看完整入院登记信息。" />
       )}
     </MasterDetailPage>
+    {receiptDetail && <Dialog title="医保登记对应住院记录" size="wide" onClose={() => setReceiptId('')}>
+      <EpisodeDetail value={receiptDetail} />
+    </Dialog>}
     {selected && orderSheetId === selected.id && <Dialog title="出院医嘱单" size="xwide" onClose={() => setOrderSheetId(null)}>
       <InpatientOrderSheetPanel key={selected.id} api={api} episode={selected} scope={clinicalContext.department.id} />
     </Dialog>}

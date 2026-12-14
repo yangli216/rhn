@@ -36,6 +36,7 @@ import {
 } from './InpatientAdmissionQueryWorkspace'
 import { useRetryableCommand } from '../../shared/hooks/useRetryableCommand'
 import { useDoctorEdit } from './useDoctorStationGuard'
+import { useInsuranceRetry } from './useInsuranceRetry'
 import { QuickResidentCreateDialog } from './QuickResidentCreateDialog'
 
 export { AdmissionBedPickerDialog, BedBoard, EpisodeDetail, PatientRow, QuickResidentCreateDialog }
@@ -135,7 +136,7 @@ export function InpatientAdmissionWorkspace({ api, clinicalContext, onNavigate }
         <Button type="button" variant="secondary" onClick={() => onNavigate?.(depositPath)}>预交金管理</Button>
         <Button type="button" variant="primary" onClick={() => setCompleted(null)}>继续登记</Button>
       </>}>
-      <AdmissionResult api={api} value={completed} onChange={setCompleted} />
+      <AdmissionResult api={api} value={completed} />
     </FormPage>
   }
   if (bootstrap.isPending || bootstrap.isError) {
@@ -166,17 +167,11 @@ function placementText(episode: InpatientEpisode) {
   return [episode.admissionDepartmentName ?? episode.departmentName, episode.wardName, bed].filter(Boolean).join(' · ')
 }
 
-function AdmissionResult({ api, value, onChange }: {
-  api: RhnApi
-  value: AdmissionCompletion
-  onChange: (value: AdmissionCompletion) => void
-}) {
+function AdmissionResult({ api, value }: { api: RhnApi; value: AdmissionCompletion }) {
   const { episode } = value
-  const registration = episode.insuranceRegistration
-  const retry = useMutation({
-    mutationFn: () => api.inpatient.retryInsuranceRegistration(episode.id),
-    onSuccess: (next) => onChange({ ...value, episode: next }),
-  })
+  const { retries, submit } = useInsuranceRetry(api, episode.organizationId)
+  const retry = retries[episode.id]
+  const registration = retry?.receipt?.insuranceRegistration ?? episode.insuranceRegistration
   const insuranceApplies = episode.paymentMethodCode === 'BASIC_MEDICAL_INSURANCE'
     || (registration !== undefined && registration.status !== 'NOT_REQUIRED')
   return <Panel className="inpatient-admission-result">
@@ -200,10 +195,12 @@ function AdmissionResult({ api, value, onChange }: {
             ? `医保住院登记失败：${registration.message || '医保未返回失败原因'}。入院已完成，可重试医保登记。`
             : '医保住院登记尚未完成，可重试医保登记。'}
         </span>
-        <Button size="sm" variant="secondary" busy={retry.isPending} onClick={() => retry.mutate()}>重试医保登记</Button>
+        <Button size="sm" variant="secondary" busy={retry?.pending} onClick={() => submit(episode)}>
+          {retry?.pending ? '医保登记中' : '重试医保登记'}
+        </Button>
       </div>
     </Alert>}
-    {retry.error && <Alert>{errorMessage(retry.error)}</Alert>}
+    {Boolean(retry?.error) && <Alert>{errorMessage(retry.error)}</Alert>}
   </Panel>
 }
 

@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { ClinicalContext } from '../../shared/clinical/workContext'
 import type { InpatientBed, InpatientEpisode } from '../../shared/api/inpatientApi'
 import type { Resident } from '../../shared/model'
 import type { RhnApi } from '../../shared/rhnApi'
-import { AssignBedDialog, BedBoard, EpisodeDetail, InpatientAdmissionWorkspace } from './InpatientWorkspace'
+import { AssignBedDialog, BedBoard, EpisodeDetail, InpatientAdmissionQueryWorkspace, InpatientAdmissionWorkspace } from './InpatientWorkspace'
 import { inpatientSystemEnumMock } from '../../test/inpatientSystemEnums'
 
 const resident: Resident = {
@@ -31,7 +31,7 @@ const episode = (patch: Partial<InpatientEpisode> = {}): InpatientEpisode => ({
 })
 const clinicalContext = { organization: { id: 'org-1', name: '县医院' }, department: { id: 'dept-1', name: '内科' } } as ClinicalContext
 
-function renderPage(inpatient: Record<string, unknown>) {
+function renderPage(inpatient: Record<string, unknown>, client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })) {
   const api = { inpatient: { bootstrap: vi.fn().mockResolvedValue({ beds, episodes: [] }), ...inpatient },
     residents: { search: vi.fn().mockResolvedValue([resident]) },
     organization: { departments: vi.fn().mockResolvedValue([
@@ -40,7 +40,6 @@ function renderPage(inpatient: Record<string, unknown>) {
     dictionaries: { resolve: vi.fn().mockResolvedValue([]), applicable: vi.fn().mockResolvedValue([]),
       systemEnum: inpatientSystemEnumMock() },
   } as unknown as RhnApi
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   vi.stubGlobal('crypto', { randomUUID: () => 'command-1' })
   render(<QueryClientProvider client={client}><InpatientAdmissionWorkspace api={api} clinicalContext={clinicalContext} /></QueryClientProvider>)
   return api
@@ -271,4 +270,56 @@ describe('病区科室双向联动与房床性别限制', () => {
     expect(board.getByText('普通床位费 ¥20.00/日')).toBeInTheDocument()
     expect(board.getByText('02床')).toBeInTheDocument()
   })
+})
+
+it.each(['成功', '失败'])('继续登记后上一位的医保重试%s不替换当前输入', async (result) => {
+  const admit = vi.fn().mockResolvedValue(episode({ insuranceRegistration: { status: 'FAILED', message: '医保超时' } }))
+  let finish!: (value: InpatientEpisode) => void
+  const response = new Promise<InpatientEpisode>((resolve) => { finish = resolve })
+  renderPage({ admit, retryInsuranceRegistration: () => response })
+  await fillRequired('基本医疗保险')
+  await pick('入院科室', '内科')
+  await pick('入院病区', '内一病区')
+  await userEvent.click(screen.getByRole('button', { name: '确认入院登记' }))
+  await userEvent.click(await screen.findByRole('button', { name: '重试医保登记' }))
+  await userEvent.click(screen.getByRole('button', { name: '继续登记' }))
+  const input = await screen.findByLabelText('患者姓名、证件或卡号')
+  await userEvent.type(input, '下一位')
+  await act(async () => {
+    finish(episode({ insuranceRegistration: result === '成功'
+      ? { status: 'REGISTERED', insuranceVisitNo: 'YB77' } : { status: 'FAILED', message: '未完成登记' } }))
+    await response
+  })
+  expect(input).toHaveFocus()
+  expect(input).toHaveValue('下一位')
+  expect(admit).toHaveBeenCalledTimes(1)
+})
+
+it('结果页发起的重试在登记查询中共享锁定与回执', async () => {
+  const client = new QueryClient()
+  const failed = episode({ insuranceRegistration: { status: 'FAILED', message: '医保超时' } })
+  let finish!: (value: InpatientEpisode) => void
+  const retry = vi.fn(() => new Promise<InpatientEpisode>((resolve) => { finish = resolve }))
+  let admitted = false
+  const api = renderPage({
+    bootstrap: async () => ({ beds, episodes: admitted ? [failed] : [] }),
+    admit: async () => {
+      admitted = true
+      return failed
+    },
+    retryInsuranceRegistration: retry,
+  }, client)
+  await fillRequired('基本医疗保险')
+  await pick('入院科室', '内科')
+  await pick('入院病区', '内一病区')
+  await userEvent.click(screen.getByRole('button', { name: '确认入院登记' }))
+  await userEvent.click(await screen.findByRole('button', { name: '重试医保登记' }))
+  await userEvent.click(screen.getByRole('button', { name: '继续登记' }))
+  render(<QueryClientProvider client={client}>
+    <InpatientAdmissionQueryWorkspace api={api} clinicalContext={clinicalContext} />
+  </QueryClientProvider>)
+  expect(await screen.findByRole('button', { name: /医保登记中/ })).toBeDisabled()
+  finish(episode({ insuranceRegistration: { status: 'REGISTERED', insuranceVisitNo: 'YB77' } }))
+  await screen.findByText(/医保住院号 YB77/)
+  expect(retry).toHaveBeenCalledTimes(1)
 })

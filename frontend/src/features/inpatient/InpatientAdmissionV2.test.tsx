@@ -407,7 +407,7 @@ describe('入院登记 V2 验收覆盖 (AC1-AC12)', () => {
     // AC8: 按钮规范“查询（主按钮）+ 重置（次按钮）”，含年份完整时间 YYYY-MM-DD HH:mm
     expect(await screen.findByRole('button', { name: '查询' })).toHaveClass('ui-button--primary')
     expect(screen.getByRole('button', { name: '重置' })).toHaveClass('ui-button--secondary')
-    expect(screen.getAllByText(/2026-11-01 08:30/).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText(/2026-11-01 08:30/)).length).toBeGreaterThan(0)
 
     // AC7 & AC8: 按“未分床”和“医保登记失败”筛选，并在详情头部直接提供“分配床位”与“重试医保登记”
     await userEvent.click(screen.getByRole('button', { name: '未分床 (1)' }))
@@ -610,5 +610,87 @@ describe('入院登记 V2 验收覆盖 (AC1-AC12)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: '确认取消预约' }))
     await waitFor(() => expect(cancelAppointment).toHaveBeenCalledWith('appt-1', '患者改期'))
     await waitFor(() => expect(importButton).toHaveTextContent('预约调入1'))
+  })
+})
+
+describe('医保住院登记重试', () => {
+  const first = activeEpisodeFixture
+  const second = { ...first, id: 'ep-b', residentId: 'r-b', episodeNo: 'IP2', residentName: '乙患者' }
+  const registered: InpatientEpisode = { ...first, insuranceRegistration: {
+    status: 'REGISTERED', insuranceVisitNo: 'YB-888', registeredAt: '2026-11-02T09:00:00+08:00',
+  } }
+  const press = async (name: string) => userEvent.click(await screen.findByRole('button', { name }))
+  function start(episodes: () => InpatientEpisode[], retry: (id: string) => Promise<InpatientEpisode>) {
+    const api = {
+      inpatient: { bootstrap: async () => ({ beds: bedsFixture, episodes: episodes() }), retryInsuranceRegistration: retry },
+      dictionaries: { systemEnum: inpatientSystemEnumMock() },
+    } as unknown as RhnApi
+    render(<QueryClientProvider client={createQueryClient()}>
+      <InpatientAdmissionQueryWorkspace api={api} clinicalContext={clinicalContext} />
+    </QueryClientProvider>)
+  }
+
+  it('失败队列清空后可以核对并关闭回执，查看记录不改变筛选', async () => {
+    let current = first
+    start(() => [current], async () => {
+      current = registered
+      return registered
+    })
+    await press('医保登记失败 (1)')
+    await press('重试医保登记')
+    await screen.findByText('没有匹配的登记记录')
+    await screen.findByText(/王在院.*IP20261101001.*YB-888.*2026-11-02 09:00/)
+    await press('查看该记录')
+    expect(within(screen.getByRole('dialog')).getByText(/已登记 · YB-888/)).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await press('关闭回执')
+    expect(screen.queryByText(/YB-888/)).toBeNull()
+    expect(screen.getByText('没有匹配的登记记录')).toBeInTheDocument()
+  })
+
+  it.each(['旧数据', '接口失败'])('成功后列表返回%s保留回执，仅刷新列表', async (mode) => {
+    let calls = 0
+    const retry = vi.fn(async () => registered)
+    start(() => {
+      calls++
+      if (mode === '接口失败' && calls === 2) throw new Error('列表查询异常')
+      return [calls < 3 ? first : registered]
+    }, retry)
+    await press('重试医保登记')
+    await screen.findByText(/YB-888.*列表待核对/)
+    await waitFor(() => expect(screen.getByRole('button', { name: '刷新查询' })).toBeEnabled())
+    expect(screen.queryByRole('button', { name: '重试医保登记' })).toBeNull()
+    await press('刷新查询')
+    await waitFor(() => expect(screen.queryByText(/列表待核对/)).toBeNull())
+    expect(retry).toHaveBeenCalledTimes(1)
+  })
+
+  it('切换患者后原记录仍锁定，异常只出现在原患者详情', async () => {
+    let fail!: (error: Error) => void
+    const retry = vi.fn(() => new Promise<InpatientEpisode>((_, reject) => { fail = reject }))
+    start(() => [first, second], retry)
+    await press('重试医保登记')
+    await userEvent.click(screen.getByText('02床 乙患者'))
+    expect(screen.getByRole('button', { name: '重试医保登记' })).toBeEnabled()
+    await userEvent.click(screen.getByText('02床 王在院'))
+    const pending = await screen.findByRole('button', { name: /医保登记中/ })
+    expect(pending).toBeDisabled()
+    await userEvent.click(pending)
+    expect(retry).toHaveBeenCalledTimes(1)
+    fail(new Error('未收到医保响应'))
+    await screen.findByText('未收到医保响应')
+    await userEvent.click(screen.getByText('02床 乙患者'))
+    expect(screen.queryByText('未收到医保响应')).toBeNull()
+  })
+
+  it('业务失败保留最新原因，错误患者回执不写入当前记录', async () => {
+    const retry = vi.fn().mockResolvedValueOnce({ ...first, insuranceRegistration: { status: 'FAILED', message: '最新失败原因' } })
+      .mockResolvedValueOnce({ ...registered, residentId: second.residentId })
+    start(() => [first], retry)
+    await press('重试医保登记')
+    await screen.findAllByText(/最新失败原因/)
+    await press('重试医保登记')
+    await screen.findByText(/医保回执与当前住院记录不一致/)
+    expect(screen.queryByText(/YB-888/)).toBeNull()
   })
 })
