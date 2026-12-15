@@ -197,6 +197,76 @@ describe('未分床患者', () => {
       { expectedRevision: 3, targetBedId: 'bed-1', commandCode: 'ASSIGN-BED-command-1' }))
     await waitFor(() => expect(onSuccess).toHaveBeenCalled())
   })
+
+  it('syncs updated revision after conflict, clears stale error on re-select, and detects if patient was already assigned', async () => {
+    const bed2 = { ...beds[0], id: 'bed-2', code: 'B02', bedNo: '02床' }
+    const assignBed = vi.fn()
+      .mockRejectedValueOnce({ code: 'INPATIENT_REVISION_CONFLICT', message: '住院记录版本已变化' })
+      .mockResolvedValueOnce(episode({ revision: 5, bedId: 'bed-2', bedNo: '02床' }))
+    const bootstrap = vi.fn().mockResolvedValue({
+      beds: [{ ...beds[0], displayStatus: 'OCCUPIED', operationalStatus: 'OCCUPIED' }, bed2],
+      episodes: [episode({ revision: 4 })],
+    })
+    const onSuccess = vi.fn()
+    const api = { inpatient: { assignBed, bootstrap } } as unknown as RhnApi
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    render(<QueryClientProvider client={client}><AssignBedDialog api={api} episode={episode()} beds={[beds[0], bed2]}
+      onClose={vi.fn()} onSuccess={onSuccess} /></QueryClientProvider>)
+
+    await pick('目标床位', /01床/)
+    await userEvent.click(screen.getByRole('button', { name: '确认分配' }))
+    expect(await screen.findByText(/已自动刷新最新床位列表/)).toBeInTheDocument()
+
+    await pick('目标床位', /02床/)
+    expect(screen.queryByText('住院记录版本已变化')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '确认分配' }))
+    await waitFor(() => expect(assignBed).toHaveBeenCalledTimes(2))
+    expect(assignBed.mock.calls[1][1].expectedRevision).toBe(4)
+
+    // Already assigned concurrently by another nurse
+    const assignBed2 = vi.fn().mockRejectedValueOnce({ code: 'INPATIENT_BED_ALREADY_ASSIGNED', message: '患者已有床位' })
+    const bootstrap2 = vi.fn().mockResolvedValue({
+      beds: [bed2],
+      episodes: [episode({ revision: 4, roomName: '101房', bedId: 'bed-1', bedNo: '01床' })],
+    })
+    const onClose = vi.fn()
+    render(<QueryClientProvider client={client}><AssignBedDialog api={{ inpatient: { assignBed: assignBed2, bootstrap: bootstrap2 } } as unknown as RhnApi}
+      episode={episode()} beds={[beds[0], bed2]} onClose={onClose} onSuccess={vi.fn()} /></QueryClientProvider>)
+    const selects = screen.getAllByLabelText('目标床位')
+    await userEvent.click(selects[selects.length - 1])
+    await userEvent.click(await screen.findByRole('option', { name: /01床/ }))
+    const submitBtns = screen.getAllByRole('button', { name: '确认分配' })
+    await userEvent.click(submitBtns[submitBtns.length - 1])
+    expect(await screen.findByText(/该患者已分配床位（101房 01床）/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '关闭并刷新' }))
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('shows load error with retry instead of no-bed warning, locks controls while pending, and explains gender-restricted beds', async () => {
+    const bootstrap = vi.fn().mockRejectedValueOnce(new Error('网络断开'))
+      .mockResolvedValueOnce({ beds: [{ ...beds[0], genderRestriction: '2' }], episodes: [episode()] })
+    const api = { inpatient: { bootstrap, assignBed: vi.fn() } } as unknown as RhnApi
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { unmount } = render(<QueryClientProvider client={client}><AssignBedDialog api={api} episode={episode()}
+      onClose={vi.fn()} onSuccess={vi.fn()} /></QueryClientProvider>)
+
+    expect(await screen.findByText(/床位信息加载失败：网络断开/)).toBeInTheDocument()
+    expect(screen.queryByText(/入院病区暂无可用床位/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '重试加载床位' }))
+    expect(await screen.findByText(/尚有 1 张空床受性别限制不可分配/)).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(episode().episodeNo))).toBeInTheDocument()
+    unmount()
+
+    let resolveAssign!: (value: InpatientEpisode) => void
+    const assignBed = vi.fn().mockImplementation(() => new Promise<InpatientEpisode>((r) => { resolveAssign = r }))
+    render(<QueryClientProvider client={client}><AssignBedDialog api={{ inpatient: { assignBed } } as unknown as RhnApi}
+      episode={episode()} beds={[beds[0]]} onClose={vi.fn()} onSuccess={vi.fn()} /></QueryClientProvider>)
+    await pick('目标床位', /01床/)
+    await userEvent.click(screen.getByRole('button', { name: '确认分配' }))
+    expect(screen.getByRole('button', { name: '取消' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '可视化选床' })).toBeDisabled()
+    resolveAssign(episode({ bedId: 'bed-1', bedNo: '01床' }))
+  })
 })
 
 describe('病区科室双向联动与房床性别限制', () => {

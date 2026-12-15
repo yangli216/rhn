@@ -1,19 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { formatDateTimeParts } from '../../shared/format'
 import type { InpatientWardBoard as WardBoardValue, InpatientWardPatient } from '../../shared/api/inpatientApi'
 import { dictionaryText } from '../../shared/presentation'
-import { EmptyState, ListItemButton, LoadingState, MetricStrip, Panel, PanelHead, SelectableList, StatusBadge } from '../../shared/ui'
+import { errorMessage } from '../../shared/rhnApi'
+import {
+  Alert, Button, EmptyState, ListItemButton, LoadingState, MetricStrip, Panel, PanelHead,
+  SegmentedControl, SelectableList, StatusBadge,
+} from '../../shared/ui'
 import { businessWallTimeToIso, isoToBusinessWallTime } from '../../shared/businessTime'
 
-/** 病区运行摘要：一套指标（病区交接指标 + 床位占用），“逾期执行”“需重点交接”有数据时用警示色。 */
-export function WardMetricStrip({ value, availableBeds, cleaningBeds }: {
+/** 病区运行摘要：一套指标（病区交接指标 + 床位占用），“未分床”“逾期执行”“需重点交接”有数据时用警示色。 */
+export function WardMetricStrip({ value, availableBeds, cleaningBeds, unassignedPatients }: {
   value?: WardBoardValue
   availableBeds: number
   cleaningBeds: number
+  unassignedPatients?: number
 }) {
   const metrics = value?.metrics
+  const unassignedCount = unassignedPatients ?? (value?.patients.filter((p) => !p.bedNo).length ?? 0)
   return <MetricStrip label="病区运行摘要" items={[
     { label: '在院', value: metrics?.patientCount ?? 0 },
+    { label: '未分床', value: unassignedCount, tone: unassignedCount ? 'warning' : undefined },
     { label: '重点护理', value: metrics?.specialCareCount ?? 0 },
     { label: '可用床位', value: availableBeds },
     { label: '待清洁', value: cleaningBeds },
@@ -24,26 +31,82 @@ export function WardMetricStrip({ value, availableBeds, cleaningBeds }: {
   ]} />
 }
 
+type WardPatientFilter = 'ALL' | 'UNASSIGNED' | 'ACTIONABLE' | 'HIGH_CARE'
+
+function isActionablePatient(patient: InpatientWardPatient) {
+  return patient.attentionLevel === 'EXCEPTION'
+    || patient.attentionLevel === 'OVERDUE'
+    || patient.attentionLevel === 'AWAITING_RECEIPT'
+    || patient.pendingVerificationCount > 0
+    || patient.pendingTaskCount > 0
+}
+
+function isHighCarePatient(patient: InpatientWardPatient) {
+  return ['SPECIAL', 'LEVEL_I'].includes(patient.nursingLevelCode ?? '') || patient.attentionLevel === 'HIGH_CARE'
+}
+
 /** 病区患者看板：面板头固定，患者列表在面板内滚动；点击患者进入其工作区。 */
-export function InpatientWardBoard({ value, loading, selectedId, onSelect }: {
+export function InpatientWardBoard({ value, loading, error, refreshing = false, selectedId, onSelect, onRefresh }: {
   value?: WardBoardValue
   loading: boolean
+  error?: unknown
+  refreshing?: boolean
   selectedId?: string
   onSelect: (episodeId: string) => void
+  onRefresh?: () => void
 }) {
+  const [filter, setFilter] = useState<WardPatientFilter>('ALL')
+  const patients = value?.patients ?? []
+  const unassignedCount = useMemo(() => patients.filter((p) => !p.bedNo).length, [patients])
+  const actionableCount = useMemo(() => patients.filter(isActionablePatient).length, [patients])
+  const highCareCount = useMemo(() => patients.filter(isHighCarePatient).length, [patients])
+  const visiblePatients = useMemo(() => {
+    if (filter === 'UNASSIGNED') return patients.filter((p) => !p.bedNo)
+    if (filter === 'ACTIONABLE') return patients.filter(isActionablePatient)
+    if (filter === 'HIGH_CARE') return patients.filter(isHighCarePatient)
+    return patients
+  }, [filter, patients])
+
+  const refreshAction = onRefresh
+    ? <Button type="button" size="sm" variant="secondary" busy={refreshing} onClick={onRefresh}>刷新</Button>
+    : undefined
+
   if (loading) return <Panel className="inpatient-handover"><LoadingState label="正在汇总病区交接事项…" /></Panel>
-  if (!value || value.patients.length === 0) {
+  if (error) {
     return <Panel className="inpatient-handover">
-      <PanelHead title="病区患者一览" />
+      <PanelHead title="病区患者一览" actions={refreshAction} />
+      <Alert tone="warning" placement="inline">
+        <div className="inpatient-alert-row">
+          <span>病区患者一览加载失败：{errorMessage(error)}</span>
+          {onRefresh && <Button type="button" size="sm" variant="secondary" busy={refreshing} onClick={onRefresh}>重试</Button>}
+        </div>
+      </Alert>
+    </Panel>
+  }
+  if (!value || patients.length === 0) {
+    return <Panel className="inpatient-handover">
+      <PanelHead title="病区患者一览" actions={refreshAction} />
       <EmptyState icon="clinical" size="compact" title="当前没有在院患者" />
     </Panel>
   }
   return <Panel className="inpatient-handover">
     <PanelHead title="病区患者一览"
-      meta={`本班 ${clock(value.from)}–${clock(value.to)} · 更新 ${clock(value.generatedAt)}`} />
-    <div className="inpatient-handover__patients"><SelectableList label="病区患者一览">{value.patients.map((patient) =>
-      <WardPatientRow key={patient.episodeId} value={patient} active={selectedId === patient.episodeId}
-        onClick={() => onSelect(patient.episodeId)} />)}</SelectableList></div>
+      meta={`本班 ${clock(value.from)}–${clock(value.to)} · 更新 ${clock(value.generatedAt)}`}
+      actions={refreshAction} />
+    <SegmentedControl label="病区患者筛选" value={filter} onChange={(next) => setFilter(next as WardPatientFilter)} items={[
+      { value: 'ALL', label: `全部 (${patients.length})` },
+      { value: 'UNASSIGNED', label: unassignedCount > 0 ? `未分床 (${unassignedCount})` : '未分床' },
+      { value: 'ACTIONABLE', label: actionableCount > 0 ? `待处理 (${actionableCount})` : '待处理' },
+      { value: 'HIGH_CARE', label: highCareCount > 0 ? `重点护理 (${highCareCount})` : '重点护理' },
+    ]} />
+    {visiblePatients.length === 0 ? (
+      <EmptyState icon="clinical" size="compact" title="当前筛选下暂无患者"
+        action={<Button type="button" size="sm" variant="secondary" onClick={() => setFilter('ALL')}>查看全部患者</Button>} />
+    ) : (
+      <div className="inpatient-handover__patients"><SelectableList label="病区患者一览">{visiblePatients.map((patient) =>
+        <WardPatientRow key={patient.episodeId} value={patient} active={selectedId === patient.episodeId}
+          onClick={() => onSelect(patient.episodeId)} />)}</SelectableList></div>
+    )}
   </Panel>
 }
 

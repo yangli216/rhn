@@ -23,6 +23,7 @@ export function useInpatientPatientSelection(api: RhnApi, clinicalContext: Clini
   const [keyword, setKeyword] = useState('')
   const [submittedKeyword, setSubmittedKeyword] = useState('')
   const [selectedId, setSelectedId] = useState('')
+  const [dismissedEncounterId, setDismissedEncounterId] = useState('')
   // 患者池与患者条的入院病情徽标（ConditionBadge）共用这份系统枚举缓存。
   useSystemEnum(api.dictionaries, INPATIENT_CONDITION_ENUM)
   const bootstrap = useQuery({
@@ -30,8 +31,45 @@ export function useInpatientPatientSelection(api: RhnApi, clinicalContext: Clini
     queryFn: () => api.inpatient.bootstrap(status, submittedKeyword),
   })
   const episodes = bootstrap.data?.episodes ?? []
-  const selected = episodes.find((value) => value.id === selectedId) ?? (selectFirst ? episodes[0] : undefined)
   const requestedEncounterId = new URLSearchParams(location.search).get('encounterId') ?? ''
+  const requestedEncounterToken = requestedEncounterId ? `${location.key}:${requestedEncounterId}` : ''
+  const pendingRequestedEncounterId = requestedEncounterId && requestedEncounterToken !== dismissedEncounterId
+    ? requestedEncounterId : ''
+  const pendingRequestedToken = pendingRequestedEncounterId ? requestedEncounterToken : ''
+  const requestedEpisode = pendingRequestedEncounterId
+    ? episodes.find((value) => value.encounterId === pendingRequestedEncounterId)
+    : undefined
+
+  // 通过 encounterId 定位进入时，若有历史搜索词则先清空重拉，避免因筛选条件漏掉目标患者。
+  useEffect(() => {
+    if (!pendingRequestedToken || handledEncounter.current === pendingRequestedToken) return
+    if (submittedKeyword) {
+      setKeyword('')
+      setSubmittedKeyword('')
+      return
+    }
+    if (!requestedEpisode) return
+    handledEncounter.current = pendingRequestedToken
+    if (requestedEpisode.id === selectedId) return
+    if (requestLeave && selectedId) requestLeave('切换患者', () => setSelectedId(requestedEpisode.id))
+    else setSelectedId(requestedEpisode.id)
+  }, [pendingRequestedToken, requestLeave, requestedEpisode, selectedId, submittedKeyword])
+
+  // 定位目标尚未匹配时禁止静默回退到列表首位，避免在补录预交金等场景选错患者。
+  const awaitingRequestedEncounter = Boolean(
+    pendingRequestedToken
+    && handledEncounter.current !== pendingRequestedToken
+    && !requestedEpisode,
+  )
+  const requestedEncounterMissing = Boolean(
+    awaitingRequestedEncounter && !bootstrap.isPending && !bootstrap.isFetching && !bootstrap.isError && !submittedKeyword,
+  )
+
+  const selected = awaitingRequestedEncounter
+    ? undefined
+    : (requestedEpisode && handledEncounter.current !== pendingRequestedToken && !(requestLeave && selectedId))
+      ? requestedEpisode
+      : episodes.find((value) => value.id === selectedId) ?? (selectFirst ? episodes[0] : undefined)
 
   useEffect(() => {
     if (selected && selected.id !== selectedId) setSelectedId(selected.id)
@@ -39,24 +77,29 @@ export function useInpatientPatientSelection(api: RhnApi, clinicalContext: Clini
   }, [selected, selectedId])
 
   useEffect(() => {
-    if (!requestedEncounterId || handledEncounter.current === requestedEncounterId) return
-    const requested = episodes.find((value) => value.encounterId === requestedEncounterId)
-    if (!requested) return
-    handledEncounter.current = requestedEncounterId
-    if (requested.id === selectedId) return
-    if (requestLeave && selectedId) requestLeave('切换患者', () => setSelectedId(requested.id))
-    else setSelectedId(requested.id)
-  }, [episodes, requestedEncounterId, requestLeave, selectedId])
-
-  useEffect(() => {
     setKeyword('')
     setSubmittedKeyword('')
     setSelectedId('')
+    setDismissedEncounterId('')
     handledEncounter.current = ''
   }, [clinicalContext.organization.id, clinicalContext.department.id])
 
+  const selectEpisode = (id: string) => {
+    if (pendingRequestedToken && awaitingRequestedEncounter) {
+      setDismissedEncounterId(pendingRequestedToken)
+    }
+    setSelectedId(id)
+  }
+
+  const clearRequestedEncounter = () => {
+    if (requestedEncounterToken) setDismissedEncounterId(requestedEncounterToken)
+  }
+
   const search = (event: FormEvent) => {
     event.preventDefault()
+    if (pendingRequestedToken && awaitingRequestedEncounter) {
+      setDismissedEncounterId(pendingRequestedToken)
+    }
     setSubmittedKeyword(keyword.trim())
   }
 
@@ -68,6 +111,8 @@ export function useInpatientPatientSelection(api: RhnApi, clinicalContext: Clini
 
   return {
     clearSearch,
+    clearRequestedEncounter,
+    requestedEncounterMissing,
     bootstrap,
     beds: bootstrap.data?.beds ?? [],
     episodes,
@@ -75,7 +120,7 @@ export function useInpatientPatientSelection(api: RhnApi, clinicalContext: Clini
     selected,
     selectedId,
     setKeyword,
-    setSelectedId,
+    setSelectedId: selectEpisode,
     search,
     refresh: () => queryClient.invalidateQueries({ queryKey: ['inpatient-bootstrap'] }),
   }

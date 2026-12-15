@@ -38,7 +38,7 @@ export function PatientRow({ value, active, onClick }: {
     title={titleText}
     hint={`${titleText} · ${value.episodeNo} · ${value.healthRecordNo}${insuranceFailed ? ' · 医保登记失败' : ''}`}
     badge={<StatusBadge tone={admitted ? 'info' : 'neutral'}>{admitted ? '在院' : '已出院'}</StatusBadge>}
-    meta={`${value.genderText ?? '未知'} · ${formatAge(value.birthDate)} · ${value.episodeNo}`}
+    meta={[value.genderText ?? '未知', formatAge(value.birthDate), value.healthRecordNo, value.episodeNo].filter(Boolean).join(' · ')}
     aside={<span className="inpatient-row-aside">
       {insuranceFailed && <StatusBadge tone="danger">医保失败</StatusBadge>}
       <span>{formatDateTime(value.admittedAt)}</span>
@@ -98,9 +98,11 @@ export function EpisodeDetail({
       <Alert tone="warning" placement="inline">
         <div className="inpatient-alert-row">
           <span>
-            {registration?.status === 'FAILED'
-              ? `医保住院登记（2401）失败：${registration.message || '医保未返回失败原因'}`
-              : '医保住院登记（2401）尚未完成，请核实参保信息后重试。'}
+            {value.status === 'DISCHARGED'
+              ? `历史医保住院登记（2401）未完成：${registration?.message || '医保未返回失败原因'}`
+              : registration?.status === 'FAILED'
+                ? `医保住院登记（2401）失败：${registration.message || '医保未返回失败原因'}`
+                : '医保住院登记（2401）尚未完成，请核实参保信息后重试。'}
           </span>
           {onRetryInsurance && <Button size="sm" variant="secondary" busy={retryingInsurance}
             onClick={onRetryInsurance}>{retryingInsurance ? '医保登记中' : '重试医保登记'}</Button>}
@@ -173,6 +175,7 @@ function InpatientAdmissionQueryWorkspaceContent({
   const [selectedId, setSelectedId] = useState('')
   const [orderSheetId, setOrderSheetId] = useState<string | null>(null)
   const [assignOpen, setAssignOpen] = useState(false)
+  const [dismissedUrlKey, setDismissedUrlKey] = useState('')
   const handledUrlEpisode = useRef('')
   const queryClient = useQueryClient()
 
@@ -202,46 +205,54 @@ function InpatientAdmissionQueryWorkspaceContent({
     return [{ value: '', label: '全部病区' }, ...[...map.entries()].map(([value, label]) => ({ value, label }))]
   }, [allEpisodes, bootstrap.data?.beds])
 
-  const filteredEpisodes = useMemo(() => allEpisodes.filter((ep) => {
+  const baseFilteredEpisodes = useMemo(() => allEpisodes.filter((ep) => {
     if (wardFilter && ep.wardId !== wardFilter) return false
-    if (unassignedOnly && (ep.status !== 'ADMITTED' || Boolean(ep.bedId))) return false
-    if (insuranceFailedOnly && ep.insuranceRegistration?.status !== 'FAILED') return false
     if (dateRange.from || dateRange.to) {
       const admittedDate = isoToBusinessWallTime(ep.admittedAt).slice(0, 10)
       if (dateRange.from && admittedDate < dateRange.from) return false
       if (dateRange.to && admittedDate > dateRange.to) return false
     }
     return true
-  }), [allEpisodes, dateRange.from, dateRange.to, insuranceFailedOnly, unassignedOnly, wardFilter])
+  }), [allEpisodes, dateRange.from, dateRange.to, wardFilter])
+
+  const filteredEpisodes = useMemo(() => baseFilteredEpisodes.filter((ep) => {
+    if (unassignedOnly && (ep.status !== 'ADMITTED' || Boolean(ep.bedId))) return false
+    if (insuranceFailedOnly && ep.insuranceRegistration?.status !== 'FAILED') return false
+    return true
+  }), [baseFilteredEpisodes, insuranceFailedOnly, unassignedOnly])
 
   const searchParams = useMemo(() => new URLSearchParams(locationSearch), [locationSearch])
   const targetEpisodeId = searchParams.get('episodeId') ?? ''
   const targetEncounterId = searchParams.get('encounterId') ?? ''
   const urlTargetMarker = targetEpisodeId || targetEncounterId
   const urlRequestKey = urlTargetMarker ? `${locationKey}:${urlTargetMarker}` : ''
+  const activeUrlRequestKey = urlRequestKey && urlRequestKey !== dismissedUrlKey ? urlRequestKey : ''
+  const urlMatchedEpisode = useMemo(() => {
+    if (!activeUrlRequestKey) return undefined
+    return targetEpisodeId
+      ? allEpisodes.find((ep) => ep.id === targetEpisodeId)
+      : allEpisodes.find((ep) => ep.encounterId === targetEncounterId)
+  }, [activeUrlRequestKey, allEpisodes, targetEncounterId, targetEpisodeId])
 
   // 支持从入院登记页已在院警示直达查看（?episodeId=... 或 ?encounterId=...），兼容已挂载页面二次跳转定位。
   useEffect(() => {
-    if (!urlRequestKey) {
+    if (!activeUrlRequestKey) {
       handledUrlEpisode.current = ''
       return
     }
-    if (handledUrlEpisode.current === urlRequestKey) return
-    const matched = targetEpisodeId
-      ? allEpisodes.find((ep) => ep.id === targetEpisodeId)
-      : allEpisodes.find((ep) => ep.encounterId === targetEncounterId)
-    if (matched) {
-      handledUrlEpisode.current = urlRequestKey
-      if (wardFilter && matched.wardId !== wardFilter) setWardFilter('')
-      if (unassignedOnly && (matched.status !== 'ADMITTED' || Boolean(matched.bedId))) setUnassignedOnly(false)
-      if (insuranceFailedOnly && matched.insuranceRegistration?.status !== 'FAILED') setInsuranceFailedOnly(false)
+    if (handledUrlEpisode.current === activeUrlRequestKey) return
+    if (urlMatchedEpisode) {
+      handledUrlEpisode.current = activeUrlRequestKey
+      if (wardFilter && urlMatchedEpisode.wardId !== wardFilter) setWardFilter('')
+      if (unassignedOnly && (urlMatchedEpisode.status !== 'ADMITTED' || Boolean(urlMatchedEpisode.bedId))) setUnassignedOnly(false)
+      if (insuranceFailedOnly && urlMatchedEpisode.insuranceRegistration?.status !== 'FAILED') setInsuranceFailedOnly(false)
       if (dateRange.from || dateRange.to) {
-        const admittedDate = isoToBusinessWallTime(matched.admittedAt).slice(0, 10)
+        const admittedDate = isoToBusinessWallTime(urlMatchedEpisode.admittedAt).slice(0, 10)
         if ((dateRange.from && admittedDate < dateRange.from) || (dateRange.to && admittedDate > dateRange.to)) {
           setDateRange({ from: '', to: '' })
         }
       }
-      setSelectedId(matched.id)
+      setSelectedId(urlMatchedEpisode.id)
       return
     }
     if (!bootstrap.isPending && !bootstrap.isFetching) {
@@ -253,12 +264,19 @@ function InpatientAdmissionQueryWorkspaceContent({
       }
     }
   }, [
-    allEpisodes, bootstrap.isFetching, bootstrap.isPending, dateRange.from, dateRange.to,
-    history, insuranceFailedOnly, submittedKeyword, targetEncounterId, targetEpisodeId,
-    unassignedOnly, urlRequestKey, wardFilter,
+    activeUrlRequestKey, bootstrap.isFetching, bootstrap.isPending, dateRange.from, dateRange.to,
+    history, insuranceFailedOnly, submittedKeyword, unassignedOnly, urlMatchedEpisode, wardFilter,
   ])
 
-  const selected = filteredEpisodes.find((value) => value.id === selectedId) ?? filteredEpisodes[0]
+  const awaitingUrlTarget = Boolean(
+    activeUrlRequestKey && handledUrlEpisode.current !== activeUrlRequestKey && !urlMatchedEpisode,
+  )
+  const urlTargetMissing = Boolean(
+    awaitingUrlTarget && !bootstrap.isPending && !bootstrap.isFetching && !bootstrap.isError && !submittedKeyword && history,
+  )
+  const selected = awaitingUrlTarget
+    ? undefined
+    : (filteredEpisodes.find((value) => value.id === selectedId) ?? filteredEpisodes[0])
 
   useEffect(() => {
     if (selected && selected.id !== selectedId) setSelectedId(selected.id)
@@ -266,8 +284,18 @@ function InpatientAdmissionQueryWorkspaceContent({
   }, [selected, selectedId])
 
   useEffect(() => {
+    setKeyword('')
+    setSubmittedKeyword('')
+    setHistory(false)
+    setWardFilter('')
+    setDateRange({ from: '', to: '' })
+    setUnassignedOnly(false)
+    setInsuranceFailedOnly(false)
     setSelectedId('')
     setReceiptId('')
+    setOrderSheetId(null)
+    setAssignOpen(false)
+    setDismissedUrlKey('')
     handledUrlEpisode.current = ''
   }, [clinicalContext.organization.id])
 
@@ -280,11 +308,20 @@ function InpatientAdmissionQueryWorkspaceContent({
     setDateRange({ from: '', to: '' })
     setUnassignedOnly(false)
     setInsuranceFailedOnly(false)
+    if (urlRequestKey) setDismissedUrlKey(urlRequestKey)
     if (unchanged) void bootstrap.refetch()
   }
 
-  const failedCount = useMemo(() => allEpisodes.filter((ep) => ep.insuranceRegistration?.status === 'FAILED').length, [allEpisodes])
-  const unassignedCount = useMemo(() => allEpisodes.filter((ep) => ep.status === 'ADMITTED' && !ep.bedId).length, [allEpisodes])
+  const failedCount = useMemo(
+    () => baseFilteredEpisodes.filter((ep) => ep.insuranceRegistration?.status === 'FAILED').length,
+    [baseFilteredEpisodes],
+  )
+  const unassignedCount = useMemo(
+    () => baseFilteredEpisodes.filter((ep) => ep.status === 'ADMITTED' && !ep.bedId).length,
+    [baseFilteredEpisodes],
+  )
+  const keywordPending = keyword.trim() !== submittedKeyword
+  const hasActiveFilters = Boolean(submittedKeyword || wardFilter || dateRange.from || dateRange.to || unassignedOnly || insuranceFailedOnly)
 
   const filterBar = <div className="inpatient-query-toolbar ui-query-filters">
     <form className="ui-query-filters__group" onSubmit={(event) => {
@@ -321,6 +358,21 @@ function InpatientAdmissionQueryWorkspaceContent({
   const feedback = <>
     {bootstrap.error && <Alert>{errorMessage(bootstrap.error)}</Alert>}
     {filterBar}
+    {keywordPending && <Alert tone="info" placement="inline">
+      <div className="inpatient-alert-row">
+        <span>{`关键词已修改为“${keyword.trim() || '全部'}”，当前列表仍为上一次查询结果，请按回车或点击「查询」更新。`}</span>
+        <Button type="button" size="sm" variant="secondary" onClick={() => setSubmittedKeyword(keyword.trim())}>立即查询</Button>
+      </div>
+    </Alert>}
+    {urlTargetMissing && <Alert tone="warning" placement="inline">
+      <div className="inpatient-alert-row">
+        <span>未在当前机构全部住院记录中找到目标登记，为避免误操作已暂停自动选中，请刷新查询或清空定位。</span>
+        <Button type="button" size="sm" variant="secondary" busy={bootstrap.isFetching}
+          onClick={() => void bootstrap.refetch()}>刷新查询</Button>
+        <Button type="button" size="sm" variant="text"
+          onClick={() => setDismissedUrlKey(urlRequestKey)}>清空定位</Button>
+      </div>
+    </Alert>}
     {Object.values(retries).map(({ receipt, dismissed }) => {
       const registration = receipt?.insuranceRegistration
       if (!receipt || registration?.status !== 'REGISTERED') return null
@@ -351,7 +403,8 @@ function InpatientAdmissionQueryWorkspaceContent({
       feedback={feedback}
       navigationLabel="登记记录列表"
       navigationResetScrollKey={`${history}-${submittedKeyword}-${wardFilter}-${unassignedOnly}-${insuranceFailedOnly}-${dateRange.from}-${dateRange.to}`}
-      navigationHeader={<PanelHead title="登记记录" meta={`${filteredEpisodes.length} 条`} />}
+      navigationHeader={<PanelHead title="登记记录"
+        meta={keywordPending ? `${filteredEpisodes.length} 条 · 关键词待查询` : `${filteredEpisodes.length} 条`} />}
       navigation={bootstrap.isPending ? <LoadingState label="正在查询入院登记…" /> : bootstrap.isError ? (
         <Alert tone="warning" placement="inline">
           <div className="inpatient-alert-row">
@@ -360,12 +413,24 @@ function InpatientAdmissionQueryWorkspaceContent({
           </div>
         </Alert>
       ) : filteredEpisodes.length === 0 ? (
-        <EmptyState icon="residents" title="没有匹配的登记记录" copy="请调整查询条件后重试。" />
+        <EmptyState icon="residents" title="没有匹配的登记记录"
+          copy={!history
+            ? '当前仅显示在院记录，可切换至“全部登记”查看已出院患者，或重置筛选条件。'
+            : '请调整或重置查询条件后重试。'}
+          action={<>
+            {!history && <Button type="button" size="sm" variant="secondary"
+              onClick={() => setHistory(true)}>查看全部登记（含已出院）</Button>}
+            {hasActiveFilters && <Button type="button" size="sm" variant="secondary"
+              onClick={handleReset}>重置筛选</Button>}
+          </>} />
       ) : (
         <SelectableList label="登记记录" className="inpatient-query-list">
           {filteredEpisodes.map((value) => (
             <PatientRow key={value.id} value={value} active={value.id === selected?.id}
-              onClick={() => setSelectedId(value.id)} />
+              onClick={() => {
+                if (awaitingUrlTarget && urlRequestKey) setDismissedUrlKey(urlRequestKey)
+                setSelectedId(value.id)
+              }} />
           ))}
         </SelectableList>
       )}
@@ -376,7 +441,7 @@ function InpatientAdmissionQueryWorkspaceContent({
           value={selected}
           onAssignBed={() => setAssignOpen(true)}
           onViewOrderSheet={selected.status === 'DISCHARGED' ? () => setOrderSheetId(selected.id) : undefined}
-          onRetryInsurance={() => submit(selected)}
+          onRetryInsurance={selected.status === 'ADMITTED' ? () => submit(selected) : undefined}
           retryingInsurance={retries[selected.id]?.pending}
           retryInsuranceError={retries[selected.id]?.error}
         />

@@ -30,6 +30,7 @@ export function InpatientNurseStation({ api, clinicalContext }: {
   const [section, setSection] = useState<NurseSection>('PATIENTS')
   const [area, setArea] = useState<NurseArea>('EXECUTION')
   const [transferOpen, setTransferOpen] = useState(false)
+  const [transferNotice, setTransferNotice] = useState('')
   const [assignOpen, setAssignOpen] = useState(false)
   const [printTarget, setPrintTarget] = useState<'ward' | 'identity'>()
   const shift = useWardShiftWindow()
@@ -77,10 +78,32 @@ export function InpatientNurseStation({ api, clinicalContext }: {
   const scopedWardBoard = wardScope.filterWardBoard(wardBoard.data, wardEpisodes)
   const available = wardBeds.filter((value) => value.displayStatus === 'AVAILABLE').length
   const cleaning = wardBeds.filter((value) => value.displayStatus === 'CLEANING').length
+  const unassignedCount = wardEpisodes.filter((value) => !value.bedId).length
   const metrics = scopedWardBoard?.metrics
   const error = patient.bootstrap.error || ward.error || wardBoard.error || bedStatus.error
 
-  const feedback = error ? <Alert>{errorMessage(error)}</Alert> : undefined
+  // 切换病区后若当前选中患者不属于新病区范围，自动取消选中，防止跨病区误操作。
+  useEffect(() => {
+    if (!patient.selected) return
+    if (wardScope.selectedWardId && patient.selected.wardId !== wardScope.selectedWardId) {
+      patient.setSelectedId('')
+    }
+  }, [patient.selected, patient.setSelectedId, wardScope.selectedWardId])
+
+  const refreshOverview = () => {
+    void queryClient.invalidateQueries({ queryKey: ['inpatient-ward-board'] })
+    void queryClient.invalidateQueries({ queryKey: ['inpatient-bootstrap'] })
+  }
+
+  const feedback = (error || transferNotice) ? <>
+    {error && <Alert>{errorMessage(error)}</Alert>}
+    {transferNotice && <Alert tone="success" placement="inline">
+      <div className="inpatient-alert-row">
+        <span>{transferNotice}</span>
+        <Button type="button" size="sm" variant="text" onClick={() => setTransferNotice('')}>关闭提示</Button>
+      </div>
+    </Alert>}
+  </> : undefined
   /** 从病区看板、床位板或患者池进入某位患者的工作区。 */
   const openPatient = (id: string) => {
     // 患者池正按关键词筛选且不含该患者时，先清除筛选，否则选中会被立即复位。
@@ -97,10 +120,9 @@ export function InpatientNurseStation({ api, clinicalContext }: {
     document.getElementById(`nurse-section-${section}-tab`)?.focus()
   }, [section])
   const changeSection = (value: NurseSection) => {
-    if (value === 'HANDOFF') {
-      setHandoffVisited(true)
-      void queryClient.invalidateQueries({ queryKey: ['inpatient-ward-board'] })
-      void queryClient.invalidateQueries({ queryKey: ['inpatient-bootstrap'] })
+    if (value === 'HANDOFF' || value === 'OVERVIEW') {
+      if (value === 'HANDOFF') setHandoffVisited(true)
+      refreshOverview()
     }
     setTaskEpisode(undefined)
     focusSection.current = value
@@ -126,12 +148,16 @@ export function InpatientNurseStation({ api, clinicalContext }: {
       <InpatientStationTabPanel id="nurse-overview-panel" fill>
         <div className="inpatient-station-overview">
           <div className="inpatient-station-overview__metrics">
-            <WardMetricStrip value={scopedWardBoard} availableBeds={available} cleaningBeds={cleaning} />
+            <WardMetricStrip value={scopedWardBoard} availableBeds={available} cleaningBeds={cleaning}
+              unassignedPatients={unassignedCount} />
           </div>
           <WorkspaceColumns columns="minmax(0, 1fr) minmax(0, 1.3fr)" label="病区患者与床位">
-            <InpatientWardBoard value={scopedWardBoard} loading={wardBoard.isPending}
+            <InpatientWardBoard value={scopedWardBoard} loading={wardBoard.isPending} error={wardBoard.error}
+              refreshing={wardBoard.isFetching || ward.isFetching} onRefresh={refreshOverview}
               selectedId={patient.selected?.id} onSelect={openPatient} />
-            <BedBoard beds={wardBeds} selectedId={patient.selected?.id} onSelectEpisode={openPatient}
+            <BedBoard beds={wardBeds} loading={ward.isPending}
+              busyBedId={bedStatus.isPending ? bedStatus.variables?.bed.id : undefined}
+              selectedId={patient.selected?.id} onSelectEpisode={openPatient}
               onRelease={releaseBed} onBlock={toggleBedBlock} />
           </WorkspaceColumns>
         </div>
@@ -199,15 +225,29 @@ export function InpatientNurseStation({ api, clinicalContext }: {
       target={{ kind: 'identity', episodeId: patient.selected.id }} onClose={() => setPrintTarget(undefined)} />}
     {transferOpen && patient.selected && <TransferDialog api={api} episode={patient.selected} beds={patient.beds}
       onClose={() => setTransferOpen(false)} onSuccess={async (value) => {
+        const previous = patient.selected
+        const fromText = [previous?.wardName, previous?.roomName, previous?.bedNo].filter(Boolean).join(' ')
+        const toText = [value.wardName, value.roomName, value.bedNo].filter(Boolean).join(' ')
+        const movedWard = Boolean(previous?.wardId && value.wardId && previous.wardId !== value.wardId)
+        const leftCurrentWard = Boolean(movedWard && wardScope.selectedWardId && value.wardId !== wardScope.selectedWardId)
         setTransferOpen(false)
-        patient.setSelectedId(value.id)
-        await patient.refresh()
+        setTransferNotice(movedWard
+          ? `${value.residentName}已从 ${fromText || '原床'} 跨区转至 ${toText || '目标床位'}，原床已进入待清洁状态${leftCurrentWard ? '，患者归属已移出当前病区' : ''}。`
+          : `${value.residentName}已从 ${[previous?.roomName, previous?.bedNo].filter(Boolean).join(' ') || '原床'} 转至 ${[value.roomName, value.bedNo].filter(Boolean).join(' ') || '目标床位'}，原床已进入待清洁状态。`)
+        patient.setSelectedId(leftCurrentWard ? '' : value.id)
+        await Promise.all([
+          patient.refresh(),
+          queryClient.invalidateQueries({ queryKey: ['inpatient-ward-board'] }),
+        ])
       }} />}
     {assignOpen && patient.selected && <AssignBedDialog api={api} episode={patient.selected} beds={patient.beds}
       onClose={() => setAssignOpen(false)} onSuccess={async (value) => {
         setAssignOpen(false)
         patient.setSelectedId(value.id)
-        await patient.refresh()
+        await Promise.all([
+          patient.refresh(),
+          queryClient.invalidateQueries({ queryKey: ['inpatient-ward-board'] }),
+        ])
       }} />}
   </>
 }

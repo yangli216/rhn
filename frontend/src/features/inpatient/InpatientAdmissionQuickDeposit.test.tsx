@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import type { ClinicalContext } from '../../shared/clinical/workContext'
 import type { InpatientBed, InpatientEpisode } from '../../shared/api/inpatientApi'
 import type { Resident } from '../../shared/model'
 import type { RhnApi } from '../../shared/rhnApi'
+import { InpatientDepositWorkspace } from './InpatientDepositWorkspace'
 import { InpatientAdmissionWorkspace } from './InpatientWorkspace'
 import { inpatientSystemEnumMock } from '../../test/inpatientSystemEnums'
 
@@ -98,6 +100,158 @@ describe('InpatientAdmissionWorkspace quick deposit', () => {
     await waitFor(() => expect(registerDeposit).toHaveBeenCalledWith(episode.id, expect.objectContaining({
       amount: 500, currencyCode: 'CNY', paymentMethodCode: 'CASH', description: '张三入院快捷预交金',
     })))
-    expect(await screen.findByText(/快捷预交金.*¥500.00.*已收取/)).toBeInTheDocument()
+    expect(await screen.findByText(/快捷预交金.*¥500.00（现金）已收取，凭证号 IPD-1/)).toBeInTheDocument()
+  })
+
+  it('shows warning status, amount, method, and direct deposit button when quick deposit fails', async () => {
+    const admit = vi.fn().mockResolvedValue(episode)
+    const registerDeposit = vi.fn().mockRejectedValue(new Error('收款网关超时'))
+    const onNavigate = vi.fn()
+    const api = {
+      inpatient: { bootstrap: vi.fn().mockResolvedValue({ beds: [bed], episodes: [] }), admit, registerDeposit },
+      residents: { search: vi.fn().mockResolvedValue([resident]) },
+      dictionaries: {
+        resolve: vi.fn().mockResolvedValue([]),
+        applicable: vi.fn().mockResolvedValue([
+          { code: 'CASH', name: '现金', sortOrder: 1, attributes: { TENDER_TYPE: 'CASH', PAYMENT_PRECISION: '0.1', ROUNDING_MODE: 'HALF_UP' } },
+          { code: 'WECHAT', name: '微信支付', sortOrder: 2, attributes: { TENDER_TYPE: 'THIRD_PARTY', PAYMENT_PRECISION: '0.01', ROUNDING_MODE: 'HALF_UP' } },
+        ]),
+        systemEnum: inpatientSystemEnumMock(),
+      },
+    } as unknown as RhnApi
+    const clinicalContext = { organization: { id: 'org-1', name: '县医院' }, department: { id: 'dept-1', name: '综合病区' } } as ClinicalContext
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+
+    render(<QueryClientProvider client={client}><InpatientAdmissionWorkspace api={api} clinicalContext={clinicalContext} onNavigate={onNavigate} /></QueryClientProvider>)
+
+    await screen.findByRole('region', { name: '患者确认' })
+    await userEvent.type(screen.getByLabelText('患者姓名、证件或卡号'), '330102199001011234')
+    await userEvent.click(screen.getByRole('button', { name: '查询' }))
+    await screen.findByRole('button', { name: '重新选择' })
+    await userEvent.click(screen.getByLabelText('入院科室'))
+    await userEvent.click(await screen.findByRole('option', { name: /综合病区/ }))
+    await userEvent.click(screen.getByLabelText('付费方式'))
+    await userEvent.click(await screen.findByRole('option', { name: '自费' }))
+    await userEvent.type(screen.getByLabelText('快捷预交金'), '500')
+    await userEvent.click(screen.getByLabelText('预交金支付方式'))
+    await userEvent.click(await screen.findByRole('option', { name: '微信支付' }))
+    await userEvent.click(screen.getByRole('button', { name: '确认入院登记' }))
+
+    expect(await screen.findByText('入院完成 · 待补收预交金')).toBeInTheDocument()
+    const warning = screen.getByText(/入院登记已完成，但快捷预交金.*¥500\.00（微信支付）收取失败：收款网关超时/)
+    expect(warning.textContent).toContain('先在“预交金管理”核对流水')
+    await userEvent.click(screen.getByRole('button', { name: '前往预交金管理补办' }))
+    expect(onNavigate).toHaveBeenCalledWith('/inpatient/deposits?encounterId=encounter-1')
+  })
+
+  it('shows payment method in summary, clears dirty method when amount cleared, isolates org cache, and validates bounds/empty methods', async () => {
+    const applicable = vi.fn().mockResolvedValue([
+      { code: 'CASH', name: '现金', sortOrder: 1, attributes: { TENDER_TYPE: 'CASH', PAYMENT_PRECISION: '0.1', ROUNDING_MODE: 'HALF_UP' } },
+      { code: 'WECHAT', name: '微信支付', sortOrder: 2, attributes: { TENDER_TYPE: 'THIRD_PARTY', PAYMENT_PRECISION: '0.01', ROUNDING_MODE: 'HALF_UP' } },
+    ])
+    const admit = vi.fn()
+    const api = {
+      inpatient: { bootstrap: vi.fn().mockResolvedValue({ beds: [bed], episodes: [] }), admit, registerDeposit: vi.fn() },
+      residents: { search: vi.fn().mockResolvedValue([resident]) },
+      dictionaries: { resolve: vi.fn().mockResolvedValue([]), applicable, systemEnum: inpatientSystemEnumMock() },
+    } as unknown as RhnApi
+    const ctx1 = { organization: { id: 'org-1', name: '县医院' }, department: { id: 'dept-1', name: '综合病区' } } as ClinicalContext
+    const ctx2 = { organization: { id: 'org-2', name: '分院' }, department: { id: 'dept-2', name: '外科' } } as ClinicalContext
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 }, mutations: { retry: false } } })
+
+    const { rerender, unmount } = render(<QueryClientProvider client={client}><InpatientAdmissionWorkspace api={api} clinicalContext={ctx1} /></QueryClientProvider>)
+
+    await screen.findByRole('region', { name: '患者确认' })
+    const depositInput = screen.getByLabelText('快捷预交金')
+    await userEvent.type(depositInput, '500')
+    await userEvent.click(screen.getByLabelText('预交金支付方式'))
+    await userEvent.click(await screen.findByRole('option', { name: '微信支付' }))
+    expect(document.querySelector('.inpatient-admission-summary')?.textContent).toContain('收取预交金 ¥500.00（微信支付）')
+
+    // Clearing deposit amount also clears chosenDepositMethod so resetting does not prompt
+    await userEvent.clear(depositInput)
+    await userEvent.click(screen.getByRole('button', { name: '重置表单' }))
+    expect(screen.queryByText('确认重置表单？')).not.toBeInTheDocument()
+
+    // Oversized amount is blocked before submission
+    await userEvent.type(screen.getByLabelText('快捷预交金'), '9999999999999999999')
+    expect(screen.getByText('预交金金额不能超过 999,999,999.99 元')).toBeInTheDocument()
+
+    // Switching org fetches cashier payment methods for the new org
+    rerender(<QueryClientProvider client={client}><InpatientAdmissionWorkspace api={api} clinicalContext={ctx2} /></QueryClientProvider>)
+    await waitFor(() => expect(applicable).toHaveBeenCalledTimes(2))
+
+    // Empty cashier payment methods explains configuration issue
+    unmount()
+    applicable.mockResolvedValue([])
+    const clientEmpty = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    render(<QueryClientProvider client={clientEmpty}><InpatientAdmissionWorkspace api={api} clinicalContext={ctx1} /></QueryClientProvider>)
+    await userEvent.type(await screen.findByLabelText('快捷预交金'), '100')
+    await userEvent.click(screen.getByRole('button', { name: '确认入院登记' }))
+    expect((await screen.findAllByText('暂无可用的收银支付方式，请联系管理员配置')).length).toBeGreaterThan(0)
+    expect(admit).not.toHaveBeenCalled()
+  })
+
+  it('prevents selecting wrong patient on /inpatient/deposits when encounterId is missing or hidden by prior search', async () => {
+    const episodeOld: InpatientEpisode = {
+      ...episode, id: 'ep-old', episodeNo: 'IP20260801001', residentId: 'resident-old',
+      residentName: '王旧人', healthRecordNo: 'HR0099', encounterId: 'encounter-old', encounterNo: 'E099',
+    }
+    let includeNew = false
+    const bootstrap = vi.fn().mockImplementation((_status: string, kw?: string) => {
+      if (kw === '王旧人') return Promise.resolve({ beds: [bed], episodes: [episodeOld] })
+      return Promise.resolve({ beds: [bed], episodes: includeNew ? [episodeOld, episode] : [episodeOld] })
+    })
+    const api = {
+      inpatient: {
+        bootstrap,
+        billing: vi.fn().mockResolvedValue({
+          episodeId: episode.id, currencyCode: 'CNY', depositAmount: 0, estimatedTotalAmount: 0,
+          estimatedOutstandingAmount: 0, paymentDue: false, deposits: [], costLines: [],
+        }),
+      },
+      dictionaries: {
+        applicable: vi.fn().mockResolvedValue([
+          { code: 'CASH', name: '现金', sortOrder: 1, attributes: { TENDER_TYPE: 'CASH', PAYMENT_PRECISION: '0.1', ROUNDING_MODE: 'HALF_UP' } },
+        ]),
+        systemEnum: inpatientSystemEnumMock(),
+      },
+    } as unknown as RhnApi
+    const ctx = { organization: { id: 'org-1', name: '县医院' }, department: { id: 'dept-1', name: '综合病区' } } as ClinicalContext
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+
+    function Harness() {
+      const navigate = useNavigate()
+      return <>
+        <button type="button" onClick={() => navigate('/inpatient/deposits?encounterId=encounter-1')}>跳转新患者补办</button>
+        <InpatientDepositWorkspace api={api} clinicalContext={ctx} />
+      </>
+    }
+
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/inpatient/deposits?encounterId=encounter-1']}>
+          <Routes>
+            <Route path="/inpatient/deposits" element={<Harness />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    // Missing target: warns and refuses to auto-select episodeOld
+    expect(await screen.findByText(/未在当前住院列表中找到目标患者/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '收取预交金' })).not.toBeInTheDocument()
+
+    // Refreshing once backend returns new episode automatically selects it
+    includeNew = true
+    await userEvent.click(screen.getByRole('button', { name: '刷新列表' }))
+    expect(await screen.findByRole('button', { name: '收取预交金' })).toBeInTheDocument()
+    expect(screen.queryByText(/未在当前住院列表中找到目标患者/)).not.toBeInTheDocument()
+
+    // Filter to 王旧人, then navigate again to encounter-1: clears prior search and selects 张三
+    await userEvent.type(screen.getByRole('searchbox'), '王旧人{enter}')
+    await waitFor(() => expect(bootstrap).toHaveBeenCalledWith('ALL', '王旧人'))
+    await userEvent.click(screen.getByRole('button', { name: '跳转新患者补办' }))
+    await waitFor(() => expect(screen.getAllByText(/IP20260831001/).length).toBeGreaterThan(0))
   })
 })

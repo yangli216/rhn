@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import type { InpatientBed } from '../../shared/api/inpatientApi'
 import { genderLabel } from '../../shared/format'
 import { formatAge } from '../../shared/utils/displayFormat'
-import { Button, Panel, PanelHead, StatusBadge, Tag } from '../../shared/ui'
+import { Button, EmptyState, LoadingState, Panel, PanelHead, StatusBadge, Tag } from '../../shared/ui'
 import { formatAmount } from '../../shared/utils/precision'
 
 export const bedTone: Record<InpatientBed['displayStatus'], 'success' | 'info' | 'warning' | 'danger' | 'neutral'> = {
@@ -91,8 +91,10 @@ export function roomOccupantGenderSummary(roomBeds: InpatientBed[]) {
 }
 
 /** 病区护士站床位板：修复费用与操作按钮重叠/截断，补齐患者性别年龄与加床标示，全部采用共享组件。 */
-export function BedBoard({ beds, selectedId, onSelectEpisode, onRelease, onBlock }: {
+export function BedBoard({ beds, loading = false, busyBedId, selectedId, onSelectEpisode, onRelease, onBlock }: {
   beds: InpatientBed[]
+  loading?: boolean
+  busyBedId?: string
   selectedId?: string
   onSelectEpisode: (episodeId: string) => void
   onRelease?: (bed: InpatientBed) => void
@@ -106,7 +108,9 @@ export function BedBoard({ beds, selectedId, onSelectEpisode, onRelease, onBlock
   return <Panel className="inpatient-bed-board">
     <PanelHead title="病区床位板" meta="点击占用床位可定位患者" />
     <div className="inpatient-bed-board__body">
-      {rooms.map(([room, values]) => <section className="inpatient-room" key={room}>
+      {loading ? <LoadingState label="正在加载病区床位…" /> : rooms.length === 0 ? (
+        <EmptyState icon="bed" size="compact" title="当前病区暂无床位" copy="请在病区床位维护中配置床位，或切换其他病区查看。" />
+      ) : rooms.map(([room, values]) => <section className="inpatient-room" key={room}>
         <header className="inpatient-room__head">
           <h3>{room}</h3>
           <small>{roomOccupantGenderSummary(values)}</small>
@@ -145,8 +149,10 @@ export function BedBoard({ beds, selectedId, onSelectEpisode, onRelease, onBlock
                   aria-label={bedAriaLabel(bed)}
                   onClick={() => onSelectEpisode(bed.episodeId!)}>进入</Button>}
                 {bed.displayStatus === 'CLEANING' && onRelease && <Button size="sm" variant="text"
+                  busy={busyBedId === bed.id} disabled={Boolean(busyBedId)}
                   onClick={() => onRelease(bed)}>清洁完成</Button>}
                 {['AVAILABLE', 'BLOCKED'].includes(bed.displayStatus) && onBlock && <Button size="sm" variant="text"
+                  busy={busyBedId === bed.id} disabled={Boolean(busyBedId)}
                   onClick={() => onBlock(bed)}>{bed.displayStatus === 'BLOCKED' ? '恢复' : '封床'}</Button>}
               </div>
             </footer>

@@ -243,4 +243,50 @@ describe('InpatientNurseStation', () => {
       expect(screen.getByText('李四')).toBeInTheDocument()
     })
   })
+
+  it('clears out-of-scope selected patient when switching wards, refreshes on overview tab, and shows BedBoard empty state', async () => {
+    const wardBoard = vi.fn().mockResolvedValue(board)
+    const api = {
+      inpatient: {
+        bootstrap: vi.fn().mockResolvedValue({
+          beds: [],
+          episodes: [
+            { ...makeEpisode(1, '张三', '01床'), id: 'ep-w1', wardId: 'w-1', wardName: '综合一病区' },
+            { ...makeEpisode(2, '李四', '02床'), id: 'ep-w2', wardId: 'w-2', wardName: '综合二病区', bedId: undefined, bedNo: undefined },
+          ],
+        }),
+        wardBoard,
+        admissionOptions: vi.fn().mockResolvedValue({
+          clinicalDepartments: [],
+          wards: [
+            { id: 'w-1', code: 'W1', name: '综合一病区', nursingDepartmentId: 'ward-1', nursingDepartmentName: '综合病区', clinicalDepartmentIds: [], sortOrder: 10 },
+            { id: 'w-2', code: 'W2', name: '综合二病区', nursingDepartmentId: 'ward-1', nursingDepartmentName: '综合病区', clinicalDepartmentIds: [], sortOrder: 20 },
+          ],
+        }),
+        orders: vi.fn().mockResolvedValue([]),
+        tasks: vi.fn().mockResolvedValue([]),
+        executions: vi.fn().mockResolvedValue([]),
+      },
+    } as unknown as RhnApi
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    render(<QueryClientProvider client={client}><MemoryRouter>
+      <InpatientNurseStation api={api} clinicalContext={{
+        organization: { id: 'org-1', name: '县医院' },
+        department: { id: 'ward-1', name: '综合病区', sdDepartmentProperty: 'NURSING' },
+      } as ClinicalContext} />
+    </MemoryRouter></QueryClientProvider>)
+
+    await userEvent.click(await screen.findByText('张三'))
+    expect(await screen.findByRole('button', { name: '转床' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('tab', { name: '病区总览' }))
+    expect(await screen.findByText('当前病区暂无床位')).toBeInTheDocument()
+    await waitFor(() => expect(wardBoard.mock.calls.length).toBeGreaterThanOrEqual(2))
+
+    await userEvent.click(await screen.findByRole('combobox', { name: '切换病区' }))
+    await userEvent.click(await screen.findByRole('option', { name: '综合二病区' }))
+    await userEvent.click(screen.getByRole('tab', { name: /在院患者/ }))
+    expect(screen.queryByRole('button', { name: '转床' })).not.toBeInTheDocument()
+    expect(await screen.findByText('李四')).toBeInTheDocument()
+  })
 })

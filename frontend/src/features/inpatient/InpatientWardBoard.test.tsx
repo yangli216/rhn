@@ -78,4 +78,45 @@ describe('InpatientWardBoard', () => {
     render(<InpatientWardBoard value={{ ...board, patients: [] }} loading={false} onSelect={() => undefined} />)
     expect(screen.getByText('当前没有在院患者')).toBeInTheDocument()
   })
+
+  it('shows unassigned metric, filters unassigned/actionable/high-care patients, and renders error retry instead of empty ward', async () => {
+    const withUnassigned: WardBoardValue = {
+      ...board,
+      patients: [
+        ...board.patients,
+        {
+          ...board.patients[1], episodeId: 'episode-3', encounterId: 'encounter-3', residentId: 'resident-3',
+          residentName: '王未分床', episodeNo: 'IP003', bedNo: undefined,
+          pendingVerificationCount: 0, pendingTaskCount: 0, attentionLevel: 'STABLE', handoverSummary: '新入院待分床',
+        },
+      ],
+    }
+    const onRefresh = vi.fn()
+    const { rerender } = render(<>
+      <WardMetricStrip value={withUnassigned} availableBeds={3} cleaningBeds={2} unassignedPatients={1} />
+      <InpatientWardBoard value={withUnassigned} loading={false} onSelect={() => undefined} onRefresh={onRefresh} />
+    </>)
+
+    const metrics = screen.getByRole('group', { name: '病区运行摘要' })
+    expect(within(metrics).getByText('未分床').parentElement).toHaveTextContent('1')
+    expect(within(metrics).getByText('未分床').parentElement).toHaveClass('is-warning')
+
+    await userEvent.click(screen.getByRole('radio', { name: '未分床 (1)' }))
+    expect(screen.getByText(/王未分床/)).toBeInTheDocument()
+    expect(screen.queryByText(/张三/)).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('radio', { name: '重点护理 (1)' }))
+    expect(screen.getByText(/张三/)).toBeInTheDocument()
+    expect(screen.queryByText(/王未分床/)).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: '刷新' }))
+    expect(onRefresh).toHaveBeenCalledTimes(1)
+
+    rerender(<InpatientWardBoard value={undefined} loading={false} error={new Error('看板服务超时')}
+      onSelect={() => undefined} onRefresh={onRefresh} />)
+    expect(screen.getByText(/病区患者一览加载失败：看板服务超时/)).toBeInTheDocument()
+    expect(screen.queryByText('当前没有在院患者')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '重试' }))
+    expect(onRefresh).toHaveBeenCalledTimes(2)
+  })
 })

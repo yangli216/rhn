@@ -19,7 +19,7 @@ export function InpatientBillingWorkspace({ api, clinicalContext }: {
       onKeywordChange={patient.setKeyword} onSearch={patient.search} onSelect={patient.setSelectedId} />
     {!patient.selected && !patient.bootstrap.isPending
       ? <EmptyState icon="billing" title="请选择住院记录" copy="可查询当前在院及历史出院患者的住院费用。" />
-      : patient.selected && <InpatientBillingPanel api={api} episode={patient.selected} />}
+      : patient.selected && <InpatientBillingPanel api={api} clinicalContext={clinicalContext} episode={patient.selected} />}
   </>
 }
 

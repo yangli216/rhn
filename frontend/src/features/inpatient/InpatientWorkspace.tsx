@@ -44,8 +44,12 @@ export { AdmissionBedPickerDialog, BedBoard, EpisodeDetail, PatientRow, QuickRes
 interface AdmissionCompletion {
   episode: InpatientEpisode
   depositAmount?: number
+  depositPaymentMethodName?: string
+  depositPaymentNo?: string
   depositError?: string
 }
+
+const MAX_QUICK_DEPOSIT_AMOUNT = 999_999_999.99
 
 type AdmissionWayCode = 'OUTPATIENT' | 'EMERGENCY' | 'REFERRAL' | 'DIRECT'
 type AdmissionMethodCode = 'WALKING' | 'WHEELCHAIR' | 'STRETCHER' | 'AMBULANCE'
@@ -89,6 +93,7 @@ function validateDepositPrecision(raw: string, precision?: string): string | und
   if (!/^\d+(\.\d+)?$/.test(trimmed)) return '请输入有效的正数金额'
   const num = Number(trimmed)
   if (!Number.isFinite(num) || num <= 0) return '请输入大于 0 的金额'
+  if (num > MAX_QUICK_DEPOSIT_AMOUNT) return '预交金金额不能超过 999,999,999.99 元'
   const decimals = trimmed.includes('.') ? trimmed.split('.')[1].length : 0
   if (precision === '0.1' && decimals > 1) return '当前支付方式仅支持最多 1 位小数（角）'
   if (decimals > 2) return '预交金金额最多支持 2 位小数（分）'
@@ -129,14 +134,15 @@ export function InpatientAdmissionWorkspace({ api, clinicalContext, onNavigate }
   const queryButton = <Button variant="secondary" onClick={() => openQuery()}>查询登记记录</Button>
 
   if (completed) {
+    const depositFailed = Boolean(completed.depositError)
     const depositPath = `/inpatient/deposits?encounterId=${encodeURIComponent(completed.episode.encounterId)}`
     return <FormPage {...pageProps} onSubmit={(event) => event.preventDefault()}
       footer={<>
         <Button type="button" variant="secondary" onClick={() => openQuery(completed.episode.id)}>查询登记记录</Button>
-        <Button type="button" variant="secondary" onClick={() => onNavigate?.(depositPath)}>预交金管理</Button>
-        <Button type="button" variant="primary" onClick={() => setCompleted(null)}>继续登记</Button>
+        <Button type="button" variant={depositFailed ? 'primary' : 'secondary'} onClick={() => onNavigate?.(depositPath)}>预交金管理</Button>
+        <Button type="button" variant={depositFailed ? 'secondary' : 'primary'} onClick={() => setCompleted(null)}>继续登记</Button>
       </>}>
-      <AdmissionResult api={api} value={completed} />
+      <AdmissionResult api={api} value={completed} onOpenDeposits={onNavigate ? () => onNavigate(depositPath) : undefined} />
     </FormPage>
   }
   if (bootstrap.isPending || bootstrap.isError) {
@@ -152,7 +158,7 @@ export function InpatientAdmissionWorkspace({ api, clinicalContext, onNavigate }
     </FormPage>
   }
   return <AdmissionForm key={`${clinicalContext.organization.id}-${formVersion}`} onReset={() => setFormVersion((value) => value + 1)}
-    api={api} beds={beds} activeEpisodes={activeEpisodes} organizationId={clinicalContext.organization.id}
+    api={api} clinicalContext={clinicalContext} beds={beds} activeEpisodes={activeEpisodes} organizationId={clinicalContext.organization.id}
     pageProps={pageProps} onOpenQuery={openQuery}
     onSuccess={async (value) => {
       setCompleted(value)
@@ -167,7 +173,11 @@ function placementText(episode: InpatientEpisode) {
   return [episode.admissionDepartmentName ?? episode.departmentName, episode.wardName, bed].filter(Boolean).join(' · ')
 }
 
-function AdmissionResult({ api, value }: { api: RhnApi; value: AdmissionCompletion }) {
+function AdmissionResult({ api, value, onOpenDeposits }: {
+  api: RhnApi
+  value: AdmissionCompletion
+  onOpenDeposits?: () => void
+}) {
   const { episode } = value
   const { retries, submit } = useInsuranceRetry(api, episode.organizationId)
   const retry = retries[episode.id]
@@ -175,16 +185,32 @@ function AdmissionResult({ api, value }: { api: RhnApi; value: AdmissionCompleti
   const insuranceApplies = episode.paymentMethodCode === 'BASIC_MEDICAL_INSURANCE'
     || (registration !== undefined && registration.status !== 'NOT_REQUIRED')
   return <Panel className="inpatient-admission-result">
-    <PanelHead title={`${episode.residentName} 已成功入院`} meta={<StatusBadge tone="success">登记完成</StatusBadge>} />
+    <PanelHead title={`${episode.residentName} 已成功入院`}
+      meta={value.depositError
+        ? <StatusBadge tone="warning">入院完成 · 待补收预交金</StatusBadge>
+        : <StatusBadge tone="success">登记完成</StatusBadge>} />
     <DescriptionList columns={3} variant="plain" items={[
       { label: '住院号', value: episode.episodeNo },
       { label: '科室 · 病区 · 床位', value: placementText(episode), span: 2 },
     ]} />
     {value.depositAmount !== undefined && !value.depositError && <Alert tone="success" placement="inline">
-      快捷预交金 {formatMoney(value.depositAmount)} 已收取，可在“预交金管理”中查看流水。
+      快捷预交金 {formatMoney(value.depositAmount)}
+      {value.depositPaymentMethodName ? `（${value.depositPaymentMethodName}）` : ''}已收取
+      {value.depositPaymentNo ? `，凭证号 ${value.depositPaymentNo}` : ''}，可在“预交金管理”中查看流水。
     </Alert>}
-    {value.depositError && <Alert tone="warning" placement="inline">入院登记已完成，但快捷预交金收取失败：
-      {value.depositError}。请前往“预交金管理”补录。</Alert>}
+    {value.depositError && <Alert tone="warning" placement="inline">
+      <div className="inpatient-alert-row">
+        <span>
+          入院登记已完成，但快捷预交金
+          {value.depositAmount !== undefined ? ` ${formatMoney(value.depositAmount)}` : ''}
+          {value.depositPaymentMethodName ? `（${value.depositPaymentMethodName}）` : ''}
+          收取失败：{value.depositError}。如因网络超时失败，请先在“预交金管理”核对流水，确认未入账后再补收。
+        </span>
+        {onOpenDeposits && <Button type="button" size="sm" variant="secondary" onClick={onOpenDeposits}>
+          前往预交金管理补办
+        </Button>}
+      </div>
+    </Alert>}
     {insuranceApplies && registration?.status === 'REGISTERED' && <Alert tone="success" placement="inline">
       医保住院登记成功，医保住院号 <strong>{registration.insuranceVisitNo || '—'}</strong>
       {registration.registeredAt ? `（${formatDateTime(registration.registeredAt)}）` : ''}。</Alert>}
@@ -356,8 +382,9 @@ function AdmissionPatientBar({
   </Panel>
 }
 
-function AdmissionForm({ api, beds, activeEpisodes, organizationId, pageProps, onReset, onOpenQuery, onSuccess }: {
+function AdmissionForm({ api, clinicalContext, beds, activeEpisodes, organizationId, pageProps, onReset, onOpenQuery, onSuccess }: {
   api: RhnApi
+  clinicalContext: ClinicalContext
   beds: InpatientBed[]
   activeEpisodes: InpatientEpisode[]
   organizationId: string
@@ -433,7 +460,7 @@ function AdmissionForm({ api, beds, activeEpisodes, organizationId, pageProps, o
   const depositPaymentNoRef = useRef(`IPD-${crypto.randomUUID().slice(0, 12)}`)
   const feedbackRef = useRef<HTMLDivElement>(null)
 
-  const depositMethods = useCashierPaymentMethods(api)
+  const depositMethods = useCashierPaymentMethods(api, clinicalContext)
   const quickDepositPaymentOptions = depositMethods.options.map((item) => ({ value: item.code, label: item.name }))
   const depositPaymentMethod = chosenDepositMethod || quickDepositPaymentOptions[0]?.value || ''
   const selectedDepositOption = depositMethods.options.find((item) => item.code === depositPaymentMethod)
@@ -578,17 +605,28 @@ function AdmissionForm({ api, beds, activeEpisodes, organizationId, pageProps, o
           : undefined,
       })
       if (!depositRequested) return { episode }
+      const depositPaymentMethodName = selectedDepositOption?.name || depositPaymentMethod
       try {
-        await api.inpatient.registerDeposit(episode.id, {
+        const deposit = await api.inpatient.registerDeposit(episode.id, {
           paymentNo: depositPaymentNoRef.current,
           amount: parsedDepositAmount,
           currencyCode: 'CNY',
           paymentMethodCode: depositPaymentMethod,
           description: `${episode.residentName}入院快捷预交金`,
         })
-        return { episode, depositAmount: parsedDepositAmount }
+        return {
+          episode,
+          depositAmount: parsedDepositAmount,
+          depositPaymentMethodName,
+          depositPaymentNo: deposit?.paymentNo,
+        }
       } catch (error) {
-        return { episode, depositAmount: parsedDepositAmount, depositError: errorMessage(error) }
+        return {
+          episode,
+          depositAmount: parsedDepositAmount,
+          depositPaymentMethodName,
+          depositError: errorMessage(error),
+        }
       }
     },
     onSuccess: (result) => {
@@ -815,7 +853,10 @@ function AdmissionForm({ api, beds, activeEpisodes, organizationId, pageProps, o
     condition: !condition ? '请选择入院病情' : undefined,
     payment: !payment ? '请选择付费方式' : undefined,
     deposit: depositPrecisionError,
-    depositMethod: !depositRequested ? undefined : depositMethods.isError ? '预交金支付方式加载失败，请重试加载'
+    depositMethod: !depositRequested ? undefined
+      : depositMethods.isPending ? '预交金支付方式加载中，请稍候'
+      : depositMethods.isError ? '预交金支付方式加载失败，请重试加载'
+      : quickDepositPaymentOptions.length === 0 ? '暂无可用的收银支付方式，请联系管理员配置'
       : !depositPaymentMethod ? '请选择预交金支付方式' : undefined,
     contactName: contactIncomplete && !contactName.trim() ? '请填写联系人姓名' : undefined,
     relationship: contactIncomplete && !contactRelationshipCode ? '请选择与患者关系' : undefined,
@@ -878,8 +919,12 @@ function AdmissionForm({ api, beds, activeEpisodes, organizationId, pageProps, o
   const placement = selectedBed ? `占用 ${[selectedBed.roomName, selectedBed.bedNo].filter(Boolean).join(' ')}` : '暂不分床，待后续分配'
   const departmentName = visibleDepartmentOptions.find((item) => item.value === departmentId)?.label
   const paymentName = paymentMethods.options.find((item) => item.value === payment)?.label
+  const depositMethodLabel = selectedDepositOption?.name ?? ''
   const summary = [departmentName || '待选科室', selectedWardName || '待选病区', placement,
-    paymentName || '付费方式待核对', validDepositAmount ? `收取预交金 ${formatMoney(parsedDepositAmount)}` : ''].filter(Boolean).join(' · ')
+    paymentName || '付费方式待核对',
+    validDepositAmount
+      ? `收取预交金 ${formatMoney(parsedDepositAmount)}${depositMethodLabel ? `（${depositMethodLabel}）` : ''}`
+      : ''].filter(Boolean).join(' · ')
   const select = (field: Field | undefined, label: string, value: string, options: UnitOption[], onChange: (value: string) => void, extra: object = {}) =>
     <Select id={field && fieldId(field)} aria-label={label} placeholder="请选择" value={value} options={options} searchable={false} clearable={false}
       onChange={onChange} {...extra} />
@@ -1161,14 +1206,23 @@ function AdmissionForm({ api, beds, activeEpisodes, organizationId, pageProps, o
         <FormField label="快捷预交金" hint="登记后直接收取，可不填"
           error={errors.deposit}>
           <input id={fieldId('deposit')} inputMode="decimal" value={depositAmount} placeholder="0.00"
-            onChange={(event) => setDepositAmount(event.target.value)} />
+            disabled={admit.isPending}
+            onChange={(event) => {
+              const next = event.target.value
+              setDepositAmount(next)
+              if (!next.trim()) setDepositPaymentMethod('')
+            }} />
         </FormField>
         <FormField label="预交金支付方式"
           error={submitAttempted || depositMethods.isError ? errors.depositMethod : undefined}>
-          <Select id={depositMethods.isError ? undefined : fieldId('depositMethod')} aria-label="预交金支付方式" value={depositPaymentMethod}
+          <Select id={depositMethods.isError ? undefined : fieldId('depositMethod')} aria-label="预交金支付方式"
+            value={depositRequested ? depositPaymentMethod : ''}
             options={quickDepositPaymentOptions} searchable={false} clearable={false}
-            disabled={!depositRequested || depositMethods.isError}
-            placeholder={depositMethods.isError ? '加载失败' : '请选择'}
+            disabled={!depositRequested || admit.isPending || depositMethods.isPending || depositMethods.isError || quickDepositPaymentOptions.length === 0}
+            placeholder={!depositRequested ? '输入金额后选择'
+              : depositMethods.isPending ? '正在加载…'
+              : depositMethods.isError ? '加载失败'
+              : quickDepositPaymentOptions.length === 0 ? '暂无可用支付方式' : '请选择'}
             onChange={setDepositPaymentMethod} />
         </FormField>
         <FormField label="联系人姓名" error={errors.contactName}>
@@ -1348,39 +1402,74 @@ export function AssignBedDialog({ api, episode, beds: initialBeds, onClose, onSu
   onSuccess: (value: InpatientEpisode) => void | Promise<void>
 }) {
   const queryClient = useQueryClient()
+  const canBootstrap = typeof api.inpatient.bootstrap === 'function'
   const liveBootstrap = useQuery({
     queryKey: ['inpatient-bootstrap', episode.organizationId, 'assign-bed-dialog'],
     queryFn: () => api.inpatient.bootstrap('ACTIVE'),
-    enabled: !initialBeds && typeof api.inpatient.bootstrap === 'function',
+    enabled: !initialBeds && canBootstrap,
   })
   const [refreshedBeds, setRefreshedBeds] = useState<InpatientBed[] | null>(null)
+  const [latestEpisode, setLatestEpisode] = useState<InpatientEpisode | null>(null)
+  const [refreshingBeds, setRefreshingBeds] = useState(false)
+  const [refreshError, setRefreshError] = useState<unknown>(null)
+  const liveData = !initialBeds ? liveBootstrap.data : undefined
+  const currentEpisode = useMemo(
+    () => latestEpisode ?? liveData?.episodes?.find((item) => item.id === episode.id) ?? episode,
+    [episode, latestEpisode, liveData?.episodes],
+  )
   const effectiveBeds = useMemo(
-    () => refreshedBeds ?? liveBootstrap.data?.beds ?? initialBeds ?? [],
-    [initialBeds, liveBootstrap.data?.beds, refreshedBeds],
+    () => refreshedBeds ?? liveData?.beds ?? initialBeds ?? [],
+    [initialBeds, liveData?.beds, refreshedBeds],
   )
   const wardAllBeds = useMemo(
-    () => sortBeds(effectiveBeds.filter((bed) => bed.wardId === (episode.wardId ?? ''))),
-    [effectiveBeds, episode.wardId],
+    () => sortBeds(effectiveBeds.filter((bed) => bed.wardId === (currentEpisode.wardId ?? ''))),
+    [effectiveBeds, currentEpisode.wardId],
   )
   const targets = useMemo(
-    () => assignableBeds(effectiveBeds, episode.wardId ?? '', episode.gender),
-    [effectiveBeds, episode.gender, episode.wardId],
+    () => assignableBeds(effectiveBeds, currentEpisode.wardId ?? '', currentEpisode.gender),
+    [effectiveBeds, currentEpisode.gender, currentEpisode.wardId],
   )
+  const wardAvailableCount = useMemo(
+    () => wardAllBeds.filter((bed) => bed.displayStatus === 'AVAILABLE').length,
+    [wardAllBeds],
+  )
+  const genderExcludedCount = Math.max(0, wardAvailableCount - targets.length)
+  const alreadyAssigned = Boolean(currentEpisode.bedId)
+  const notAdmitted = currentEpisode.status !== 'ADMITTED'
+  const cannotAssign = alreadyAssigned || notAdmitted
   const [bedId, setBedId] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
   const [conflictRefreshed, setConflictRefreshed] = useState(false)
   const commandCodeRef = useRef(`ASSIGN-BED-${crypto.randomUUID()}`)
 
-  const handleBedChange = (nextBedId: string) => {
-    if (nextBedId !== bedId) {
-      commandCodeRef.current = `ASSIGN-BED-${crypto.randomUUID()}`
+  const refreshLatest = async (fromConflict: boolean) => {
+    if (!canBootstrap) return
+    setRefreshingBeds(true)
+    setRefreshError(null)
+    try {
+      const latest = await api.inpatient.bootstrap('ACTIVE')
+      if (latest && Array.isArray(latest.beds)) {
+        setRefreshedBeds(latest.beds)
+        const matched = Array.isArray(latest.episodes)
+          ? latest.episodes.find((item) => item.id === episode.id)
+          : undefined
+        if (matched) setLatestEpisode(matched)
+        const nextEpisode = matched ?? currentEpisode
+        if (fromConflict) setConflictRefreshed(true)
+        if (!assignableBeds(latest.beds, nextEpisode.wardId ?? '', nextEpisode.gender).some((b) => b.id === bedId)) {
+          setBedId('')
+        }
+      }
+    } catch (error) {
+      setRefreshError(error)
+    } finally {
+      setRefreshingBeds(false)
     }
-    setBedId(nextBedId)
   }
 
   const assign = useMutation({
-    mutationFn: () => api.inpatient.assignBed(episode.id, {
-      expectedRevision: episode.revision,
+    mutationFn: () => api.inpatient.assignBed(currentEpisode.id, {
+      expectedRevision: currentEpisode.revision,
       targetBedId: bedId,
       commandCode: commandCodeRef.current,
     }),
@@ -1391,49 +1480,88 @@ export function AssignBedDialog({ api, episode, beds: initialBeds, onClose, onSu
     onError: async (error) => {
       if (isBedConflictError(error)) {
         await queryClient.invalidateQueries({ queryKey: ['inpatient-bootstrap'] })
-        if (typeof api.inpatient.bootstrap === 'function') {
-          try {
-            const latest = await api.inpatient.bootstrap('ACTIVE')
-            if (latest && Array.isArray(latest.beds)) {
-              setRefreshedBeds(latest.beds)
-              setConflictRefreshed(true)
-              if (!assignableBeds(latest.beds, episode.wardId ?? '', episode.gender).some((b) => b.id === bedId)) {
-                setBedId('')
-              }
-            }
-          } catch {
-            // 保留原始错误提示
-          }
-        }
+        await refreshLatest(true)
       }
     },
   })
 
+  const handleBedChange = (nextBedId: string) => {
+    if (nextBedId !== bedId) {
+      commandCodeRef.current = `ASSIGN-BED-${crypto.randomUUID()}`
+      assign.reset()
+      setConflictRefreshed(false)
+    }
+    setBedId(nextBedId)
+  }
+
+  const bedsInitialLoading = !initialBeds && liveBootstrap.isPending
+  const bedsBusy = bedsInitialLoading || refreshingBeds
+  const bedsLoadError = (!initialBeds && liveBootstrap.isError ? liveBootstrap.error : null) || refreshError
+  const genderDisplay = currentEpisode.genderText || (currentEpisode.gender ? genderLabel(currentEpisode.gender) : '')
+  const eyebrow = [currentEpisode.residentName, genderDisplay, currentEpisode.episodeNo, currentEpisode.wardName ?? '未登记病区']
+    .filter(Boolean).join(' · ')
+  const assignedBedText = [currentEpisode.roomName, currentEpisode.bedNo].filter(Boolean).join(' ') || '已分配床位'
+
   return <>
-    <Dialog title="分配床位" eyebrow={`${episode.residentName} · ${episode.wardName ?? '未登记病区'}`} onClose={onClose}
-      footer={<>
-        <Button variant="secondary" onClick={onClose}>取消</Button>
-        <Button busy={assign.isPending} disabled={!bedId} onClick={() => assign.mutate()}>确认分配</Button>
+    <Dialog title="分配床位" eyebrow={eyebrow}
+      onClose={assign.isPending ? () => undefined : onClose}
+      closeOnBackdrop={!assign.isPending}
+      footer={cannotAssign ? (
+        <Button variant="primary" onClick={() => {
+          void queryClient.invalidateQueries({ queryKey: ['inpatient-bootstrap'] })
+          onClose()
+        }}>关闭并刷新</Button>
+      ) : <>
+        <Button variant="secondary" disabled={assign.isPending} onClick={onClose}>取消</Button>
+        <Button busy={assign.isPending} disabled={!bedId || bedsBusy} onClick={() => assign.mutate()}>确认分配</Button>
       </>}>
       {assign.error && <Alert>{errorMessage(assign.error)}</Alert>}
-      {conflictRefreshed && <Alert tone="info" placement="inline">已自动刷新最新床位列表，请重新选择可用床位。</Alert>}
-      {targets.length === 0 && <Alert tone="warning" placement="inline">入院病区暂无可用床位，请待床位释放后再分配。</Alert>}
-      <FormField label="目标床位" required>
-        <div className="ui-field-inline">
-          <Select aria-label="目标床位" value={bedId} placeholder="请选择可用床位"
-            options={targets.map((bed) => ({ value: bed.id, label: bedOptionLabel(bed) }))}
-            emptyText="暂无可用床位" clearable={false} searchable={false} disabled={targets.length === 0}
-            onChange={handleBedChange} />
-          <Button type="button" variant="secondary" disabled={wardAllBeds.length === 0}
-            onClick={() => setPickerOpen(true)}>可视化选床</Button>
+      {alreadyAssigned && <Alert tone="warning" placement="inline">
+        该患者已分配床位（{assignedBedText}），无需重复分配；如需调换请使用“转床”。
+      </Alert>}
+      {!alreadyAssigned && notAdmitted && <Alert tone="warning" placement="inline">
+        该患者当前已非在院状态，不能继续分配床位。
+      </Alert>}
+      {!cannotAssign && conflictRefreshed && <Alert tone="info" placement="inline">
+        已自动刷新最新床位列表，请重新选择可用床位。
+      </Alert>}
+      {bedsLoadError && <Alert tone="warning" placement="inline">
+        <div className="inpatient-alert-row">
+          <span>床位信息加载失败：{errorMessage(bedsLoadError)}</span>
+          <Button type="button" size="sm" variant="secondary" busy={bedsBusy} onClick={() => {
+            if (!initialBeds && liveBootstrap.isError) void liveBootstrap.refetch()
+            else void refreshLatest(false)
+          }}>重试加载床位</Button>
         </div>
-      </FormField>
+      </Alert>}
+      {bedsInitialLoading ? <LoadingState label="正在加载最新床位…" /> : !cannotAssign && <>
+        {!bedsBusy && !bedsLoadError && targets.length === 0 && <Alert tone="warning" placement="inline">
+          {genderExcludedCount > 0
+            ? `入院病区暂无符合患者性别的可用床位（尚有 ${genderExcludedCount} 张空床受性别限制不可分配，可点击“可视化选床”查看）。`
+            : '入院病区暂无可用床位，请待床位释放后再分配。'}
+        </Alert>}
+        <FormField label="目标床位" required>
+          <div className="ui-field-inline">
+            <Select aria-label="目标床位" value={bedId} placeholder="请选择可用床位"
+              options={targets.map((bed) => ({ value: bed.id, label: bedOptionLabel(bed) }))}
+              emptyText="暂无可用床位" clearable={false} searchable={false}
+              disabled={targets.length === 0 || assign.isPending || bedsBusy}
+              onChange={handleBedChange} />
+            <Button type="button" variant="secondary"
+              disabled={wardAllBeds.length === 0 || assign.isPending || bedsBusy}
+              onClick={() => setPickerOpen(true)}>可视化选床</Button>
+            {canBootstrap && <Button type="button" variant="secondary"
+              busy={refreshingBeds} disabled={assign.isPending}
+              onClick={() => void refreshLatest(false)}>刷新床位</Button>}
+          </div>
+        </FormField>
+      </>}
     </Dialog>
-    {pickerOpen && <AdmissionBedPickerDialog
-      wardName={episode.wardName ?? '入院病区'}
+    {pickerOpen && !assign.isPending && <AdmissionBedPickerDialog
+      wardName={currentEpisode.wardName ?? '入院病区'}
       beds={wardAllBeds}
       selectedBedId={bedId}
-      residentGender={episode.gender}
+      residentGender={currentEpisode.gender}
       allowUnassigned={false}
       onSelect={handleBedChange}
       onClose={() => setPickerOpen(false)} />}
@@ -1448,43 +1576,103 @@ export function TransferDialog({ api, episode, beds: initialBeds, onClose, onSuc
   onSuccess: (value: InpatientEpisode) => void | Promise<void>
 }) {
   const queryClient = useQueryClient()
+  const canBootstrap = typeof api.inpatient.bootstrap === 'function'
   const [refreshedBeds, setRefreshedBeds] = useState<InpatientBed[] | null>(null)
+  const [latestEpisode, setLatestEpisode] = useState<InpatientEpisode | null>(null)
+  const [refreshingBeds, setRefreshingBeds] = useState(false)
+  const [refreshError, setRefreshError] = useState<unknown>(null)
   const [conflictRefreshed, setConflictRefreshed] = useState(false)
   const [wardLinkError, setWardLinkError] = useState('')
+  const currentEpisode = latestEpisode ?? episode
   const effectiveBeds = refreshedBeds ?? initialBeds
 
   const optionsQuery = useQuery({
-    queryKey: ['inpatient-admission-options', episode.organizationId],
+    queryKey: ['inpatient-admission-options', currentEpisode.organizationId],
     queryFn: () => api.inpatient.admissionOptions(),
     enabled: typeof api.inpatient.admissionOptions === 'function',
     staleTime: 60_000,
   })
   const allowedWardIds = useMemo(() => {
-    if (!episode.admissionDepartmentId || !optionsQuery.data) return null
-    const dept = optionsQuery.data.clinicalDepartments.find((item) => item.id === episode.admissionDepartmentId)
+    if (!currentEpisode.admissionDepartmentId || !optionsQuery.data) return null
+    const dept = optionsQuery.data.clinicalDepartments.find((item) => item.id === currentEpisode.admissionDepartmentId)
     return dept ? new Set(dept.wardIds) : null
-  }, [episode.admissionDepartmentId, optionsQuery.data])
+  }, [currentEpisode.admissionDepartmentId, optionsQuery.data])
 
-  const allAvailable = useMemo(() => sortBeds(effectiveBeds.filter((value) => value.displayStatus === 'AVAILABLE'
-    && value.id !== episode.bedId
-    && (value.genderRestriction === 'ANY' || !episode.gender || value.genderRestriction === episode.gender)
-    && (!value.roomGenderRestriction || value.roomGenderRestriction === 'ANY' || !episode.gender || value.roomGenderRestriction === episode.gender))),
-  [effectiveBeds, episode.bedId, episode.gender])
+  const otherAvailable = useMemo(
+    () => effectiveBeds.filter((value) => value.displayStatus === 'AVAILABLE' && value.id !== currentEpisode.bedId),
+    [currentEpisode.bedId, effectiveBeds],
+  )
+  const allAvailable = useMemo(() => sortBeds(otherAvailable.filter((value) =>
+    (value.genderRestriction === 'ANY' || !currentEpisode.gender || value.genderRestriction === currentEpisode.gender)
+    && (!value.roomGenderRestriction || value.roomGenderRestriction === 'ANY' || !currentEpisode.gender || value.roomGenderRestriction === currentEpisode.gender))),
+  [currentEpisode.gender, otherAvailable])
 
   const targets = useMemo(() => {
+    if (optionsQuery.isError && currentEpisode.wardId) {
+      return allAvailable.filter((bed) => bed.wardId === currentEpisode.wardId)
+    }
     if (!allowedWardIds) return allAvailable
-    return allAvailable.filter((bed) => !bed.wardId || bed.wardId === episode.wardId || allowedWardIds.has(bed.wardId))
-  }, [allAvailable, allowedWardIds, episode.wardId])
+    return allAvailable.filter((bed) => !bed.wardId || bed.wardId === currentEpisode.wardId || allowedWardIds.has(bed.wardId))
+  }, [allAvailable, allowedWardIds, currentEpisode.wardId, optionsQuery.isError])
 
-  const excludedCrossWardCount = allAvailable.length - targets.length
+  const excludedCrossWardCount = optionsQuery.isError ? 0 : allAvailable.length - targets.length
+  const genderExcludedCount = Math.max(0, otherAvailable.length - allAvailable.length)
+  const alreadyMoved = Boolean(latestEpisode && latestEpisode.bedId !== episode.bedId)
+  const notAdmitted = currentEpisode.status !== 'ADMITTED'
+  const cannotTransfer = alreadyMoved || notAdmitted
 
   const [bedId, setBedId] = useState('')
   const [reason, setReason] = useState('')
   const commandCodeRef = useRef(`TRANSFER-${crypto.randomUUID()}`)
 
+  const refreshLatest = async (fromConflict: boolean) => {
+    if (!canBootstrap) return
+    setRefreshingBeds(true)
+    setRefreshError(null)
+    try {
+      const latest = await api.inpatient.bootstrap('ACTIVE')
+      if (latest && Array.isArray(latest.beds)) {
+        setRefreshedBeds(latest.beds)
+        const matched = Array.isArray(latest.episodes)
+          ? latest.episodes.find((item) => item.id === episode.id)
+          : undefined
+        if (matched) setLatestEpisode(matched)
+        if (fromConflict) setConflictRefreshed(true)
+        if (!latest.beds.some((b) => b.id === bedId && b.displayStatus === 'AVAILABLE')) {
+          setBedId('')
+        }
+      }
+    } catch (error) {
+      setRefreshError(error)
+    } finally {
+      setRefreshingBeds(false)
+    }
+  }
+
+  const transfer = useMutation({
+    mutationFn: () => api.inpatient.transfer(currentEpisode.id, {
+      expectedRevision: currentEpisode.revision,
+      targetBedId: bedId,
+      reason: reason.trim(),
+      commandCode: commandCodeRef.current,
+    }),
+    onSuccess: (result) => {
+      commandCodeRef.current = `TRANSFER-${crypto.randomUUID()}`
+      return onSuccess(result)
+    },
+    onError: async (error) => {
+      if (isBedConflictError(error)) {
+        await queryClient.invalidateQueries({ queryKey: ['inpatient-bootstrap'] })
+        await refreshLatest(true)
+      }
+    },
+  })
+
   const handleBedChange = (nextBedId: string) => {
     if (nextBedId !== bedId) {
       commandCodeRef.current = `TRANSFER-${crypto.randomUUID()}`
+      transfer.reset()
+      setConflictRefreshed(false)
     }
     setBedId(nextBedId)
     setWardLinkError('')
@@ -1497,71 +1685,96 @@ export function TransferDialog({ api, episode, beds: initialBeds, onClose, onSuc
     setReason(nextReason)
   }
 
-  const transfer = useMutation({
-    mutationFn: () => api.inpatient.transfer(episode.id, {
-      expectedRevision: episode.revision,
-      targetBedId: bedId,
-      reason: reason.trim(),
-      commandCode: commandCodeRef.current,
-    }),
-    onSuccess: (result) => {
-      commandCodeRef.current = `TRANSFER-${crypto.randomUUID()}`
-      return onSuccess(result)
-    },
-    onError: async (error) => {
-      if (isBedConflictError(error)) {
-        await queryClient.invalidateQueries({ queryKey: ['inpatient-bootstrap'] })
-        if (typeof api.inpatient.bootstrap === 'function') {
-          try {
-            const latest = await api.inpatient.bootstrap('ACTIVE')
-            if (latest && Array.isArray(latest.beds)) {
-              setRefreshedBeds(latest.beds)
-              setConflictRefreshed(true)
-              if (!latest.beds.some((b) => b.id === bedId && b.displayStatus === 'AVAILABLE')) {
-                setBedId('')
-              }
-            }
-          } catch {
-            // 保留原始错误提示
-          }
-        }
-      }
-    },
-  })
-
   const submitTransfer = () => {
     const selectedTarget = effectiveBeds.find((b) => b.id === bedId)
-    if (selectedTarget?.wardId && selectedTarget.wardId !== episode.wardId
+    if (selectedTarget?.wardId && selectedTarget.wardId !== currentEpisode.wardId
       && allowedWardIds && !allowedWardIds.has(selectedTarget.wardId)) {
-      setWardLinkError(`目标病区未关联当前入院科室（${episode.admissionDepartmentName ?? episode.departmentName}），不能跨未关联病区转床。`)
+      setWardLinkError(`目标病区未关联当前入院科室（${currentEpisode.admissionDepartmentName ?? currentEpisode.departmentName}），不能跨未关联病区转床。`)
       return
     }
     setWardLinkError('')
     transfer.mutate()
   }
 
-  return <Dialog title="转床" eyebrow={`${episode.residentName} · ${episode.bedNo}`} onClose={onClose}
-    footer={<>
-      <Button variant="secondary" onClick={onClose}>取消</Button>
-      <Button busy={transfer.isPending} disabled={!bedId || !reason.trim()} onClick={submitTransfer}>确认转床</Button>
+  const selectedTarget = targets.find((b) => b.id === bedId)
+  const isCrossWard = Boolean(selectedTarget?.wardId && currentEpisode.wardId && selectedTarget.wardId !== currentEpisode.wardId)
+  const genderDisplay = currentEpisode.genderText || (currentEpisode.gender ? genderLabel(currentEpisode.gender) : '')
+  const sourceBedText = [currentEpisode.roomName, currentEpisode.bedNo].filter(Boolean).join(' ') || '原床'
+  const currentLocationText = [currentEpisode.wardName, sourceBedText].filter(Boolean).join(' ')
+  const eyebrow = [currentEpisode.residentName, genderDisplay, currentEpisode.episodeNo, currentLocationText].filter(Boolean).join(' · ')
+
+  return <Dialog title="转床" eyebrow={eyebrow}
+    onClose={transfer.isPending ? () => undefined : onClose}
+    closeOnBackdrop={!transfer.isPending}
+    footer={cannotTransfer ? (
+      <Button variant="primary" onClick={() => {
+        void queryClient.invalidateQueries({ queryKey: ['inpatient-bootstrap'] })
+        void queryClient.invalidateQueries({ queryKey: ['inpatient-ward-board'] })
+        onClose()
+      }}>关闭并刷新</Button>
+    ) : <>
+      <Button variant="secondary" disabled={transfer.isPending} onClick={onClose}>取消</Button>
+      <Button busy={transfer.isPending} disabled={!bedId || !reason.trim() || refreshingBeds} onClick={submitTransfer}>确认转床</Button>
     </>}>
     {(transfer.error || wardLinkError) && <Alert>{wardLinkError || errorMessage(transfer.error)}</Alert>}
-    {conflictRefreshed && <Alert tone="info" placement="inline">已自动刷新最新床位列表，请重新选择可用床位。</Alert>}
-    {excludedCrossWardCount > 0 && <Alert tone="info" placement="inline">
-      已自动过滤 {excludedCrossWardCount} 张未关联当前入院科室（{episode.admissionDepartmentName ?? episode.departmentName}）的跨病区床位。
+    {alreadyMoved && <Alert tone="warning" placement="inline">
+      该患者床位已更新为 {currentLocationText || '其他床位'}，请关闭并刷新后再核对。
     </Alert>}
-    <div className="inpatient-form-grid">
+    {!alreadyMoved && notAdmitted && <Alert tone="warning" placement="inline">
+      该患者当前已非在院状态，不能继续办理转床。
+    </Alert>}
+    {!cannotTransfer && conflictRefreshed && <Alert tone="info" placement="inline">
+      已自动刷新最新床位列表，请重新选择可用床位。
+    </Alert>}
+    {refreshError && <Alert tone="warning" placement="inline">
+      <div className="inpatient-alert-row">
+        <span>床位信息刷新失败：{errorMessage(refreshError)}</span>
+        <Button type="button" size="sm" variant="secondary" busy={refreshingBeds}
+          onClick={() => void refreshLatest(false)}>重试刷新</Button>
+      </div>
+    </Alert>}
+    {!cannotTransfer && optionsQuery.isError && <Alert tone="warning" placement="inline">
+      <div className="inpatient-alert-row">
+        <span>跨病区关联配置加载失败，当前仅允许同病区转床。</span>
+        <Button type="button" size="sm" variant="secondary" busy={optionsQuery.isFetching}
+          onClick={() => void optionsQuery.refetch()}>重试加载</Button>
+      </div>
+    </Alert>}
+    {!cannotTransfer && excludedCrossWardCount > 0 && <Alert tone="info" placement="inline">
+      已自动过滤 {excludedCrossWardCount} 张未关联当前入院科室（{currentEpisode.admissionDepartmentName ?? currentEpisode.departmentName}）的跨病区床位。
+    </Alert>}
+    {!cannotTransfer && !refreshingBeds && targets.length === 0 && <Alert tone="warning" placement="inline">
+      {genderExcludedCount > 0
+        ? `当前暂无可转入的空床（尚有 ${genderExcludedCount} 张空床受性别限制不可转入）。`
+        : '当前暂无可转入的空床，请待床位释放后再办理转床。'}
+    </Alert>}
+    {!cannotTransfer && selectedTarget && (isCrossWard ? (
+      <Alert tone="warning" placement="inline">
+        跨区转床：患者归属将由「{currentEpisode.wardName || '当前病区'}」变更为「{selectedTarget.wardName || '目标病区'}」，原床（{sourceBedText}）释放后将自动进入待清洁状态。
+      </Alert>
+    ) : (
+      <Alert tone="info" placement="inline">
+        同区转床：将转至 {[selectedTarget.roomName, selectedTarget.bedNo].filter(Boolean).join(' ')}，原床（{sourceBedText}）释放后将自动进入待清洁状态。
+      </Alert>
+    ))}
+    {!cannotTransfer && <div className="inpatient-form-grid">
       <FormField label="目标床位" required>
-        <Select aria-label="目标床位" value={bedId}
-          placeholder="请选择可用床位" emptyText="暂无可用床位" clearable={false} searchable={false} disabled={targets.length === 0}
-          options={targets.map((bed) => ({ value: bed.id, label: `${bed.wardName ? `${bed.wardName} · ` : ''}${bedOptionLabel(bed)}` }))}
-          onChange={handleBedChange} />
+        <div className="ui-field-inline">
+          <Select aria-label="目标床位" value={bedId}
+            placeholder="请选择可用床位" emptyText="暂无可用床位" clearable={false} searchable={false}
+            disabled={targets.length === 0 || transfer.isPending || refreshingBeds}
+            options={targets.map((bed) => ({ value: bed.id, label: `${bed.wardName ? `${bed.wardName} · ` : ''}${bedOptionLabel(bed)}` }))}
+            onChange={handleBedChange} />
+          {canBootstrap && <Button type="button" variant="secondary" busy={refreshingBeds}
+            disabled={transfer.isPending} onClick={() => void refreshLatest(false)}>刷新床位</Button>}
+        </div>
       </FormField>
       <FormField label="转床原因" required>
-        <input aria-label="转床原因" value={reason} placeholder="请输入转床原因，如：病情变化、护理调整或患者申请"
+        <input aria-label="转床原因" value={reason} disabled={transfer.isPending}
+          placeholder="请输入转床原因，如：病情变化、护理调整或患者申请"
           onChange={(event) => handleReasonChange(event.target.value)} />
       </FormField>
-    </div>
+    </div>}
   </Dialog>
 }
 

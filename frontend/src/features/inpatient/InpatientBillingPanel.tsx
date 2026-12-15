@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { ClinicalContext } from '../../shared/clinical/workContext'
 import type { InpatientCostLine, InpatientEpisode } from '../../shared/api/inpatientApi'
 import { errorMessage, type RhnApi } from '../../shared/rhnApi'
 import { useCashierPaymentMethods } from '../../shared/billing/useCashierPaymentMethods'
@@ -14,15 +15,16 @@ import { formatDateKey } from '../../shared/utils/dateRange'
 import { formatDateTimeParts } from '../../shared/format'
 import { BUSINESS_TIME_ZONE } from '../../shared/businessTime'
 
-export function InpatientBillingPanel({ api, episode, view = 'full' }: {
+export function InpatientBillingPanel({ api, clinicalContext, episode, view = 'full' }: {
   api: RhnApi
+  clinicalContext?: ClinicalContext
   episode: InpatientEpisode
   view?: 'full' | 'deposits'
 }) {
   const queryClient = useQueryClient()
   const [amount, setAmount] = useState('')
   const [chosenPaymentMethod, setPaymentMethodCode] = useState('')
-  const paymentMethods = useCashierPaymentMethods(api)
+  const paymentMethods = useCashierPaymentMethods(api, clinicalContext)
   const paymentMethodOptions = paymentMethods.options.map((item) => ({ value: item.code, label: item.name }))
   const paymentMethodCode = chosenPaymentMethod || paymentMethodOptions[0]?.value || ''
   const [businessDate, setBusinessDate] = useState(today())
