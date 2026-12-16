@@ -1,13 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { formatDateTimeParts } from '../../shared/format'
-import type { InpatientWardBoard as WardBoardValue, InpatientWardPatient } from '../../shared/api/inpatientApi'
+import type {
+  InpatientBed,
+  InpatientEpisode,
+  InpatientWardBoard as WardBoardValue,
+  InpatientWardPatient,
+} from '../../shared/api/inpatientApi'
 import { dictionaryText } from '../../shared/presentation'
 import { errorMessage } from '../../shared/rhnApi'
 import {
   Alert, Button, EmptyState, ListItemButton, LoadingState, MetricStrip, Panel, PanelHead,
-  SegmentedControl, SelectableList, StatusBadge,
+  SegmentedControl, SelectableList, StatusBadge, StatusFooterBar,
 } from '../../shared/ui'
-import { businessWallTimeToIso, isoToBusinessWallTime } from '../../shared/businessTime'
+import { businessToday, businessWallTimeToIso, isoToBusinessWallTime } from '../../shared/businessTime'
 
 /** 病区运行摘要：一套指标（病区交接指标 + 床位占用），“未分床”“逾期执行”“需重点交接”有数据时用警示色。 */
 export function WardMetricStrip({ value, availableBeds, cleaningBeds, unassignedPatients }: {
@@ -174,4 +179,60 @@ function WardPatientRow({ value, active, onClick }: {
     badge={<StatusBadge tone={tones[value.attentionLevel]}>{labels[value.attentionLevel]}</StatusBadge>}
     meta={`${dictionaryText(value.nursingLevelCodeText, value.nursingLevelCode, '护理级别未登记')} · ${value.handoverSummary}`}
     aside={counts || undefined} />
+}
+
+/** 病区总览底部实时统计条：显示在床/空床/待清洁/封床/未分床、护理分级计数及今日入院人数。 */
+export function WardFooterSummaryBar({ beds, episodes, board, actions }: {
+  beds: InpatientBed[]
+  episodes: InpatientEpisode[]
+  board?: WardBoardValue
+  actions?: ReactNode
+}) {
+  const occupiedCount = beds.filter((b) => b.displayStatus === 'OCCUPIED').length
+  const availableCount = beds.filter((b) => b.displayStatus === 'AVAILABLE').length
+  const cleaningCount = beds.filter((b) => b.displayStatus === 'CLEANING').length
+  const blockedCount = beds.filter((b) => b.displayStatus === 'BLOCKED').length
+  const unassignedCount = episodes.filter((ep) => !ep.bedId).length
+
+  const boardLevelByEpisode = useMemo(() => new Map(
+    (board?.patients ?? []).map((p) => [p.episodeId, p.nursingLevelCode] as const),
+  ), [board])
+
+  let special = 0
+  let level1 = 0
+  let level2 = 0
+  let level3 = 0
+  let todayAdmitted = 0
+  const todayKey = businessToday()
+
+  for (const ep of episodes) {
+    const level = ep.nursingLevelCode || boardLevelByEpisode.get(ep.id) || ''
+    if (level === 'SPECIAL') special += 1
+    else if (level === 'LEVEL_I') level1 += 1
+    else if (level === 'LEVEL_II') level2 += 1
+    else if (level === 'LEVEL_III') level3 += 1
+
+    if (ep.admittedAt && isoToBusinessWallTime(ep.admittedAt).slice(0, 10) === todayKey) {
+      todayAdmitted += 1
+    }
+  }
+
+  return (
+    <StatusFooterBar
+      label="病区床位与护理分级统计"
+      items={[
+        { label: '在床', value: occupiedCount },
+        { label: '空床', value: availableCount },
+        { label: '待清洁', value: cleaningCount, tone: cleaningCount > 0 ? 'warning' : 'default' },
+        { label: '封床', value: blockedCount },
+        { label: '未分床', value: unassignedCount, tone: unassignedCount > 0 ? 'warning' : 'default' },
+        { label: '特级', value: special, separatorBefore: true },
+        { label: '一级', value: level1 },
+        { label: '二级', value: level2 },
+        { label: '三级', value: level3 },
+        { label: '今日入院', value: todayAdmitted, separatorBefore: true, tone: todayAdmitted > 0 ? 'info' : 'default' },
+      ]}
+      actions={actions}
+    />
+  )
 }

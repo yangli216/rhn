@@ -11,6 +11,7 @@ export interface UnitNumberInputProps {
   onKeyDown?: KeyboardEventHandler<HTMLInputElement>
   id?: string
   className?: string
+  size?: 'sm' | 'md'
   value?: number | string
   unit?: string
   onValueChange?: (value: string) => void
@@ -34,6 +35,7 @@ export function UnitNumberInput({
   onKeyDown,
   id,
   className = '',
+  size = 'md',
   value = '',
   unit = '',
   onValueChange,
@@ -68,7 +70,7 @@ export function UnitNumberInput({
 
   return (
     <div
-      className={`ui-unit-number-input ${disabled ? 'is-disabled' : ''} ${readOnly ? 'is-readonly' : ''} ${className}`}
+      className={`ui-unit-number-input ${size === 'sm' ? 'ui-unit-number-input--sm' : ''} ${disabled ? 'is-disabled' : ''} ${readOnly ? 'is-readonly' : ''} ${className}`}
       data-testid="unit-number-input"
     >
       <input
@@ -96,6 +98,7 @@ export function UnitNumberInput({
       <div className="ui-unit-number-input__unit-wrap">
         {hasUnitOptions && !unitReadOnly ? (
           <Select
+            size={size}
             className="ui-unit-number-input__unit-select"
             value={unit}
             options={normalizedUnits}

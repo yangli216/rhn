@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { formatTime } from '../../shared/format'
+import { formatDateTimeParts, formatTime } from '../../shared/format'
 import type {
   InpatientEpisode,
   InpatientNursingAssessment,
+  InpatientNursingObservationSummary,
   InpatientNursingRecord,
   InpatientNursingRecordType,
 } from '../../shared/api/inpatientApi'
@@ -12,14 +13,19 @@ import { errorMessage, type RhnApi } from '../../shared/rhnApi'
 import { exceedsWarning, VITAL_HARD_LIMITS, vitalRule } from '../../shared/validation/businessValidation'
 import { dictionaryTextList, inpatientNursingAssessmentTypeLabel } from '../../shared/presentation'
 import {
-  Alert, Button, DateTimePicker, DictionarySelect, EmptyState, FormField, LoadingState, Panel, PanelHead, Select,
-  StatusBadge, Tabs, Tag, TagInput, UnitNumberInput,
+  Alert, Button, DataTable, DateTimePicker, DictionarySelect, EmptyState, FormField, ListItemButton, LoadingState,
+  Panel, PanelHead, Select, SelectableList, StatusBadge, TableShell, Tabs, Tag, TagInput, UnitNumberInput,
 } from '../../shared/ui'
 import { PaneBody } from '../../shared/ui/templates/PageTemplates'
 import './inpatient-nursing.css'
-import { businessWallTimeToIso, isoToBusinessWallTime } from '../../shared/businessTime'
+import { BUSINESS_TIME_ZONE, businessWallTimeToIso, isoToBusinessWallTime } from '../../shared/businessTime'
 
 type WorkspaceTab = 'ASSESSMENT' | 'RECORD'
+type ConsciousnessCode = NonNullable<InpatientNursingObservationSummary['consciousnessCode']>
+
+const consciousnessText: Record<ConsciousnessCode, string> = {
+  ALERT: '清醒', DROWSY: '嗜睡', STUPOR: '昏睡', COMA: '昏迷', OTHER: '其他',
+}
 
 const recordTypeText: Record<InpatientNursingRecordType, string> = {
   ASSESSMENT: '护理评估',
@@ -33,9 +39,18 @@ type DictionaryApi = RhnApi['dictionaries']
 const recordEntryTypes = (Object.keys(recordTypeText) as InpatientNursingRecordType[])
   .filter((value) => value !== 'ASSESSMENT')
 
-export function InpatientNursingWorkspace({ api, episode }: { api: RhnApi; episode: InpatientEpisode }) {
+export function InpatientNursingWorkspace({ api, episode, readOnly = false, organizationName,
+  initialTab = 'RECORD', hideDirectory = false, onOpenTemperatureChart }: {
+  api: RhnApi
+  episode: InpatientEpisode
+  readOnly?: boolean
+  organizationName?: string
+  initialTab?: WorkspaceTab
+  hideDirectory?: boolean
+  onOpenTemperatureChart?: () => void
+}) {
   const queryClient = useQueryClient()
-  const [tab, setTab] = useState<WorkspaceTab>('RECORD')
+  const [tab, setTab] = useState<WorkspaceTab>(initialTab)
   const range = useMemo(() => nursingQueryRange(), [episode.id])
   const records = useQuery({
     queryKey: ['inpatient-nursing-records', episode.id, range.from, range.to],
@@ -51,7 +66,7 @@ export function InpatientNursingWorkspace({ api, episode }: { api: RhnApi; episo
     staleTime: 5 * 60 * 1000,
   })
   const [formOpen, setFormOpen] = useState(false)
-  useEffect(() => setTab('RECORD'), [episode.id])
+  useEffect(() => setTab(initialTab), [episode.id, initialTab])
   useEffect(() => setFormOpen(false), [episode.id, tab])
   const refreshRecords = () => queryClient.invalidateQueries({ queryKey: ['inpatient-nursing-records', episode.id] })
   const append = useMutation({
@@ -59,36 +74,72 @@ export function InpatientNursingWorkspace({ api, episode }: { api: RhnApi; episo
       api.inpatient.appendNursingRecord(episode.id, input),
     onSuccess: refreshRecords,
   })
-  const assessments = (records.data ?? []).filter((value) => value.recordType === 'ASSESSMENT' && value.assessment)
+  const allRecords = records.data ?? []
+  const assessments = allRecords.filter((value) => value.recordType === 'ASSESSMENT' && value.assessment)
+  const orderedRecords = useMemo(() => [...allRecords].reverse(), [allRecords])
+  const ioSummary = useMemo(() => computeIoSummary(orderedRecords), [orderedRecords])
   const error = records.error || append.error
   const busy = append.isPending
-  const readOnly = episode.status !== 'ADMITTED'
+  const isReadOnly = Boolean(readOnly) || episode.status !== 'ADMITTED'
+  const readOnlyLabel = episode.status !== 'ADMITTED' ? '出院只读' : '只读阅览'
   const submitRecord = async (input: Parameters<typeof api.inpatient.appendNursingRecord>[1]) => {
     await append.mutateAsync(input)
     setFormOpen(false)
   }
 
+  const handlePrintSheet = () => {
+    if (orderedRecords.length === 0) return
+    printNursingSheetHtml(buildNursingSheetPrintHtml(episode, orderedRecords, organizationName, ioSummary))
+  }
+
+  const mainContent = <>
+    {error && <Alert>{errorMessage(error)}</Alert>}
+    {records.isPending ? <LoadingState label="正在读取护理记录…" />
+      : records.isError ? <Alert tone="warning">护理记录查询失败，尚未核验
+        <Button size="sm" variant="secondary" onClick={() => void records.refetch()}>重试护理记录</Button>
+      </Alert> : tab === 'ASSESSMENT'
+        ? <NursingAssessmentPane key={episode.id} values={assessments} open={formOpen && !isReadOnly} busy={busy}
+            dictionaries={api.dictionaries} onSubmit={submitRecord} />
+        : <NursingRecordPane key={episode.id} episode={episode} records={orderedRecords} ioSummary={ioSummary}
+            organizationName={organizationName} open={formOpen && !isReadOnly} busy={busy}
+            profile={vitalRules.data} dictionaries={api.dictionaries} onSubmit={submitRecord} />}
+  </>
+
   return <Panel embedded className="inpatient-nursing" aria-label="护理评估与记录">
     <PanelHead title="护理评估与记录"
-      meta={readOnly ? <StatusBadge tone="neutral">出院只读</StatusBadge> : undefined}
+      meta={isReadOnly ? <StatusBadge tone="neutral">{readOnlyLabel}</StatusBadge> : undefined}
       actions={<div className="inpatient-nursing__actions">
         <Tabs value={tab} onChange={setTab} label="护理工作面" variant="segmented" items={[
           { value: 'ASSESSMENT', label: '入院评估', meta: records.isSuccess ? String(assessments.length) : '—', panelId: 'nursing-assessment-panel' },
-          { value: 'RECORD', label: '护理记录', meta: records.isSuccess ? String(records.data.length) : '—', panelId: 'nursing-record-panel' },
+          { value: 'RECORD', label: '护理记录', meta: records.isSuccess ? String(allRecords.length) : '—', panelId: 'nursing-record-panel' },
         ]} />
-        {!readOnly && records.isSuccess && <Button size="sm" onClick={() => setFormOpen((value) => !value)}>
+        {tab === 'RECORD' && records.isSuccess && orderedRecords.length > 0 && (
+          <Button size="sm" variant="secondary" onClick={handlePrintSheet}>打印记录单</Button>
+        )}
+        {!isReadOnly && records.isSuccess && <Button size="sm" onClick={() => setFormOpen((value) => !value)}>
           {tab === 'ASSESSMENT' ? (formOpen ? '收起评估' : '新增护理评估') : (formOpen ? '收起录入' : '新增护理记录')}</Button>}
       </div>} />
     <PaneBody label="护理评估与记录内容">
-      {error && <Alert>{errorMessage(error)}</Alert>}
-      {records.isPending ? <LoadingState label="正在读取护理记录…" />
-        : records.isError ? <Alert tone="warning">护理记录查询失败，尚未核验
-          <Button size="sm" variant="secondary" onClick={() => void records.refetch()}>重试护理记录</Button>
-        </Alert> : tab === 'ASSESSMENT'
-          ? <NursingAssessmentPane key={episode.id} values={assessments} open={formOpen && !readOnly} busy={busy}
-              dictionaries={api.dictionaries} onSubmit={submitRecord} />
-          : <NursingRecordPane key={episode.id} records={records.data ?? []} open={formOpen && !readOnly} busy={busy}
-              profile={vitalRules.data} dictionaries={api.dictionaries} onSubmit={submitRecord} />}
+      {hideDirectory ? mainContent : (
+        <div className="inpatient-nursing-layout">
+          <aside className="inpatient-nursing-tree" aria-label="护理文书目录">
+            <div className="inpatient-nursing-tree__group">
+              <strong className="inpatient-nursing-tree__heading">护理文书目录</strong>
+              <SelectableList label="护理文书目录列表">
+                <ListItemButton selected={tab === 'RECORD'} onSelect={() => setTab('RECORD')}
+                  title="一般护理记录单" aside={records.isSuccess ? `${allRecords.length} 条` : undefined} />
+                <ListItemButton selected={tab === 'ASSESSMENT'} onSelect={() => setTab('ASSESSMENT')}
+                  title="入院与再评估" aside={records.isSuccess ? `${assessments.length} 条` : undefined} />
+                {onOpenTemperatureChart && (
+                  <ListItemButton selected={false} onSelect={onOpenTemperatureChart}
+                    title="成人体温单" meta="三测单与生命体征" />
+                )}
+              </SelectableList>
+            </div>
+          </aside>
+          <div className="inpatient-nursing-content">{mainContent}</div>
+        </div>
+      )}
     </PaneBody>
   </Panel>
 }
@@ -207,8 +258,37 @@ const assessmentText = {
   risk: { LOW: '低', MEDIUM: '中', HIGH: '高' },
 } as const
 
-function NursingRecordPane({ records, open, busy, profile, dictionaries, onSubmit }: {
+interface NursingIoSummary {
+  hasIntake: boolean
+  hasOutput: boolean
+  totalIntake: number
+  totalOutput: number
+}
+
+function computeIoSummary(records: InpatientNursingRecord[]): NursingIoSummary {
+  let hasIntake = false
+  let hasOutput = false
+  let totalIntake = 0
+  let totalOutput = 0
+  for (const record of records) {
+    const summary = record.observationSummary
+    if (summary?.intakeVolumeMl !== undefined) {
+      hasIntake = true
+      totalIntake += summary.intakeVolumeMl
+    }
+    if (summary?.outputVolumeMl !== undefined) {
+      hasOutput = true
+      totalOutput += summary.outputVolumeMl
+    }
+  }
+  return { hasIntake, hasOutput, totalIntake, totalOutput }
+}
+
+function NursingRecordPane({ episode, records, ioSummary, organizationName, open, busy, profile, dictionaries, onSubmit }: {
+  episode: InpatientEpisode
   records: InpatientNursingRecord[]
+  ioSummary: NursingIoSummary
+  organizationName?: string
   open: boolean
   busy: boolean
   dictionaries: DictionaryApi
@@ -223,7 +303,13 @@ function NursingRecordPane({ records, open, busy, profile, dictionaries, onSubmi
   const [response, setResponse] = useState('')
   const [temperature, setTemperature] = useState('')
   const [pulse, setPulse] = useState('')
+  const [respiratoryRate, setRespiratoryRate] = useState('')
+  const [systolicBp, setSystolicBp] = useState('')
+  const [diastolicBp, setDiastolicBp] = useState('')
   const [oxygen, setOxygen] = useState('')
+  const [intakeVolume, setIntakeVolume] = useState('')
+  const [outputVolume, setOutputVolume] = useState('')
+  const [consciousness, setConsciousness] = useState<string>('')
   const [riskFlags, setRiskFlags] = useState<string[]>([])
   const [validation, setValidation] = useState('')
   const warningItems = [
@@ -234,7 +320,7 @@ function NursingRecordPane({ records, open, busy, profile, dictionaries, onSubmi
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (![focus, observation, intervention, response].some((value) => value.trim())
-        && ![temperature, pulse, oxygen].some(Boolean)) {
+        && ![temperature, pulse, respiratoryRate, systolicBp, diastolicBp, oxygen, intakeVolume, outputVolume, consciousness].some(Boolean)) {
       setValidation('请至少填写一项护理内容或观察值。'); return
     }
     setValidation('')
@@ -242,14 +328,24 @@ function NursingRecordPane({ records, open, busy, profile, dictionaries, onSubmi
       occurredAt: businessWallTimeToIso(occurredAt), recordType,
       content: cleanObject({ focus, observation, intervention, response }),
       observationSummary: cleanObject({
-        temperatureCelsius: numberOrUndefined(temperature), pulseRate: numberOrUndefined(pulse),
-        oxygenSaturation: numberOrUndefined(oxygen), riskFlags,
+        temperatureCelsius: numberOrUndefined(temperature),
+        pulseRate: numberOrUndefined(pulse),
+        respiratoryRate: numberOrUndefined(respiratoryRate),
+        systolicBloodPressure: numberOrUndefined(systolicBp),
+        diastolicBloodPressure: numberOrUndefined(diastolicBp),
+        oxygenSaturation: numberOrUndefined(oxygen),
+        intakeVolumeMl: numberOrUndefined(intakeVolume),
+        outputVolumeMl: numberOrUndefined(outputVolume),
+        consciousnessCode: (consciousness || undefined) as ConsciousnessCode | undefined,
+        riskFlags,
       }),
       commandCode: `IP-NURSING-${crypto.randomUUID()}`,
     })
-    setObservation(''); setIntervention(''); setResponse(''); setTemperature(''); setPulse(''); setOxygen(''); setRiskFlags([])
-    setOccurredAt(toLocalDateTime(new Date()))
+    setObservation(''); setIntervention(''); setResponse(''); setTemperature(''); setPulse(''); setRespiratoryRate('')
+    setSystolicBp(''); setDiastolicBp(''); setOxygen(''); setIntakeVolume(''); setOutputVolume(''); setConsciousness('')
+    setRiskFlags([]); setOccurredAt(toLocalDateTime(new Date()))
   }
+  const balance = ioSummary.totalIntake - ioSummary.totalOutput
   return <div className="inpatient-nursing__pane" role="tabpanel" id="nursing-record-panel">
     {open && <form className="inpatient-nursing__form" onSubmit={(event) => void submit(event).catch(() => undefined)}>
       {validation && <Alert>{validation}</Alert>}
@@ -261,6 +357,9 @@ function NursingRecordPane({ records, open, busy, profile, dictionaries, onSubmi
         onChange={(value) => setRecordType(value as InpatientNursingRecordType)} /></FormField>
       <FormField label="护理重点"><input aria-label="护理重点" value={focus} maxLength={300}
         placeholder="如：发热观察" onChange={(event) => setFocus(event.target.value)} /></FormField>
+      <FormField label="意识状态"><Select aria-label="护理记录意识" placeholder="未记录" value={consciousness} searchable={false}
+        options={Object.entries(consciousnessText).map(([value, label]) => ({ value, label }))}
+        onChange={setConsciousness} /></FormField>
       <FormField label="病情观察" className="is-wide"><textarea aria-label="病情观察" rows={2} value={observation}
         placeholder="记录患者状态与客观表现" onChange={(event) => setObservation(event.target.value)} /></FormField>
       <FormField label="护理措施" className="is-wide"><textarea aria-label="护理措施" rows={2} value={intervention}
@@ -273,31 +372,193 @@ function NursingRecordPane({ records, open, busy, profile, dictionaries, onSubmi
       <FormField label="脉搏"><UnitNumberInput aria-label="护理记录脉搏" unit="次/分" unitReadOnly step="1"
         min={VITAL_HARD_LIMITS.pulse.minimum} max={VITAL_HARD_LIMITS.pulse.maximum} value={pulse}
         placeholder="72" onValueChange={setPulse} /></FormField>
+      <FormField label="呼吸"><UnitNumberInput aria-label="护理记录呼吸" unit="次/分" unitReadOnly step="1"
+        min={VITAL_HARD_LIMITS.respiratoryRate.minimum} max={VITAL_HARD_LIMITS.respiratoryRate.maximum} value={respiratoryRate}
+        placeholder="18" onValueChange={setRespiratoryRate} /></FormField>
+      <FormField label="收缩压"><UnitNumberInput aria-label="护理记录收缩压" unit="mmHg" unitReadOnly step="1"
+        min={VITAL_HARD_LIMITS.systolicPressure.minimum} max={VITAL_HARD_LIMITS.systolicPressure.maximum} value={systolicBp}
+        placeholder="120" onValueChange={setSystolicBp} /></FormField>
+      <FormField label="舒张压"><UnitNumberInput aria-label="护理记录舒张压" unit="mmHg" unitReadOnly step="1"
+        min={VITAL_HARD_LIMITS.diastolicPressure.minimum} max={VITAL_HARD_LIMITS.diastolicPressure.maximum} value={diastolicBp}
+        placeholder="78" onValueChange={setDiastolicBp} /></FormField>
       <FormField label="血氧"><UnitNumberInput aria-label="护理记录血氧" unit="%" unitReadOnly step="1"
         min={VITAL_HARD_LIMITS.oxygenSaturation.minimum} max={VITAL_HARD_LIMITS.oxygenSaturation.maximum} value={oxygen}
         placeholder="98" onValueChange={setOxygen} /></FormField>
+      <FormField label="入量"><UnitNumberInput aria-label="护理记录入量" unit="ml" unitReadOnly step="10"
+        min={0} value={intakeVolume} placeholder="0" onValueChange={setIntakeVolume} /></FormField>
+      <FormField label="出量"><UnitNumberInput aria-label="护理记录出量" unit="ml" unitReadOnly step="10"
+        min={0} value={outputVolume} placeholder="0" onValueChange={setOutputVolume} /></FormField>
       <FormField label="风险标记"><DictionarySelect api={dictionaries} dictionaryCode={NURSING_RISK_FLAG_DICTIONARY} multiple
         aria-label="护理风险标记" placeholder="未标记" value={riskFlags} onChange={(next) => setRiskFlags(next)} /></FormField>
       <div className="inpatient-nursing__form-actions"><Button type="submit" size="sm" busy={busy}>保存护理事实</Button></div>
     </form>}
-    {records.length === 0 ? <EmptyState icon="clinical" title="暂无护理记录" copy="新增护理记录后按时间显示在这里。" />
-      : <div className="inpatient-nursing__timeline">{[...records].reverse().map((value) => <NursingRecordRow key={value.id} value={value} />)}</div>}
+    {records.length === 0 ? <EmptyState icon="clinical" title="暂无护理记录" copy="新增护理记录后按纸质表格式显示在这里。" /> : <>
+      <section className="inpatient-nursing-sheet__summary" role="region" aria-label="护理出入量汇总">
+        <span>共 <b>{records.length}</b> 条记录</span>
+        <span>累计入量 <b>{ioSummary.hasIntake ? `${ioSummary.totalIntake} ml` : '—'}</b></span>
+        <span>累计出量 <b>{ioSummary.hasOutput ? `${ioSummary.totalOutput} ml` : '—'}</b></span>
+        <span>出入量平衡 <b>{ioSummary.hasIntake || ioSummary.hasOutput ? `${balance >= 0 ? '+' : ''}${balance} ml` : '—'}</b></span>
+      </section>
+      <section className="inpatient-nursing-sheet" aria-label="纸质一般护理记录单">
+        <header className="inpatient-nursing-sheet__head">
+          <strong>{organizationName || '住院病区'} 一般护理记录单</strong>
+          <span>姓名：{episode.residentName} · 科别：{episode.departmentName} · 床号：{episode.bedNo ?? '未分床'} · 住院号：{episode.episodeNo}</span>
+        </header>
+        <TableShell scrollLabel="一般护理记录单">
+          <DataTable aria-label="一般护理记录单">
+            <thead>
+              <tr>
+                <th scope="col">日期 / 时间</th>
+                <th scope="col">类别</th>
+                <th scope="col">T (℃)</th>
+                <th scope="col">P (次/分)</th>
+                <th scope="col">R (次/分)</th>
+                <th scope="col">BP (mmHg)</th>
+                <th scope="col">SpO₂ (%)</th>
+                <th scope="col">入量 (ml)</th>
+                <th scope="col">出量 (ml)</th>
+                <th scope="col">意识 / 疼痛</th>
+                <th scope="col">病情观察与护理措施</th>
+                <th scope="col">签名</th>
+              </tr>
+            </thead>
+            <tbody>
+              {records.map((value) => <NursingSheetRow key={value.id} value={value} />)}
+            </tbody>
+          </DataTable>
+        </TableShell>
+      </section>
+    </>}
   </div>
 }
 
-function NursingRecordRow({ value }: { value: InpatientNursingRecord }) {
-  const summary = value.observationSummary
-  const vitals = [summary?.temperatureCelsius !== undefined ? `体温 ${summary.temperatureCelsius}℃` : '',
-    summary?.pulseRate !== undefined ? `脉搏 ${summary.pulseRate}` : '',
-    summary?.oxygenSaturation !== undefined ? `血氧 ${summary.oxygenSaturation}%` : ''].filter(Boolean)
-  return <article><time>{formatTime(value.occurredAt)}</time><div><header><strong>{value.content.focus || recordTypeText[value.recordType]}</strong>
-    <StatusBadge tone="info">{recordTypeText[value.recordType]}</StatusBadge></header>
-    {value.content.observation && <p>{value.content.observation}</p>}
-    {value.content.intervention && <p><b>措施：</b>{value.content.intervention}</p>}
-    {value.content.response && <p><b>反应：</b>{value.content.response}</p>}
-    {vitals.length > 0 && <small>{vitals.join(' · ')}</small>}
-    <NursingRiskFlags flags={summary?.riskFlags} texts={summary?.riskFlagsText} />
-    <footer>{value.recorderName}</footer></div></article>
+function NursingSheetRow({ value }: { value: InpatientNursingRecord }) {
+  const s = value.observationSummary
+  const bp = s && (s.systolicBloodPressure !== undefined || s.diastolicBloodPressure !== undefined)
+    ? `${s.systolicBloodPressure ?? '—'}/${s.diastolicBloodPressure ?? '—'}`
+    : '—'
+  const consciousnessLabel = s?.consciousnessCode ? consciousnessText[s.consciousnessCode] : ''
+  const painLabel = s?.painScore !== undefined ? `疼痛 ${s.painScore}` : ''
+  const neuro = [consciousnessLabel, painLabel].filter(Boolean).join(' · ') || '—'
+  return <tr>
+    <td><span className="inpatient-nursing-sheet__time">{formatSheetTime(value.occurredAt)}</span></td>
+    <td><StatusBadge tone="info">{recordTypeText[value.recordType]}</StatusBadge></td>
+    <td>{s?.temperatureCelsius ?? '—'}</td>
+    <td>{s?.pulseRate ?? '—'}</td>
+    <td>{s?.respiratoryRate ?? '—'}</td>
+    <td>{bp}</td>
+    <td>{s?.oxygenSaturation ?? '—'}</td>
+    <td>{s?.intakeVolumeMl ?? '—'}</td>
+    <td>{s?.outputVolumeMl ?? '—'}</td>
+    <td>{neuro}</td>
+    <td>
+      <div className="inpatient-nursing-sheet__detail">
+        {value.content.focus && <strong>{value.content.focus}</strong>}
+        {value.content.observation && <p>{value.content.observation}</p>}
+        {value.content.intervention && <p><b>措施：</b>{value.content.intervention}</p>}
+        {value.content.response && <p><b>反应：</b>{value.content.response}</p>}
+        {!value.content.focus && !value.content.observation && !value.content.intervention && !value.content.response && '—'}
+        <NursingRiskFlags flags={s?.riskFlags} texts={s?.riskFlagsText} />
+      </div>
+    </td>
+    <td>{value.recorderName}</td>
+  </tr>
+}
+
+function formatSheetTime(iso: string) {
+  return formatDateTimeParts(new Date(iso), {
+    timeZone: BUSINESS_TIME_ZONE, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+  })
+}
+
+function escapeHtml(raw: string) {
+  return raw.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+}
+
+/** 生成纸质风格 A4 横向一般护理记录单打印 HTML。 */
+export function buildNursingSheetPrintHtml(
+  episode: InpatientEpisode,
+  records: InpatientNursingRecord[],
+  organizationName: string | undefined,
+  ioSummary: NursingIoSummary,
+) {
+  const rows = records.map((value) => {
+    const s = value.observationSummary
+    const bp = s && (s.systolicBloodPressure !== undefined || s.diastolicBloodPressure !== undefined)
+      ? `${s.systolicBloodPressure ?? '—'}/${s.diastolicBloodPressure ?? '—'}` : '—'
+    const neuro = [s?.consciousnessCode ? consciousnessText[s.consciousnessCode] : '',
+      s?.painScore !== undefined ? `疼痛${s.painScore}` : ''].filter(Boolean).join('·') || '—'
+    const detail = [
+      value.content.focus ? `[${value.content.focus}]` : '',
+      value.content.observation ?? '',
+      value.content.intervention ? `措施:${value.content.intervention}` : '',
+      value.content.response ? `反应:${value.content.response}` : '',
+      s?.riskFlags?.length ? `风险:${dictionaryTextList(s.riskFlags, s.riskFlagsText).join('、')}` : '',
+    ].filter(Boolean).join(' ') || '—'
+    return `<tr>
+      <td>${escapeHtml(formatSheetTime(value.occurredAt))}</td>
+      <td>${escapeHtml(recordTypeText[value.recordType])}</td>
+      <td>${s?.temperatureCelsius ?? '—'}</td>
+      <td>${s?.pulseRate ?? '—'}</td>
+      <td>${s?.respiratoryRate ?? '—'}</td>
+      <td>${escapeHtml(bp)}</td>
+      <td>${s?.oxygenSaturation ?? '—'}</td>
+      <td>${s?.intakeVolumeMl ?? '—'}</td>
+      <td>${s?.outputVolumeMl ?? '—'}</td>
+      <td>${escapeHtml(neuro)}</td>
+      <td class="detail">${escapeHtml(detail)}</td>
+      <td>${escapeHtml(value.recorderName)}</td>
+    </tr>`
+  }).join('')
+  const balance = ioSummary.totalIntake - ioSummary.totalOutput
+  const summaryText = `共 ${records.length} 条记录 · 累计入量 ${ioSummary.hasIntake ? `${ioSummary.totalIntake} ml` : '—'} · 累计出量 ${ioSummary.hasOutput ? `${ioSummary.totalOutput} ml` : '—'} · 平衡 ${ioSummary.hasIntake || ioSummary.hasOutput ? `${balance >= 0 ? '+' : ''}${balance} ml` : '—'}`
+  return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8" /><title>一般护理记录单</title>
+<style>
+  @page { size: A4 landscape; margin: 10mm; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; color: black; font-size: 12px; margin: 0; }
+  h2 { margin: 0 0 4px; text-align: center; font-size: 15px; }
+  .meta { display: flex; justify-content: space-between; margin-bottom: 6px; border-bottom: 1.5px solid dimgray; padding-bottom: 4px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid dimgray; padding: 4px 5px; text-align: center; vertical-align: top; }
+  th { background: whitesmoke; font-weight: 600; }
+  td.detail { text-align: left; }
+  .foot { margin-top: 6px; font-size: 12px; text-align: right; color: dimgray; }
+</style></head><body>
+  <h2>${escapeHtml(organizationName || '住院病区')} 一般护理记录单</h2>
+  <div class="meta">
+    <span>姓名：${escapeHtml(episode.residentName)} &nbsp; 科别：${escapeHtml(episode.departmentName)} &nbsp; 床号：${escapeHtml(episode.bedNo ?? '未分床')}</span>
+    <span>住院号：${escapeHtml(episode.episodeNo)}</span>
+  </div>
+  <table>
+    <thead><tr><th>日期/时间</th><th>类别</th><th>T(℃)</th><th>P(次/分)</th><th>R(次/分)</th><th>BP(mmHg)</th><th>SpO₂(%)</th><th>入量(ml)</th><th>出量(ml)</th><th>意识/疼痛</th><th>病情观察与护理措施</th><th>签名</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <div class="foot">${escapeHtml(summaryText)}</div>
+</body></html>`
+}
+
+function printNursingSheetHtml(html: string) {
+  if (typeof document === 'undefined') return
+  const frame = document.createElement('iframe')
+  frame.style.position = 'fixed'
+  frame.style.right = '0'
+  frame.style.bottom = '0'
+  frame.style.width = '0'
+  frame.style.height = '0'
+  frame.style.border = '0'
+  document.body.appendChild(frame)
+  const doc = frame.contentDocument
+  if (!doc) {
+    frame.remove()
+    window.print()
+    return
+  }
+  doc.open()
+  doc.write(html)
+  doc.close()
+  frame.contentWindow?.focus()
+  frame.contentWindow?.print()
+  setTimeout(() => frame.remove(), 500)
 }
 
 /**

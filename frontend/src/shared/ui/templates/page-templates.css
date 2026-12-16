@@ -54,3 +54,42 @@
   .ui-page-template__clinical > .ui-page-template__pane { overflow: visible; flex: none; }
   .ui-page-template__fields, .ui-page-template__fields:has(> :nth-child(3)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* 工作站壳层模板（StationWorkspacePage）：纯布局规则，视觉外观由 styles/components.css 统一提供 */
+.ui-station-page {
+  gap: 0;
+}
+.ui-station-page__header {
+  flex: none;
+}
+.ui-station-page__topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0 var(--space-4);
+}
+.ui-station-page__tabs {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+.ui-station-page__actions {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ui-station-page__body {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ui-station-page__body.is-canvas {
+  padding: var(--space-3) var(--space-4);
+  overflow: auto;
+}
+.ui-station-page__body.is-fill {
+  overflow: hidden;
+}

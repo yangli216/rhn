@@ -474,4 +474,99 @@ describe('InpatientOrderWorkspace', () => {
     expect(screen.queryByRole('button', { name: '执行' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '跳过' })).not.toBeInTheDocument()
   })
+
+  it('keeps the unified order table visible on empty list and submits inline row on Enter', async () => {
+    const api = mockApi([])
+    vi.mocked(api.inpatient.createOrderDraft).mockResolvedValue(draftOrder)
+    vi.stubGlobal('crypto', { randomUUID: () => 'inline-enter-1' })
+    renderWorkspace(api)
+
+    const table = await screen.findByRole('table', { name: '住院医嘱' })
+    expect(within(table).getByRole('row', { name: '新开医嘱' })).toBeInTheDocument()
+    expect(within(table).getByText(/暂无已开立住院医嘱/)).toBeInTheDocument()
+
+    await userEvent.click(within(table).getByRole('combobox', { name: '医嘱类别' }))
+    await userEvent.click(screen.getByRole('option', { name: '护理' }))
+    const nursingInput = within(table).getByLabelText('护理医嘱内容')
+    await userEvent.type(nursingInput, '一级护理{Enter}')
+
+    await waitFor(() => expect(api.inpatient.createOrderDraft).toHaveBeenCalledWith(expect.objectContaining({
+      episodeId: episode.id,
+      orderCategory: 'NURSING',
+      itemCode: 'NURSING',
+      itemName: '一级护理',
+      commandCode: 'ORDER-CREATE-inline-enter-1',
+    })))
+    expect(await screen.findByText('已加入草稿：一级护理，可继续录入下一条')).toBeInTheDocument()
+  })
+
+  it('clusters infusion group members with bracket markers and supports + 同组 session', async () => {
+    const groupHead: InpatientOrder = {
+      ...medicationDraft,
+      id: 'inf-head',
+      orderNo: 'IO-INF-1',
+      itemName: '0.9%氯化钠注射液',
+      dosageAmount: 250,
+      dosageUnit: 'ml',
+      routeCode: 'IVGTT',
+      frequencyCode: 'QD',
+      infusionGroupId: 'inf-head',
+      infusionRateText: '40滴/分',
+    }
+    const groupTail: InpatientOrder = {
+      ...medicationDraft,
+      id: 'inf-tail',
+      orderNo: 'IO-INF-2',
+      itemName: '头孢呋辛钠',
+      dosageAmount: 1.5,
+      dosageUnit: 'g',
+      routeCode: 'IVGTT',
+      frequencyCode: 'QD',
+      infusionGroupId: 'inf-head',
+    }
+    const otherOrder: InpatientOrder = {
+      ...draftOrder,
+      id: 'other-oral',
+      orderNo: 'IO-OTHER',
+      itemName: '口服钾片',
+    }
+    const api = mockApi([groupTail, otherOrder, groupHead])
+    renderWorkspace(api)
+
+    await screen.findByText('0.9%氯化钠注射液')
+    const table = screen.getByRole('table', { name: '住院医嘱' })
+    const rows = within(table).getAllByRole('row')
+    const headIndex = rows.findIndex((r) => r.textContent?.includes('0.9%氯化钠注射液'))
+    const tailIndex = rows.findIndex((r) => r.textContent?.includes('头孢呋辛钠'))
+    const otherIndex = rows.findIndex((r) => r.textContent?.includes('口服钾片'))
+    expect(headIndex).toBeGreaterThan(0)
+    expect(tailIndex).toBe(headIndex + 1)
+    expect(otherIndex).toBe(tailIndex + 1)
+
+    expect(within(rows[headIndex]).getByText('40滴/分')).toBeInTheDocument()
+    expect(within(rows[headIndex]).getByText('输液组 · 2 项')).toBeInTheDocument()
+    expect(within(rows[tailIndex]).getByText('同组输液')).toBeInTheDocument()
+
+    await userEvent.click(within(rows[headIndex]).getByRole('button', { name: '+ 同组' }))
+    expect(screen.getByText('正在向输液组「0.9%氯化钠注射液」追加同组药品')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: '结束成组' }))
+    expect(screen.queryByText('正在向输液组「0.9%氯化钠注射液」追加同组药品')).not.toBeInTheDocument()
+  })
+
+  it('filters existing orders by keyword and displays duration counts in panel meta', async () => {
+    const api = mockApi([draftOrder, signedOrder])
+    renderWorkspace(api)
+
+    expect(await screen.findByText('2 条 · 长 1 · 临 1')).toBeInTheDocument()
+    await userEvent.type(screen.getByRole('searchbox', { name: '筛选医嘱' }), '血糖')
+    expect(screen.getByText('监测血糖')).toBeInTheDocument()
+    expect(screen.queryByText('一级护理')).not.toBeInTheDocument()
+
+    await userEvent.type(screen.getByRole('searchbox', { name: '筛选医嘱' }), '不存在')
+    expect(screen.getByText('当前状态下没有医嘱')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '查看全部医嘱' }))
+    expect(screen.getByText('一级护理')).toBeInTheDocument()
+    expect(screen.getByText('监测血糖')).toBeInTheDocument()
+  })
 })

@@ -28,6 +28,7 @@ export interface RemoteSearchSelectProps<T = unknown> {
   id?: string
   name?: string
   className?: string
+  size?: 'sm' | 'md'
   value?: RemoteSearchOption<T>
   onChange: (option?: RemoteSearchOption<T>) => void
   loadOptions: (query: string) => Promise<RemoteSearchOption<T>[]>
@@ -67,6 +68,7 @@ export function RemoteSearchSelect<T>({
   id,
   name,
   className = '',
+  size = 'md',
   value,
   onChange,
   loadOptions,
@@ -330,7 +332,7 @@ export function RemoteSearchSelect<T>({
     : loading ? '正在检索…'
       : error || (options.length === 0 ? emptyText : '')
 
-  return <div className={`ui-remote-search ${open ? 'is-open' : ''}`} ref={rootRef}>
+  return <div className={`ui-remote-search ${size === 'sm' ? 'ui-remote-search--sm' : ''} ${open ? 'is-open' : ''}`} ref={rootRef}>
     {name && <input type="hidden" name={name} value={value?.value ?? ''} disabled={disabled} />}
     <button
       ref={triggerRef}

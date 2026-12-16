@@ -1,9 +1,9 @@
 import { Activity, useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ClinicalContext } from '../../shared/clinical/workContext'
-import type { InpatientBed } from '../../shared/api/inpatientApi'
+import type { InpatientBed, InpatientEpisode } from '../../shared/api/inpatientApi'
 import { errorMessage, type RhnApi } from '../../shared/rhnApi'
-import { Alert, Button, Tabs } from '../../shared/ui'
+import { Alert, Button, Dialog, ListItemButton, SelectableList, Tabs } from '../../shared/ui'
 import { WorkspaceColumns } from '../../shared/ui/templates/PageTemplates'
 import { InpatientNursingPrintDialog } from './InpatientNursingPrintDialog'
 import { InpatientNursingWorkspace } from './InpatientNursingWorkspace'
@@ -11,9 +11,9 @@ import { InpatientOrderSheetPanel } from './InpatientOrderSheetPanel'
 import { InpatientOrderWorkspace } from './InpatientOrderWorkspace'
 import { InpatientShiftHandoffWorkspace } from './InpatientShiftHandoffWorkspace'
 import { InpatientPatientPool, InpatientStationAreaPage, InpatientStationPatientWorkspace, InpatientStationTabPanel,
-  useInpatientPatientSelection, useInpatientWardScope } from './InpatientStationShared'
+  useInpatientPatientSelection, useInpatientStationSummaries, useInpatientWardScope } from './InpatientStationShared'
 import { InpatientTemperatureChartPanel } from './InpatientTemperatureChart'
-import { useWardShiftWindow, InpatientWardBoard, WardMetricStrip } from './InpatientWardBoard'
+import { useWardShiftWindow, InpatientWardBoard, WardFooterSummaryBar, WardMetricStrip } from './InpatientWardBoard'
 import { AssignBedDialog, BedBoard, TransferDialog } from './InpatientWorkspace'
 
 /** 页面级页签：患者池/患者工作区、病区总览、交接班；病区级内容不依赖选中患者。 */
@@ -31,8 +31,9 @@ export function InpatientNurseStation({ api, clinicalContext }: {
   const [area, setArea] = useState<NurseArea>('EXECUTION')
   const [transferOpen, setTransferOpen] = useState(false)
   const [transferNotice, setTransferNotice] = useState('')
-  const [assignOpen, setAssignOpen] = useState(false)
-  const [printTarget, setPrintTarget] = useState<'ward' | 'identity'>()
+  const [assignTarget, setAssignTarget] = useState<{ episode: InpatientEpisode; initialBedId?: string } | null>(null)
+  const [pickUnassignedBed, setPickUnassignedBed] = useState<InpatientBed | null>(null)
+  const [printTarget, setPrintTarget] = useState<{ kind: 'ward' } | { kind: 'identity'; episodeId: string }>()
   const shift = useWardShiftWindow()
   const [handoffVisited, setHandoffVisited] = useState(false)
   const [taskEpisode, setTaskEpisode] = useState<string>()
@@ -72,6 +73,7 @@ export function InpatientNurseStation({ api, clinicalContext }: {
   const rawWardBeds = ward.data?.beds ?? []
   const rawWardEpisodes = ward.data?.episodes ?? []
   const wardScope = useInpatientWardScope(api, clinicalContext, rawWardBeds, rawWardEpisodes)
+  const summariesByEpisode = useInpatientStationSummaries(api, clinicalContext)
   const scopedEpisodes = wardScope.filterEpisodes(patient.episodes)
   const wardBeds = wardScope.filterBeds(rawWardBeds)
   const wardEpisodes = wardScope.filterEpisodes(rawWardEpisodes)
@@ -137,28 +139,53 @@ export function InpatientNurseStation({ api, clinicalContext }: {
   const selectedBoard = scopedWardBoard?.patients.find((value) => value.episodeId === patient.selected?.id)
   const nursingPrintAvailable = clinicalContext.department.sdDepartmentProperty === 'NURSING'
   const wardActions = <>{wardScope.wardControl}{nursingPrintAvailable && wardScope.wards.length > 0
-    && <Button size="sm" variant="secondary" onClick={() => setPrintTarget('ward')}>病区执行打印</Button>}</>
+    && <Button size="sm" variant="secondary" onClick={() => setPrintTarget({ kind: 'ward' })}>病区执行打印</Button>}</>
   const pageProps = { title: '病区护士站', eyebrow: '住院医疗 · 护理工作区', feedback, areaTabs: sectionTabs,
     headerActions: wardActions }
+
+  const handleAssignFromBed = (bed: InpatientBed) => {
+    const sameWard = wardEpisodes.filter((ep) => !ep.bedId && (!bed.wardId || !ep.wardId || ep.wardId === bed.wardId))
+    const candidates = sameWard.length > 0 ? sameWard : wardEpisodes.filter((ep) => !ep.bedId)
+    if (candidates.length === 1) {
+      setAssignTarget({ episode: candidates[0], initialBedId: bed.id })
+    } else if (candidates.length > 1) {
+      setPickUnassignedBed(bed)
+    }
+  }
 
 
   return <>
     {section === 'OVERVIEW' ? <InpatientStationAreaPage {...pageProps}>
       <InpatientStationTabPanel id="nurse-overview-panel" fill>
         <div className="inpatient-station-overview">
-          <div className="inpatient-station-overview__metrics">
-            <WardMetricStrip value={scopedWardBoard} availableBeds={available} cleaningBeds={cleaning}
-              unassignedPatients={unassignedCount} />
+          <div className="inpatient-station-overview__main">
+            <div className="inpatient-station-overview__metrics">
+              <WardMetricStrip value={scopedWardBoard} availableBeds={available} cleaningBeds={cleaning}
+                unassignedPatients={unassignedCount} />
+            </div>
+            <WorkspaceColumns columns="minmax(0, 1fr) minmax(0, 1.3fr)" label="病区患者与床位">
+              <InpatientWardBoard value={scopedWardBoard} loading={wardBoard.isPending} error={wardBoard.error}
+                refreshing={wardBoard.isFetching || ward.isFetching} onRefresh={refreshOverview}
+                selectedId={patient.selected?.id} onSelect={openPatient} />
+              <BedBoard beds={wardBeds} loading={ward.isPending}
+                busyBedId={bedStatus.isPending ? bedStatus.variables?.bed.id : undefined}
+                selectedId={patient.selected?.id}
+                summariesByEpisode={summariesByEpisode}
+                unassignedCount={unassignedCount}
+                headerActions={nursingPrintAvailable && wardScope.wards.length > 0 ? (
+                  <Button size="sm" variant="secondary" onClick={() => setPrintTarget({ kind: 'ward' })}>集中打印执行单</Button>
+                ) : undefined}
+                onSelectEpisode={openPatient}
+                onRelease={releaseBed}
+                onBlock={toggleBedBlock}
+                onAssignToBed={handleAssignFromBed}
+                onPrintIdentity={(episodeId) => setPrintTarget({ kind: 'identity', episodeId })} />
+            </WorkspaceColumns>
           </div>
-          <WorkspaceColumns columns="minmax(0, 1fr) minmax(0, 1.3fr)" label="病区患者与床位">
-            <InpatientWardBoard value={scopedWardBoard} loading={wardBoard.isPending} error={wardBoard.error}
-              refreshing={wardBoard.isFetching || ward.isFetching} onRefresh={refreshOverview}
-              selectedId={patient.selected?.id} onSelect={openPatient} />
-            <BedBoard beds={wardBeds} loading={ward.isPending}
-              busyBedId={bedStatus.isPending ? bedStatus.variables?.bed.id : undefined}
-              selectedId={patient.selected?.id} onSelectEpisode={openPatient}
-              onRelease={releaseBed} onBlock={toggleBedBlock} />
-          </WorkspaceColumns>
+          <WardFooterSummaryBar beds={wardBeds} episodes={wardEpisodes} board={scopedWardBoard}
+            actions={nursingPrintAvailable && wardScope.wards.length > 0 ? (
+              <Button size="sm" variant="secondary" onClick={() => setPrintTarget({ kind: 'ward' })}>集中打印执行单</Button>
+            ) : undefined} />
         </div>
       </InpatientStationTabPanel>
     </InpatientStationAreaPage>
@@ -167,16 +194,17 @@ export function InpatientNurseStation({ api, clinicalContext }: {
       episodes={scopedEpisodes} keyword={patient.keyword} loading={patient.bootstrap.isPending}
       onKeywordChange={patient.setKeyword} onSearch={patient.search} onSelect={openPatient} />
     : <InpatientStationPatientWorkspace {...pageProps} api={api} episodes={scopedEpisodes}
+      stationRole="NURSE" summariesByEpisode={summariesByEpisode}
       selected={patient.selected} selectedId={patient.selectedId} keyword={patient.keyword}
       loading={patient.bootstrap.isPending} onKeywordChange={patient.setKeyword} onSearch={patient.search}
       onSelect={patient.setSelectedId} onBack={() => {
         patient.setSelectedId('')
         setArea('EXECUTION')
       }} actions={<>{taskEpisode === patient.selected.id && <Button size="sm" variant="secondary"
-        onClick={() => changeSection('HANDOFF')}>返回交接班</Button>}{nursingPrintAvailable && <Button size="sm" variant="secondary" onClick={() => setPrintTarget('identity')}>腕带与床头卡</Button>}
+        onClick={() => changeSection('HANDOFF')}>返回交接班</Button>}{nursingPrintAvailable && <Button size="sm" variant="secondary" onClick={() => setPrintTarget({ kind: 'identity', episodeId: patient.selected!.id })}>腕带与床头卡</Button>}
         {patient.selected.bedId
         ? <Button size="sm" variant="secondary" onClick={() => setTransferOpen(true)}>转床</Button>
-        : <Button size="sm" variant="secondary" onClick={() => setAssignOpen(true)}>分配床位</Button>}</>}
+        : <Button size="sm" variant="secondary" onClick={() => setAssignTarget({ episode: patient.selected! })}>分配床位</Button>}</>}
       tabs={<Tabs value={area} onChange={setArea} label="护士站工作区" variant="workspace"
         className="inpatient-station-tabbar" items={[
           { value: 'EXECUTION', label: '执行任务', meta: selectedBoard?.pendingTaskCount || undefined,
@@ -197,7 +225,9 @@ export function InpatientNurseStation({ api, clinicalContext }: {
         <InpatientOrderSheetPanel key={patient.selected.id} api={api} episode={patient.selected} scope={clinicalContext.department.id} />
       </InpatientStationTabPanel>}
       {area === 'NURSING' && <InpatientStationTabPanel id="nurse-nursing-panel" fill>
-      <InpatientNursingWorkspace api={api} episode={patient.selected} /></InpatientStationTabPanel>}
+      <InpatientNursingWorkspace api={api} episode={patient.selected}
+        organizationName={clinicalContext.organization.name}
+        onOpenTemperatureChart={() => setArea('TEMPERATURE')} /></InpatientStationTabPanel>}
       {area === 'TEMPERATURE' && <InpatientStationTabPanel id="nurse-temperature-panel" fill>
       <InpatientTemperatureChartPanel api={api} episode={patient.selected}
         organizationName={clinicalContext.organization.name} /></InpatientStationTabPanel>}
@@ -218,10 +248,10 @@ export function InpatientNurseStation({ api, clinicalContext }: {
         </InpatientStationTabPanel>
       </InpatientStationAreaPage>
     </Activity>}
-    {printTarget === 'ward' && <InpatientNursingPrintDialog key={`ward-${clinicalContext.department.id}`} api={api}
+    {printTarget?.kind === 'ward' && <InpatientNursingPrintDialog key={`ward-${clinicalContext.department.id}`} api={api}
       target={{ kind: 'ward', wards: wardScope.wards, selectedId: wardScope.selectedWardId }} onClose={() => setPrintTarget(undefined)} />}
-    {printTarget === 'identity' && patient.selected && <InpatientNursingPrintDialog key={patient.selected.id} api={api}
-      target={{ kind: 'identity', episodeId: patient.selected.id }} onClose={() => setPrintTarget(undefined)} />}
+    {printTarget?.kind === 'identity' && <InpatientNursingPrintDialog key={printTarget.episodeId} api={api}
+      target={{ kind: 'identity', episodeId: printTarget.episodeId }} onClose={() => setPrintTarget(undefined)} />}
     {transferOpen && patient.selected && <TransferDialog api={api} episode={patient.selected} beds={patient.beds}
       onClose={() => setTransferOpen(false)} onSuccess={async (value) => {
         const previous = patient.selected
@@ -239,9 +269,25 @@ export function InpatientNurseStation({ api, clinicalContext }: {
           queryClient.invalidateQueries({ queryKey: ['inpatient-ward-board'] }),
         ])
       }} />}
-    {assignOpen && patient.selected && <AssignBedDialog api={api} episode={patient.selected} beds={patient.beds}
-      onClose={() => setAssignOpen(false)} onSuccess={async (value) => {
-        setAssignOpen(false)
+    {pickUnassignedBed && <Dialog title={`为 ${pickUnassignedBed.bedNo} 分配患者`}
+      onClose={() => setPickUnassignedBed(null)}
+      footer={<Button variant="secondary" onClick={() => setPickUnassignedBed(null)}>取消</Button>}>
+      <SelectableList label="待分床患者列表">
+        {wardEpisodes.filter((ep) => !ep.bedId).map((ep) => (
+          <ListItemButton key={ep.id} title={`${ep.residentName} · ${ep.episodeNo}`}
+            meta={ep.wardName ?? ep.departmentName}
+            onSelect={() => {
+              const targetBedId = pickUnassignedBed.id
+              setPickUnassignedBed(null)
+              setAssignTarget({ episode: ep, initialBedId: targetBedId })
+            }} />
+        ))}
+      </SelectableList>
+    </Dialog>}
+    {assignTarget && <AssignBedDialog api={api} episode={assignTarget.episode} beds={patient.beds}
+      initialBedId={assignTarget.initialBedId}
+      onClose={() => setAssignTarget(null)} onSuccess={async (value) => {
+        setAssignTarget(null)
         patient.setSelectedId(value.id)
         await Promise.all([
           patient.refresh(),

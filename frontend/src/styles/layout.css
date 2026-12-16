@@ -945,6 +945,7 @@
 .workspace-panel[hidden] { display: none; }
 .page { max-width: var(--layout-content-max); width: 100%; margin: 0 auto; padding: var(--layout-page-gutter); min-height: 0; height: 100%; display: flex; flex-direction: column; flex: 1; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: auto; box-sizing: border-box; }
 .page:has(.ui-page-header) { padding-top: 0; padding-bottom: var(--space-4); }
+.page:has(> .ui-station-page) { max-width: none; padding: 0; overflow: hidden; }
 
 @media (max-width: 70rem) {
   :root { --layout-page-gutter: 1.5rem; }

@@ -133,6 +133,75 @@ describe('InpatientNursingWorkspace', () => {
     await userEvent.click(await screen.findByRole('button', { name: '新增护理记录' }))
     expect(screen.getByLabelText('病情观察')).toHaveValue('')
   })
+
+  it('renders paper-style nursing sheet with vitals, IO balance summary, print action and read-only mode', async () => {
+    vi.stubGlobal('crypto', { randomUUID: () => 'sheet-cmd-1' })
+    const appendNursingRecord = vi.fn().mockResolvedValue({ id: 'record-new' })
+    const api = {
+      clinicalSafety: { vitalSignRules: vi.fn().mockResolvedValue({ rules: [] }) },
+      dictionaries: riskFlagDictionary,
+      inpatient: {
+        nursingRecords: vi.fn().mockResolvedValue([
+          {
+            id: 'r1',
+            occurredAt: '2026-08-31T08:00:00+08:00',
+            recordType: 'ROUTINE',
+            recorderName: '王护士',
+            content: { focus: '晨间护理', observation: '一般情况可', intervention: '翻身拍背', response: '配合' },
+            observationSummary: {
+              temperatureCelsius: 36.8,
+              pulseRate: 78,
+              respiratoryRate: 18,
+              systolicBloodPressure: 120,
+              diastolicBloodPressure: 80,
+              oxygenSaturation: 98,
+              intakeVolumeMl: 500,
+              outputVolumeMl: 300,
+              consciousnessCode: 'ALERT',
+              riskFlags: [],
+            },
+          },
+        ]),
+        appendNursingRecord,
+      },
+    } as unknown as RhnApi
+
+    const view = renderWithQuery(<InpatientNursingWorkspace api={api} episode={episode} organizationName="市人民医院" />)
+    expect(await screen.findByText('市人民医院 一般护理记录单')).toBeInTheDocument()
+    const table = screen.getByRole('table', { name: '一般护理记录单' })
+    expect(table).toHaveTextContent('36.8')
+    expect(table).toHaveTextContent('120/80')
+    expect(table).toHaveTextContent('清醒')
+    expect(table).toHaveTextContent('王护士')
+
+    const ioSummary = screen.getByRole('region', { name: '护理出入量汇总' })
+    expect(ioSummary).toHaveTextContent('累计入量 500 ml')
+    expect(ioSummary).toHaveTextContent('累计出量 300 ml')
+    expect(ioSummary).toHaveTextContent('出入量平衡 +200 ml')
+    expect(screen.getByRole('button', { name: '打印记录单' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: '新增护理记录' }))
+    await userEvent.type(screen.getByLabelText('护理记录呼吸'), '20')
+    await userEvent.type(screen.getByLabelText('护理记录收缩压'), '125')
+    await userEvent.type(screen.getByLabelText('护理记录舒张压'), '82')
+    await userEvent.type(screen.getByLabelText('护理记录入量'), '250')
+    await userEvent.type(screen.getByLabelText('护理记录出量'), '100')
+    await userEvent.click(screen.getByRole('button', { name: '保存护理事实' }))
+    await waitFor(() => expect(appendNursingRecord).toHaveBeenCalledWith(episode.id, expect.objectContaining({
+      observationSummary: expect.objectContaining({
+        respiratoryRate: 20,
+        systolicBloodPressure: 125,
+        diastolicBloodPressure: 82,
+        intakeVolumeMl: 250,
+        outputVolumeMl: 100,
+      }),
+    })))
+
+    view.rerender(<InpatientNursingWorkspace api={api} episode={episode} readOnly organizationName="市人民医院" />)
+    expect(await screen.findByText('只读阅览')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '新增护理记录' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '打印记录单' })).toBeInTheDocument()
+  })
 })
 
 describe('InpatientShiftHandoffWorkspace', () => {

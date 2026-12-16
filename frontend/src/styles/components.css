@@ -280,7 +280,7 @@
 .ui-stat-chip__warn { color: var(--color-warning); font-weight: var(--font-weight-medium); }
 .ui-search-field--sm { height: var(--control-height-sm); padding: 0 var(--space-2); gap: var(--space-1); }
 .ui-search-field--sm > .ui-icon { width: var(--font-size-body); height: var(--font-size-body); }
-.ui-search-field--sm input { height: auto; font-size: var(--font-size-small); }
+.ui-search-field--sm input { height: auto; font-size: var(--font-size-body); }
 .ui-search-field--sm > button { width: calc(var(--font-size-body) + var(--space-1)); height: calc(var(--font-size-body) + var(--space-1)); }
 /* 紧凑工具栏搜索框：聚焦时不显示光晕与品牌描边，保持静态外观（用户 2026-10-28 要求）。默认尺寸仍使用标准焦点样式。 */
 .ui-search-field--sm:focus-within { border-color: var(--color-border-strong); box-shadow: inset 0 1px 2px color-mix(in srgb, var(--color-border-strong) 20%, transparent); }
@@ -407,7 +407,7 @@
   gap: var(--space-1);
   border-radius: var(--radius-sm);
   color: var(--color-text-secondary);
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-body);
   white-space: nowrap;
   transition: all var(--motion-fast) var(--ease-standard);
 }
@@ -695,7 +695,7 @@
   height: var(--control-height-sm);
   padding: 0 var(--space-2);
   border-radius: var(--radius-sm);
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-body);
 }
 textarea.ui-field__control { min-height: 6rem; padding-top: var(--space-3); padding-bottom: var(--space-3); resize: vertical; }
 .ui-field__control:hover:not(:disabled):not([readonly]) { border-color: var(--color-text-disabled); }
@@ -924,7 +924,7 @@ input[type="checkbox"]:disabled {
   height: var(--control-height-sm);
   min-height: var(--control-height-sm);
   padding: 0 var(--space-2);
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-body);
   border-radius: var(--radius-sm);
   gap: var(--space-1);
 }
@@ -1070,6 +1070,18 @@ input[type="checkbox"]:disabled {
 .ui-remote-search__trigger > .ui-icon { flex: 0 0 auto; color: var(--color-text-secondary); }
 .ui-remote-search__value { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-remote-search__trigger code { max-width: 40%; overflow: hidden; flex: 0 1 auto; color: var(--color-text-disabled); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: var(--font-size-small); font-weight: var(--font-weight-regular); text-overflow: ellipsis; white-space: nowrap; }
+.ui-remote-search--sm .ui-remote-search__trigger {
+  height: var(--control-height-sm);
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-body);
+  gap: var(--space-1);
+}
+.ui-remote-search--sm .ui-remote-search__trigger > .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
 .ui-remote-search__popover {
   position: fixed;
   z-index: var(--z-modal-popover);
@@ -2324,6 +2336,30 @@ button.ui-tree-panel__chevron:hover, button.ui-tree-panel__chevron:focus-visible
   user-select: none !important;
 }
 
+.ui-unit-number-input--sm,
+.ui-unit-number-input--sm.ui-field__control,
+.ui-field > .ui-unit-number-input--sm.ui-field__control {
+  height: var(--control-height-sm) !important;
+  min-height: var(--control-height-sm) !important;
+  max-height: var(--control-height-sm) !important;
+  margin-top: 0 !important;
+  border-radius: var(--radius-sm) !important;
+}
+.ui-field > .ui-unit-number-input--sm.ui-field__control {
+  margin-top: var(--space-2) !important;
+}
+.ui-unit-number-input--sm .ui-unit-number-input__number {
+  padding: 0 var(--space-2) !important;
+  font-size: var(--font-size-body) !important;
+}
+.ui-unit-number-input--sm .ui-unit-number-input__unit-wrap {
+  min-width: 4.5rem !important;
+}
+.ui-unit-number-input--sm .ui-unit-number-input__unit-wrap .ui-select__trigger {
+  padding: 0 var(--space-1) 0 var(--space-2) !important;
+  border-radius: 0 calc(var(--radius-sm) - 1px) calc(var(--radius-sm) - 1px) 0 !important;
+}
+
 /* ==========================================================================
    BodySiteSelect: Clinical Body / Injection Site Input with Presets
    ========================================================================== */
@@ -2983,3 +3019,114 @@ button.ui-tree-panel__chevron:hover, button.ui-tree-panel__chevron:focus-visible
 .receipt-print-status p { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; }
 .receipt-print-status__actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
 .ui-page-template__pane-footer { border-top: 1px solid var(--color-border); }
+
+/* 独立输入框（无 FormField 包装的表格行内/工具栏输入）与 sm 档 */
+.ui-input {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height-default);
+  margin-top: 0;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  outline: none;
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--color-border-strong) 20%, transparent);
+  font: inherit;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-regular);
+  transition: all var(--motion-fast) var(--ease-standard);
+}
+.ui-field > .ui-input { margin-top: var(--space-2); }
+.ui-input--sm {
+  height: var(--control-height-sm);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-body);
+}
+.ui-input:hover:not(:disabled):not([readonly]) { border-color: var(--color-text-disabled); }
+.ui-input:focus-visible {
+  border-color: var(--color-brand-primary);
+  box-shadow: 0 0 0 3px var(--color-focus-ring), 0 1px 2px color-mix(in srgb, var(--color-brand-primary) 12%, transparent);
+  background: var(--color-surface);
+}
+.ui-input:disabled { color: var(--color-text-disabled); background: var(--color-surface-muted); box-shadow: none; }
+.ui-input[readonly] { border-color: transparent; background: var(--color-surface-muted); box-shadow: none; }
+
+/* 工作站单行紧凑筛选工具栏、定宽槽位与底部状态统计条 */
+.ui-filter-toolbar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+.ui-filter-toolbar__left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ui-filter-toolbar__right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.ui-toolbar-slot { flex: none; min-width: 0; }
+.ui-toolbar-slot--xs { flex: 0 0 6rem; width: 6rem; }
+.ui-toolbar-slot--sm { flex: 0 0 9.5rem; width: 9.5rem; }
+.ui-toolbar-slot--md { flex: 0 0 13rem; width: 13rem; }
+.ui-toolbar-slot--lg { flex: 0 0 15rem; width: 15rem; }
+
+.ui-status-footer {
+  flex: none;
+  min-height: 2.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-1) var(--space-4);
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--font-size-body);
+  font-variant-numeric: tabular-nums;
+}
+.ui-status-footer__items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+.ui-status-footer__item { color: var(--color-text-secondary); white-space: nowrap; }
+.ui-status-footer__item > b { color: var(--color-text-primary); }
+.ui-status-footer__item.is-warning > b { color: var(--color-warning-strong); }
+.ui-status-footer__item.is-danger > b { color: var(--color-danger-strong); }
+.ui-status-footer__item.is-info > b { color: var(--color-info-strong); }
+.ui-status-footer__sep { color: var(--color-border-strong); }
+.ui-status-footer__actions { display: inline-flex; align-items: center; gap: var(--space-2); }
+
+/* 工作站壳层视觉外观（全幅通栏白底顶栏/工具栏/底栏 + 中性冷灰舞台色 --color-stage） */
+.ui-station-page {
+  background: var(--color-surface);
+  overflow: hidden;
+}
+.ui-station-page__header {
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+.ui-station-page__topbar { border-bottom: 1px solid var(--color-border); }
+.ui-station-page__topbar:last-child { border-bottom: 0; }
+.ui-station-page__tabs .ui-tabs--line { border-bottom: 0; }
+.ui-station-page__tabs .ui-tabs--line .ui-tabs__tab:first-child { padding-left: 0; }
+.ui-station-page__tabs .ui-tabs--line .ui-tabs__tab:first-child::after { left: 0; }
+.ui-station-page__body.is-canvas,
+.ui-station-page__body.is-fill { background: var(--color-stage); }

@@ -1394,10 +1394,11 @@ export function AppointmentImportDialog({ api, organizationId = 'current', impor
   </Dialog>
 }
 
-export function AssignBedDialog({ api, episode, beds: initialBeds, onClose, onSuccess }: {
+export function AssignBedDialog({ api, episode, beds: initialBeds, initialBedId, onClose, onSuccess }: {
   api: RhnApi
   episode: InpatientEpisode
   beds?: InpatientBed[]
+  initialBedId?: string
   onClose: () => void
   onSuccess: (value: InpatientEpisode) => void | Promise<void>
 }) {
@@ -1437,10 +1438,18 @@ export function AssignBedDialog({ api, episode, beds: initialBeds, onClose, onSu
   const alreadyAssigned = Boolean(currentEpisode.bedId)
   const notAdmitted = currentEpisode.status !== 'ADMITTED'
   const cannotAssign = alreadyAssigned || notAdmitted
-  const [bedId, setBedId] = useState('')
+  const [bedId, setBedId] = useState(initialBedId ?? '')
   const [pickerOpen, setPickerOpen] = useState(false)
   const [conflictRefreshed, setConflictRefreshed] = useState(false)
   const commandCodeRef = useRef(`ASSIGN-BED-${crypto.randomUUID()}`)
+
+  useEffect(() => {
+    if (!initialBedId) {
+      setBedId('')
+      return
+    }
+    setBedId(targets.some((item) => item.id === initialBedId) ? initialBedId : '')
+  }, [initialBedId, targets])
 
   const refreshLatest = async (fromConflict: boolean) => {
     if (!canBootstrap) return

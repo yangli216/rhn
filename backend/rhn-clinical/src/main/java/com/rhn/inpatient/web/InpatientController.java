@@ -9,9 +9,11 @@ import com.rhn.inpatient.api.InpatientViews.EpisodeView;
 import com.rhn.inpatient.api.InpatientViews.DischargeReadinessView;
 import com.rhn.inpatient.api.InpatientViews.DischargeDiagnosisListView;
 import com.rhn.inpatient.api.InpatientViews.AdmissionDiagnosisListView;
+import com.rhn.inpatient.api.InpatientViews.StationSummaryListView;
 import com.rhn.inpatient.api.InpatientViews.WardBoardView;
 import com.rhn.inpatient.application.InpatientAdmissionFlow;
 import com.rhn.inpatient.application.InpatientApplicationService;
+import com.rhn.inpatient.application.InpatientStationSummaryService;
 import com.rhn.inpatient.application.InpatientWardBoardService;
 import com.rhn.inpatient.application.InpatientApplicationService.AdmissionCommand;
 import com.rhn.inpatient.application.InpatientApplicationService.AssignBedCommand;
@@ -49,19 +51,27 @@ public class InpatientController {
     private final InpatientApplicationService service;
     private final InpatientWardBoardService wardBoard;
     private final InpatientAdmissionFlow admissionFlow;
+    private final InpatientStationSummaryService stationSummary;
 
     public InpatientController(InpatientApplicationService service,
                                InpatientWardBoardService wardBoard,
-                               InpatientAdmissionFlow admissionFlow) {
+                               InpatientAdmissionFlow admissionFlow,
+                               InpatientStationSummaryService stationSummary) {
         this.service = service;
         this.admissionFlow = admissionFlow;
         this.wardBoard = wardBoard;
+        this.stationSummary = stationSummary;
     }
 
     @GetMapping("/bootstrap")
     BootstrapView bootstrap(@RequestParam(required = false) String status,
                             @RequestParam(required = false) String keyword) {
         return service.bootstrap(status, keyword);
+    }
+
+    @GetMapping("/station-summaries")
+    StationSummaryListView stationSummaries(@RequestParam(required = false) String status) {
+        return stationSummary.summarize(status);
     }
 
     @GetMapping("/admission-options")

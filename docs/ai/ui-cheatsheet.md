@@ -20,7 +20,7 @@
 | 正文、表格、标签、按钮 | `--font-size-body` / `--font-size-table` | 14px | 16px |
 | 辅助信息（时间、单位、说明） | `--font-size-small` | 12px | 14px |
 | 输入框、下拉框、搜索框、日期框、默认按钮 | `--control-height-default`（同一令牌，保证同高） | 40px | 44px |
-| 紧凑按钮（标题栏操作、表格行内） | `--control-height-sm`，写 `Button size="sm"` | 32px | 36px |
+| 紧凑控件（`sm` 只压缩控件高度，字号保持标准 `14px` `--font-size-body`，不靠缩小字号压缩高度） | `--control-height-sm`，写 `size="sm"` | 32px | 36px |
 | 显式大号按钮（重要操作） | `--control-height-lg`，写 `Button size="lg"` | 48px | 52px |
 | PanelHead 最小高度 | `--panel-header-min-height` | 36px（有操作 40px） | 40px（有操作 44px） |
 | 相邻面板间距 | `--layout-panel-gap` | 8px | 8px |
@@ -35,7 +35,9 @@
 
 | 需求 | 用这个 | 不要 |
 | --- | --- | --- |
-| 页面骨架 | `ListPage` / `MasterDetailPage` / `WorkbenchPage` / `FormPage` | 手写 grid 外壳 |
+| 页面骨架 | `ListPage` / `MasterDetailPage` / `WorkbenchPage` / `FormPage` / `StationWorkspacePage` | 手写 grid 外壳或白面板套白卡 |
+| 工作站工具栏与底栏 | `FilterToolbar` + `ToolbarSlot(xs/sm/md/lg)` + `StatusFooterBar` | 工具栏放任 `width:100%` 控件撑爆或手写 footer |
+| 无 FormField 包装的单行输入 | `Input`（支持 `size="sm"` 用于工具栏/内联表格，默认 `md`） | 裸 `<input>` 无统一边框高度与焦点环 |
 | 面板标题、数量、刷新 | `PanelHead title meta actions` | 自建标题条，或在正文再写一行“共 N 条” |
 | 工作台主作业/辅助区正文 | `PanelHead` + `PaneBody` | 把正文直接放进外框（会贴边、不能滚动） |
 | 并列列表/辅助区 | `WorkspacePane label header footer` | 嵌套第二层滚动容器 |
@@ -48,7 +50,7 @@
 | 状态 | `shared/presentation` 映射 → `StatusBadge tone` | 在组件里按状态拼颜色 |
 | 下拉 | 字典 `DictionarySelect`；固定选项 `Select`；RHF `FormSelect`；诊断/药品/项目 `ClinicalResourceSearch` | `<select>` |
 | 按钮 | `Button variant`；标题栏图标 `IconActionButton` | `<button>`，或业务 CSS 改按钮外观 |
-| 输入框旁的按钮（查询、添加、重置） | `Button`，**不写 `size`**，与输入框同高 | `size="sm"`（会比输入框矮，门禁 `control-size-mismatch` 会拦截）；业务 CSS 里给输入框或按钮另设高度（门禁 `control-height-override` 会拦截） |
+| 输入框旁的按钮（查询、添加、重置） | `Button`，**不写 `size`**，与输入框同高；紧凑工具栏/内联行内全员统一 `size="sm"`（`Input`/`Select`/`SearchField`/`UnitNumberInput`/`ClinicalResourceSearch`/`Button`） | `size="sm"` 与默认 40px 输入框混排（门禁 `control-size-mismatch` 会拦截）；业务 CSS 里给输入框或按钮另设高度（门禁 `control-height-override` 会拦截） |
 | 标题栏、表格行内的操作 | `Button size="sm"` | 在标题栏/表格行里用默认大小撑高行 |
 | 紧凑工具栏里的搜索框 + 按钮（如候诊栏） | `SearchField size="sm"` + `Button size="sm"`（成对，同为 32px）；清空要联动页面状态时用 `onClear` | 只把按钮改 sm、输入框保持默认高度 |
 | 页面/工作区主切换（一级） | `Tabs variant="workspace"`，每页一组，紧贴页头下方 | 在面板里再放 workspace；自写 `role="tab"` |
@@ -65,11 +67,16 @@
 
 ## 页面骨架默认约束（先选模板，再写业务）
 
-1. **边距只由页面框架给**：页面根容器、工作台根容器不写 `padding`/`margin`（含 12px/16px）；面板间距只用父容器 `gap: var(--layout-panel-gap)`；面板正文留白由 `WorkspacePane` / `PaneBody` 提供。
-2. **主功能区不出现整页滚动**：页头以下的作业区占满剩余可视高度，面板、列表默认等高铺满；滚动只出现在各面板正文（或 `TableShell`）内部。不写 `100vh`/`100dvh` 高度，不写 `align-items: start` 让面板随内容收缩。
-3. **怎么写**：标准结构用 `ListPage / MasterDetailPage / WorkbenchPage / FormPage`；非标准列数用 `WorkspaceColumns columns="…"` 包 `WorkspacePane`。同一行的面板头高度必须一致（都用 `PanelHead`，不要有的带说明有的不带；说明放 `meta`）。
-4. 页头与作业区之间的统计条、提示条，与下方作业区的间距用 `margin-bottom: var(--layout-panel-gap)`，不要贴着面板。作业区底部操作栏（footer）里的按钮靠右成组：低强调的重置/取消在左、次操作居中、主操作在最右，不要把重置推到最左边。
-5. 门禁 `css-page-layout` 会拦截新增的根容器内边距/外边距和视口单位高度；是否整页滚动需要在走查时用 1280/1440/1920 宽度验证。
+1. **边距只由页面框架给**：页面根容器、工作台根容器不写 `padding`/`margin`；临床工作站壳层页（`.page:has(> .ui-station-page)`）采用全幅通栏（`padding: 0; max-width: none; overflow: hidden;`），上接顶栏、左接侧边栏、右下贴视口边缘，四条横带（顶栏 Tab、筛选工具栏 `FilterToolbar`、正文内容区、底栏 `StatusFooterBar`）统一沿 `--space-4`（16px）左基准线对齐；常规列表/详情/表单页仍由 `.page` 的 `--layout-page-gutter` 与 `WorkspacePane` / `PaneBody` 提供留白。
+2. **按视图类型选表面层级**：
+   - **L0 舞台底色 `--color-stage`（`#f3f5f8` 中性冷灰）**：用于床位卡片墙、多面板工作台（`StationWorkspacePage` 的 `is-canvas` / `is-fill` 正文），承托 **L2 纯白实体卡片/面板**（`--color-surface` + `1px solid var(--color-border)` + `--shadow-sm`），去蓝去灰闷，突出状态语义色；
+   - **L1 纯白通栏表面 `--color-surface`**：用于工作站顶栏 Tab、筛选工具栏、底部状态栏，以及**单表格/列表/纯表单/文书视图**（直落白底，禁止在灰舞台里再套一层白 `<Panel>`）；
+   - **非工作站常规页**：维持 `--color-canvas` 底色 + `.ui-panel` 实体外框，禁止无边框白条悬空在 `--color-canvas` 上。
+3. **主功能区不出现整页滚动**：页头以下的作业区占满剩余可视高度，面板、列表默认等高铺满；滚动只出现在各面板正文（或 `TableShell`）内部。不写 `100vh`/`100dvh` 高度，不写 `align-items: start` 让面板随内容收缩。
+4. **床位/对象卡片定宽区间与标准结构**：高密度床位/对象卡网格固定宽度区间 `repeat(auto-fill, minmax(14rem, 15.5rem))`（224–248px，间距 `var(--space-2)`），采用“右上角斜切状态色带 + 性别头像/身份/床号与纯文本费别头行 + 两端对齐字段行 + 底部紧凑圆形语义徽标（悬停 `Tooltip`）+ 右下角 `IconActionButton`”结构，兼顾单屏高密度展示与 1920px 宽屏防拉伸。
+5. **怎么写**：标准结构用 `ListPage / MasterDetailPage / WorkbenchPage / FormPage / StationWorkspacePage`；非标准列数用 `WorkspaceColumns columns="…"` 包 `WorkspacePane`。同一行的面板头高度必须一致（都用 `PanelHead`，不要有的带说明有的不带；说明放 `meta`）。
+6. 页头与作业区之间的统计条、提示条，与下方作业区的间距用 `margin-bottom: var(--layout-panel-gap)`，不要贴着面板。作业区底部操作栏（footer）里的按钮靠右成组：低强调的重置/取消在左、次操作居中、主操作在最右，不要把重置推到最左边。
+7. 门禁 `css-page-layout` 会拦截新增的根容器内边距/外边距和视口单位高度；是否整页滚动需要在走查时用 1280/1440/1920 宽度验证。
 
 ## 4. 正反例
 

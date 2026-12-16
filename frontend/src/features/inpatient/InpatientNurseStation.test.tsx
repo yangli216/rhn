@@ -289,4 +289,54 @@ describe('InpatientNurseStation', () => {
     expect(screen.queryByRole('button', { name: '转床' })).not.toBeInTheDocument()
     expect(await screen.findByText('李四')).toBeInTheDocument()
   })
+
+  it('shows ward footer summary bar, bed status filter, quick empty-bed assign and per-bed identity print', async () => {
+    const unassignedEpisode: InpatientEpisode = {
+      ...makeEpisode(3, '王五', ''),
+      bedId: undefined,
+      bedNo: undefined,
+      nursingLevelCode: 'LEVEL_I',
+      admittedAt: new Date().toISOString(),
+    }
+    const api = {
+      pharmacy: { wardMedicationReturns: vi.fn().mockResolvedValue([]) },
+      dictionaries: { resolve: vi.fn().mockResolvedValue([]) },
+      inpatient: {
+        shiftHandoffs: vi.fn().mockResolvedValue([]),
+        bootstrap: vi.fn().mockResolvedValue({ episodes: [...episodes, unassignedEpisode], beds }),
+        wardBoard: vi.fn().mockResolvedValue(board),
+        changeBedStatus,
+        admissionOptions: vi.fn().mockResolvedValue({ wards: [{ id: 'ward-location-1', name: '综合病区', nursingDepartmentId: 'ward-1' }] }),
+        previewIdentityPrint: vi.fn().mockResolvedValue({
+          document: { token: 'id-token', residentName: '张三' },
+          template: { templateVersionId: 'tpl-1', templateName: '腕带' },
+        }),
+        nursingPrintRecords: vi.fn().mockResolvedValue([]),
+        assignBed: vi.fn().mockResolvedValue({ ...unassignedEpisode, bedId: 'bed-2', bedNo: '03床' }),
+      },
+    } as unknown as RhnApi
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    render(<QueryClientProvider client={client}><MemoryRouter>
+      <InpatientNurseStation api={api} clinicalContext={clinicalContext} />
+    </MemoryRouter></QueryClientProvider>)
+
+    await userEvent.click(await screen.findByRole('tab', { name: '病区总览' }))
+    const footerBar = await screen.findByRole('region', { name: '病区床位与护理分级统计' })
+    expect(footerBar).toHaveTextContent('在床 1')
+    expect(footerBar).toHaveTextContent('空床 1')
+    expect(footerBar).toHaveTextContent('未分床 1')
+    expect(footerBar).toHaveTextContent('一级 1')
+
+    await userEvent.click(screen.getByRole('radio', { name: '空床 (1)' }))
+    expect(screen.getByText('03床')).toBeInTheDocument()
+    expect(screen.queryByText('01床')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: '分床' }))
+    expect(await screen.findByRole('dialog', { name: '分配床位' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '取消' }))
+
+    await userEvent.click(screen.getByRole('radio', { name: '全部 (3)' }))
+    await userEvent.click(screen.getByRole('button', { name: '打印腕带与床头卡 01床' }))
+    expect(await screen.findByRole('dialog', { name: '腕带与床头卡' })).toBeInTheDocument()
+  })
 })

@@ -58,6 +58,95 @@
 /* ui-allow: 记录人为辅助信息 */
 .inpatient-nursing__timeline footer { margin-top: var(--space-1); color: var(--color-text-secondary); font-size: var(--font-size-small); }
 
+/* 护理文书目录树 + 主区两栏布局 */
+.inpatient-nursing-layout {
+  display: grid;
+  grid-template-columns: 12.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+.inpatient-nursing-tree {
+  padding: var(--space-2);
+  /* ui-allow: 护理文书目录树卡片边框 */
+  border: 1px solid var(--color-border);
+  /* ui-allow: 护理文书目录树浅底色 */
+  background: var(--color-surface-subtle);
+  /* ui-allow: 护理文书目录树圆角 */
+  border-radius: var(--radius-md);
+}
+.inpatient-nursing-tree__group { display: grid; gap: var(--space-2); }
+/* ui-allow: 目录树分组标题字号 */
+.inpatient-nursing-tree__heading { padding-inline: var(--space-2); font-size: var(--font-size-small); color: var(--color-text-secondary); }
+/* ui-allow: 目录树条目收紧高度 */
+.inpatient-nursing-tree .ui-list-item { min-height: 0; }
+.inpatient-nursing-content { min-width: 0; display: grid; gap: var(--space-2); }
+
+/* 纸质表格式一般护理记录单 */
+.inpatient-nursing-sheet__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-1) var(--space-3);
+  /* ui-allow: 护理出入量汇总条底色 */
+  background: var(--color-surface-subtle);
+  /* ui-allow: 护理出入量汇总条边框 */
+  border: 1px solid var(--color-border);
+  /* ui-allow: 护理出入量汇总条圆角 */
+  border-radius: var(--radius-md);
+  /* ui-allow: 护理出入量汇总条字号 */
+  font-size: var(--font-size-small);
+  font-variant-numeric: tabular-nums;
+}
+.inpatient-nursing-sheet {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  /* ui-allow: 纸质风格护理记录单外框 */
+  border: 1px solid var(--color-border);
+  /* ui-allow: 纸质风格护理记录单白底 */
+  background: var(--color-surface);
+  /* ui-allow: 纸质风格护理记录单圆角 */
+  border-radius: var(--radius-md);
+}
+.inpatient-nursing-sheet__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-1);
+  /* ui-allow: 纸质记录单抬头底部分隔线 */
+  border-bottom: 1px solid var(--color-border-strong);
+}
+/* ui-allow: 纸质记录单患者信息副标题 */
+.inpatient-nursing-sheet__head > span { color: var(--color-text-secondary); font-size: var(--font-size-small); }
+.inpatient-nursing-sheet__time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.inpatient-nursing-sheet__detail { display: grid; gap: var(--space-1); min-width: 16rem; }
+.inpatient-nursing-sheet__detail p { margin: 0; }
+
+/* 护理文书阅读工作壳（目录树 + 多文书Tab，医生只读查看复用） */
+.inpatient-nursing-hub {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 12.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  overflow: hidden;
+}
+.inpatient-nursing-hub__main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow: hidden;
+}
+.inpatient-nursing-hub__tabs { flex: none; }
+.inpatient-nursing-hub__body { flex: 1 1 0%; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+
 /* 交接班 */
 .inpatient-shift-form { display: grid; gap: var(--space-3); }
 .inpatient-shift-form__summary { display: grid; grid-template-columns: minmax(18rem, 1.3fr) minmax(16rem, 1fr); gap: var(--space-3); }

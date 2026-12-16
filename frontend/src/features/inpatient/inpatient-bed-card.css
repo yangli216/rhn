@@ -1,0 +1,287 @@
+/* 医护共用高密度床位卡与定宽网格（单卡固定 14–15.5rem / 224–248px，兼顾单屏多床位容量与宽屏防拉伸） */
+.inpatient-bed-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 15.5rem));
+  gap: var(--space-2);
+  align-content: start;
+}
+
+.inpatient-clinical-card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-1);
+  /* ui-allow: 紧凑床位卡白底实体表面 */
+  background: var(--color-surface);
+  /* ui-allow: 紧凑床位卡细边框 */
+  border: 1px solid var(--color-border);
+  /* ui-allow: 紧凑床位卡圆角 */
+  border-radius: var(--radius-md);
+  /* ui-allow: 紧凑床位卡微阴影 */
+  box-shadow: var(--shadow-sm);
+}
+.inpatient-clinical-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 48%;
+  height: var(--space-1);
+  /* ui-allow: 床位卡右上角斜切状态色带 */
+  clip-path: polygon(var(--space-1) 0, 100% 0, 100% 100%, 0 100%);
+  /* ui-allow: 默认状态色带品牌色 */
+  background: var(--color-brand-primary);
+}
+.inpatient-clinical-card.is-clickable { cursor: pointer; }
+.inpatient-clinical-card.is-critical::before { background: var(--color-danger); /* ui-allow: 危重床位右上斜带危险色 */ }
+.inpatient-clinical-card.is-urgent::before { background: var(--color-warning); /* ui-allow: 急症床位右上斜带警示色 */ }
+.inpatient-clinical-card.is-available::before { background: var(--color-success); /* ui-allow: 空床右上斜带可用绿色 */ }
+.inpatient-clinical-card.is-cleaning::before { background: var(--color-warning); /* ui-allow: 待清洁右上斜带警示色 */ }
+.inpatient-clinical-card.is-blocked::before { background: var(--color-neutral); /* ui-allow: 封床右上斜带中性灰 */ }
+.inpatient-clinical-card.is-maintenance::before { background: var(--color-danger); /* ui-allow: 维修床右上斜带红色 */ }
+/* ui-allow: 加床虚线边框标识 */
+.inpatient-clinical-card.is-extra { border-style: dashed; }
+.inpatient-clinical-card.is-active,
+.inpatient-clinical-card.is-clickable:hover {
+  /* ui-allow: 激活与悬停品牌描边 */
+  border-color: var(--color-brand-primary);
+  /* ui-allow: 激活与悬停层次阴影 */
+  box-shadow: var(--shadow-panel);
+}
+
+.inpatient-clinical-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  /* ui-allow: 卡片头部内部分隔虚线 */
+  border-bottom: 1px dashed var(--color-border);
+}
+.inpatient-clinical-card__avatar {
+  flex: none;
+  width: var(--space-8);
+  height: var(--space-8);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* ui-allow: 性别头像圆形底框 */
+  border-radius: var(--radius-round);
+  /* ui-allow: 默认头像中性浅底 */
+  background: var(--color-surface-muted);
+  /* ui-allow: 默认头像图形次要色 */
+  color: var(--color-text-secondary);
+}
+.inpatient-clinical-card__avatar svg {
+  width: var(--space-5);
+  height: var(--space-5);
+}
+.inpatient-clinical-card__avatar.is-male {
+  /* ui-allow: 男性患者头像浅蓝底 */
+  background: var(--color-info-soft);
+  /* ui-allow: 男性患者头像信息蓝 */
+  color: var(--color-info);
+}
+.inpatient-clinical-card__avatar.is-female {
+  /* ui-allow: 女性患者头像浅红底 */
+  background: var(--color-danger-soft);
+  /* ui-allow: 女性患者头像柔红 */
+  color: var(--color-danger);
+}
+.inpatient-clinical-card__avatar.is-empty {
+  /* ui-allow: 空床或异常状态头像浅灰底 */
+  background: var(--color-surface-muted);
+  /* ui-allow: 空床头像禁用文字色 */
+  color: var(--color-text-disabled);
+}
+
+.inpatient-clinical-card__identity {
+  min-width: 0;
+  flex: 1 1 0%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+}
+.inpatient-clinical-card__name {
+  /* ui-allow: 床位卡患者姓名正文标准字号 */
+  font-size: var(--font-size-body);
+  /* ui-allow: 姓名加粗强调 */
+  font-weight: var(--font-weight-semibold);
+  /* ui-allow: 卡片姓名紧凑行高 */
+  line-height: var(--line-height-h1);
+  /* ui-allow: 患者姓名强调色 */
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inpatient-clinical-card__sub {
+  /* ui-allow: 性别年龄与住院号副标题辅助字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 副标题紧凑行高 */
+  line-height: var(--line-height-h1);
+  /* ui-allow: 辅助说明文字色 */
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inpatient-clinical-card__aside {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-0);
+}
+.inpatient-clinical-card__bed-no {
+  /* ui-allow: 床号主字号 */
+  font-size: var(--font-size-body);
+  /* ui-allow: 床号加粗 */
+  font-weight: var(--font-weight-bold);
+  /* ui-allow: 床号紧凑行高 */
+  line-height: var(--line-height-h1);
+  /* ui-allow: 床号品牌强调色 */
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.inpatient-clinical-card__bed-meta {
+  /* ui-allow: 费别或床类纯文本辅助字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 费别紧凑行高 */
+  line-height: var(--line-height-h1);
+  /* ui-allow: 费别次要文字色 */
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.inpatient-clinical-card__fields {
+  margin: 0;
+  display: grid;
+  gap: var(--space-1);
+  /* ui-allow: 卡片临床字段紧凑正文令牌 */
+  font-size: var(--font-size-compact);
+  /* ui-allow: 卡片临床字段紧凑行高 */
+  line-height: var(--line-height-h1);
+}
+.inpatient-clinical-card__field {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+.inpatient-clinical-card__field dt {
+  /* ui-allow: 卡片字段名次要颜色 */
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+.inpatient-clinical-card__field dd {
+  margin: 0;
+  /* ui-allow: 卡片字段值主颜色 */
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inpatient-clinical-card__field dd.is-full {
+  grid-column: 2 / -1;
+}
+.inpatient-clinical-card__field-extra {
+  /* ui-allow: 行尾右对齐辅助信息色 */
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.inpatient-clinical-card__foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
+}
+.inpatient-clinical-card__badges {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.inpatient-clinical-card__actions {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.inpatient-card-badge {
+  width: var(--space-6);
+  height: var(--space-6);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* ui-allow: 圆形临床状态徽标圆角 */
+  border-radius: var(--radius-round);
+  /* ui-allow: 圆形徽标辅助字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 圆形徽标加粗文字 */
+  font-weight: var(--font-weight-semibold);
+  /* ui-allow: 圆形徽标单行居中 */
+  line-height: var(--line-height-h1);
+  cursor: default;
+  user-select: none;
+}
+.inpatient-card-badge:focus-visible {
+  outline: none;
+  /* ui-allow: 圆形徽标键盘焦点环 */
+  box-shadow: var(--shadow-focus);
+}
+.inpatient-card-badge .ui-icon {
+  width: var(--font-size-body);
+  height: var(--font-size-body);
+}
+.inpatient-card-badge.is-brand {
+  /* ui-allow: 圆形徽标品牌主色 */
+  background: var(--color-brand-primary);
+  /* ui-allow: 圆形徽标反白文字 */
+  color: var(--color-text-inverse);
+}
+.inpatient-card-badge.is-info {
+  /* ui-allow: 圆形徽标信息蓝色 */
+  background: var(--color-info);
+  /* ui-allow: 圆形徽标反白文字 */
+  color: var(--color-text-inverse);
+}
+.inpatient-card-badge.is-warning {
+  /* ui-allow: 圆形徽标警示色 */
+  background: var(--color-warning);
+  /* ui-allow: 圆形徽标反白文字 */
+  color: var(--color-text-inverse);
+}
+.inpatient-card-badge.is-danger {
+  /* ui-allow: 圆形徽标危险红色 */
+  background: var(--color-danger);
+  /* ui-allow: 圆形徽标反白文字 */
+  color: var(--color-text-inverse);
+}
+.inpatient-card-badge.is-violet {
+  /* ui-allow: 圆形徽标欠费紫色 */
+  background: var(--color-violet);
+  /* ui-allow: 圆形徽标反白文字 */
+  color: var(--color-text-inverse);
+}
+.inpatient-card-badge.is-success {
+  /* ui-allow: 圆形徽标正常/成功绿色 */
+  background: var(--color-success);
+  /* ui-allow: 圆形徽标反白文字 */
+  color: var(--color-text-inverse);
+}
+.inpatient-card-badge.is-neutral {
+  /* ui-allow: 圆形徽标常规中性灰 */
+  background: var(--color-neutral);
+  /* ui-allow: 圆形徽标反白文字 */
+  color: var(--color-text-inverse);
+}

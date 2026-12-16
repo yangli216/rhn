@@ -30,6 +30,7 @@
   --color-text-disabled: #94a3b8;
   --color-text-inverse: #ffffff;
   --color-canvas: color-mix(in srgb, var(--color-brand-soft) 28%, #f8fafc);
+  --color-stage: #f3f5f8;
   --color-surface: #ffffff;
   --color-surface-subtle: color-mix(in srgb, var(--color-brand-soft) 16%, #ffffff);
   --color-surface-muted: color-mix(in srgb, var(--color-brand-soft) 36%, #f1f5f9);

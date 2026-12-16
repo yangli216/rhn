@@ -20,6 +20,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     Optional<Payment> findByTenantIdAndOrganizationIdAndPaymentNo(Long tenantId, Long organizationId, String paymentNo);
     Optional<Payment> findByTenantIdAndPaymentOrderId(Long tenantId, Long paymentOrderId);
     List<Payment> findByTenantIdAndPatientAccountIdOrderByPaidAtAscIdAsc(Long tenantId, Long accountId);
+    List<Payment> findByTenantIdAndPatientAccountIdInOrderByPaidAtAscIdAsc(Long tenantId, java.util.Collection<Long> accountIds);
 
     @Query("""
             select coalesce(sum(case when p.paymentType = 'PAYMENT' then p.amount else -p.amount end), 0) from Payment p where p.tenantId = :tenantId and p.invoiceId = :invoiceId

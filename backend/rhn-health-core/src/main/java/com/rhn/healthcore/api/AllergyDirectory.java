@@ -7,6 +7,18 @@ import java.time.Instant;
 public interface AllergyDirectory {
     List<AllergySnapshot> activeForResident(Long residentId);
 
+    default java.util.Map<Long, List<AllergySnapshot>> activeForResidents(
+            Long tenantId, java.util.Collection<Long> residentIds) {
+        java.util.Map<Long, List<AllergySnapshot>> result = new java.util.LinkedHashMap<>();
+        if (residentIds == null) return result;
+        for (Long residentId : residentIds) {
+            if (residentId != null && !result.containsKey(residentId)) {
+                result.put(residentId, activeForResident(residentId));
+            }
+        }
+        return result;
+    }
+
     /** Records a confirmed drug allergy after a positive skin test and supersedes negative assertions. */
     AllergySnapshot recordPositiveDrugSkinTest(Long residentId, Long encounterId, String substanceCode,
                                                String substanceDisplay, String reactionText,

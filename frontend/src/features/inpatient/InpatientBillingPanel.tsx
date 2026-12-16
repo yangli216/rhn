@@ -1,7 +1,12 @@
-import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState, type ReactNode } from 'react'
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import type { ClinicalContext } from '../../shared/clinical/workContext'
-import type { InpatientCostLine, InpatientEpisode } from '../../shared/api/inpatientApi'
+import type {
+  InpatientBillingAccount,
+  InpatientCostLine,
+  InpatientDailyStatement,
+  InpatientEpisode,
+} from '../../shared/api/inpatientApi'
 import { errorMessage, type RhnApi } from '../../shared/rhnApi'
 import { useCashierPaymentMethods } from '../../shared/billing/useCashierPaymentMethods'
 import {
@@ -15,7 +20,58 @@ import { formatDateKey } from '../../shared/utils/dateRange'
 import { formatDateTimeParts } from '../../shared/format'
 import { BUSINESS_TIME_ZONE } from '../../shared/businessTime'
 
-export function InpatientBillingPanel({ api, clinicalContext, episode, view = 'full' }: {
+export function InpatientBillingPanel({ api, clinicalContext, episode, view = 'full', readOnly = false }: {
+  api: RhnApi
+  clinicalContext?: ClinicalContext
+  episode: InpatientEpisode
+  view?: 'full' | 'deposits'
+  readOnly?: boolean
+}) {
+  if (readOnly) {
+    return <ReadOnlyBillingPanel api={api} episode={episode} view={view} />
+  }
+  return <InteractiveBillingPanel api={api} clinicalContext={clinicalContext} episode={episode} view={view} />
+}
+
+function ReadOnlyBillingPanel({ api, episode, view }: {
+  api: RhnApi
+  episode: InpatientEpisode
+  view: 'full' | 'deposits'
+}) {
+  const [businessDate, setBusinessDate] = useState(today())
+  const [costLinesOpen, setCostLinesOpen] = useState(false)
+  const billing = useQuery({
+    queryKey: ['inpatient-billing', episode.id],
+    queryFn: () => api.inpatient.billing(episode.id),
+  })
+  const dailyStatement = useQuery({
+    queryKey: ['inpatient-daily-statement', episode.id, businessDate],
+    queryFn: () => api.inpatient.dailyStatement(episode.id, businessDate),
+    enabled: view === 'full',
+  })
+  const account = billing.isFetching || billing.isError ? undefined : billing.data
+  const settlement = account?.financialSettlement
+  const statusBadge = account && inpatientBillingStatusPresentation(settlement, account.paymentDue)
+  const title = view === 'deposits' ? '预交金账户' : '费用账卡'
+
+  return <BillingShellFrame title={title} billing={billing} account={account}
+    actions={<><StatusBadge tone="neutral">只读查看</StatusBadge>
+      {statusBadge && <StatusBadge tone={statusBadge.tone}>{statusBadge.label}</StatusBadge>}</>}>
+    {account && <>
+      <BillingAccountMetrics account={account} view={view} />
+      <DepositsHistorySection account={account} />
+      {view === 'deposits' && settlement && <Alert tone="info" placement="inline">结算单 {settlement.settlementNo} 已自动使用预交金
+        {' '}{money(settlement.prepaymentAmount, settlement.currencyCode)}。</Alert>}
+      {view === 'full' && <>
+        <DailyStatementSection account={account} dailyStatement={dailyStatement}
+          businessDate={businessDate} onDateChange={setBusinessDate} />
+        <CostLinesSection account={account} open={costLinesOpen} onToggle={() => setCostLinesOpen((v) => !v)} />
+      </>}
+    </>}
+  </BillingShellFrame>
+}
+
+function InteractiveBillingPanel({ api, clinicalContext, episode, view = 'full' }: {
   api: RhnApi
   clinicalContext?: ClinicalContext
   episode: InpatientEpisode
@@ -116,24 +172,10 @@ export function InpatientBillingPanel({ api, clinicalContext, episode, view = 'f
   const statusBadge = account && inpatientBillingStatusPresentation(settlement, account.paymentDue)
   const title = view === 'deposits' ? '预交金账户' : '费用与结算'
 
-  return <WorkspaceColumns columns="minmax(0, 1fr)">
-    <WorkspacePane label={title} header={<PanelHead title={title}
-      actions={statusBadge && <StatusBadge tone={statusBadge.tone}>{statusBadge.label}</StatusBadge>} />}>
-    {billing.isPending || billing.isFetching ? <LoadingState label="正在汇总住院费用…" /> : billing.error ? <>
-      <Alert>{errorMessage(billing.error)}</Alert>
-      <Button variant="secondary" onClick={() => void billing.refetch()}>重新读取住院费用</Button>
-    </> : account && <>
-      <MetricStrip label={view === 'deposits' ? '住院预交金汇总' : '住院费用汇总'} items={[
-        ...(view === 'full' ? [
-          { label: '已记账费用', value: money(account.postedChargeAmount, account.currencyCode) },
-          { label: '预计医嘱', value: money(account.estimatedOrderAmount, account.currencyCode) },
-          { label: '未记账床位', value: money(account.estimatedBedAmount, account.currencyCode) },
-        ] : []),
-        { label: '可用预交金', value: money(account.depositAmount, account.currencyCode) },
-        { label: '预计费用合计', value: money(account.estimatedTotalAmount, account.currencyCode) },
-        { label: '预计待结', value: money(account.estimatedOutstandingAmount, account.currencyCode),
-          tone: account.paymentDue ? 'warning' : undefined },
-      ]} />
+  return <BillingShellFrame title={title} billing={billing} account={account}
+    actions={statusBadge && <StatusBadge tone={statusBadge.tone}>{statusBadge.label}</StatusBadge>}>
+    {account && <>
+      <BillingAccountMetrics account={account} view={view} />
       {episode.status === 'ADMITTED' && <form className="ui-query-filters" onSubmit={(event) => {
         event.preventDefault(); if (validAmount) deposit.mutate()
       }}>
@@ -146,26 +188,7 @@ export function InpatientBillingPanel({ api, clinicalContext, episode, view = 'f
         </div>
       </form>}
       {deposit.error && <Alert>{errorMessage(deposit.error)}</Alert>}
-      <section aria-label="预交金记录">
-        <PanelHead level="section" title="预交金记录"
-          meta={`共 ${account.deposits?.length ?? 0} 笔 · 结算时按缴纳时间顺序抵扣`} />
-        {!account.deposits?.length ? <EmptyState size="compact" title="暂无预交金记录" />
-          : <TableShell scrollLabel="预交金记录明细">
-            <DataTable aria-label="预交金记录明细">
-              <thead><tr><th>缴纳时间 / 凭证号</th><th>支付方式</th>
-                <th className={tableCellClass('numeric')}>原金额</th><th className={tableCellClass('numeric')}>已抵扣</th>
-                <th className={tableCellClass('numeric')}>已退款</th><th className={tableCellClass('numeric')}>可用余额</th></tr></thead>
-              <tbody>{account.deposits.map((item) => <tr key={item.paymentId}>
-                <td><CellStack primary={dateTime(item.paidAt)} secondary={item.paymentNo} mono /></td>
-                <td>{item.paymentMethodCodeText ?? item.paymentMethodCode}</td>
-                <td className={tableCellClass('numeric')}>{money(item.originalAmount, item.currencyCode)}</td>
-                <td className={tableCellClass('numeric')}>{money(item.allocatedAmount, item.currencyCode)}</td>
-                <td className={tableCellClass('numeric')}>{money(item.refundedAmount, item.currencyCode)}</td>
-                <td className={tableCellClass('numeric')}>{money(item.availableAmount, item.currencyCode)}</td>
-              </tr>)}</tbody>
-            </DataTable>
-          </TableShell>}
-      </section>
+      <DepositsHistorySection account={account} />
       {view === 'deposits' && settlement && <Alert tone="info" placement="inline">结算单 {settlement.settlementNo} 已自动使用预交金
         {' '}{money(settlement.prepaymentAmount, settlement.currencyCode)}。</Alert>}
       {view === 'full' && <>
@@ -210,33 +233,106 @@ export function InpatientBillingPanel({ api, clinicalContext, episode, view = 'f
         {refundSurplus.data.settlement.financialStatusText ?? refundSurplus.data.settlement.financialStatus}。</Alert>}
       {collectFinalPayment.error && <Alert>{errorMessage(collectFinalPayment.error)}</Alert>}
       {refundSurplus.error && <Alert>{errorMessage(refundSurplus.error)}</Alert>}
-      <section aria-label="患者日清单">
-        <PanelHead level="section" title="患者日清单"
-          actions={<div className="inpatient-billing-date"><DatePicker aria-label="日清单日期" value={businessDate} max={today()}
-            onChange={(value) => { if (value) setBusinessDate(value) }} /></div>} />
-        {dailyStatement.isPending || dailyStatement.isFetching ? <LoadingState label="正在读取日清单…" />
-          : dailyStatement.error ? <><Alert>{errorMessage(dailyStatement.error)}</Alert>
-            <Button variant="secondary" onClick={() => void dailyStatement.refetch()}>重新读取日清单</Button></>
-            : dailyStatement.data && <>
-              <StatChips items={[
-                { label: '已记账', value: money(dailyStatement.data.postedAmount, account.currencyCode) },
-                { label: '预计', value: money(dailyStatement.data.estimatedAmount, account.currencyCode) },
-                ...dailyStatement.data.categorySummaries.map((item) => ({
-                  label: item.categoryName, value: money(item.amount, account.currencyCode) })),
-              ]} />
-              {dailyStatement.data.lines.length === 0 ? <EmptyState size="compact" title="当日暂无费用事项" />
-                : <CostLineTable label="日清单明细" lines={dailyStatement.data.lines} accountLines={account.costLines} />}
-            </>}
-      </section>
-      {account.costLines.length > 0 && <section aria-label="费用明细">
-        <PanelHead level="section" title="费用明细" meta={`${account.costLines.length} 项`}
-          actions={<Button size="sm" variant="text" onClick={() => setCostLinesOpen((value) => !value)}>
-            {costLinesOpen ? '收起费用明细' : `查看费用明细（${account.costLines.length} 项）`}</Button>} />
-        {costLinesOpen && <CostLineTable label="费用明细列表" lines={account.costLines} accountLines={account.costLines} />}
-      </section>}</>}
+      <DailyStatementSection account={account} dailyStatement={dailyStatement}
+        businessDate={businessDate} onDateChange={setBusinessDate} />
+      <CostLinesSection account={account} open={costLinesOpen} onToggle={() => setCostLinesOpen((value) => !value)} />
+      </>}
     </>}
+  </BillingShellFrame>
+}
+
+function BillingShellFrame({ title, actions, billing, account, children }: {
+  title: string
+  actions?: ReactNode
+  billing: UseQueryResult<InpatientBillingAccount>
+  account?: InpatientBillingAccount
+  children: ReactNode
+}) {
+  return <WorkspaceColumns columns="minmax(0, 1fr)">
+    <WorkspacePane label={title} header={<PanelHead title={title} actions={actions} />}>
+      {billing.isPending || billing.isFetching ? <LoadingState label="正在汇总住院费用…" /> : billing.error ? <>
+        <Alert>{errorMessage(billing.error)}</Alert>
+        <Button variant="secondary" onClick={() => void billing.refetch()}>重新读取住院费用</Button>
+      </> : account && children}
     </WorkspacePane>
   </WorkspaceColumns>
+}
+
+function BillingAccountMetrics({ account, view }: { account: InpatientBillingAccount; view: 'full' | 'deposits' }) {
+  return <MetricStrip label={view === 'deposits' ? '住院预交金汇总' : '住院费用汇总'} items={[
+    ...(view === 'full' ? [
+      { label: '已记账费用', value: money(account.postedChargeAmount, account.currencyCode) },
+      { label: '预计医嘱', value: money(account.estimatedOrderAmount, account.currencyCode) },
+      { label: '未记账床位', value: money(account.estimatedBedAmount, account.currencyCode) },
+    ] : []),
+    { label: '可用预交金', value: money(account.depositAmount, account.currencyCode) },
+    { label: '预计费用合计', value: money(account.estimatedTotalAmount, account.currencyCode) },
+    { label: '预计待结', value: money(account.estimatedOutstandingAmount, account.currencyCode),
+      tone: account.paymentDue ? 'warning' : undefined },
+  ]} />
+}
+
+function DepositsHistorySection({ account }: { account: InpatientBillingAccount }) {
+  return <section aria-label="预交金记录">
+    <PanelHead level="section" title="预交金记录"
+      meta={`共 ${account.deposits?.length ?? 0} 笔 · 结算时按缴纳时间顺序抵扣`} />
+    {!account.deposits?.length ? <EmptyState size="compact" title="暂无预交金记录" />
+      : <TableShell scrollLabel="预交金记录明细">
+        <DataTable aria-label="预交金记录明细">
+          <thead><tr><th>缴纳时间 / 凭证号</th><th>支付方式</th>
+            <th className={tableCellClass('numeric')}>原金额</th><th className={tableCellClass('numeric')}>已抵扣</th>
+            <th className={tableCellClass('numeric')}>已退款</th><th className={tableCellClass('numeric')}>可用余额</th></tr></thead>
+          <tbody>{account.deposits.map((item) => <tr key={item.paymentId}>
+            <td><CellStack primary={dateTime(item.paidAt)} secondary={item.paymentNo} mono /></td>
+            <td>{item.paymentMethodCodeText ?? item.paymentMethodCode}</td>
+            <td className={tableCellClass('numeric')}>{money(item.originalAmount, item.currencyCode)}</td>
+            <td className={tableCellClass('numeric')}>{money(item.allocatedAmount, item.currencyCode)}</td>
+            <td className={tableCellClass('numeric')}>{money(item.refundedAmount, item.currencyCode)}</td>
+            <td className={tableCellClass('numeric')}>{money(item.availableAmount, item.currencyCode)}</td>
+          </tr>)}</tbody>
+        </DataTable>
+      </TableShell>}
+  </section>
+}
+
+function DailyStatementSection({ account, dailyStatement, businessDate, onDateChange }: {
+  account: InpatientBillingAccount
+  dailyStatement: UseQueryResult<InpatientDailyStatement>
+  businessDate: string
+  onDateChange: (value: string) => void
+}) {
+  return <section aria-label="患者日清单">
+    <PanelHead level="section" title="患者日清单"
+      actions={<div className="inpatient-billing-date"><DatePicker aria-label="日清单日期" value={businessDate} max={today()}
+        onChange={(value) => { if (value) onDateChange(value) }} /></div>} />
+    {dailyStatement.isPending || dailyStatement.isFetching ? <LoadingState label="正在读取日清单…" />
+      : dailyStatement.error ? <><Alert>{errorMessage(dailyStatement.error)}</Alert>
+        <Button variant="secondary" onClick={() => void dailyStatement.refetch()}>重新读取日清单</Button></>
+        : dailyStatement.data && <>
+          <StatChips items={[
+            { label: '已记账', value: money(dailyStatement.data.postedAmount, account.currencyCode) },
+            { label: '预计', value: money(dailyStatement.data.estimatedAmount, account.currencyCode) },
+            ...dailyStatement.data.categorySummaries.map((item) => ({
+              label: item.categoryName, value: money(item.amount, account.currencyCode) })),
+          ]} />
+          {dailyStatement.data.lines.length === 0 ? <EmptyState size="compact" title="当日暂无费用事项" />
+            : <CostLineTable label="日清单明细" lines={dailyStatement.data.lines} accountLines={account.costLines} />}
+        </>}
+  </section>
+}
+
+function CostLinesSection({ account, open, onToggle }: {
+  account: InpatientBillingAccount
+  open: boolean
+  onToggle: () => void
+}) {
+  if (account.costLines.length === 0) return null
+  return <section aria-label="费用明细">
+    <PanelHead level="section" title="费用明细" meta={`${account.costLines.length} 项`}
+      actions={<Button size="sm" variant="text" onClick={onToggle}>
+        {open ? '收起费用明细' : `查看费用明细（${account.costLines.length} 项）`}</Button>} />
+    {open && <CostLineTable label="费用明细列表" lines={account.costLines} accountLines={account.costLines} />}
+  </section>
 }
 
 function CostLineTable({ label, lines, accountLines }: {

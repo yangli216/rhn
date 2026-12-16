@@ -57,10 +57,11 @@ const manualEventTypeText: Partial<Record<InpatientChartEventType, string>> = {
   LEAVE: '请假离院', RETURN: '返院', SURGERY: '手术', DELIVERY: '分娩', DEATH: '死亡', OTHER: '其他',
 }
 
-export function InpatientTemperatureChartPanel({ api, episode, organizationName }: {
+export function InpatientTemperatureChartPanel({ api, episode, organizationName, readOnly = false }: {
   api: RhnApi
   episode: InpatientEpisode
   organizationName?: string
+  readOnly?: boolean
 }) {
   const queryClient = useQueryClient()
   const latestWeekStart = useMemo(() => initialChartWeek(episode), [episode])
@@ -84,15 +85,15 @@ export function InpatientTemperatureChartPanel({ api, episode, organizationName 
   })
   const chart = chartQuery.data
   const ended = episode.status !== 'ADMITTED'
-  const readOnly = ended || chart?.readOnly === true
+  const isReadOnly = Boolean(readOnly) || ended || chart?.readOnly === true
   const chartInstanceRef = useRef<ClinicalTempChart | null>(null)
 
-  const [drawerOpen, setDrawerOpen] = useState(true)
-  const [drawerTab, setDrawerTab] = useState<DrawerTab>(() => (ended ? 'FACTS' : 'VITAL'))
+  const [drawerOpen, setDrawerOpen] = useState(() => !readOnly)
+  const [drawerTab, setDrawerTab] = useState<DrawerTab>(() => (ended || readOnly ? 'FACTS' : 'VITAL'))
   useEffect(() => {
-    setDrawerOpen(true)
-    setDrawerTab(readOnly ? 'FACTS' : 'VITAL')
-  }, [episode.id, readOnly])
+    setDrawerOpen(!readOnly)
+    setDrawerTab(isReadOnly ? 'FACTS' : 'VITAL')
+  }, [episode.id, isReadOnly, readOnly])
 
   const effectiveTab: DrawerTab = readOnly ? 'FACTS' : drawerTab
   const stageRef = useRef<HTMLDivElement>(null)
@@ -135,12 +136,12 @@ export function InpatientTemperatureChartPanel({ api, episode, organizationName 
       meta={<>
         <span>{shortDate(weekStart)}—{shortDate(addDays(weekStart, 6))}</span>
         <span> · 体征 {weeklyFacts.obsCount} 条 · 事件 {weeklyFacts.eventCount} 条</span>
-        {readOnly && <> · <StatusBadge tone="neutral">{ended ? '出院只读' : '已锁定'}</StatusBadge></>}
+        {isReadOnly && <> · <StatusBadge tone="neutral">{ended ? '出院只读' : readOnly ? '只读阅览' : '已锁定'}</StatusBadge></>}
       </>}
       actions={<div className="inpatient-temperature-head__actions">
         <Button size="sm" variant="secondary" busy={chartQuery.isFetching && !chartQuery.isPending}
           onClick={() => void chartQuery.refetch()}>刷新</Button>
-        {!readOnly && <>
+        {!isReadOnly && <>
           <Button size="sm" variant={drawerOpen && effectiveTab === 'VITAL' ? 'primary' : 'secondary'}
             aria-pressed={drawerOpen && effectiveTab === 'VITAL'}
             onClick={() => toggleDrawerTab('VITAL')}>体征录入</Button>
@@ -172,7 +173,7 @@ export function InpatientTemperatureChartPanel({ api, episode, organizationName 
               <div className="inpatient-temperature-drawer__head">
                 <Tabs<DrawerTab> value={effectiveTab} onChange={setDrawerTab} label="体温单工作栏切换" variant="segmented"
                   items={[
-                    ...(!readOnly ? [
+                    ...(!isReadOnly ? [
                       { value: 'VITAL' as const, label: '体征', panelId: 'temp-drawer-vital' },
                       { value: 'EVENT' as const, label: '事件', panelId: 'temp-drawer-event' },
                     ] : []),
@@ -181,8 +182,10 @@ export function InpatientTemperatureChartPanel({ api, episode, organizationName 
                 <Button size="sm" variant="text" onClick={() => setDrawerOpen(false)}>收起</Button>
               </div>
               <div className="inpatient-temperature-drawer__body">
-                {readOnly && <Alert tone="info" placement="inline">该住院记录已结束或体温单已锁定，历史事实仅供查看。</Alert>}
-                {!readOnly && (effectiveTab === 'VITAL' || effectiveTab === 'EVENT') && (
+                {isReadOnly && <Alert tone="info" placement="inline">
+                  {readOnly && !ended ? '医生只读阅览模式，历史体温与护理事实仅供查看。' : '该住院记录已结束或体温单已锁定，历史事实仅供查看。'}
+                </Alert>}
+                {!isReadOnly && (effectiveTab === 'VITAL' || effectiveTab === 'EVENT') && (
                   <TemperatureChartEntry
                     weekStart={weekStart}
                     activeTab={effectiveTab}

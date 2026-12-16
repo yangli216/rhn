@@ -37,10 +37,27 @@ public class JpaEncounterDiagnosisDirectory implements EncounterDiagnosisDirecto
     public List<DiagnosisSnapshot> findActiveDiagnoses(Long tenantId, Long encounterId, String diagnosisStage) {
         return diagnoses.findByTenantIdAndEncounterIdAndDiagnosisStageAndDiagnosisStatusOrderBySortOrderAscRecordedAtAsc(
                         tenantId, encounterId, diagnosisStage, "ACTIVE").stream()
-                .map(value -> new DiagnosisSnapshot(value.id(), value.encounterId(), value.diagnosisStage(),
-                        value.code(), value.display(), value.diagnosisType().name(),
-                        value.verificationStatus(), value.diagnosisStatus(), value.conceptId(), value.diagnosisDomain()))
+                .map(JpaEncounterDiagnosisDirectory::toSnapshot)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, List<DiagnosisSnapshot>> findActiveDiagnosesByEncounters(
+            Long tenantId, java.util.Collection<Long> encounterIds, String diagnosisStage) {
+        if (encounterIds == null || encounterIds.isEmpty()) return Map.of();
+        Map<Long, List<DiagnosisSnapshot>> grouped = new LinkedHashMap<>();
+        diagnoses.findByTenantIdAndEncounterIdInAndDiagnosisStageAndDiagnosisStatusOrderBySortOrderAscRecordedAtAsc(
+                        tenantId, encounterIds, diagnosisStage, "ACTIVE")
+                .forEach(value -> grouped.computeIfAbsent(value.encounterId(), ignored -> new java.util.ArrayList<>())
+                        .add(toSnapshot(value)));
+        return grouped;
+    }
+
+    private static DiagnosisSnapshot toSnapshot(EncounterDiagnosis value) {
+        return new DiagnosisSnapshot(value.id(), value.encounterId(), value.diagnosisStage(),
+                value.code(), value.display(), value.diagnosisType().name(),
+                value.verificationStatus(), value.diagnosisStatus(), value.conceptId(), value.diagnosisDomain());
     }
 
     @Override

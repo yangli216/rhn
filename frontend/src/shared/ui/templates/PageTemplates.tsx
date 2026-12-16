@@ -131,3 +131,53 @@ export function FormPage({ children, footer, onSubmit, ...page }: Omit<PageProps
     </form>
   </PageFrame>
 }
+
+/**
+ * 工作站级页签外壳：固化两层表面体系（白底统一顶栏/筛选条 + L0 淡灰画布或满铺正文 + 底部统计条），
+ * 顶栏与筛选工具栏共享同一 `16px` 左右内边距，确保 Tab、筛选栏、卡片与表格左边缘落在同一条垂直基准线上。
+ */
+export function StationWorkspacePage({
+  title,
+  tabs,
+  actions,
+  header,
+  toolbar,
+  feedback,
+  footer,
+  surface = 'canvas',
+  className = '',
+  children,
+}: {
+  title: string
+  tabs?: ReactNode
+  actions?: ReactNode
+  header?: ReactNode
+  toolbar?: ReactNode
+  feedback?: ReactNode
+  footer?: ReactNode
+  surface?: 'canvas' | 'fill'
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <section className={`ui-page-template ui-station-page ${className}`.trim()} aria-label={title}>
+      {header}
+      {(tabs || actions || toolbar) && (
+        <header className="ui-station-page__header">
+          {(tabs || actions) && (
+            <div className="ui-station-page__topbar">
+              <div className="ui-station-page__tabs">{tabs}</div>
+              {actions && <div className="ui-station-page__actions">{actions}</div>}
+            </div>
+          )}
+          {toolbar}
+        </header>
+      )}
+      {feedback}
+      <div className={`ui-station-page__body ${surface === 'fill' ? 'is-fill' : 'is-canvas'}`}>
+        {children}
+      </div>
+      {footer}
+    </section>
+  )
+}

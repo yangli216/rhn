@@ -67,6 +67,31 @@ class AllergyService implements AllergyDirectory {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Map<Long, List<AllergySnapshot>> activeForResidents(Long tenantId, java.util.Collection<Long> residentIds) {
+        if (residentIds == null || residentIds.isEmpty()) return Map.of();
+        Map<Long, Long> canonicalByInput = new java.util.LinkedHashMap<>();
+        java.util.Set<Long> canonicalIds = new java.util.LinkedHashSet<>();
+        for (Long id : residentIds) {
+            if (id != null && !canonicalByInput.containsKey(id)) {
+                Long canonical = residentDirectory.resolveCanonicalResidentId(id);
+                canonicalByInput.put(id, canonical);
+                canonicalIds.add(canonical);
+            }
+        }
+        if (canonicalIds.isEmpty()) return Map.of();
+        Map<Long, List<AllergySnapshot>> byCanonical = new java.util.LinkedHashMap<>();
+        repository.findByTenantIdAndResidentIdInAndClinicalStatusOrderByRecordedAtDesc(
+                        tenantId, canonicalIds, "ACTIVE")
+                .forEach(value -> byCanonical.computeIfAbsent(value.residentId(), ignored -> new java.util.ArrayList<>())
+                        .add(value.snapshot()));
+        Map<Long, List<AllergySnapshot>> result = new java.util.LinkedHashMap<>();
+        canonicalByInput.forEach((inputId, canonicalId) ->
+                result.put(inputId, byCanonical.getOrDefault(canonicalId, List.of())));
+        return result;
+    }
+
+    @Override
     @Transactional
     public AllergySnapshot recordPositiveDrugSkinTest(Long residentId, Long encounterId, String substanceCode,
                                                       String substanceDisplay, String reactionText,

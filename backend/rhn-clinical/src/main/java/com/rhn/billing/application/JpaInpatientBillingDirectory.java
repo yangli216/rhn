@@ -92,6 +92,44 @@ public class JpaInpatientBillingDirectory implements InpatientBillingDirectory {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public java.util.Map<Long, BillingSummarySnapshot> summarizeAccounts(
+            Long tenantId, java.util.Collection<Long> encounterIds, String currencyCode) {
+        if (encounterIds == null || encounterIds.isEmpty()) return java.util.Map.of();
+        List<PatientAccount> matchedAccounts = accounts.findByTenantIdAndEncounterIdIn(tenantId, encounterIds).stream()
+                .filter(account -> "INPATIENT".equals(account.accountType())
+                        && currencyCode.equals(account.currencyCode()))
+                .toList();
+        if (matchedAccounts.isEmpty()) return java.util.Map.of();
+        List<Long> accountIds = matchedAccounts.stream().map(PatientAccount::id).toList();
+        java.util.Map<Long, BigDecimal> balanceByAccount = new java.util.HashMap<>();
+        ledger.balances(tenantId, accountIds)
+                .forEach(item -> balanceByAccount.put(item.getAccountId(), money(item.getBalance())));
+        java.util.Map<Long, BigDecimal> chargesByAccount = new java.util.HashMap<>();
+        charges.findByTenantIdAndPatientAccountIdInOrderByOccurredAtDescIdDesc(tenantId, accountIds).stream()
+                .filter(charge -> currencyCode.equals(charge.currencyCode()))
+                .forEach(charge -> chargesByAccount.merge(charge.patientAccountId(), money(charge.totalAmount()),
+                        BigDecimal::add));
+        java.util.Map<Long, BigDecimal> depositByAccount = new java.util.HashMap<>();
+        payments.findByTenantIdAndPatientAccountIdInOrderByPaidAtAscIdAsc(tenantId, accountIds).stream()
+                .filter(this::isDeposit)
+                .forEach(payment -> depositByAccount.merge(
+                        payment.patientAccountId(),
+                        availableOriginalDeposit(tenantId, payment).max(BigDecimal.ZERO),
+                        BigDecimal::add));
+        java.util.Map<Long, BillingSummarySnapshot> result = new java.util.LinkedHashMap<>();
+        for (PatientAccount account : matchedAccounts) {
+            BigDecimal deposit = money(depositByAccount.getOrDefault(account.id(), BigDecimal.ZERO));
+            BigDecimal totalCharges = money(chargesByAccount.getOrDefault(account.id(), BigDecimal.ZERO));
+            BigDecimal ledgerBalance = money(balanceByAccount.getOrDefault(account.id(), BigDecimal.ZERO));
+            BigDecimal availableBalance = money(ledgerBalance.negate());
+            result.put(account.encounterId(), new BillingSummarySnapshot(
+                    deposit, totalCharges, availableBalance, ledgerBalance.signum() > 0));
+        }
+        return result;
+    }
+
+    @Override
     @Transactional
     public DepositResult registerDeposit(DepositCommand command) {
         Payment existing = payments.findByTenantIdAndCommandCode(command.tenantId(), command.paymentNo()).orElse(null);

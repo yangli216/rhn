@@ -208,4 +208,40 @@ public final class InpatientViews {
             objectIds = List.copyOf(objectIds);
         }
     }
+
+    public record StationSummaryListView(
+            Instant generatedAt, List<StationPatientSummaryView> patients) {
+        public StationSummaryListView {
+            patients = patients == null ? List.of() : List.copyOf(patients);
+        }
+    }
+
+    public record StationPatientSummaryView(
+            Long episodeId,
+            Long encounterId,
+            Long residentId,
+            @Schema(nullable = true) String residentPhone,
+            @Schema(nullable = true) Long responsibleNurseId,
+            @Schema(nullable = true) String responsibleNurseName,
+            @Schema(nullable = true) String primaryDiagnosisCode,
+            @Schema(nullable = true) String primaryDiagnosisDisplay,
+            String allergyStatus,
+            List<String> allergySubstances,
+            @Schema(nullable = true) String fallRiskLevel,
+            @Schema(nullable = true) String pressureInjuryRiskLevel,
+            List<String> riskFlags,
+            BigDecimal depositAmount,
+            BigDecimal totalChargeAmount,
+            BigDecimal balanceAmount,
+            boolean arrears,
+            @Schema(nullable = true) BigDecimal latestWeightKg,
+            int draftOrderCount,
+            int pendingVerificationOrderCount,
+            int pendingTaskCount,
+            int overdueTaskCount) {
+        public StationPatientSummaryView {
+            allergySubstances = allergySubstances == null ? List.of() : List.copyOf(allergySubstances);
+            riskFlags = riskFlags == null ? List.of() : List.copyOf(riskFlags);
+        }
+    }
 }

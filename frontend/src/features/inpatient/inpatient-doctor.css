@@ -1,0 +1,170 @@
+/* 住院医生站：多患者 Tab 栏、高密度床位卡片与今日工作台 */
+
+/* 顶部多患者切换栏（嵌入 WorkspacePane header，紧贴 PatientContextBar 上方） */
+.inpatient-open-episodes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  /* ui-allow: 多患者切换条微浅底色以形成完整顶栏边界 */
+  background: var(--color-surface-subtle);
+  /* ui-allow: 多患者切换条圆角 */
+  border-radius: var(--radius-md);
+  /* ui-allow: 多患者切换条底部分隔线 */
+  border: 1px solid var(--color-border);
+}
+
+.inpatient-open-episodes__list {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: var(--space-1);
+}
+
+.inpatient-open-episode {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline: var(--space-1);
+  /* ui-allow: 多患者页签静态微胶囊圆角 */
+  border-radius: var(--radius-md);
+  /* ui-allow: 未选中页签淡底色以区分背景 */
+  background: var(--color-surface-subtle);
+  /* ui-allow: 未选中页签边框 */
+  border: 1px solid var(--color-border);
+}
+
+.inpatient-open-episode.is-active {
+  /* ui-allow: 当前激活患者页签品牌浅蓝底色 */
+  background: var(--color-brand-soft);
+  /* ui-allow: 当前激活患者页签品牌边框 */
+  border-color: var(--color-brand-primary);
+}
+
+.inpatient-open-episode__dot {
+  width: var(--space-2);
+  height: var(--space-2);
+  /* ui-allow: 页签异常/草稿提示圆点 */
+  border-radius: var(--radius-round);
+  /* ui-allow: 提示圆点默认信息色 */
+  background: var(--color-info);
+}
+
+.inpatient-open-episode__dot.is-danger {
+  /* ui-allow: 危重/欠费患者提示圆点危险色 */
+  background: var(--color-danger);
+}
+
+.inpatient-open-episodes__aside {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* 床位卡片视图：工具栏、L0 画布与底栏均已沉淀至 FilterToolbar / ClinicalBedCardGrid / StatusFooterBar */
+.inpatient-doctor-bed-view {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.inpatient-doctor-search-form {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.inpatient-doctor-bed-view__canvas {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-3) var(--space-4);
+  overflow: auto;
+}
+.inpatient-doctor-bed-view__canvas.is-surface {
+  padding: 0;
+  /* ui-allow: 列表视图直落纯白底，避免灰舞台内再套白面板 */
+  background: var(--color-surface);
+}
+.inpatient-doctor-surface-panel {
+  flex: none;
+}
+
+/* 今日工作台 */
+.inpatient-doctor-workbench {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-panel-gap);
+}
+
+.inpatient-doctor-workbench__cards {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+/* ui-allow: 工作台统计按钮允许内部多行纵排自适应高度 */
+.inpatient-doctor-workbench__cards > button {
+  height: auto;
+  padding: var(--space-2) var(--space-3);
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.inpatient-doctor-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.inpatient-doctor-stat__label {
+  /* ui-allow: 统计卡标题字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 统计卡标题颜色 */
+  color: var(--color-text-secondary);
+}
+
+.inpatient-doctor-stat__value {
+  /* ui-allow: 统计卡数字字号 */
+  font-size: var(--font-size-h1);
+  /* ui-allow: 统计卡数字字重 */
+  font-weight: var(--font-weight-bold);
+  /* ui-allow: 统计卡数字颜色 */
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.inpatient-doctor-stat.tone-warning .inpatient-doctor-stat__value {
+  /* ui-allow: 待签署/危重统计警告色 */
+  color: var(--color-warning-strong);
+}
+
+.inpatient-doctor-stat.tone-danger .inpatient-doctor-stat__value {
+  /* ui-allow: 欠费预警统计危险色 */
+  color: var(--color-danger-strong);
+}
+
+.inpatient-doctor-stat.tone-info .inpatient-doctor-stat__value {
+  /* ui-allow: 今日入院统计信息色 */
+  color: var(--color-info-strong);
+}
+
+.inpatient-doctor-stat__hint {
+  /* ui-allow: 统计卡说明文字字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 统计卡说明文字颜色 */
+  color: var(--color-text-secondary);
+}

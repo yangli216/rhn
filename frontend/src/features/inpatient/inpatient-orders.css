@@ -91,3 +91,146 @@
 .inpatient-task-actions__blocked { flex: 1 1 100%; color: var(--color-warning); font-size: var(--font-size-small); }
 .inpatient-task-order { min-width: 0; display: grid; gap: var(--space-1); }
 .inpatient-task-result { min-width: 0; display: grid; }
+
+/* 表格列宽比例 */
+.inpatient-col-type { width: 12.25rem; }
+.inpatient-col-item { width: 22%; min-width: 13rem; }
+.inpatient-col-usage { width: 32%; min-width: 20rem; }
+.inpatient-col-instructions { width: 15%; min-width: 9.5rem; }
+.inpatient-col-status { width: 9.5rem; }
+.inpatient-col-actions { width: 9.5rem; }
+
+/* 列表内联医嘱录入行与空提示 */
+.inpatient-inline-composer-row > td {
+  vertical-align: middle;
+  padding-block: var(--space-2);
+  /* ui-allow: 内联连续录入行底色，与已保存医嘱行区分 */
+  background: var(--color-surface-subtle);
+}
+.inpatient-inline-composer-subrow > td {
+  padding-block: var(--space-1);
+  /* ui-allow: 内联录入提示与过敏告警子行底色 */
+  background: var(--color-surface-subtle);
+}
+.inpatient-inline-composer-alerts { display: grid; gap: var(--space-1); }
+.inpatient-inline-composer-alerts > .ui-alert { margin: 0; }
+.inpatient-inline-type-pair { display: grid; grid-template-columns: 4.75rem 6.75rem; gap: var(--space-1); align-items: center; }
+.inpatient-inline-item-cell { min-width: 12rem; }
+.inpatient-inline-item-search { display: flex; align-items: center; gap: var(--space-1); }
+.inpatient-inline-item-search > :first-child { flex: 1 1 0%; min-width: 0; }
+.inpatient-inline-directions-stack { display: grid; gap: var(--space-1); min-width: 0; }
+.inpatient-inline-directions-grid {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1.35fr) minmax(5.5rem, 1fr) minmax(5.5rem, 1fr);
+  gap: var(--space-1);
+  align-items: center;
+  min-width: 0;
+}
+.inpatient-inline-infusion-grid {
+  display: grid;
+  grid-template-columns: minmax(7rem, 1fr) minmax(6rem, 1fr);
+  gap: var(--space-1);
+  align-items: center;
+  min-width: 0;
+}
+/* ui-allow: 内联待保存次要提示文字 */
+.inpatient-inline-composer-hint { color: var(--color-text-secondary); font-size: var(--font-size-small); }
+.inpatient-inline-composer-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--space-1); }
+.inpatient-inline-empty-hint {
+  padding: var(--space-3);
+  text-align: center;
+  color: var(--color-text-secondary); /* ui-allow: 空表格内联引导说明 */
+  font-size: var(--font-size-small); /* ui-allow: 同上 */
+}
+
+/* 追加同组输液会话提示条 */
+.inpatient-grouping-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  /* ui-allow: 成组输液连续录入提示条边框 */
+  border: 1px solid var(--color-info-border);
+  /* ui-allow: 成组输液连续录入提示条底色 */
+  background: var(--color-brand-soft);
+  /* ui-allow: 成组输液提示条圆角 */
+  border-radius: var(--radius-sm);
+  /* ui-allow: 成组输液提示条文字字号 */
+  font-size: var(--font-size-small);
+}
+
+/* 医嘱内容与成组输液括号线可视化 */
+.inpatient-order-item-cell { display: flex; align-items: stretch; gap: var(--space-2); min-width: 0; }
+.inpatient-order-item-main { display: grid; gap: var(--space-1); min-width: 0; flex: 1 1 0%; }
+.inpatient-order-item-title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); }
+/* ui-allow: 同组输液身份说明文字 */
+.inpatient-order-group-meta { color: var(--color-text-secondary); font-size: var(--font-size-small); }
+
+.inpatient-group-bracket { position: relative; width: 0.75rem; flex: none; }
+.inpatient-group-bracket::before,
+.inpatient-group-bracket::after {
+  content: '';
+  position: absolute;
+  left: 0.25rem;
+  /* ui-allow: 输液成组左侧连接括号线颜色 */
+  border-color: var(--color-brand-primary);
+}
+.inpatient-group-bracket.is-head::before {
+  top: 45%;
+  bottom: -0.5rem;
+  width: 0.4rem;
+  /* ui-allow: 输液组首行左上折角线 */
+  border-top: 2px solid var(--color-brand-primary);
+  /* ui-allow: 输液组首行左侧竖线 */
+  border-left: 2px solid var(--color-brand-primary);
+}
+.inpatient-group-bracket.is-mid::before {
+  top: -0.5rem;
+  bottom: -0.5rem;
+  width: 0;
+  /* ui-allow: 输液组中间行贯通竖线 */
+  border-left: 2px solid var(--color-brand-primary);
+}
+.inpatient-group-bracket.is-tail::before {
+  top: -0.5rem;
+  bottom: 45%;
+  width: 0.4rem;
+  /* ui-allow: 输液组末行左下折角线 */
+  border-bottom: 2px solid var(--color-brand-primary);
+  /* ui-allow: 输液组末行左侧竖线 */
+  border-left: 2px solid var(--color-brand-primary);
+}
+.inpatient-group-bracket.is-solo::before {
+  top: 20%;
+  bottom: 20%;
+  width: 0.35rem;
+  /* ui-allow: 单药成组短竖括线 */
+  border-top: 2px solid var(--color-brand-primary);
+  /* ui-allow: 单药成组短竖括线 */
+  border-bottom: 2px solid var(--color-brand-primary);
+  /* ui-allow: 单药成组短竖括线 */
+  border-left: 2px solid var(--color-brand-primary);
+}
+
+/* 用法用量胶囊与执行说明 */
+.inpatient-order-usage-cell { display: grid; gap: var(--space-1); min-width: 0; }
+.inpatient-direction-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.inpatient-direction-chip {
+  padding: 0 var(--space-2);
+  /* ui-allow: 医嘱用法用量参数胶囊边框 */
+  border: 1px solid var(--color-border);
+  /* ui-allow: 医嘱用法用量参数胶囊底色 */
+  background: var(--color-surface-subtle);
+  /* ui-allow: 医嘱用法用量参数胶囊圆角 */
+  border-radius: var(--radius-sm);
+  /* ui-allow: 医嘱用法用量参数胶囊字号 */
+  font-size: var(--font-size-small);
+}
+/* ui-allow: 医嘱用法次要文字 */
+.inpatient-direction-fallback { color: var(--color-text-secondary); font-size: var(--font-size-small); }
+/* ui-allow: 医嘱执行说明次要文字 */
+.inpatient-order-instructions { color: var(--color-text-secondary); font-size: var(--font-size-small); }
+.inpatient-order-status-cell { display: grid; justify-items: center; gap: var(--space-1); }
+/* ui-allow: 医嘱时点排程次要信息 */
+.inpatient-order-task-meta, .inpatient-order-task-progress { color: var(--color-text-secondary); font-size: var(--font-size-small); white-space: nowrap; }

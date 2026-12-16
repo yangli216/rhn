@@ -6,6 +6,18 @@ import java.util.List;
 public interface EncounterDiagnosisDirectory {
     List<DiagnosisSnapshot> findActiveDiagnoses(Long tenantId, Long encounterId, String diagnosisStage);
 
+    default java.util.Map<Long, List<DiagnosisSnapshot>> findActiveDiagnosesByEncounters(
+            Long tenantId, java.util.Collection<Long> encounterIds, String diagnosisStage) {
+        java.util.Map<Long, List<DiagnosisSnapshot>> result = new java.util.LinkedHashMap<>();
+        if (encounterIds == null) return result;
+        for (Long encounterId : encounterIds) {
+            if (encounterId != null && !result.containsKey(encounterId)) {
+                result.put(encounterId, findActiveDiagnoses(tenantId, encounterId, diagnosisStage));
+            }
+        }
+        return result;
+    }
+
     default List<DiagnosisSnapshot> findActivePrimaryDiagnoses(
             Long tenantId, Long encounterId, String diagnosisStage) {
         return findActiveDiagnoses(tenantId, encounterId, diagnosisStage).stream()

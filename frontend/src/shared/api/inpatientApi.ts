@@ -327,6 +327,38 @@ export interface InpatientWardBoard {
   patients: InpatientWardPatient[]
 }
 
+export type InpatientAllergySummaryStatus = 'ALLERGY' | 'NO_KNOWN' | 'UNRECORDED'
+
+export interface InpatientStationPatientSummary {
+  episodeId: string
+  encounterId: string
+  residentId: string
+  residentPhone?: string
+  responsibleNurseId?: string
+  responsibleNurseName?: string
+  primaryDiagnosisCode?: string
+  primaryDiagnosisDisplay?: string
+  allergyStatus: InpatientAllergySummaryStatus
+  allergySubstances: string[]
+  fallRiskLevel?: string
+  pressureInjuryRiskLevel?: string
+  riskFlags: string[]
+  depositAmount: number
+  totalChargeAmount: number
+  balanceAmount: number
+  arrears: boolean
+  latestWeightKg?: number
+  draftOrderCount: number
+  pendingVerificationOrderCount: number
+  pendingTaskCount: number
+  overdueTaskCount: number
+}
+
+export interface InpatientStationSummaryList {
+  generatedAt: string
+  patients: InpatientStationPatientSummary[]
+}
+
 export type InpatientClinicalFactStatus = 'RECORDED' | 'SIGNED' | 'CORRECTED' | 'VOIDED'
 export type InpatientTemperatureSite = 'AXILLARY' | 'ORAL' | 'RECTAL' | 'EAR' | 'FOREHEAD'
 export type InpatientChartEventType =
@@ -1180,6 +1212,10 @@ export function createInpatientApi(client: ApiClient) {
     wardBoard: (from: string, to: string) => {
       const query = new URLSearchParams({ from, to })
       return client.request<InpatientWardBoard>(`/api/inpatient/ward-board?${query}`)
+    },
+    stationSummaries: (status: 'ACTIVE' | 'ALL' = 'ACTIVE') => {
+      const query = new URLSearchParams({ status })
+      return client.request<InpatientStationSummaryList>(`/api/inpatient/station-summaries?${query}`)
     },
     admit: (input: InpatientAdmissionInput) => client.request<InpatientEpisode>('/api/inpatient/admissions', {
       method: 'POST', body: JSON.stringify(input),

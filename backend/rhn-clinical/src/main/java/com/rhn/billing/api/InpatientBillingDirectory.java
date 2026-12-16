@@ -8,6 +8,23 @@ import java.util.List;
 public interface InpatientBillingDirectory {
     AccountSnapshot account(Long tenantId, Long encounterId, String currencyCode);
 
+    default java.util.Map<Long, BillingSummarySnapshot> summarizeAccounts(
+            Long tenantId, java.util.Collection<Long> encounterIds, String currencyCode) {
+        java.util.Map<Long, BillingSummarySnapshot> result = new java.util.LinkedHashMap<>();
+        if (encounterIds == null) return result;
+        for (Long encounterId : encounterIds) {
+            if (encounterId == null || result.containsKey(encounterId)) continue;
+            AccountSnapshot snapshot = account(tenantId, encounterId, currencyCode);
+            BigDecimal totalCharges = snapshot.charges().stream()
+                    .map(PostedCharge::totalAmount)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal balance = snapshot.ledgerBalance().negate();
+            result.put(encounterId, new BillingSummarySnapshot(
+                    snapshot.depositAmount(), totalCharges, balance, snapshot.ledgerBalance().signum() > 0));
+        }
+        return result;
+    }
+
     DepositResult registerDeposit(DepositCommand command);
 
     void postExecutedOrderTask(ExecutedOrderChargeCommand command);
@@ -32,6 +49,13 @@ public interface InpatientBillingDirectory {
                 BigDecimal unitPrice, BigDecimal totalAmount, String currencyCode, Instant occurredAt) {
             this(id, requestId, sourceType, sourceId, requestCode, status, catalogItemId, itemCode, itemName,
                     quantity, unitCode, unitPrice, totalAmount, currencyCode, occurredAt, null, null);
+        }
+    }
+
+    record BillingSummarySnapshot(
+            BigDecimal depositAmount, BigDecimal totalChargeAmount, BigDecimal balanceAmount, boolean arrears) {
+        public static BillingSummarySnapshot empty() {
+            return new BillingSummarySnapshot(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false);
         }
     }
 

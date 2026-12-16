@@ -16,11 +16,47 @@
 .inpatient-pool-row.is-urgent > td:first-child { box-shadow: inset var(--space-1) 0 0 var(--color-warning); }
 .inpatient-pool-badges { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); }
 
-/* 选中患者：左侧窄列表 */
+/* 选中患者：左侧极窄速切栏 */
+.inpatient-station-focused .ui-page-template__master-detail {
+  grid-template-columns: 13rem minmax(0, 1fr);
+}
 .inpatient-rail-search { margin-top: var(--space-2); }
 .inpatient-rail-list { display: flex; flex-direction: column; gap: var(--space-1); }
 /* ui-allow: 窄侧栏条目取消共享列表条目的 4.5rem 最小高度，按两行内容自然收紧 */
 .inpatient-rail-list .ui-list-item { min-height: 0; }
+.inpatient-rail-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.inpatient-rail-entry.is-attention {
+  /* ui-allow: 护士站待复核患者在速切栏的浅橙预警高亮背景 */
+  background: var(--color-warning-soft);
+  /* ui-allow: 速切栏待复核预警条目圆角 */
+  border-radius: var(--radius-md);
+  /* ui-allow: 速切栏待复核预警左侧指示条 */
+  box-shadow: inset var(--space-1) 0 0 var(--color-warning);
+}
+.inpatient-rail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  /* ui-allow: 左侧速切栏底部汇总文字字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 左侧速切栏底部汇总文字颜色 */
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.inpatient-rail-footer .is-warning {
+  /* ui-allow: 待复核人数存在时的警告强调色 */
+  color: var(--color-warning-strong);
+  /* ui-allow: 待复核汇总文字字重 */
+  font-weight: var(--font-weight-semibold);
+}
+.inpatient-rail-footer .is-danger {
+  /* ui-allow: 逾期或欠费人数存在时的危险强调色 */
+  color: var(--color-danger-strong);
+  /* ui-allow: 逾期或欠费汇总文字字重 */
+  font-weight: var(--font-weight-semibold);
+}
 
 /* 在院患者栏折叠：栏宽收成窄条，只留展开按钮与当前患者床号（宽度令牌只在此处定义） */
 .ui-page-template__master-detail:has(.inpatient-rail-collapsed) {
@@ -39,8 +75,9 @@
 }
 .inpatient-station-tabpanel.is-fill { display: flex; flex-direction: column; overflow: hidden; }
 
-/* 病区级页面（病区总览、交接班）：页头与页签之下的内容区占满剩余高度，不额外滚动 */
-.ui-page-template.inpatient-station-area > .inpatient-station-area__body {
+/* 病区级页面（床位卡片、今日工作台、病区总览、交接班）：由 StationWorkspacePage 提供顶栏与画布，这里只留内容高度链 */
+.ui-page-template.inpatient-station-area > .inpatient-station-area__body,
+.ui-station-page.inpatient-station-area .inpatient-station-area__body {
   flex: 1 1 0%;
   min-width: 0;
   min-height: 0;
@@ -48,9 +85,19 @@
   flex-direction: column;
 }
 
-/* 病区总览：指标条固定在上，患者看板与床位板左右并列，各自在面板内滚动 */
-.inpatient-station-overview { flex: 1 1 0%; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--layout-panel-gap); }
+/* 病区总览：指标条与患者/床位双栏放在内衬区，底部统计条紧贴外框底边 */
+.inpatient-station-overview { flex: 1 1 0%; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.inpatient-station-overview__main {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-panel-gap);
+}
 .inpatient-station-overview__metrics { flex: none; }
+.inpatient-station-tabpanel.is-fill:has(> .inpatient-shift-workspace) { padding: var(--space-3) var(--space-4); }
 
 /* 一级页签条与患者上下文条、下方内容左边缘对齐：去掉工作区页签自带的左右内边距 */
 .ui-tabs.inpatient-station-tabbar { padding-inline: 0; }
@@ -67,12 +114,107 @@
 .inpatient-station-panel__body { flex: 1 1 0%; min-height: 0; overflow: auto; }
 .inpatient-station-panel__body.is-padded { padding: var(--space-2) var(--space-3); }
 
-/* 患者上下文条：复用共享 ObjectContextBar compact/embedded 变体，用细分隔线明确区分患者信息与下方业务页签 */
-/* ui-allow: 患者身份信息条与下方工作区页签的层次分隔线 */
-.inpatient-patient-context { min-width: 0; padding-bottom: var(--space-2); margin-bottom: var(--space-1); border-bottom: 1px solid var(--color-border); }
+/* 患者双行高密度上下文条：第 1 行高密度横向身份与诊断告警栏，第 2 行展示住院管理与财务摘要 */
+/* ui-allow: 患者双行信息条与下方工作区页签的层次分隔线 */
+.inpatient-patient-context { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); padding-bottom: var(--space-1); margin-bottom: var(--space-1); border-bottom: 1px solid var(--color-border); }
+.inpatient-context-primary {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+.inpatient-context-primary__identity {
+  min-width: 0;
+  flex: 1 1 0%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.inpatient-context-bed {
+  padding: 0 var(--space-2);
+  /* ui-allow: 床号强调胶囊背景 */
+  background: var(--color-brand-soft);
+  /* ui-allow: 床号强调胶囊文字色 */
+  color: var(--color-brand-strong);
+  /* ui-allow: 床号胶囊圆角 */
+  border-radius: var(--radius-sm);
+  /* ui-allow: 床号胶囊字号与字重 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 床号胶囊字重 */
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+/* ui-allow: 患者姓名重点字号 */
+.inpatient-context-name { font-size: var(--font-size-h3); color: var(--color-text-primary); white-space: nowrap; }
+/* ui-allow: 患者性别年龄病区次要信息 */
+.inpatient-context-meta { font-size: var(--font-size-small); color: var(--color-text-secondary); white-space: nowrap; }
+.inpatient-context-kv {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  /* ui-allow: 主诊断与过敏内联标签字号 */
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+/* ui-allow: 主诊断与过敏内联键名样式 */
+.inpatient-context-kv > em { font-style: normal; color: var(--color-text-secondary); }
 .inpatient-patient-context__badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
-.inpatient-patient-context__actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.inpatient-patient-context__actions { flex: none; display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
 .inpatient-context-copy { padding-inline: var(--space-1); gap: var(--space-1); }
+/* ui-allow: 摘要待汇总占位次要颜色 */
+.inpatient-context-strip dd.is-muted { color: var(--color-text-secondary); font-weight: var(--font-weight-regular); }
+
+.inpatient-context-strip {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  /* ui-allow: 第二行管理与财务摘要条微底色以区隔第一行身份区 */
+  background: var(--color-surface-subtle);
+  /* ui-allow: 第二行摘要条圆角 */
+  border-radius: var(--radius-md);
+  /* ui-allow: 第二行摘要条紧凑字号 */
+  font-size: var(--font-size-small);
+}
+.inpatient-context-strip > div {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.inpatient-context-strip dt {
+  /* ui-allow: 摘要字段标签辅助颜色 */
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+.inpatient-context-strip dt::after {
+  content: '：';
+}
+.inpatient-context-strip dd {
+  margin: 0;
+  /* ui-allow: 摘要字段正文文字对比度 */
+  color: var(--color-text-primary);
+  /* ui-allow: 摘要字段值字重 */
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+.inpatient-context-strip__billing > dd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+.inpatient-context-strip__billing > dd.is-arrears {
+  /* ui-allow: 患者费用欠费状态金额强调色 */
+  color: var(--color-danger-strong);
+  /* ui-allow: 患者欠费金额字重 */
+  font-weight: var(--font-weight-semibold);
+}
 
 /* 专注工作区：标题与 meta 紧贴左侧，所有操作与筛选统一靠右成组，避免 meta 悬浮在中间 */
 .inpatient-station-focused .ui-panel__head.has-actions .ui-panel__meta { margin-left: 0; flex: none; white-space: nowrap; }
@@ -83,3 +225,22 @@
 .inpatient-handover .ui-panel__meta { flex: none; white-space: nowrap; }
 .inpatient-handover__filters { padding: var(--space-1) var(--space-3) var(--space-2); }
 .inpatient-handover__row-aside { display: inline-flex; align-items: center; gap: var(--space-2); }
+
+/* 护士站床位板筛选条与占床摘要 */
+.inpatient-bed-board__filters { flex: none; padding: 0 var(--space-3) var(--space-2); }
+.inpatient-bed__summary {
+  margin-top: var(--space-1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.inpatient-bed__diag {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-secondary); /* ui-allow: 床位卡片主诊断辅助说明 */
+  font-size: var(--font-size-small); /* ui-allow: 床位卡片主诊断字号 */
+}

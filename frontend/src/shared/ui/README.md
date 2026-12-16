@@ -31,6 +31,10 @@
 | `MetricStrip` | 合并格线指标条 | 面板顶部并列的“标签/数值/说明”汇总，`items=[{label,value,note?,tone?}]`；不要再写本地 `Metric` 组件和 `*__metrics` 网格 |
 | `ChoiceChip` | 可开关的选择胶囊 | 症状标签、绿色通道等多选/单选项；`selected` + `onToggle`，aria-pressed。圆角 sm、高度略低于 sm 控件；不要再写 `*-chip--active` |
 | `FormField` | 表单字段 | 标签绑定、错误关联、提示和统一控件样式；`size="sm"` 用于紧凑工具栏/行内编辑，与同行 sm 按钮、下拉同高 |
+| `Input` | 独立单行输入框（工具栏/表格行内无 `<label>` 场景） | 统一边框、圆角、禁用/只读与焦点环，`size="sm" \| "md"` |
+| `FilterToolbar` / `ToolbarSlot` | 工作站单行紧凑工具栏与定宽槽位 | 左右分段插槽、`xs/sm/md/lg` 预设宽度防下拉/搜索撑爆换行，统一 `16px` 左基准线 |
+| `StatusFooterBar` | 底部常驻实时统计条 | 固定 32px 紧凑白底条、等宽数字（`tabular-nums`）、分隔符、语义强调与右侧扩展操作槽位 |
+| `StationWorkspacePage`（`templates/PageTemplates`） | 工作站壳层模板 | 统一白底顶栏（`Tabs` + `actions`）+ `toolbar` + L0 `--color-canvas` 画布 + `footer`，固化两层表面体系 |
 | `Select` | 通用下拉选择 | 单选、多选、名称/值/拼音首字母检索、清空、键盘操作、表单提交 |
 | `DictionarySelect` | 字典下拉选择 | 按字典编码或 ID 加载启用项、名称/编码/拼音检索、编码展示、缓存及单选/多选 |
 | `GridAddressInput` | 标准网格地址录入 | 单字段级联选择，支持省市县 3 级或省市县街道社区 5 级、12 位区划代码/名称/拼音码检索 |
