@@ -52,7 +52,7 @@ export function InpatientWardBoard({ value, loading, error, refreshing = false, 
   error?: unknown
   refreshing?: boolean
   selectedId?: string
-  onSelect: (episodeId: string) => void
+  onSelect: (episodeId: string, target?: 'EXECUTION' | 'MEDICATION') => void
   onRefresh?: () => void
 }) {
   const [filter, setFilter] = useState<WardPatientFilter>('ALL')
@@ -93,19 +93,23 @@ export function InpatientWardBoard({ value, loading, error, refreshing = false, 
     <PanelHead title="病区患者一览"
       meta={`本班 ${clock(value.from)}–${clock(value.to)} · 更新 ${clock(value.generatedAt)}`}
       actions={refreshAction} />
-    <SegmentedControl label="病区患者筛选" value={filter} onChange={(next) => setFilter(next as WardPatientFilter)} items={[
-      { value: 'ALL', label: `全部 (${patients.length})` },
-      { value: 'UNASSIGNED', label: unassignedCount > 0 ? `未分床 (${unassignedCount})` : '未分床' },
-      { value: 'ACTIONABLE', label: actionableCount > 0 ? `待处理 (${actionableCount})` : '待处理' },
-      { value: 'HIGH_CARE', label: highCareCount > 0 ? `重点护理 (${highCareCount})` : '重点护理' },
-    ]} />
+    <div className="inpatient-handover__filters">
+      <SegmentedControl label="病区患者筛选" value={filter} onChange={(next) => setFilter(next as WardPatientFilter)} items={[
+        { value: 'ALL', label: `全部 (${patients.length})` },
+        { value: 'UNASSIGNED', label: unassignedCount > 0 ? `未分床 (${unassignedCount})` : '未分床' },
+        { value: 'ACTIONABLE', label: actionableCount > 0 ? `待处理 (${actionableCount})` : '待处理' },
+        { value: 'HIGH_CARE', label: highCareCount > 0 ? `重点护理 (${highCareCount})` : '重点护理' },
+      ]} />
+    </div>
     {visiblePatients.length === 0 ? (
       <EmptyState icon="clinical" size="compact" title="当前筛选下暂无患者"
         action={<Button type="button" size="sm" variant="secondary" onClick={() => setFilter('ALL')}>查看全部患者</Button>} />
     ) : (
       <div className="inpatient-handover__patients"><SelectableList label="病区患者一览">{visiblePatients.map((patient) =>
         <WardPatientRow key={patient.episodeId} value={patient} active={selectedId === patient.episodeId}
-          onClick={() => onSelect(patient.episodeId)} />)}</SelectableList></div>
+          onClick={() => patient.attentionLevel === 'AWAITING_RECEIPT'
+            ? onSelect(patient.episodeId, 'MEDICATION')
+            : onSelect(patient.episodeId)} />)}</SelectableList></div>
     )}
   </Panel>
 }

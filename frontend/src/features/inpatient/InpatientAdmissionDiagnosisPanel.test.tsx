@@ -62,7 +62,6 @@ describe('InpatientAdmissionDiagnosisPanel', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
     render(<QueryClientProvider client={client}><InpatientAdmissionDiagnosisPanel api={api} episode={episode} /></QueryClientProvider>)
     await userEvent.click(await screen.findByRole('button', { name: '选择中医目录诊断' }))
-    await userEvent.click(screen.getByRole('button', { name: '添加诊断' }))
     expect(screen.getByText(/中医病名/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '保存诊断' }))
     await waitFor(() => expect(saveAdmissionDiagnoses).toHaveBeenCalledWith(episode.id, expect.objectContaining({ diagnoses: [{

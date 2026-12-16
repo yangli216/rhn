@@ -216,27 +216,75 @@ export function DoctorOrderWorkbench({ initialFilter = 'ALL', api, episode, orde
   onStop: (order: InpatientOrder, reason: string) => Promise<unknown>
 }) {
   const [filter, setFilter] = useState<DoctorOrderFilter>(initialFilter)
-  const hasMatches = filter === 'ALL' || orders.some((order) => order.status === filter)
-  const [composerOpen, setComposerOpen] = useState(false)
-  const requestLeave = useDoctorEdit('医嘱操作', false, busy)
+  const [durationFilter, setDurationFilter] = useState<'ALL' | InpatientOrderDurationType>('ALL')
+  const [composerOpen, setComposerOpen] = useState(!readOnly)
+  const [batchSignNotice, setBatchSignNotice] = useState('')
+  const [batchSigning, setBatchSigning] = useState(false)
+  const matchesFilter = (order: InpatientOrder) => (filter === 'ALL' || order.status === filter)
+    && (durationFilter === 'ALL' || order.durationType === durationFilter)
+  const hasMatches = orders.some(matchesFilter)
+  const requestLeave = useDoctorEdit('医嘱操作', false, busy || batchSigning)
   const closeComposer = () => {
     if (requestLeave) requestLeave('收起开立', () => setComposerOpen(false), '新开医嘱')
     else setComposerOpen(false)
   }
+
+  const drugAllergies = allergies.filter((value) => value.assertionType === 'ALLERGY' && value.categoryCode === 'DRUG')
+  const noKnownDrugAllergy = allergies.some((value) =>
+    value.assertionType === 'NO_KNOWN_ALLERGY' || value.assertionType === 'NO_KNOWN_DRUG_ALLERGY')
+  const draftOrders = orders.filter((order) => order.status === 'DRAFT')
+  const directlySignableDrafts = draftOrders.filter((order) => {
+    if (order.orderCategory !== 'MEDICATION') return true
+    return !allergyLoading && !allergyError && drugAllergies.length === 0 && noKnownDrugAllergy
+  })
+  const handleBatchSign = async () => {
+    if (batchSigning || busy || directlySignableDrafts.length === 0) return
+    setBatchSigning(true)
+    setBatchSignNotice('')
+    let signed = 0
+    let failed = 0
+    try {
+      for (const order of directlySignableDrafts) {
+        try {
+          await onSign(order)
+          signed += 1
+        } catch {
+          failed += 1
+        }
+      }
+      const skipped = draftOrders.length - directlySignableDrafts.length
+      const parts = [
+        signed > 0 ? `已批量签署 ${signed} 条草稿医嘱` : '',
+        skipped > 0 ? `跳过 ${skipped} 条需过敏复核的药品医嘱（请逐条核对签署）` : '',
+        failed > 0 ? `${failed} 条签署失败` : '',
+      ].filter(Boolean)
+      if (parts.length > 0) setBatchSignNotice(`${parts.join('；')}。`)
+    } finally {
+      setBatchSigning(false)
+    }
+  }
+
   const columnCount = readOnly ? 4 : 5
   return <WorkspaceColumns columns="minmax(0, 1fr)" label="住院医嘱">
     <WorkspacePane embedded={embedded} label="患者医嘱" scroll="content" header={<PanelHead title="患者医嘱" meta={`${orders.length} 条`}
-      actions={<>{statusBadge}
+      actions={<div className="inpatient-panel-actions">{statusBadge}
+        <SegmentedControl<'ALL' | InpatientOrderDurationType> label="医嘱时效筛选" value={durationFilter} onChange={setDurationFilter}
+          items={[{ value: 'ALL', label: '全部时效' }, { value: 'LONG_TERM', label: '长期' }, { value: 'TEMPORARY', label: '临时' }]} />
         <SegmentedControl<DoctorOrderFilter> label="医嘱状态筛选" value={filter} onChange={setFilter}
           items={doctorOrderFilters(orders)} />
-        {!readOnly && <Button size="sm" disabled={busy} onClick={() => composerOpen ? closeComposer() : setComposerOpen(true)}>
-        {composerOpen ? '收起开立' : '开立医嘱'}</Button>}</>} />}>
-      {composerOpen && !readOnly && <OrderComposer api={api} episode={episode} busy={busy} orders={orders}
-        onCancel={closeComposer} onCreate={async (input) => {
-          await onCreate(input); setFilter('DRAFT'); setComposerOpen(false)
+        {!readOnly && directlySignableDrafts.length > 1 && <Button size="sm" variant="primary" busy={batchSigning}
+          disabled={busy} onClick={() => void handleBatchSign()}>批量签署草稿 ({directlySignableDrafts.length})</Button>}
+        {!readOnly && <Button size="sm" variant="secondary" disabled={busy || batchSigning}
+          onClick={() => composerOpen ? closeComposer() : setComposerOpen(true)}>
+          {composerOpen ? '收起开立' : '开立医嘱'}</Button>}</div>} />}>
+      {composerOpen && !readOnly && <OrderComposer api={api} episode={episode} busy={busy || batchSigning} orders={orders}
+        allergies={allergies} onCancel={closeComposer} onCreate={async (input) => {
+          await onCreate(input)
+          if (filter !== 'ALL' && filter !== 'DRAFT') setFilter('DRAFT')
         }} />}
+      {batchSignNotice && <Alert tone="info" placement="inline">{batchSignNotice}</Alert>}
       {readOnly && <Alert tone="info" placement="inline">患者已出院，医嘱和执行事实仅供查看。</Alert>}
-      {orders.length === 0 ? <EmptyState icon="clinical" title="暂无住院医嘱" copy={readOnly ? '本次住院没有医嘱记录。' : '点击“开立医嘱”添加药品、诊疗或护理医嘱。'} /> :
+      {orders.length === 0 ? <EmptyState icon="clinical" title="暂无住院医嘱" copy={readOnly ? '本次住院没有医嘱记录。' : '在上方连续录入区检索药品、诊疗或输入护理医嘱。'} /> :
         <TableShell scrollLabel="住院医嘱列表">
           <DataTable aria-label="住院医嘱">
             <thead><tr>
@@ -248,11 +296,11 @@ export function DoctorOrderWorkbench({ initialFilter = 'ALL', api, episode, orde
             </tr></thead>
             <tbody>
               {!hasMatches && <tr><td colSpan={columnCount}><EmptyState title="当前状态下没有医嘱" icon="clinical"
-                action={<Button size="sm" variant="secondary" onClick={() => setFilter('ALL')}>查看全部医嘱</Button>} /></td></tr>}
+                action={<Button size="sm" variant="secondary" onClick={() => { setFilter('ALL'); setDurationFilter('ALL') }}>查看全部医嘱</Button>} /></td></tr>}
               {orders.map((order) => <DoctorOrderRow key={order.id} order={order} columnCount={columnCount}
-                visible={filter === 'ALL' || order.status === filter}
+                visible={matchesFilter(order)}
                 deliveries={deliveries} allergies={allergies} allergyLoading={allergyLoading} allergyError={allergyError}
-                readOnly={readOnly} busy={busy} onSign={onSign} onPlan={onPlan} onStop={onStop} />)}
+                readOnly={readOnly} busy={busy || batchSigning} onSign={onSign} onPlan={onPlan} onStop={onStop} />)}
             </tbody>
           </DataTable>
         </TableShell>}
@@ -260,10 +308,11 @@ export function DoctorOrderWorkbench({ initialFilter = 'ALL', api, episode, orde
   </WorkspaceColumns>
 }
 
-export function OrderComposer({ api, episode, busy, orders = [], onCreate, onCancel }: {
+export function OrderComposer({ api, episode, busy, orders = [], allergies = [], onCreate, onCancel }: {
   api: RhnApi
   episode: InpatientEpisode
   orders?: InpatientOrder[]
+  allergies?: AllergyIntolerance[]
   busy?: boolean
   onCreate: (input: InpatientOrderDraftInput) => Promise<unknown>
   onCancel?: () => void
@@ -281,8 +330,9 @@ export function OrderComposer({ api, episode, busy, orders = [], onCreate, onCan
   const [infusionGroup, setInfusionGroup] = useState('')
   const [infusionRate, setInfusionRate] = useState('')
   const [validation, setValidation] = useState('')
+  const [createdNotice, setCreatedNotice] = useState('')
   useDoctorEdit('新开医嘱', Boolean(medication || service || nursingName || dosage || dosageUnit || route || frequency
-    || instructions || infusionGroup || infusionRate || durationType !== 'TEMPORARY'), false)
+    || instructions || infusionGroup || infusionRate), false)
   const routes = useQuery({
     queryKey: ['inpatient-medication-routes'],
     queryFn: () => api.masterData.activeMedicationRoutes('INPATIENT'),
@@ -351,14 +401,27 @@ export function OrderComposer({ api, episode, busy, orders = [], onCreate, onCan
         infusionGroupId: isInfusion && chosenGroup || undefined,
         infusionRateText: isInfusion && infusionGroup === 'NEW' ? infusionRate.trim() || undefined : undefined,
       })
+      // 连续录入模式：保留当前类别与时效，清空条目字段便于直接录入下一条。
+      setMedication(undefined); setService(undefined); setNursingName('')
+      setDosage(''); setDosageUnit(''); setRoute(''); setFrequency('')
+      setInstructions(''); setInfusionGroup(''); setInfusionRate('')
+      setCreatedNotice(`已加入草稿：${itemName}，可继续录入下一条`)
     } catch { /* Mutation state renders the server error in the workspace alert. */ }
   }
   const loadError = category === 'MEDICATION' && (routes.error || frequencies.error)
+  const matchedComposerAllergies = category === 'MEDICATION' && medication?.raw
+    ? allergies.filter((value) => value.assertionType === 'ALLERGY' && value.categoryCode === 'DRUG'
+      && value.substanceCode?.toLowerCase() === medication.raw.code.toLowerCase())
+    : []
   return <form className="inpatient-order-composer" aria-label="新开医嘱" inert={busy} onSubmit={submit}>
+    {matchedComposerAllergies.length > 0 && <Alert tone="error" placement="inline">
+      过敏高危提醒：患者对「{matchedComposerAllergies.map((item) => item.substanceDisplay).join('、')}」过敏，请谨慎开立并在签署时核实覆盖原因。
+    </Alert>}
+    {createdNotice && <Alert tone="success" placement="inline">{createdNotice}</Alert>}
     {groupUnavailable && <Alert>所选输液组已不可加入，请重新选择输液组或明确选择不成组。</Alert>}
     {(validation || loadError) && <Alert>{validation || (routes.error ? '给药途径数据加载失败' : '频次数据加载失败')}</Alert>}
     <div className="ui-query-filters">
-      <FormField className="inpatient-composer-field--s" label="医嘱类别" required><Select aria-label="医嘱类别" value={category} clearable={false} searchable={false}
+      <FormField className="inpatient-composer-field--xs" label="医嘱类别" required><Select aria-label="医嘱类别" value={category} clearable={false} searchable={false}
         options={[
           { value: 'MEDICATION', label: '药品' },
           { value: 'SERVICE', label: '诊疗' },
@@ -369,7 +432,7 @@ export function OrderComposer({ api, episode, busy, orders = [], onCreate, onCan
           { value: 'TEMPORARY', label: '临时医嘱' },
           { value: 'LONG_TERM', label: '长期医嘱' },
         ]} onChange={(value) => { setDurationType(value as InpatientOrderDurationType); setInfusionGroup(''); setInfusionRate('') }} /></FormField>
-      <FormField className="ui-query-filter--wide" label={`${inpatientOrderCategoryLabel(category)}内容`} required>{category === 'MEDICATION'
+      <FormField className="inpatient-composer-field--item" label={`${inpatientOrderCategoryLabel(category)}内容`} required>{category === 'MEDICATION'
         ? <ClinicalResourceSearch<MedicationKnowledge> api={api} resource="medication" organizationId={episode.organizationId}
           value={medication} onChange={(value) => {
             setMedication(value); const item = value?.raw; setDosage(item?.defaultDose ? String(item.defaultDose) : '')
@@ -381,8 +444,6 @@ export function OrderComposer({ api, episode, busy, orders = [], onCreate, onCan
           aria-label="搜索住院诊疗项目" placeholder="搜索诊疗项目" />
         : <input aria-label="护理医嘱内容" disabled={busy} value={nursingName} maxLength={300} placeholder="如：一级护理、卧床休息"
             onChange={(event) => setNursingName(event.target.value)} />}</FormField>
-    </div>
-    <div className="ui-query-filters">
       {category === 'MEDICATION' && <>
         <FormField className="inpatient-composer-field--dose" label="剂量" required><UnitNumberInput aria-label="住院医嘱剂量"
           value={dosage} unit={dosageUnit} units={doseUnits} min="0.01" step="0.01" placeholder="剂量"
@@ -394,21 +455,23 @@ export function OrderComposer({ api, episode, busy, orders = [], onCreate, onCan
           onChange={(value) => { setFrequency(value); setInfusionGroup(''); setInfusionRate('') }} showValue loading={frequencies.isPending} placeholder="请选择" popoverMinWidth={260}
           options={frequencyOptions} /></FormField>
       </>}
+    </div>
+    <div className="ui-query-filters">
       {isInfusion && <>
-        <FormField label="输液组"><Select aria-label="住院输液组" value={infusionGroup}
+        <FormField className="inpatient-composer-field--s" label="输液组"><Select aria-label="住院输液组" value={infusionGroup}
           options={[{ value: '', label: '不成组' }, { value: 'NEW', label: '新建输液组' },
             ...draftGroups.map((order) => ({ value: order.id, label: `加入 · ${order.itemName}` }))]}
           onChange={(value) => { setInfusionGroup(value); setInfusionRate('') }} clearable={false} /></FormField>
-        {infusionGroup === 'NEW' && <FormField label="滴速"><input aria-label="医嘱滴速" value={infusionRate}
+        {infusionGroup === 'NEW' && <FormField className="inpatient-composer-field--s" label="滴速"><input aria-label="医嘱滴速" value={infusionRate}
           maxLength={80} onChange={(event) => setInfusionRate(event.target.value)} /></FormField>}
       </>}
       <FormField className="inpatient-composer-field--grow" label="执行说明"><input aria-label="住院医嘱执行说明" value={instructions}
         maxLength={2000} placeholder="可选：部位、注意事项或执行要求"
         onChange={(event) => setInstructions(event.target.value)} /></FormField>
-    </div>
-    <div className="inpatient-order-composer__actions">
-      {onCancel && <Button type="button" variant="secondary" onClick={onCancel}>取消</Button>}
-      <Button type="submit" busy={busy} disabled={groupUnavailable}>保存草稿</Button>
+      <div className="inpatient-order-composer__actions">
+        {onCancel && <Button type="button" variant="secondary" onClick={onCancel}>取消</Button>}
+        <Button type="submit" busy={busy} disabled={groupUnavailable}>保存草稿</Button>
+      </div>
     </div>
   </form>
 }

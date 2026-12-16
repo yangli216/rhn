@@ -61,7 +61,7 @@ export function InpatientDoctorStation({ api, clinicalContext }: {
         setRailKeyword('')
         setArea('ORDERS')
       }} /> : <InpatientStationPatientWorkspace title="住院医生站" eyebrow="住院医疗 · 临床工作区"
-        feedback={feedback} episodes={railEpisodes}
+        api={api} feedback={feedback} episodes={railEpisodes}
         selected={patient.selected} selectedId={patient.selectedId} keyword={railKeyword}
         loading={patient.bootstrap.isPending} onKeywordChange={setRailKeyword} onSearch={(event) => event.preventDefault()}
         onSelect={(id) => {

@@ -14,9 +14,10 @@
 .inpatient-nursing__risk-flags > small { margin: 0; }
 
 /* 评估列表 */
-.inpatient-nursing__assessments { display: grid; gap: var(--space-3); }
+.inpatient-nursing__assessments { display: grid; gap: var(--space-2); }
 .inpatient-nursing__assessments article {
-  border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3);
+  /* ui-allow: 评估记录卡片外框 */
+  border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3);
 }
 .inpatient-nursing__assessments article > header {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
@@ -28,8 +29,8 @@
 
 /* 录入表单 */
 .inpatient-nursing__form {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3);
-  padding: var(--space-3);
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
 }
 .inpatient-nursing__form > .ui-alert,
 .inpatient-nursing__form .is-wide,

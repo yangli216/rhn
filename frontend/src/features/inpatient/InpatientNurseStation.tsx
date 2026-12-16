@@ -105,12 +105,12 @@ export function InpatientNurseStation({ api, clinicalContext }: {
     </Alert>}
   </> : undefined
   /** 从病区看板、床位板或患者池进入某位患者的工作区。 */
-  const openPatient = (id: string) => {
+  const openPatient = (id: string, nextArea: NurseArea = 'EXECUTION') => {
     // 患者池正按关键词筛选且不含该患者时，先清除筛选，否则选中会被立即复位。
     if (!scopedEpisodes.some((value) => value.id === id)) patient.clearSearch()
     patient.setSelectedId(id)
     setSection('PATIENTS')
-    setArea('EXECUTION')
+    setArea(nextArea)
   }
   // 各页签对应不同的页面骨架，切换时页签条会重新挂载；用固定 id 在切换后把焦点还给当前页签，保证键盘连续操作。
   const focusSection = useRef<NurseSection | null>(null)
@@ -143,8 +143,7 @@ export function InpatientNurseStation({ api, clinicalContext }: {
 
 
   return <>
-    {section === 'OVERVIEW' ? <InpatientStationAreaPage {...pageProps}
-      description="病区运行指标、患者看板和床位状态；点击患者进入其工作区。">
+    {section === 'OVERVIEW' ? <InpatientStationAreaPage {...pageProps}>
       <InpatientStationTabPanel id="nurse-overview-panel" fill>
         <div className="inpatient-station-overview">
           <div className="inpatient-station-overview__metrics">
@@ -165,10 +164,9 @@ export function InpatientNurseStation({ api, clinicalContext }: {
     </InpatientStationAreaPage>
     : section === 'HANDOFF' ? null
     : !patient.selected ? <InpatientPatientPool {...pageProps} wardControl={wardActions}
-      description="先处理危重、逾期和重点护理患者，也可以按床号、住院号或姓名定位。"
       episodes={scopedEpisodes} keyword={patient.keyword} loading={patient.bootstrap.isPending}
       onKeywordChange={patient.setKeyword} onSearch={patient.search} onSelect={openPatient} />
-    : <InpatientStationPatientWorkspace {...pageProps} episodes={scopedEpisodes}
+    : <InpatientStationPatientWorkspace {...pageProps} api={api} episodes={scopedEpisodes}
       selected={patient.selected} selectedId={patient.selectedId} keyword={patient.keyword}
       loading={patient.bootstrap.isPending} onKeywordChange={patient.setKeyword} onSearch={patient.search}
       onSelect={patient.setSelectedId} onBack={() => {
@@ -201,7 +199,8 @@ export function InpatientNurseStation({ api, clinicalContext }: {
       {area === 'NURSING' && <InpatientStationTabPanel id="nurse-nursing-panel" fill>
       <InpatientNursingWorkspace api={api} episode={patient.selected} /></InpatientStationTabPanel>}
       {area === 'TEMPERATURE' && <InpatientStationTabPanel id="nurse-temperature-panel" fill>
-      <InpatientTemperatureChartPanel api={api} episode={patient.selected} /></InpatientStationTabPanel>}
+      <InpatientTemperatureChartPanel api={api} episode={patient.selected}
+        organizationName={clinicalContext.organization.name} /></InpatientStationTabPanel>}
     </InpatientStationPatientWorkspace>}
     {handoffVisited && <Activity mode={section === 'HANDOFF' ? 'visible' : 'hidden'}>
       <InpatientStationAreaPage {...pageProps} areaTabs={section === 'HANDOFF' ? sectionTabs : undefined}

@@ -763,7 +763,7 @@ export function StatusBadge({ tone = 'neutral', children, className = '' }: Prop
   return <span className={`ui-badge ui-badge--${tone} ${className}`}>{children}</span>
 }
 
-export function ObjectContextBar({ avatar, eyebrow, title, description, identityStatus, facts, support, actions }: {
+export function ObjectContextBar({ avatar, eyebrow, title, description, identityStatus, facts, support, actions, compact = false, embedded = false }: {
   avatar: string
   eyebrow?: string
   title: string
@@ -772,8 +772,12 @@ export function ObjectContextBar({ avatar, eyebrow, title, description, identity
   facts?: Array<{ label: string; value: ReactNode }>
   support?: ReactNode
   actions?: ReactNode
+  compact?: boolean
+  embedded?: boolean
 }) {
-  return <section className="ui-context-bar" aria-label={`${title}业务上下文`}>
+  const classes = ['ui-context-bar', compact ? 'ui-context-bar--compact' : '', embedded ? 'ui-context-bar--embedded' : '']
+    .filter(Boolean).join(' ')
+  return <section className={classes} aria-label={`${title}业务上下文`}>
     <div className="ui-context-bar__avatar" aria-hidden="true">{avatar}</div>
     <div className="ui-context-bar__identity">
       {eyebrow && <span className="ui-eyebrow">{eyebrow}</span>}

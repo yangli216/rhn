@@ -24,11 +24,14 @@
   border-radius: var(--radius-md);
 }
 .inpatient-order-composer > .ui-alert { margin: 0; }
-.inpatient-order-composer .ui-query-filters > .inpatient-composer-field--s { width: var(--layout-query-field-width); }
-.inpatient-order-composer .ui-query-filters > .inpatient-composer-field--dose { width: calc(var(--layout-query-field-width) * 1.5); }
-.inpatient-order-composer .ui-query-filters > .inpatient-composer-field--grow { flex: 1 1 var(--layout-query-field-width); width: auto; }
-/* 表单操作靠右成组：取消在左、主操作在最右 */
-.inpatient-order-composer__actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.inpatient-order-composer .ui-query-filters { align-items: flex-end; gap: var(--space-2); }
+.inpatient-order-composer .ui-query-filters > .inpatient-composer-field--xs { width: 6.75rem; }
+.inpatient-order-composer .ui-query-filters > .inpatient-composer-field--s { width: 8.5rem; }
+.inpatient-order-composer .ui-query-filters > .inpatient-composer-field--dose { width: 11.5rem; }
+.inpatient-order-composer .ui-query-filters > .inpatient-composer-field--item { flex: 1 1 15rem; min-width: 12rem; width: auto; }
+.inpatient-order-composer .ui-query-filters > .inpatient-composer-field--grow { flex: 1 1 14rem; min-width: 10rem; width: auto; }
+/* 表单操作与第二行执行说明底对齐靠右成组，消除多余第三行留白 */
+.inpatient-order-composer__actions { flex: none; display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 
 /* 医嘱行内操作与展开区 */
 .inpatient-row-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--space-1); }

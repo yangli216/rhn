@@ -1884,6 +1884,17 @@ button.ui-tree-panel__chevron:hover, button.ui-tree-panel__chevron:focus-visible
 .ui-context-bar__fact dt { color: var(--color-text-secondary); font-size: var(--font-size-small); }
 .ui-context-bar__fact dd { margin: var(--space-1) 0 0; font-size: var(--font-size-small); font-weight: var(--font-weight-semibold); }
 .ui-context-bar__actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-3); }
+.ui-context-bar--compact { margin-bottom: var(--space-1); padding: var(--space-1) var(--space-3); gap: var(--space-3); border-radius: var(--radius-md); }
+.ui-context-bar--compact .ui-context-bar__avatar { width: 2.5rem; height: 2.5rem; border-radius: var(--radius-md); font-size: var(--font-size-body); }
+.ui-context-bar--compact .ui-context-bar__identity { min-width: 0; }
+.ui-context-bar--compact .ui-context-bar__identity h1 { margin: 0; font-size: var(--font-size-h3); line-height: var(--line-height-heading); white-space: nowrap; }
+.ui-context-bar--compact .ui-context-bar__identity p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-context-bar--compact .ui-context-bar__facts { min-width: 0; margin: 0; gap: 0; }
+.ui-context-bar--compact .ui-context-bar__fact { min-width: 0; flex: none; padding-inline: var(--space-3); }
+.ui-context-bar--compact .ui-context-bar__fact:last-child { padding-right: 0; }
+.ui-context-bar--compact .ui-context-bar__fact dd { margin-top: 0; white-space: nowrap; }
+.ui-context-bar--compact .ui-context-bar__actions { gap: var(--space-2); }
+.ui-context-bar--embedded { margin: 0; padding: var(--space-1) 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 
 .ui-action-menu { position: relative; flex: none; }
 .ui-action-menu__items { position: absolute; top: calc(100% + var(--space-1)); inset-inline-end: 0; z-index: var(--z-popover); min-width: max-content; padding: var(--space-1); display: grid; gap: var(--space-1); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-panel); }

@@ -25,6 +25,7 @@ export function InpatientAdmissionDiagnosisPanel({ api, episode, variant = 'edit
   const [dirty, setDirty] = useState(false)
   const [diagnoses, setDiagnoses] = useState<InpatientAdmissionDiagnosis[]>([])
   const [selected, setSelected] = useState<ClinicalResourceOption<DiseaseConcept>>()
+  const [duplicateNotice, setDuplicateNotice] = useState('')
   const [initializedEpisode, setInitializedEpisode] = useState('')
   const commandCodeRef = useRef<string>(nextDiagnosisCommandCode())
 
@@ -89,9 +90,15 @@ export function InpatientAdmissionDiagnosisPanel({ api, episode, variant = 'edit
 
   const primary = diagnoses.find((value) => value.diagnosisType === 'PRIMARY')
   const loadedForEpisode = initializedEpisode === episode.id && !query.isPending && !query.isError
-  const addSelected = () => {
-    const disease = selected?.raw
-    if (!disease || diagnoses.some((value) => value.code.toLowerCase() === disease.code.toLowerCase())) return
+  const appendDisease = (option?: ClinicalResourceOption<DiseaseConcept>) => {
+    const disease = option?.raw
+    if (!disease) return
+    if (diagnoses.some((value) => value.code.toLowerCase() === disease.code.toLowerCase())) {
+      setDuplicateNotice(`诊断「${disease.display}」已在列表中，无需重复添加。`)
+      setSelected(undefined)
+      return
+    }
+    setDuplicateNotice('')
     updateDiagnoses((current) => [...current, {
       diagnosisStage: 'ADMISSION', code: disease.code, display: disease.display,
       conceptId: disease.id, diagnosisDomain: disease.sdDiagnosisDomain,
@@ -113,6 +120,7 @@ export function InpatientAdmissionDiagnosisPanel({ api, episode, variant = 'edit
       </>} />
     <div className="inpatient-station-panel__body">
     {(query.error || save.error) && <Alert>{errorMessage(query.error || save.error)}</Alert>}
+    {duplicateNotice && <Alert tone="info" placement="inline">{duplicateNotice}</Alert>}
     {query.isPending ? <LoadingState label="正在读取入院诊断…" /> : query.isError ? (
       <EmptyState icon="stethoscope" tone="warning" title="入院诊断加载失败"
         copy="为防止误覆盖患者记录，已清空本地缓存并禁用保存；请重试加载。"
@@ -120,8 +128,10 @@ export function InpatientAdmissionDiagnosisPanel({ api, episode, variant = 'edit
     ) : <>
       {canEdit && <div className="inpatient-admission-diagnoses__add">
         <ClinicalResourceSearch<DiseaseConcept> api={api} resource="diagnosis" value={selected}
-          onChange={setSelected} aria-label="搜索入院诊断" placeholder="疾病名称、ICD 编码或拼音码" />
-        <Button variant="secondary" aria-label="添加诊断" disabled={!selected} onClick={addSelected}>添加</Button>
+          onChange={(option) => {
+            if (option) appendDisease(option)
+            else setSelected(undefined)
+          }} aria-label="搜索入院诊断" placeholder="输入疾病名称、ICD 编码或拼音码，选中即加入列表" />
       </div>}
       {diagnoses.length === 0 ? <EmptyState icon="stethoscope" tone="neutral" title="尚未记录入院诊断"
         copy={readOnly ? '本次住院未留下结构化入院诊断。' : '先检索疾病，首条诊断会自动设为主要诊断。'} />

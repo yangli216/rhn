@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
@@ -35,8 +35,7 @@ function renderStation() {
 const click = async (name: string | RegExp) => userEvent.click(await screen.findByRole('button', { name }))
 async function startOrder() {
   await click(/进入01床张三/)
-  await click('开立医嘱')
-  await userEvent.click(screen.getByRole('combobox', { name: '医嘱类别' }))
+  await userEvent.click(await screen.findByRole('combobox', { name: '医嘱类别' }))
   await userEvent.click(screen.getByRole('option', { name: '护理' }))
   await userEvent.type(screen.getByLabelText('护理医嘱内容'), '原患者草稿')
 }
@@ -55,7 +54,6 @@ describe('住院医生站患者切换', () => {
     await click(/02床.*李四/)
     await click('放弃修改并切换患者')
     expect(screen.getByLabelText('李四患者上下文')).toBeInTheDocument()
-    await click('开立医嘱')
     expect(screen.queryByDisplayValue('原患者草稿')).not.toBeInTheDocument()
     expect(api.createOrderDraft).not.toHaveBeenCalled()
   })
@@ -91,7 +89,7 @@ describe('住院医生站患者切换', () => {
     await userEvent.click(screen.getByRole('radio', { name: /待护士核对/ }))
     expect(screen.getByText('已签项目')).toBeInTheDocument()
     await click(/02床.*李四/)
-    expect(await screen.findByRole('radio', { name: /全部/ })).toBeChecked()
+    await waitFor(() => expect(within(screen.getByRole('radiogroup', { name: '医嘱状态筛选' })).getByRole('radio', { name: /全部/ })).toBeChecked())
     expect(screen.queryByText('已签项目')).not.toBeInTheDocument()
   })
 
@@ -150,7 +148,8 @@ describe('住院医生站患者切换', () => {
     expect(screen.getByLabelText('张三患者上下文')).toBeInTheDocument()
     expect(screen.getByLabelText('护理医嘱内容')).toBeDisabled()
     finish()
-    await screen.findByRole('button', { name: '开立医嘱' })
+    await screen.findByText(/已加入草稿：原患者草稿/)
+    expect(screen.getByLabelText('护理医嘱内容')).toHaveValue('')
     await click(/02床.*李四/)
     expect(await screen.findByLabelText('李四患者上下文')).toBeInTheDocument()
   })

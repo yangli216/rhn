@@ -1,9 +1,228 @@
 .inpatient-temperature-panel { height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-.inpatient-temperature-panel > .ui-page-template__pane-body { display: flex; flex-direction: column; gap: var(--layout-section-gap); }
-.inpatient-temperature-panel > .ui-page-template__pane-body > * { flex: none; }
-.inpatient-temperature-head__actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
-.inpatient-temperature-head__actions > strong { min-width: 8.75rem; font-size: var(--font-size-small); text-align: center; font-variant-numeric: tabular-nums; }
-.inpatient-temperature-chart { display: grid; gap: var(--space-2); }
+.inpatient-temperature-panel > .ui-page-template__pane-body {
+  flex: 1 1 0%;
+  min-height: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+}
+.inpatient-temperature-panel > .ui-page-template__pane-body > .ui-alert {
+  flex: none;
+  margin: var(--space-2) var(--space-3);
+}
+
+.inpatient-temperature-head__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* 主作业舞台：浅灰纸质画布居中 + 右侧可收起工作栏 */
+.inpatient-temperature-stage {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.inpatient-temperature-canvas-stage {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-4);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  /* ui-allow: 纸质体温单画布浅灰衬底，凸显 A4 纸张边界 */
+  background: var(--color-surface-subtle);
+}
+
+.inpatient-temperature-scale-box {
+  flex: none;
+  position: relative;
+}
+
+.inpatient-temperature-scale-inner {
+  width: 794px;
+  height: 1123px;
+  transform-origin: top left;
+}
+
+.inpatient-temperature-canvas {
+  min-width: 0;
+}
+
+/* 右侧可收起紧凑侧栏 */
+.inpatient-temperature-drawer {
+  width: 23.5rem;
+  flex: none;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* ui-allow: 体温单右侧录入/明细辅助栏背景 */
+  background: var(--color-surface);
+  /* ui-allow: 体温单右侧录入/明细辅助栏分隔线 */
+  border-left: 1px solid var(--color-border);
+}
+
+.inpatient-temperature-drawer__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  /* ui-allow: 辅助栏标题分隔线 */
+  border-bottom: 1px solid var(--color-border);
+}
+
+.inpatient-temperature-drawer__body {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.inpatient-temperature-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.inpatient-vital-form,
+.inpatient-chart-event-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.inpatient-temperature-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  /* ui-allow: 体征表单临床分组虚线分隔 */
+  border-bottom: 1px dashed var(--color-border);
+}
+
+.inpatient-temperature-group:last-of-type {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.inpatient-temperature-group__title {
+  /* ui-allow: 临床表单分组小标题字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 临床表单分组小标题字重 */
+  font-weight: var(--font-weight-semibold);
+  /* ui-allow: 临床表单分组小标题颜色 */
+  color: var(--color-text-secondary);
+}
+
+.inpatient-temperature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  align-items: end;
+}
+
+.inpatient-temperature-grid .is-span-2 {
+  grid-column: 1 / -1;
+}
+
+.inpatient-temperature-drawer__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  /* ui-allow: 表单底部操作区上分隔线 */
+  border-top: 1px solid var(--color-border);
+}
+
+.inpatient-temperature-drawer__hint {
+  /* ui-allow: 只读说明辅助文字字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 只读说明辅助文字颜色 */
+  color: var(--color-text-secondary);
+}
+
+/* 底部微状态与周次翻页条 */
+.inpatient-temperature-statusbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  /* ui-allow: 底部微状态栏背景 */
+  background: var(--color-surface);
+  /* ui-allow: 底部微状态栏分隔线 */
+  border-top: 1px solid var(--color-border);
+  /* ui-allow: 底部微状态栏字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 底部微状态栏文字颜色 */
+  color: var(--color-text-secondary);
+}
+
+.inpatient-temperature-statusbar__left,
+.inpatient-temperature-statusbar__right,
+.inpatient-temperature-zoom-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.inpatient-temperature-statusbar__week {
+  min-width: 5.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  /* ui-allow: 周次标识字重 */
+  font-weight: var(--font-weight-semibold);
+  /* ui-allow: 周次标识文字对比度 */
+  color: var(--color-text-primary);
+}
+
+.inpatient-temperature-statusbar__legend {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-left: var(--space-2);
+  /* ui-allow: 状态栏图例左分隔线 */
+  border-left: 1px solid var(--color-border);
+}
+
+.inpatient-temperature-statusbar__legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.inpatient-temperature-statusbar__legend i {
+  width: var(--space-4);
+  height: var(--space-1);
+  border-radius: var(--radius-round);
+  /* ui-allow: 图例体温线颜色与 SVG 对应 */
+  background: var(--color-info);
+}
+
+.inpatient-temperature-statusbar__legend i.is-pulse {
+  /* ui-allow: 图例脉搏与基准线颜色与 SVG 对应 */
+  background: var(--color-danger);
+}
+
+/* 保留兼容旧 TemperatureChartView 样式 */
+.inpatient-temperature-chart { display: grid; gap: var(--space-2); padding: var(--space-3); }
 /* ui-allow: 图例为辅助说明 */
 .inpatient-temperature-legend { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); color: var(--color-text-secondary); font-size: var(--font-size-small); }
 .inpatient-temperature-legend span { display: inline-flex; align-items: center; gap: var(--space-1); }
@@ -25,7 +244,6 @@
 .temperature-chart-separator { stroke: var(--color-border-strong); stroke-width: 1.5; }
 .temperature-chart-date { fill: var(--color-text-primary); font-size: var(--font-size-small); font-weight: var(--font-weight-semibold); }
 .temperature-chart-slot, .temperature-chart-axis, .temperature-chart-axis-title, .temperature-chart-row-label, .temperature-chart-summary { fill: var(--color-text-secondary); font-size: var(--font-size-small); font-variant-numeric: tabular-nums; }
-.temperature-chart-slot { font-size: var(--font-size-small); }
 .temperature-chart-axis.is-pulse { fill: var(--color-danger); }
 .temperature-chart-axis-title, .temperature-chart-row-label { font-weight: var(--font-weight-semibold); }
 .temperature-chart-summary { fill: var(--color-text-primary); }
@@ -50,16 +268,3 @@
 .inpatient-temperature-facts { border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
 .inpatient-temperature-facts summary { padding: var(--space-2) var(--space-3); color: var(--color-text-secondary); background: var(--color-surface-subtle); cursor: pointer; font-size: var(--font-size-small); font-weight: var(--font-weight-semibold); }
 .inpatient-temperature-facts p { margin: 0; padding: var(--space-3); color: var(--color-text-secondary); }
-.inpatient-temperature-entry { display: grid; gap: var(--space-2); }
-.inpatient-vital-form, .inpatient-chart-event-form { display: grid; align-items: end; gap: var(--space-2); }
-.inpatient-vital-form { grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); }
-.inpatient-vital-form .is-pressure { grid-column: span 2; }
-.inpatient-vital-form__pressure { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1); }
-.inpatient-chart-event-form { grid-template-columns: minmax(8rem, .8fr) minmax(6rem, .6fr) minmax(7rem, .7fr) minmax(16rem, 2fr) auto; padding-top: var(--space-3); border-top: 1px dashed var(--color-border-strong); }
-.inpatient-chart-event-form .is-event-text { min-width: 0; }
-.inpatient-vital-form > .ui-button, .inpatient-chart-event-form > .ui-button { min-width: 5.25rem; }
-
-@media (max-width: 52rem) {
-  .inpatient-chart-event-form { grid-template-columns: repeat(2, minmax(7rem, 1fr)); }
-  .inpatient-chart-event-form .is-event-text { grid-column: 1 / -1; }
-}

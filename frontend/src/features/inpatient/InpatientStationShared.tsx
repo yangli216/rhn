@@ -6,9 +6,11 @@ import type { InpatientAdmissionWardOption, InpatientBed, InpatientEpisode, Inpa
 import { age, formatTime, formatDateTimeParts } from '../../shared/format'
 import type { RhnApi } from '../../shared/rhnApi'
 import { dictionaryText, inpatientConditionPresentation, inpatientEpisodeStatusPresentation } from '../../shared/presentation'
-import { Button, CellStack, DataTable, DescriptionList, EmptyState, Icon, IconActionButton, ListItemButton, LoadingState, PageHeader, Panel,
-  PanelHead, SearchField, Select, SelectableList, StatChips, StatusBadge, Tag, tableCellClass } from '../../shared/ui'
-import { ListPage, MasterDetailPage } from '../../shared/ui/templates/PageTemplates'
+import { useFocusLayout } from '../../shared/hooks/focusLayout'
+import { Button, CellStack, DataTable, DescriptionList, EmptyState, Icon, IconActionButton, ListItemButton, LoadingState,
+  ObjectContextBar, PageHeader, Panel, PanelHead, SearchField, Select, SelectableList, SplitWorkspace, StatChips,
+  StatusBadge, Tag, Tooltip, tableCellClass } from '../../shared/ui'
+import { ListPage, WorkspacePane } from '../../shared/ui/templates/PageTemplates'
 import { useLoadedSystemEnumName, useSystemEnum } from '../../shared/ui/useSystemEnum'
 import './inpatient-station.css'
 
@@ -444,9 +446,10 @@ function PatientPoolRow({ episode, onSelect }: { episode: InpatientEpisode; onSe
   </tr>
 }
 
-/** 选中患者后的工作区：左侧窄患者列表 + 右侧（患者上下文条、一级页签、填满剩余高度的页签内容）。 */
-export function InpatientStationPatientWorkspace({ title, eyebrow, description, feedback, areaTabs, episodes, selected, selectedId,
+/** 选中患者后的工作区：复用门诊专注布局（自动收起主导航、去掉重复 PageHeader），左侧窄患者列表 + 右侧 ObjectContextBar 患者条、页签与内容。 */
+export function InpatientStationPatientWorkspace({ title, feedback, areaTabs, api, episodes, selected, selectedId,
   keyword, loading, onKeywordChange, onSearch, onSelect, onBack, actions, tabs, children }: StationPageProps & {
+  api?: RhnApi
   episodes: InpatientEpisode[]
   selected: InpatientEpisode
   selectedId: string
@@ -462,43 +465,47 @@ export function InpatientStationPatientWorkspace({ title, eyebrow, description, 
   /** 页签内容，用 InpatientStationTabPanel 包裹。 */
   children: ReactNode
 }) {
+  useFocusLayout()
   // 左侧“在院患者”栏可折叠让出宽度（如住院病历页签）；折叠后保留窄条、展开按钮与当前患者床号。
   const [railCollapsed, setRailCollapsed] = useState(false)
-  return <MasterDetailPage title={title} eyebrow={eyebrow}
-    description={description ?? `正在处理 ${selected.bedNo ?? '未分床'} · ${selected.residentName}`}
-    feedback={pageTop(areaTabs, feedback)}
-    navigationLabel="在院患者列表" navigationResetScrollKey={keyword}
-    navigationHeader={railCollapsed
-      ? <div className="inpatient-rail-collapsed">
-        <IconActionButton label="展开在院患者列表" icon={<Icon name="chevron-right" />}
-          onClick={() => setRailCollapsed(false)} />
-      </div>
-      : <>
-        <PanelHead title="在院患者" meta={`${episodes.length} 位`}
-          actions={<IconActionButton label="折叠在院患者列表" icon={<Icon name="chevron-left" />}
-            onClick={() => setRailCollapsed(true)} />} />
-        <form onSubmit={onSearch} className="inpatient-rail-search">
-          <SearchField label="筛选在院患者" value={keyword} onChange={onKeywordChange} placeholder="住院号 / 床号 / 姓名" />
-        </form>
-      </>}
-    navigation={railCollapsed
-      ? <span className="inpatient-rail-collapsed__bed" title={`${bedLabel(selected.bedNo)} ${selected.residentName}`}>
-        {bedLabel(selected.bedNo)}</span>
-      : loading ? <LoadingState label="加载患者…" /> : episodes.length === 0
-        ? <EmptyState icon="clinical" size="compact" title="没有匹配的患者" />
-        : <SelectableList label="在院患者" className="inpatient-rail-list">
-          {episodes.map((episode) => <ListItemButton key={episode.id} selected={episode.id === selectedId}
-            title={bedLabel(episode.bedNo)} badge={<ConditionBadge episode={episode} />}
-            meta={`${episode.residentName} · ${demographics(episode)}`}
-            onSelect={() => onSelect(episode.id)} />)}
-        </SelectableList>}
-    detailLabel={`${title}患者工作区`} detailScroll="content" detailResetScrollKey={selectedId}
-    detailHeader={<>
-      <PatientContextBar episode={selected} actions={actions} onBack={onBack} />
-      {tabs}
-    </>}>
-    <Fragment key={selected.id}>{children}</Fragment>
-  </MasterDetailPage>
+  return <section className="ui-page-template inpatient-station-focused" aria-label={title}>
+    {pageTop(areaTabs, feedback)}
+    <SplitWorkspace className="ui-page-template__master-detail">
+      <WorkspacePane label="在院患者列表" resetScrollKey={keyword}
+        header={railCollapsed
+          ? <div className="inpatient-rail-collapsed">
+            <IconActionButton label="展开在院患者列表" icon={<Icon name="chevron-right" />}
+              onClick={() => setRailCollapsed(false)} />
+          </div>
+          : <>
+            <PanelHead title="在院患者" meta={`${episodes.length} 位`}
+              actions={<IconActionButton label="折叠在院患者列表" icon={<Icon name="chevron-left" />}
+                onClick={() => setRailCollapsed(true)} />} />
+            <form onSubmit={onSearch} className="inpatient-rail-search">
+              <SearchField label="筛选在院患者" value={keyword} onChange={onKeywordChange} placeholder="住院号 / 床号 / 姓名" />
+            </form>
+          </>}>
+        {railCollapsed
+          ? <span className="inpatient-rail-collapsed__bed" title={`${bedLabel(selected.bedNo)} ${selected.residentName}`}>
+            {bedLabel(selected.bedNo)}</span>
+          : loading ? <LoadingState label="加载患者…" /> : episodes.length === 0
+            ? <EmptyState icon="clinical" size="compact" title="没有匹配的患者" />
+            : <SelectableList label="在院患者" className="inpatient-rail-list">
+              {episodes.map((episode) => <ListItemButton key={episode.id} selected={episode.id === selectedId}
+                title={bedLabel(episode.bedNo)} badge={<ConditionBadge episode={episode} />}
+                meta={`${episode.residentName} · ${demographics(episode)}`}
+                onSelect={() => onSelect(episode.id)} />)}
+            </SelectableList>}
+      </WorkspacePane>
+      <WorkspacePane label={`${title}患者工作区`} scroll="content" resetScrollKey={selectedId}
+        header={<>
+          <PatientContextBar api={api} episode={selected} actions={actions} onBack={onBack} />
+          {tabs}
+        </>}>
+        <Fragment key={selected.id}>{children}</Fragment>
+      </WorkspacePane>
+    </SplitWorkspace>
+  </section>
 }
 
 /**
@@ -523,34 +530,78 @@ export function InpatientStationTabPanel({ id, fill = false, children }: { id: s
   return <div className={`inpatient-station-tabpanel ${fill ? 'is-fill' : ''}`.trim()} role="tabpanel" id={id}>{children}</div>
 }
 
+function CopyableIdentifier({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = window.setTimeout(() => setCopied(false), 1800)
+    return () => window.clearTimeout(timer)
+  }, [copied])
+  return <Tooltip content={copied ? '已复制' : `点击复制${label}`}>
+    <Button variant="text" size="sm" type="button" className="inpatient-context-copy"
+      aria-label={`复制${label} ${value}`}
+      onClick={() => {
+        void navigator.clipboard?.writeText(value).then(() => setCopied(true)).catch(() => undefined)
+      }}><span>{value}</span><Icon name="copy" /></Button>
+  </Tooltip>
+}
+
+function InpatientAllergyBadge({ api, residentId }: { api: RhnApi; residentId: string }) {
+  const query = useQuery({
+    queryKey: ['resident-allergies', residentId],
+    queryFn: () => api.residents.allergies(residentId),
+    enabled: Boolean(residentId) && typeof api.residents?.allergies === 'function',
+    staleTime: 60_000,
+  })
+  if (query.isPending) return <StatusBadge tone="neutral">核对中…</StatusBadge>
+  if (query.isError) return <StatusBadge tone="warning">过敏读取失败</StatusBadge>
+  const list = query.data ?? []
+  const actual = list.filter((item) => item.assertionType === 'ALLERGY')
+  const noKnown = list.some((item) => item.assertionType !== 'ALLERGY')
+  if (actual.length > 0) {
+    const text = `${actual.slice(0, 2).map((item) => item.substanceDisplay).join('、')}${actual.length > 2 ? `等${actual.length}项` : ''}`
+    return <Tooltip content={`已知过敏：${actual.map((item) => item.substanceDisplay).join('、')}`}>
+      <StatusBadge tone="danger">过敏：{text}</StatusBadge>
+    </Tooltip>
+  }
+  return <StatusBadge tone={noKnown ? 'success' : 'neutral'}>{noKnown ? '无已知过敏' : '未核对'}</StatusBadge>
+}
+
 /**
- * 住院患者上下文条（一行）：姓名性别年龄、病情/护理级别/付费方式徽标、床号/住院号/病区/入院信息、
- * 操作区与返回患者池。医生站、护士站及后续住院工作区复用。
+ * 住院患者上下文条：对齐门诊 ObjectContextBar（头像、病情/护理/付费徽标、住院号与档案号一键复制、过敏风险提示与紧凑操作）。
  */
-export function PatientContextBar({ episode, actions, onBack }: {
+export function PatientContextBar({ api, episode, actions, onBack }: {
+  api?: RhnApi
   episode: InpatientEpisode
   actions?: ReactNode
   onBack?: () => void
 }) {
-  return <section className="inpatient-patient-context" aria-label={`${episode.residentName}患者上下文`}>
-    {onBack && <Button size="sm" variant="text" onClick={onBack}><Icon name="arrow-left" />患者池</Button>}
-    <div className="inpatient-patient-context__identity">
-      <h2>{episode.residentName}</h2>
-      <small>{demographics(episode)}</small>
-    </div>
-    <div className="inpatient-patient-context__badges">
-      <StatusBadge tone="info">{dictionaryText(episode.paymentMethodCodeText, episode.paymentMethodCode, '付费方式未登记')}</StatusBadge>
-      <ConditionBadge episode={episode} />
-      <StatusBadge tone="neutral">{dictionaryText(episode.nursingLevelCodeText, episode.nursingLevelCode, '护理级别未登记')}</StatusBadge>
-    </div>
-    <DescriptionList variant="plain" columns={4} className="inpatient-patient-context__facts" items={[
-      { label: '床号', value: bedLabel(episode.bedNo) },
-      { label: '住院号', value: episode.episodeNo },
-      { label: '病区', value: episode.wardName ?? episode.departmentName },
-      { label: '入院', value: `${formatDate(episode.admittedAt)} · 第${inpatientDay(episode.admittedAt)}天` },
-    ]} />
-    {actions && <div className="inpatient-patient-context__actions">{actions}</div>}
-  </section>
+  const locationText = [episode.wardName ?? episode.departmentName, episode.roomName, bedLabel(episode.bedNo)]
+    .filter(Boolean).join(' · ')
+  const canCheckAllergy = Boolean(api && typeof api.residents?.allergies === 'function')
+  return <div className="inpatient-patient-context" aria-label={`${episode.residentName}患者上下文`}>
+    <ObjectContextBar
+      compact
+      embedded
+      avatar={episode.residentName.slice(-1)}
+      title={episode.residentName}
+      description={`${demographics(episode)} · ${locationText}`}
+      identityStatus={<span className="inpatient-patient-context__badges">
+        <ConditionBadge episode={episode} />
+        <StatusBadge tone="neutral">{dictionaryText(episode.nursingLevelCodeText, episode.nursingLevelCode, '护理级别未登记')}</StatusBadge>
+        <StatusBadge tone="info">{dictionaryText(episode.paymentMethodCodeText, episode.paymentMethodCode, '付费方式未登记')}</StatusBadge>
+      </span>}
+      facts={[
+        { label: '住院号', value: <CopyableIdentifier label="住院号" value={episode.episodeNo} /> },
+        ...(episode.healthRecordNo ? [{ label: '健康档案号', value: <CopyableIdentifier label="健康档案号" value={episode.healthRecordNo} /> }] : []),
+        { label: '入院', value: `${formatDate(episode.admittedAt)} · 第${inpatientDay(episode.admittedAt)}天` },
+        ...(canCheckAllergy && api ? [{ label: '过敏信息', value: <InpatientAllergyBadge api={api} residentId={episode.residentId} /> }] : []),
+      ]}
+      actions={<div className="inpatient-patient-context__actions">
+        {actions}
+        {onBack && <Button size="sm" variant="text" onClick={onBack}><Icon name="arrow-left" />患者池</Button>}
+      </div>} />
+  </div>
 }
 
 function bedLabel(value?: string) {

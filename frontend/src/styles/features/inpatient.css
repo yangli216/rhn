@@ -20,16 +20,17 @@
 .inpatient-section-head span { display: block; color: var(--color-text-secondary); font-size: var(--font-size-small); }
 .inpatient-bed-board { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .inpatient-bed-board__body { flex: 1 1 0%; min-height: 0; overflow: auto; }
-.inpatient-room { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-border); }
+/* ui-allow: 病房分组分隔线沿用原有视觉边界 */
+.inpatient-room { padding: var(--space-2) var(--space-3); border-top: 1px solid var(--color-border); }
 .inpatient-room:first-of-type { border-top: 0; }
 .inpatient-room__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-2); }
 /* ui-allow: 病房分组小标题沿用原有弱化字号与颜色 */
 .inpatient-room__head > h3 { margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-small); }
 /* ui-allow: 同室已住患者性别辅助提示文字 */
 .inpatient-room__head > small { color: var(--color-text-secondary); font-size: var(--font-size-small); }
-.inpatient-bed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: var(--space-2); }
+.inpatient-bed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: var(--space-2); }
 /* ui-allow: 床位状态卡片左色条与语义底色 */
-.inpatient-bed { min-width: 0; padding: var(--space-2) var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); border: 1px solid var(--color-border); border-left: .25rem solid var(--color-success); border-radius: var(--radius-md); background: var(--color-success-soft); }
+.inpatient-bed { min-width: 0; padding: var(--space-2) var(--space-3); display: flex; flex-direction: column; gap: var(--space-1); border: 1px solid var(--color-border); border-left: .25rem solid var(--color-success); border-radius: var(--radius-md); background: var(--color-success-soft); }
 .inpatient-bed.is-active { border-color: var(--color-brand-primary); box-shadow: var(--shadow-focus); }
 .inpatient-bed--occupied { border-left-color: var(--color-info); background: var(--color-info-soft); }
 .inpatient-bed--cleaning { border-left-color: var(--color-warning); background: var(--color-warning-soft); }
@@ -41,7 +42,7 @@
 .inpatient-bed__title { min-width: 0; display: flex; align-items: center; gap: var(--space-1); }
 /* ui-allow: 床号主标文字大小沿用卡片标题层级 */
 .inpatient-bed__title strong { font-size: var(--font-size-h3); white-space: nowrap; }
-.inpatient-bed__content { min-height: 2.25rem; display: flex; flex-direction: column; justify-content: center; }
+.inpatient-bed__content { min-height: 1.5rem; display: flex; flex-direction: column; justify-content: center; }
 .inpatient-bed__patient { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); min-width: 0; }
 .inpatient-bed__patient b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* ui-allow: 在院患者性别年龄辅助信息 */

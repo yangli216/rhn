@@ -67,26 +67,19 @@
 .inpatient-station-panel__body { flex: 1 1 0%; min-height: 0; overflow: auto; }
 .inpatient-station-panel__body.is-padded { padding: var(--space-2) var(--space-3); }
 
-/* 患者上下文条：一行紧凑展示，空间不足时自然换行 */
-.inpatient-patient-context {
-  padding: var(--space-1) 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
+/* 患者上下文条：复用共享 ObjectContextBar compact/embedded 变体，用细分隔线明确区分患者信息与下方业务页签 */
+/* ui-allow: 患者身份信息条与下方工作区页签的层次分隔线 */
+.inpatient-patient-context { min-width: 0; padding-bottom: var(--space-2); margin-bottom: var(--space-1); border-bottom: 1px solid var(--color-border); }
+.inpatient-patient-context__badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.inpatient-patient-context__actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.inpatient-context-copy { padding-inline: var(--space-1); gap: var(--space-1); }
 
-.inpatient-patient-context__identity { min-width: 0; display: flex; align-items: baseline; gap: var(--space-2); }
-.inpatient-patient-context__identity h2 {
-  margin: 0;
-  font-size: var(--font-size-h3);
-  white-space: nowrap;
-}
-.inpatient-patient-context__identity small { color: var(--color-text-secondary); font-size: var(--font-size-small); white-space: nowrap; }
-.inpatient-patient-context__badges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
-.inpatient-patient-context__facts { flex: 1 1 24rem; min-width: 0; }
-.inpatient-patient-context__facts dd { white-space: nowrap; }
-.inpatient-patient-context__actions { margin-inline-start: auto; display: flex; align-items: center; gap: var(--space-2); }
+/* 专注工作区：标题与 meta 紧贴左侧，所有操作与筛选统一靠右成组，避免 meta 悬浮在中间 */
+.inpatient-station-focused .ui-panel__head.has-actions .ui-panel__meta { margin-left: 0; flex: none; white-space: nowrap; }
+.inpatient-station-focused .ui-page-template__pane-header:has(.inpatient-patient-context) { padding-bottom: 0; }
+.inpatient-panel-actions { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 
-/* 病区患者看板：meta 短文本不换行，标题完整显示 */
+/* 病区患者看板：meta 短文本不换行，筛选栏紧贴标题下方 */
 .inpatient-handover .ui-panel__meta { flex: none; white-space: nowrap; }
+.inpatient-handover__filters { padding: var(--space-1) var(--space-3) var(--space-2); }
+.inpatient-handover__row-aside { display: inline-flex; align-items: center; gap: var(--space-2); }

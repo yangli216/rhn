@@ -135,11 +135,57 @@ describe('InpatientTemperatureChartPanel', () => {
   it('labels a discharged episode as discharge read-only', async () => {
     const api = { inpatient: { temperatureChart: vi.fn().mockResolvedValue(chart) } } as unknown as RhnApi
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-    render(<QueryClientProvider client={queryClient}>
+    const { container } = render(<QueryClientProvider client={queryClient}>
       <InpatientTemperatureChartPanel api={api} episode={{ ...episode, status: 'DISCHARGED' }} />
     </QueryClientProvider>)
 
     expect(await screen.findByText('出院只读')).toBeInTheDocument()
     expect(screen.queryByText('已锁定')).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '打印体温单' })).toBeInTheDocument()
+    expect(container.querySelector('.clinical-temp-chart-paper')).toBeInTheDocument()
+    expect(container.querySelector('img')).toBeNull()
+  })
+
+  it('renders organization header, supports drawer tabs collapse and zoom/week navigation', async () => {
+    const temperatureChart = vi.fn().mockImplementation(async (_episodeId: string, requestedWeekStart: string) => ({
+      ...chart,
+      weekStart: requestedWeekStart,
+      observations: [{ ...chart.observations[0], observedAt: `${requestedWeekStart}T10:00:00+08:00` }],
+      events: [],
+    }))
+    const api = { inpatient: { temperatureChart } } as unknown as RhnApi
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    const { container } = render(<QueryClientProvider client={queryClient}>
+      <InpatientTemperatureChartPanel api={api} episode={episode} organizationName="仁和社区医院" />
+    </QueryClientProvider>)
+
+    expect(await screen.findByText('仁和社区医院')).toBeInTheDocument()
+    expect(screen.queryByText(/模拟医院联盟/)).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /第 \d+ 周体温单/ })).toBeInTheDocument()
+    expect(container.querySelector('.inpatient-temperature-drawer')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '保存体征' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: '事件补录' }))
+    expect(screen.getByRole('button', { name: '记录事件' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: '本周明细' }))
+    expect(screen.getByRole('table', { name: '本周体温单明细' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: '收起' }))
+    expect(container.querySelector('.inpatient-temperature-drawer')).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: '体征录入' }))
+    expect(container.querySelector('.inpatient-temperature-drawer')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: '放大体温单' }))
+    expect(screen.getByRole('button', { name: '适应画布宽度' })).toHaveTextContent('110%')
+    await userEvent.click(screen.getByRole('button', { name: '适应画布宽度' }))
+    expect(screen.getByRole('button', { name: '适应画布宽度' })).toHaveTextContent('适应 100%')
+
+    const initialWeekStart = temperatureChart.mock.calls[0][1] as string
+    await userEvent.click(screen.getByRole('button', { name: '下一周' }))
+    const nextWeekStart = temperatureChart.mock.calls.at(-1)?.[1] as string
+    expect(nextWeekStart).not.toBe(initialWeekStart)
+    expect(new Date(nextWeekStart).getTime() - new Date(initialWeekStart).getTime()).toBe(7 * 86_400_000)
   })
 })

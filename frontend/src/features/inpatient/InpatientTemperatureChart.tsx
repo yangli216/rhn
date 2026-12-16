@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import ClinicalTempChart from './temp-chart/clinicalTempChart'
+import { adaptRhnTemperatureChart, RHN_TEMP_CHART_BOTTOM_FIELDS } from './temp-chart/adaptTemperatureChart'
 import type {
   InpatientChartEvent,
   InpatientChartEventInput,
@@ -13,7 +15,7 @@ import type {
 } from '../../shared/api/inpatientApi'
 import { errorMessage, type RhnApi } from '../../shared/rhnApi'
 import { VITAL_HARD_LIMITS } from '../../shared/validation/businessValidation'
-import { Alert, Button, DataTable, DatePicker, EmptyState, FormField, LoadingState, Panel, PanelHead, Select, StatusBadge, TableShell, UnitNumberInput, tableCellClass } from '../../shared/ui'
+import { Alert, Button, DataTable, DatePicker, EmptyState, FormField, LoadingState, Panel, PanelHead, Select, StatusBadge, TableShell, Tabs, UnitNumberInput, tableCellClass } from '../../shared/ui'
 import { PaneBody } from '../../shared/ui/templates/PageTemplates'
 import { inpatientClinicalFactStatusPresentation } from '../../shared/presentation'
 import './inpatient-temperature-chart.css'
@@ -23,6 +25,11 @@ import { addDaysToDateKey, dateKeyWeekday, businessWallTimeToIso, isoToBusinessW
 const DAY_MS = 86_400_000
 const CHART_DAYS = 7
 const OBSERVATION_HOURS = [2, 6, 10, 14, 18, 22] as const
+const PAPER_WIDTH = 794
+const PAPER_HEIGHT = 1123
+const MIN_ZOOM = 0.65
+const MAX_ZOOM = 1.25
+const ZOOM_STEP = 0.1
 const TEMP_MIN = 35
 const TEMP_MAX = 42
 const PULSE_MIN = 40
@@ -34,6 +41,8 @@ const PLOT_RIGHT = 1146
 const PLOT_TOP = 102
 const PLOT_BOTTOM = 298
 const DAY_WIDTH = (PLOT_RIGHT - PLOT_LEFT) / CHART_DAYS
+
+type DrawerTab = 'VITAL' | 'EVENT' | 'FACTS'
 
 const temperatureSiteText: Record<InpatientTemperatureSite, string> = {
   AXILLARY: '腋温', ORAL: '口温', RECTAL: '肛温', EAR: '耳温', FOREHEAD: '额温',
@@ -48,8 +57,13 @@ const manualEventTypeText: Partial<Record<InpatientChartEventType, string>> = {
   LEAVE: '请假离院', RETURN: '返院', SURGERY: '手术', DELIVERY: '分娩', DEATH: '死亡', OTHER: '其他',
 }
 
-export function InpatientTemperatureChartPanel({ api, episode }: { api: RhnApi; episode: InpatientEpisode }) {
+export function InpatientTemperatureChartPanel({ api, episode, organizationName }: {
+  api: RhnApi
+  episode: InpatientEpisode
+  organizationName?: string
+}) {
   const queryClient = useQueryClient()
+  const latestWeekStart = useMemo(() => initialChartWeek(episode), [episode])
   const [weekStart, setWeekStart] = useState(() => initialChartWeek(episode))
   useEffect(() => setWeekStart(initialChartWeek(episode)), [episode.id, episode.admittedAt, episode.dischargedAt])
 
@@ -71,30 +85,201 @@ export function InpatientTemperatureChartPanel({ api, episode }: { api: RhnApi; 
   const chart = chartQuery.data
   const ended = episode.status !== 'ADMITTED'
   const readOnly = ended || chart?.readOnly === true
+  const chartInstanceRef = useRef<ClinicalTempChart | null>(null)
+
+  const [drawerOpen, setDrawerOpen] = useState(true)
+  const [drawerTab, setDrawerTab] = useState<DrawerTab>(() => (ended ? 'FACTS' : 'VITAL'))
+  useEffect(() => {
+    setDrawerOpen(true)
+    setDrawerTab(readOnly ? 'FACTS' : 'VITAL')
+  }, [episode.id, readOnly])
+
+  const effectiveTab: DrawerTab = readOnly ? 'FACTS' : drawerTab
+  const stageRef = useRef<HTMLDivElement>(null)
+  const [fitScale, setFitScale] = useState(1)
+  const [zoomMode, setZoomMode] = useState<'fit' | number>('fit')
+
+  useEffect(() => {
+    const node = stageRef.current
+    if (!node || typeof ResizeObserver === 'undefined') return
+    const updateScale = () => setFitScale(computeFitScale(node.clientWidth))
+    updateScale()
+    const observer = new ResizeObserver(updateScale)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [drawerOpen, Boolean(chart)])
+
+  const activeScale = zoomMode === 'fit' ? fitScale : zoomMode
+  const admissionDateKey = localDateKey(episode.admittedAt)
+  const weekNumber = Math.max(1, Math.floor(dayDistance(admissionDateKey, weekStart) / CHART_DAYS) + 1)
+  const totalWeeks = Math.max(weekNumber, Math.floor(dayDistance(admissionDateKey, latestWeekStart) / CHART_DAYS) + 1)
+
+  const weeklyFacts = useMemo(() => (chart ? buildWeeklyFacts(chart, weekStart) : { obsCount: 0, eventCount: 0, items: [] }), [chart, weekStart])
+  const toggleDrawerTab = (next: DrawerTab) => {
+    if (drawerOpen && effectiveTab === next) setDrawerOpen(false)
+    else {
+      setDrawerTab(next)
+      setDrawerOpen(true)
+    }
+  }
+  const adjustZoom = (delta: number) => {
+    setZoomMode((current) => {
+      const base = current === 'fit' ? fitScale : current
+      const next = Math.round(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, base + delta)) * 100) / 100
+      return next
+    })
+  }
 
   return <Panel embedded className="inpatient-temperature-panel" aria-label="体温单">
-    <PanelHead title="体温单"
-      meta={readOnly ? <StatusBadge tone="neutral">{ended ? '出院只读' : '已锁定'}</StatusBadge> : undefined}
+    <PanelHead title={`第 ${weekNumber} 周体温单`}
+      meta={<>
+        <span>{shortDate(weekStart)}—{shortDate(addDays(weekStart, 6))}</span>
+        <span> · 体征 {weeklyFacts.obsCount} 条 · 事件 {weeklyFacts.eventCount} 条</span>
+        {readOnly && <> · <StatusBadge tone="neutral">{ended ? '出院只读' : '已锁定'}</StatusBadge></>}
+      </>}
       actions={<div className="inpatient-temperature-head__actions">
-        <Button size="sm" variant="secondary" onClick={() => setWeekStart(addDays(weekStart, -7))}>上一周</Button>
-        <strong>{shortDate(weekStart)}—{shortDate(addDays(weekStart, 6))}</strong>
-        <Button size="sm" variant="secondary" onClick={() => setWeekStart(addDays(weekStart, 7))}>下一周</Button>
+        <Button size="sm" variant="secondary" busy={chartQuery.isFetching && !chartQuery.isPending}
+          onClick={() => void chartQuery.refetch()}>刷新</Button>
+        {!readOnly && <>
+          <Button size="sm" variant={drawerOpen && effectiveTab === 'VITAL' ? 'primary' : 'secondary'}
+            aria-pressed={drawerOpen && effectiveTab === 'VITAL'}
+            onClick={() => toggleDrawerTab('VITAL')}>体征录入</Button>
+          <Button size="sm" variant={drawerOpen && effectiveTab === 'EVENT' ? 'primary' : 'secondary'}
+            aria-pressed={drawerOpen && effectiveTab === 'EVENT'}
+            onClick={() => toggleDrawerTab('EVENT')}>事件补录</Button>
+        </>}
+        <Button size="sm" variant={drawerOpen && effectiveTab === 'FACTS' ? 'primary' : 'secondary'}
+          aria-pressed={drawerOpen && effectiveTab === 'FACTS'}
+          onClick={() => toggleDrawerTab('FACTS')}>本周明细</Button>
+        {chart && <Button size="sm" variant="secondary" onClick={() => chartInstanceRef.current?.print()}>打印体温单</Button>}
       </div>} />
     <PaneBody label="体温单内容">
       {(chartQuery.error || vitalMutation.error || eventMutation.error) &&
         <Alert>{errorMessage(chartQuery.error || vitalMutation.error || eventMutation.error)}</Alert>}
-      {chartQuery.isPending ? <LoadingState label="正在加载体温单…" /> : chart ? <>
-        <TemperatureChartView chart={chart} weekStart={weekStart} />
-        {readOnly ? <Alert tone="info">该住院记录已结束或体温单已锁定，历史事实仅供查看。</Alert> :
-          <TemperatureChartEntry
-            weekStart={weekStart}
-            busy={vitalMutation.isPending || eventMutation.isPending}
-            onRecordVital={(input) => vitalMutation.mutateAsync(input)}
-            onRecordEvent={(input) => eventMutation.mutateAsync(input)}
-          />}
-      </> : !chartQuery.error && <EmptyState icon="calendar" tone="neutral" title="暂无体温单" copy="选择日期后新增首条生命体征记录。" />}
+      {chartQuery.isPending ? <LoadingState label="正在加载体温单…" /> : chart ? (
+        <>
+          <div className="inpatient-temperature-stage">
+            <div ref={stageRef} className="inpatient-temperature-canvas-stage" aria-label="体温单纸质画布">
+              <div className="inpatient-temperature-scale-box"
+                style={{ width: `${Math.round(PAPER_WIDTH * activeScale)}px`, height: `${Math.round(PAPER_HEIGHT * activeScale)}px` }}>
+                <div className="inpatient-temperature-scale-inner" style={{ transform: `scale(${activeScale})` }}>
+                  <ClinicalTempChartCanvas chart={chart} weekStart={weekStart} episode={episode}
+                    organizationName={organizationName} instanceRef={chartInstanceRef} />
+                </div>
+              </div>
+            </div>
+            {drawerOpen && <aside className="inpatient-temperature-drawer" aria-label="体温单工作栏">
+              <div className="inpatient-temperature-drawer__head">
+                <Tabs<DrawerTab> value={effectiveTab} onChange={setDrawerTab} label="体温单工作栏切换" variant="segmented"
+                  items={[
+                    ...(!readOnly ? [
+                      { value: 'VITAL' as const, label: '体征', panelId: 'temp-drawer-vital' },
+                      { value: 'EVENT' as const, label: '事件', panelId: 'temp-drawer-event' },
+                    ] : []),
+                    { value: 'FACTS' as const, label: '明细', meta: String(weeklyFacts.items.length), panelId: 'temp-drawer-facts' },
+                  ]} />
+                <Button size="sm" variant="text" onClick={() => setDrawerOpen(false)}>收起</Button>
+              </div>
+              <div className="inpatient-temperature-drawer__body">
+                {readOnly && <Alert tone="info" placement="inline">该住院记录已结束或体温单已锁定，历史事实仅供查看。</Alert>}
+                {!readOnly && (effectiveTab === 'VITAL' || effectiveTab === 'EVENT') && (
+                  <TemperatureChartEntry
+                    weekStart={weekStart}
+                    activeTab={effectiveTab}
+                    busy={vitalMutation.isPending || eventMutation.isPending}
+                    onRecordVital={(input) => vitalMutation.mutateAsync(input)}
+                    onRecordEvent={(input) => eventMutation.mutateAsync(input)}
+                  />
+                )}
+                {effectiveTab === 'FACTS' && <TemperatureChartFactTable facts={weeklyFacts.items} />}
+              </div>
+            </aside>}
+          </div>
+          <footer className="inpatient-temperature-statusbar" aria-label="体温单视图与周次控制">
+            <div className="inpatient-temperature-statusbar__left">
+              <div className="inpatient-temperature-zoom-group">
+                <Button size="sm" variant="text" aria-label="缩小体温单" onClick={() => adjustZoom(-ZOOM_STEP)}>－</Button>
+                <Button size="sm" variant="text" aria-label="适应画布宽度" onClick={() => setZoomMode('fit')}>
+                  {zoomMode === 'fit' ? `适应 ${Math.round(activeScale * 100)}%` : `${Math.round(activeScale * 100)}%`}
+                </Button>
+                <Button size="sm" variant="text" aria-label="放大体温单" onClick={() => adjustZoom(ZOOM_STEP)}>＋</Button>
+              </div>
+              <span className="inpatient-temperature-statusbar__legend" aria-label="体温单图例">
+                <span><i className="is-temperature" />体温(蓝)</span>
+                <span><i className="is-pulse" />脉搏 / 37℃线(红)</span>
+              </span>
+            </div>
+            <div className="inpatient-temperature-statusbar__right">
+              <Button size="sm" variant="secondary" onClick={() => setWeekStart(addDays(weekStart, -7))}>上一周</Button>
+              <span className="inpatient-temperature-statusbar__week">第 {weekNumber} / {totalWeeks} 周</span>
+              <Button size="sm" variant="secondary" onClick={() => setWeekStart(addDays(weekStart, 7))}>下一周</Button>
+              {weekStart !== latestWeekStart && <Button size="sm" variant="text" onClick={() => setWeekStart(latestWeekStart)}>回到本周</Button>}
+            </div>
+          </footer>
+        </>
+      ) : !chartQuery.error && <EmptyState icon="calendar" tone="neutral" title="暂无体温单" copy="选择日期后新增首条生命体征记录。" />}
     </PaneBody>
   </Panel>
+}
+
+function ClinicalTempChartCanvas({ chart, weekStart, episode, organizationName, instanceRef }: {
+  chart: InpatientTemperatureChart
+  weekStart: string
+  episode: InpatientEpisode
+  organizationName?: string
+  instanceRef: { current: ClinicalTempChart | null }
+}) {
+  const hostRef = useRef<HTMLDivElement>(null)
+  const adapted = useMemo(() => adaptRhnTemperatureChart(chart, weekStart, episode, organizationName), [chart, episode, organizationName, weekStart])
+
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host) return
+    const instance = new ClinicalTempChart(host, { showWeekControls: false })
+    instanceRef.current = instance
+    return () => {
+      instanceRef.current = null
+      instance.destroy()
+    }
+  }, [instanceRef])
+
+  useEffect(() => {
+    instanceRef.current?.update(adapted, RHN_TEMP_CHART_BOTTOM_FIELDS)
+  }, [adapted, instanceRef])
+
+  return <div ref={hostRef} className="inpatient-temperature-canvas" aria-label="临床标准体温单" />
+}
+
+function buildWeeklyFacts(chart: InpatientTemperatureChart, weekStart: string) {
+  const validObs = (chart.observations ?? []).filter((v) => v.status !== 'VOIDED' && isWithinChart(v.observedAt, weekStart))
+  const validEvents = (chart.events ?? []).filter((v) => v.status !== 'VOIDED' && isWithinChart(v.occurredAt, weekStart))
+  const items = [
+    ...validObs.map(observationFact),
+    ...validEvents.map(eventFact),
+  ].sort((left, right) => right.at.localeCompare(left.at))
+  return { obsCount: validObs.length, eventCount: validEvents.length, items }
+}
+
+function computeFitScale(stageWidth: number) {
+  if (stageWidth <= 0) return 1
+  const available = Math.max(320, stageWidth - 32)
+  return Math.min(1, Math.max(MIN_ZOOM, Math.round((available / PAPER_WIDTH) * 100) / 100))
+}
+
+function TemperatureChartFactTable({ facts }: { facts: Array<{ key: string; at: string; type: string; text: string; status: InpatientVitalObservation['status'] }> }) {
+  if (facts.length === 0) {
+    return <EmptyState icon="calendar" tone="neutral" title="本周暂无记录" copy="可在左侧查看三测单，或切换到体征/事件页签补录数据。" />
+  }
+  return <TableShell scrollLabel="本周体温单明细">
+    <DataTable aria-label="本周体温单明细">
+      <thead><tr><th>时间</th><th>类型</th><th>内容</th><th className={tableCellClass('status')}>状态</th></tr></thead>
+      <tbody>{facts.map((fact) => {
+        const status = inpatientClinicalFactStatusPresentation(fact.status)
+        return <tr key={fact.key}><td>{formatDateTime(fact.at)}</td><td>{fact.type}</td><td>{fact.text}</td>
+          <td className={tableCellClass('status')}><StatusBadge tone={status.tone}>{status.label}</StatusBadge></td></tr>
+      })}</tbody>
+    </DataTable>
+  </TableShell>
 }
 
 export function TemperatureChartView({ chart, weekStart }: { chart: InpatientTemperatureChart; weekStart: string }) {
@@ -264,21 +449,21 @@ function ChartEventMarker({ value, weekStart, index }: {
 
 const hourOptions = OBSERVATION_HOURS.map((hour) => ({ value: String(hour), label: `${String(hour).padStart(2, '0')}:00` }))
 
-export function TemperatureChartEntry({ weekStart, busy, onRecordVital, onRecordEvent }: {
+export function TemperatureChartEntry({ weekStart, busy, activeTab = 'ALL', onRecordVital, onRecordEvent }: {
   weekStart: string
   busy?: boolean
+  activeTab?: 'VITAL' | 'EVENT' | 'ALL'
   onRecordVital: (input: InpatientVitalObservationInput) => void | Promise<unknown>
   onRecordEvent: (input: InpatientChartEventInput) => void | Promise<unknown>
 }) {
   const [entryError, setEntryError] = useState('')
-  return <section className="inpatient-temperature-entry" aria-label="新增体温单记录">
-    <PanelHead level="section" title="新增记录" meta="已签记录不可覆盖" />
+  return <div className="inpatient-temperature-entry" aria-label="新增体温单记录">
     {entryError && <Alert>{entryError}</Alert>}
-    <VitalEntryForm key={`vital-${weekStart}`} weekStart={weekStart} busy={busy}
-      onError={setEntryError} onRecord={onRecordVital} />
-    <EventEntryForm key={`event-${weekStart}`} weekStart={weekStart} busy={busy}
-      onError={setEntryError} onRecord={onRecordEvent} />
-  </section>
+    {activeTab !== 'EVENT' && <VitalEntryForm key={`vital-${weekStart}`} weekStart={weekStart} busy={busy}
+      onError={setEntryError} onRecord={onRecordVital} />}
+    {activeTab !== 'VITAL' && <EventEntryForm key={`event-${weekStart}`} weekStart={weekStart} busy={busy}
+      onError={setEntryError} onRecord={onRecordEvent} />}
+  </div>
 }
 
 type VitalDraft = {
@@ -302,7 +487,7 @@ function VitalEntryForm({ weekStart, busy, onError, onRecord }: {
     return raw === '' ? undefined : Number(raw)
   }
   const unitField = (field: keyof VitalDraft, label: string, unit: string, limits: { minimum: number; maximum: number }, step?: string) =>
-    <FormField label={label} size="sm"><UnitNumberInput aria-label={`${label} ${unit}`} unit={unit} unitReadOnly
+    <FormField label={label}><UnitNumberInput aria-label={`${label} ${unit}`} unit={unit} unitReadOnly
       min={limits.minimum} max={limits.maximum} step={step} placeholder="" value={draft[field]} onValueChange={set(field)} /></FormField>
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -338,32 +523,52 @@ function VitalEntryForm({ weekStart, busy, onError, onRecord }: {
     onError('')
     try {
       await onRecord(input)
+      setDraft((current) => ({
+        ...current, temperature: '', pulse: '', respiration: '', cooling: '',
+        systolic: '', diastolic: '', oxygen: '', weight: '', intake: '', output: '',
+      }))
     } catch (error) {
       onError(errorMessage(error))
     }
   }
   return <form className="inpatient-vital-form" onSubmit={(event) => void submit(event)}>
-    <FormField label="日期" size="sm"><DatePicker aria-label="日期" clearable={false} min={weekStart} max={addDays(weekStart, 6)}
-      value={draft.date} onChange={set('date')} /></FormField>
-    <FormField label="时点" size="sm"><Select aria-label="时点" value={draft.hour} options={hourOptions} clearable={false}
-      searchable={false} onChange={set('hour')} /></FormField>
-    {unitField('temperature', '体温', '℃', VITAL_HARD_LIMITS.temperature, '0.1')}
-    <FormField label="测温方式" size="sm"><Select aria-label="测温方式" value={draft.site} clearable={false} searchable={false}
-      options={Object.entries(temperatureSiteText).map(([value, label]) => ({ value, label }))} onChange={set('site')} /></FormField>
-    {unitField('pulse', '脉搏', '次/分', VITAL_HARD_LIMITS.pulse)}
-    {unitField('respiration', '呼吸', '次/分', VITAL_HARD_LIMITS.respiratoryRate)}
-    {unitField('cooling', '降温后', '℃', VITAL_HARD_LIMITS.temperature, '0.1')}
-    <FormField label="血压 mmHg" size="sm" className="is-pressure"><span className="inpatient-vital-form__pressure">
-      <UnitNumberInput aria-label="收缩压" unit="收缩" unitReadOnly placeholder="" value={draft.systolic} onValueChange={set('systolic')}
-        min={VITAL_HARD_LIMITS.systolicPressure.minimum} max={VITAL_HARD_LIMITS.systolicPressure.maximum} />
-      <UnitNumberInput aria-label="舒张压" unit="舒张" unitReadOnly placeholder="" value={draft.diastolic} onValueChange={set('diastolic')}
-        min={VITAL_HARD_LIMITS.diastolicPressure.minimum} max={VITAL_HARD_LIMITS.diastolicPressure.maximum} />
-    </span></FormField>
-    {unitField('oxygen', 'SpO₂', '%', VITAL_HARD_LIMITS.oxygenSaturation)}
-    {unitField('weight', '体重', 'kg', VITAL_HARD_LIMITS.weight, '0.1')}
-    {unitField('intake', '入量', 'ml', VITAL_HARD_LIMITS.volume)}
-    {unitField('output', '出量', 'ml', VITAL_HARD_LIMITS.volume)}
-    <Button type="submit" size="sm" busy={busy}>保存体征</Button>
+    <div className="inpatient-temperature-group">
+      <div className="inpatient-temperature-group__title">测量时间</div>
+      <div className="inpatient-temperature-grid">
+        <FormField label="日期"><DatePicker aria-label="日期" clearable={false} min={weekStart} max={addDays(weekStart, 6)}
+          value={draft.date} onChange={set('date')} /></FormField>
+        <FormField label="时点"><Select aria-label="时点" value={draft.hour} options={hourOptions} clearable={false}
+          searchable={false} onChange={set('hour')} /></FormField>
+      </div>
+    </div>
+    <div className="inpatient-temperature-group">
+      <div className="inpatient-temperature-group__title">生命体征</div>
+      <div className="inpatient-temperature-grid">
+        {unitField('temperature', '体温', '℃', VITAL_HARD_LIMITS.temperature, '0.1')}
+        <FormField label="测温方式"><Select aria-label="测温方式" value={draft.site} clearable={false} searchable={false}
+          options={Object.entries(temperatureSiteText).map(([value, label]) => ({ value, label }))} onChange={set('site')} /></FormField>
+        {unitField('pulse', '脉搏', '次/分', VITAL_HARD_LIMITS.pulse)}
+        {unitField('respiration', '呼吸', '次/分', VITAL_HARD_LIMITS.respiratoryRate)}
+        {unitField('cooling', '降温后', '℃', VITAL_HARD_LIMITS.temperature, '0.1')}
+        {unitField('oxygen', 'SpO₂', '%', VITAL_HARD_LIMITS.oxygenSaturation)}
+      </div>
+    </div>
+    <div className="inpatient-temperature-group">
+      <div className="inpatient-temperature-group__title">血压与每日指标</div>
+      <div className="inpatient-temperature-grid">
+        <FormField label="收缩压"><UnitNumberInput aria-label="收缩压" unit="mmHg" unitReadOnly placeholder="" value={draft.systolic} onValueChange={set('systolic')}
+          min={VITAL_HARD_LIMITS.systolicPressure.minimum} max={VITAL_HARD_LIMITS.systolicPressure.maximum} /></FormField>
+        <FormField label="舒张压"><UnitNumberInput aria-label="舒张压" unit="mmHg" unitReadOnly placeholder="" value={draft.diastolic} onValueChange={set('diastolic')}
+          min={VITAL_HARD_LIMITS.diastolicPressure.minimum} max={VITAL_HARD_LIMITS.diastolicPressure.maximum} /></FormField>
+        {unitField('weight', '体重', 'kg', VITAL_HARD_LIMITS.weight, '0.1')}
+        {unitField('intake', '入量', 'ml', VITAL_HARD_LIMITS.volume)}
+        {unitField('output', '出量', 'ml', VITAL_HARD_LIMITS.volume)}
+      </div>
+    </div>
+    <div className="inpatient-temperature-drawer__footer">
+      <span className="inpatient-temperature-drawer__hint">已签记录不可覆盖</span>
+      <Button type="submit" busy={busy}>保存体征</Button>
+    </div>
   </form>
 }
 
@@ -389,20 +594,29 @@ function EventEntryForm({ weekStart, busy, onError, onRecord }: {
         displayText: text,
         commandCode: `CHART-EVENT-${crypto.randomUUID()}`,
       })
+      setDisplayText('')
     } catch (error) {
       onError(errorMessage(error))
     }
   }
   return <form className="inpatient-chart-event-form" onSubmit={(event) => void submit(event)}>
-    <FormField label="事件日期" size="sm"><DatePicker aria-label="事件日期" clearable={false} min={weekStart} max={addDays(weekStart, 6)}
-      value={date} onChange={setDate} /></FormField>
-    <FormField label="时点" size="sm"><Select aria-label="事件时点" value={hour} options={hourOptions} clearable={false}
-      searchable={false} onChange={setHour} /></FormField>
-    <FormField label="事件" size="sm"><Select aria-label="事件" value={eventType} clearable={false} searchable={false}
-      options={Object.entries(manualEventTypeText).map(([value, label]) => ({ value, label }))} onChange={setEventType} /></FormField>
-    <FormField label="显示内容" size="sm" className="is-event-text"><input maxLength={30} placeholder="如：转入、手术、出院" required
-      value={displayText} onChange={(event) => setDisplayText(event.target.value)} /></FormField>
-    <Button type="submit" size="sm" variant="secondary" busy={busy}>记录事件</Button>
+    <div className="inpatient-temperature-group">
+      <div className="inpatient-temperature-group__title">事件补录</div>
+      <div className="inpatient-temperature-grid">
+        <FormField label="事件日期"><DatePicker aria-label="事件日期" clearable={false} min={weekStart} max={addDays(weekStart, 6)}
+          value={date} onChange={setDate} /></FormField>
+        <FormField label="时点"><Select aria-label="事件时点" value={hour} options={hourOptions} clearable={false}
+          searchable={false} onChange={setHour} /></FormField>
+        <FormField label="事件" className="is-span-2"><Select aria-label="事件" value={eventType} clearable={false} searchable={false}
+          options={Object.entries(manualEventTypeText).map(([value, label]) => ({ value, label }))} onChange={setEventType} /></FormField>
+        <FormField label="显示内容" className="is-span-2"><input maxLength={30} placeholder="如：转入、手术、出院" required
+          value={displayText} onChange={(event) => setDisplayText(event.target.value)} /></FormField>
+      </div>
+    </div>
+    <div className="inpatient-temperature-drawer__footer">
+      <span className="inpatient-temperature-drawer__hint">将垂直标注在对应时点</span>
+      <Button type="submit" busy={busy}>记录事件</Button>
+    </div>
   </form>
 }
 
