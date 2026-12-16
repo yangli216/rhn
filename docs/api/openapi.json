@@ -1964,13 +1964,54 @@
           "detail": {
             "type": "string"
           },
+          "evidence": {
+            "enum": [
+              "symptom",
+              "exam",
+              "report",
+              "suspected",
+              "diagnosis"
+            ],
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "pain",
+              "inflammation",
+              "nodule",
+              "stone",
+              "diffuse",
+              "joint",
+              "radiation",
+              "region"
+            ],
+            "type": "string"
+          },
           "label": {
+            "type": "string"
+          },
+          "laterality": {
+            "enum": [
+              "left",
+              "right",
+              "bilateral"
+            ],
             "type": "string"
           },
           "polarity": {
             "type": "string"
           },
           "severity": {
+            "type": "string"
+          },
+          "sizeText": {
+            "maxLength": 32,
+            "minLength": 0,
+            "type": "string"
+          },
+          "subSite": {
+            "maxLength": 16,
+            "minLength": 0,
             "type": "string"
           },
           "targetId": {
@@ -15254,6 +15295,19 @@
       },
       "DialogueSummaryResponse": {
         "properties": {
+          "changeType": {
+            "enum": [
+              "NO_CHANGE",
+              "UPDATE_FACTS",
+              "REANALYZE",
+              "SAFETY_REVIEW",
+              "UNCERTAIN"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/DialogueSummaryItem"

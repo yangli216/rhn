@@ -64,7 +64,7 @@ export function isVoiceReplayEnabled(
 }
 
 export function useBailianRealtimeSpeech(api: RhnApi, encounter: string,
-  onText: (text: string, final: boolean) => void, onError: (message: string) => void, deviceId?: string) {
+  onText: (text: string, final: boolean) => void, onError: (message: string) => void, deviceId?: string, traceId?: string) {
   const [state, setState] = useState<'idle' | 'starting' | 'recording' | 'finishing'>('idle')
   const [replayMuted, setReplayMuted] = useState(false)
   const replayMutedRef = useRef(false)
@@ -136,7 +136,7 @@ export function useBailianRealtimeSpeech(api: RhnApi, encounter: string,
     }
     current.current = s; setState('starting')
     try {
-      const started = await api.clinicalAi.startRealtimeSpeech(encounter)
+      const started = await api.clinicalAi.startRealtimeSpeech(encounter, traceId, replay ? 'REPLAY' : 'MICROPHONE')
       s.id = started.sessionId
       if (!owns(s)) { void api.clinicalAi.cancelRealtimeSpeech(encounter, s.id).catch(() => undefined); return }
       let ready = false

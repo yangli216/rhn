@@ -138,6 +138,25 @@ function renderWorkspace(props: Partial<Parameters<typeof VoiceReceptionWorkspac
   return { onApplyDraft, onApplyOrderReview, onExitToStandard, onCompletedWriteBack, api, unmount: view.unmount, rerenderWorkspace: (overrides: typeof props) => view.rerender(content(overrides)) }
 }
 
+function mockRecognition() {
+  class Recognition {
+    onstart: (() => void) | null = null
+    onend: (() => void) | null = null
+    onresult: ((event: BrowserSpeechRecognitionEvent) => void) | null = null
+    start() { this.onstart?.() }
+    stop = vi.fn()
+    results: Array<{ isFinal: boolean; length: number; 0: { transcript: string } }> = []
+    say(transcript: string) {
+      const resultIndex = this.results.length
+      this.results.push({ isFinal: true, length: 1, 0: { transcript } })
+      act(() => this.onresult?.({ resultIndex, results: this.results }))
+    }
+  }
+  const recognition = new Recognition()
+  vi.stubGlobal('SpeechRecognition', class { constructor() { return recognition } })
+  return recognition
+}
+
 describe('VoiceReceptionWorkspace (Real Mode)', () => {
   it('corrects equal-length text and an unknown role before the next AI request', async () => {
     const api = mockApi()
@@ -199,22 +218,7 @@ describe('VoiceReceptionWorkspace (Real Mode)', () => {
     expect(sessionStorage.length).toBe(0)
   })
   it('waits for browser speech to end before write-back and ignores old recognition callbacks', async () => {
-    class Recognition {
-      continuous = false
-      interimResults = false
-      lang = ''
-      maxAlternatives = 1
-      onstart: (() => void) | null = null
-      onend: (() => void) | null = null
-      onerror = null
-      onresult: ((event: BrowserSpeechRecognitionEvent) => void) | null = null
-      start() { this.onstart?.() }
-      stop = vi.fn()
-    }
-    let recognition!: Recognition
-    vi.stubGlobal('SpeechRecognition', class extends Recognition {
-      constructor() { super(); recognition = this }
-    })
+    const recognition = mockRecognition()
     try {
       const { rerenderWorkspace } = renderWorkspace({}, mockApi(false))
       fireEvent.click(screen.getByRole('button', { name: '开始拾音' }))
@@ -305,7 +309,7 @@ describe('VoiceReceptionWorkspace (Real Mode)', () => {
   it('displays filtered clinical inquiry hints as read-only guidance without injecting them into physical exam or turns', async () => {
     const api = mockApi(true)
     vi.mocked(api.clinicalAi.generate).mockResolvedValueOnce({
-      ...mockAiSuggestion,
+      ...mockAiSuggestion, expiresAt: new Date(0).toISOString(),
       missingInformation: [
         '补充既往史及长期用药情况',
         '补充诊疗计划和随访安排',
@@ -328,7 +332,10 @@ describe('VoiceReceptionWorkspace (Real Mode)', () => {
     vi.mocked(api.clinicalAi.generate).mockResolvedValue({ ...mockAiSuggestion, recordDraft: {} })
     fireEvent.click(screen.getByTestId('voice-finish-writeback'))
     await waitFor(() => expect(onApplyDraft).toHaveBeenCalledTimes(1))
-    expect(onApplyDraft.mock.calls[0][0].recordDraft?.physicalExam).toBe('咽红，双下肺呼吸音粗。')
+    // The final model returned no exam. Neither an earlier AI guess nor inquiry hints are evidence.
+    expect(vi.mocked(api.clinicalAi.generate).mock.calls[1][1].draft.physicalExam).toBeFalsy()
+    expect(onApplyDraft.mock.calls[0][0].recordDraft?.physicalExam).toBeUndefined()
+    expect(onApplyDraft.mock.calls[0][0].recordDraft?.presentIllness).toBe('咳嗽已经三天')
   })
   it('starts empty without hardcoded demo content when no triage vitals or conversation exist', () => {
     renderWorkspace({}, mockApi(false))
@@ -814,5 +821,173 @@ describe('VoiceReceptionWorkspace (Real Mode)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '重选' }))
     expect(screen.getByRole('group', { name: '患侧歧义快捷确认' })).toBeInTheDocument()
+  })
+})
+
+describe('voice analysis and final review', () => {
+  async function ready(api: RhnApi, aiDebounceMs = 20) {
+    const h = renderWorkspace({ aiDebounceMs }, api)
+    await waitFor(() => expect(api.clinicalAi.capabilities).toHaveBeenCalled())
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    return h
+  }
+  function append(text: string) {
+    fireEvent.change(screen.getByPlaceholderText(/输入实际对话内容/), { target: { value: text } })
+    fireEvent.click(screen.getByRole('button', { name: '记为患者口述' }))
+  }
+
+  it('previews streamed fields without adopting them and joins exactly the running snapshot at writeback', async () => {
+    const api = mockApi()
+    vi.mocked(api.clinicalAi.capabilities).mockResolvedValue({ available: true, mode: 'MODEL', provider: 'test', message: '', features: ['STREAMING_DRAFT'] })
+    let finish!: (suggestion: ClinicalAiSuggestion) => void
+    api.clinicalAi.generateStream = vi.fn((_encounter, _input, _signal, delta) => {
+      delta('{"recordDraft":{"chiefComplaint":"临时预览内容"')
+      return new Promise<ClinicalAiSuggestion>(resolve => { finish = resolve })
+    })
+    const h = await ready(api)
+    append('这两天一直咳嗽')
+    expect(await screen.findByLabelText('病历草稿预览')).toHaveTextContent('临时预览内容')
+    expect(Object.values(sessionStorage).join('')).not.toContain('临时预览内容')
+    fireEvent.click(screen.getByTestId('voice-finish-writeback'))
+    expect(h.onApplyDraft).not.toHaveBeenCalled()
+    await act(async () => { finish(mockAiSuggestion) })
+    await waitFor(() => expect(h.onCompletedWriteBack).toHaveBeenCalledOnce())
+    expect(api.clinicalAi.generateStream).toHaveBeenCalledOnce()
+    expect(api.clinicalAi.generate).not.toHaveBeenCalled()
+    expect(h.onApplyDraft.mock.calls[0][0].recordDraft?.chiefComplaint).toBe(mockAiSuggestion.recordDraft.chiefComplaint)
+    expect(screen.queryByLabelText('病历草稿预览')).toBeNull()
+  })
+
+  it('does not automatically issue a second model call on stream failure and clears the preview', async () => {
+    const api = mockApi()
+    vi.mocked(api.clinicalAi.capabilities).mockResolvedValue({ available: true, mode: 'MODEL', provider: 'test', message: '', features: ['STREAMING_DRAFT'] })
+    api.clinicalAi.generateStream = vi.fn(async (_encounter, _input, _signal, delta) => {
+      delta('{"recordDraft":{"chiefComplaint":"断流草稿"')
+      throw new Error('模拟断流')
+    })
+    const h = await ready(api)
+    append('咳嗽两天伴发热')
+    expect(await screen.findByText('模拟断流')).toBeInTheDocument()
+    expect(api.clinicalAi.generateStream).toHaveBeenCalledOnce()
+    expect(api.clinicalAi.generate).not.toHaveBeenCalled()
+    expect(screen.queryByText(/断流草稿/)).toBeNull()
+    expect(h.onApplyDraft).not.toHaveBeenCalled()
+  })
+
+  it('backs off once after summary failure, preserves raw text and accepts a new batch', async () => {
+    const api = mockApi(false)
+    api.clinicalAi.summarizeDialogue = vi.fn().mockRejectedValueOnce(new Error('断开')).mockRejectedValueOnce(new Error('断开'))
+      .mockResolvedValue({ items: [], provider: 'test' })
+    vi.mocked(api.clinicalAi.capabilities).mockResolvedValue({ available: true, mode: 'MODEL', provider: 'test', message: '', features: [] })
+    await ready(api)
+    vi.useFakeTimers()
+    try {
+      append('出现咳嗽两天')
+      await act(() => vi.advanceTimersByTimeAsync(1499))
+      expect(api.clinicalAi.summarizeDialogue).toHaveBeenCalledTimes(1)
+      await act(() => vi.advanceTimersByTimeAsync(15000))
+      expect(api.clinicalAi.summarizeDialogue).toHaveBeenCalledTimes(2)
+      append('补充刚才的信息')
+      await act(() => vi.advanceTimersByTimeAsync(2000))
+      expect(api.clinicalAi.summarizeDialogue).toHaveBeenCalledTimes(3)
+      expect(vi.mocked(api.clinicalAi.summarizeDialogue).mock.calls[2][1].newTurns.map(turn => turn.text)).toEqual(['补充刚才的信息'])
+      expect(screen.getByText('补充刚才的信息', { selector: '.voice-turn-text' })).toBeInTheDocument()
+      expect(screen.getByText('出现咳嗽两天', { selector: '.voice-turn-text' })).toBeInTheDocument()
+    } finally { vi.useRealTimers() }
+  })
+
+  it('sends the selected scene immediately and excludes prior unconfirmed suggestions', async () => {
+    const api = mockApi()
+    await ready(api)
+    append('咳嗽两天')
+    await screen.findByText('血常规+CRP')
+    fireEvent.click(screen.getByText('慢病配药'))
+    await waitFor(() => expect(api.clinicalAi.generate).toHaveBeenCalledTimes(2))
+    const [, request, , trace] = vi.mocked(api.clinicalAi.generate).mock.calls[1]
+    expect(request.receptionScene).toBe('CHRONIC_REFILL')
+    expect(request.draft.chiefComplaint).toBe('咳嗽两天')
+    expect(request.draft.temperature).toBeUndefined()
+    expect(trace?.trigger).toBe('SCENE')
+  })
+
+  it('coalesces routine speech, skips a confirmed duplicate and includes the last short turn once at final review', async () => {
+    const recognition = mockRecognition()
+    const api = mockApi()
+    const first = '这几天一直反复咳嗽，早上起来喉咙有点痒，特别是天气变化的时候更加明显。'
+    const routine = '平常在家里主要是早上起来比较明显，下午出去散步的时候感觉会比早上稍微好一点。'
+    api.clinicalAi.summarizeDialogue = vi.fn(async (_id, { newTurns, contextTurns }) => ({
+      items: newTurns.map((t: { id: string }) => ({ speaker: 'PATIENT' as const, summary: '简要描述', sourceTurnIds: [t.id] })),
+      changeType: contextTurns?.at(-1)?.text === first && newTurns[0].text === first
+        ? 'NO_CHANGE' as const : 'UPDATE_FACTS' as const,
+      provider: 'test',
+    }))
+    vi.mocked(api.clinicalAi.generate).mockResolvedValue({ ...mockAiSuggestion, expiresAt: new Date(Date.now() + 600000).toISOString() })
+    try {
+      const h = await ready(api, 3500)
+      vi.useFakeTimers()
+      const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+      fireEvent.click(screen.getByRole('button', { name: '开始拾音' }))
+      recognition.say(first)
+      await tick(3500)
+      expect(api.clinicalAi.generate).toHaveBeenCalledOnce()
+      recognition.say(first)
+      await tick(15000)
+      expect(api.clinicalAi.generate).toHaveBeenCalledOnce()
+      recognition.say(routine)
+      await tick(6000)
+      recognition.say('白天也会有一点。')
+      await tick(3999)
+      expect(api.clinicalAi.generate).toHaveBeenCalledOnce()
+      await tick(1)
+      expect(api.clinicalAi.generate).toHaveBeenCalledTimes(2)
+      recognition.say('三天')
+      act(() => recognition.onend?.())
+      await tick(500)
+      const calls = vi.mocked(api.clinicalAi.generate).mock.calls
+      expect(calls.map(call => call[3]?.trigger)).toEqual(['LIVE', 'LIVE', 'FINALIZE'])
+      expect(calls[2][1].voiceTranscript).toContain('三天')
+      expect(calls[2][1].voiceTranscript).toContain(routine)
+      fireEvent.click(screen.getByTestId('voice-finish-writeback'))
+      await tick(10)
+      expect(h.onCompletedWriteBack).toHaveBeenCalledOnce()
+      expect(calls).toHaveLength(3)
+    } finally { vi.useRealTimers(); vi.unstubAllGlobals() }
+  })
+
+  it('interrupts a running analysis on a live safety signal and ignores the late response', async () => {
+    const recognition = mockRecognition()
+    const api = mockApi()
+    let finish!: (s: ClinicalAiSuggestion) => void
+    vi.mocked(api.clinicalAi.generate).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    try {
+      await ready(api)
+      fireEvent.click(screen.getByRole('button', { name: '开始拾音' }))
+      recognition.say('这几天一直反复咳嗽，早上起来喉咙有点痒，特别是天气变化的时候更加明显。')
+      await waitFor(() => expect(api.clinicalAi.generate).toHaveBeenCalledOnce())
+      recognition.say('青霉素过敏')
+      await act(async () => {})
+      const calls = vi.mocked(api.clinicalAi.generate).mock.calls
+      expect(calls[0][2]?.aborted).toBe(true)
+      expect(calls[1][3]?.trigger).toBe('SAFETY')
+      expect(calls[1][1].voiceTranscript).toContain('青霉素过敏')
+      await act(async () => { finish({ ...mockAiSuggestion, recordDraft: { chiefComplaint: '已失效内容' } }) })
+      expect(Object.values(sessionStorage).join('')).not.toContain('已失效内容')
+    } finally { vi.unstubAllGlobals() }
+  })
+
+  it('keeps newer vitals and raw turn IDs when a slow analysis returns', async () => {
+    const api = mockApi()
+    let finish!: (s: ClinicalAiSuggestion) => void
+    vi.mocked(api.clinicalAi.generate).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    await ready(api)
+    append('咳嗽已经两天了')
+    await waitFor(() => expect(api.clinicalAi.generate).toHaveBeenCalledOnce())
+    append('37.2度')
+    const snapshot = () => JSON.parse(sessionStorage.getItem(Object.keys(sessionStorage).find(k => k.startsWith('rhn.voice-reception.'))!)!).state
+    const turns = snapshot().turns
+    await act(async () => { finish(mockAiSuggestion) })
+    expect(snapshot().vitals.temperature).toBe(37.2)
+    expect(snapshot().turns).toEqual(turns)
+    expect(snapshot().structuredDraft.presentIllness).toContain('37.2度')
   })
 })

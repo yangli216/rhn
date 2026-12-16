@@ -152,7 +152,8 @@ export interface ClinicalAiSafetyAlert {
   detail: string
 }
 
-export interface ClinicalAiAnatomyFinding {
+export interface ClinicalAiAnatomyFinding extends Pick<components['schemas']['AnatomyFinding'],
+  'laterality' | 'subSite' | 'evidence' | 'kind' | 'sizeText'> {
   targetType: 'BODY' | 'DENTAL'
   targetId: string
   polarity: 'POSITIVE' | 'NEGATIVE'
@@ -289,6 +290,7 @@ export interface ClinicalAiDialogueSummaryItem {
 }
 
 export interface ClinicalAiDialogueSummaryResponse {
+  changeType?: components['schemas']['DialogueSummaryResponse']['changeType']
   items: ClinicalAiDialogueSummaryItem[]
   provider: string
   model?: string
@@ -393,6 +395,17 @@ export interface RecordClinicalAiSuggestionEventInput {
   detail?: string
 }
 
+export type VoiceAnalysisTrigger = 'LIVE' | 'SAFETY' | 'MANUAL' | 'CORRECTION' | 'FINALIZE' | 'WRITEBACK' | 'SCENE'
+interface VoiceAnalysisTrace {
+  traceId?: string
+  trigger: VoiceAnalysisTrigger
+}
+
+function voiceHeaders(traceId?: string, trigger?: VoiceAnalysisTrigger | 'SUMMARY' | 'MICROPHONE' | 'REPLAY') {
+  if (!traceId || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(traceId) || !trigger) return
+  return { 'X-RHN-Voice-Trace': `${traceId}/${trigger}` }
+}
+
 export function createClinicalAiApi(client: ApiClient) {
   return {
     modelUsage: (params: URLSearchParams, signal?: AbortSignal) =>
@@ -415,21 +428,22 @@ export function createClinicalAiApi(client: ApiClient) {
       client.request<ClinicalAiRecommendedPlan[]>(`/api/ai/clinical-assistant/encounters/${encounterId}/plan-recommendations`, {
         method: 'POST', body: JSON.stringify(input), signal,
       }),
-    generate: (encounterId: string, input: GenerateClinicalAiSuggestionInput, signal?: AbortSignal) =>
+    generate: (encounterId: string, input: GenerateClinicalAiSuggestionInput, signal?: AbortSignal, trace?: VoiceAnalysisTrace) =>
       client.request<ClinicalAiSuggestion>(
         `/api/ai/clinical-assistant/encounters/${encounterId}/suggestions`,
-        { method: 'POST', body: JSON.stringify(input), signal },
+        { method: 'POST', body: JSON.stringify(input), signal, headers: voiceHeaders(trace?.traceId, trace?.trigger) },
       ),
     generateStream: async (encounterId: string, input: GenerateClinicalAiSuggestionInput,
-      signal: AbortSignal, onDelta: (text: string) => void, onStage?: (stage: ClinicalAiStreamStage) => void) => consumeClinicalAiStream(
+      signal: AbortSignal, onDelta: (text: string) => void, onStage?: (stage: ClinicalAiStreamStage) => void,
+      trace?: VoiceAnalysisTrace) => consumeClinicalAiStream(
         await client.eventStream(`/api/ai/clinical-assistant/encounters/${encounterId}/suggestions/stream`,
-          signal, undefined, { method: 'POST', body: JSON.stringify(input) }), onDelta, onStage),
-    startRealtimeSpeech: (encounterId: string) => client.request<{ sessionId: string }>(
-      `/api/ai/clinical-assistant/encounters/${encounterId}/realtime-speech`, { method: 'POST' }),
-    summarizeDialogue: (encounterId: string, input: ClinicalAiDialogueSummaryRequest, signal?: AbortSignal) =>
+          signal, undefined, { method: 'POST', body: JSON.stringify(input), headers: voiceHeaders(trace?.traceId, trace?.trigger) }), onDelta, onStage),
+    startRealtimeSpeech: (encounterId: string, traceId?: string, source: 'MICROPHONE' | 'REPLAY' = 'MICROPHONE') => client.request<{ sessionId: string }>(
+      `/api/ai/clinical-assistant/encounters/${encounterId}/realtime-speech`, { method: 'POST', headers: voiceHeaders(traceId, source) }),
+    summarizeDialogue: (encounterId: string, input: ClinicalAiDialogueSummaryRequest, signal?: AbortSignal, traceId?: string) =>
       client.request<ClinicalAiDialogueSummaryResponse>(
         `/api/ai/clinical-assistant/encounters/${encounterId}/dialogue-summary`,
-        { method: 'POST', body: JSON.stringify(input), signal },
+        { method: 'POST', body: JSON.stringify(input), signal, headers: voiceHeaders(traceId, 'SUMMARY') },
       ),
     realtimeSpeechAudio: (encounterId: string, sessionId: string, audio: string, finish = false) =>
       client.request<{ events: { type: string; text: string; sentenceEnd: boolean }[]; closed: boolean }>(

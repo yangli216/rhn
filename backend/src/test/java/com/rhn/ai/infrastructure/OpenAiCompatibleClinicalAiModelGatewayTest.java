@@ -1020,8 +1020,9 @@ class OpenAiCompatibleClinicalAiModelGatewayTest {
                     {
                       "summary": "解析测试",
                       "anatomyFindings": [
-                        {"targetType": "BODY", "targetId": "lungs", "polarity": "POSITIVE", "severity": "PRIMARY", "label": "双肺湿啰音", "detail": "查体所见"},
-                        {"targetType": "DENTAL", "targetId": 16, "polarity": "POSITIVE", "severity": "SECONDARY", "label": "右上磨牙痛"},
+                        {"targetType": "BODY", "targetId": "lungs", "polarity": "POSITIVE", "severity": "PRIMARY", "label": "右肺结节", "detail": "右肺下叶见结节6mm",
+                         "laterality": "right", "subSite": "下叶", "evidence": "report", "kind": "nodule", "sizeText": "6mm"},
+                        {"targetType": "DENTAL", "targetId": 16, "polarity": "POSITIVE", "severity": "SECONDARY", "label": "右上磨牙痛", "kind": [], "sizeText": 12},
                         "not-an-object"
                       ]
                     }
@@ -1037,23 +1038,35 @@ class OpenAiCompatibleClinicalAiModelGatewayTest {
         SuggestionContent parsed = gateway.analyze(request(), settings("secret-key"));
 
         String systemPrompt = jsonCodec.readTree(requestBody.get()).get("messages").get(0).get("content").asString();
-        assertTrue(systemPrompt.contains("anatomyFindings[{targetType,targetId,polarity,severity,label,detail}]"));
+        assertTrue(systemPrompt.contains("anatomyFindings[{targetType,targetId,polarity,severity,label,detail,laterality?,subSite?,evidence?,kind?,sizeText?}]"));
         assertEquals(2, parsed.anatomyFindings().size());
         assertEquals("lungs", parsed.anatomyFindings().get(0).targetId());
         assertEquals("POSITIVE", parsed.anatomyFindings().get(0).polarity());
+        assertEquals("right", parsed.anatomyFindings().getFirst().laterality());
+        assertEquals("下叶", parsed.anatomyFindings().getFirst().subSite());
+        assertEquals("report", parsed.anatomyFindings().getFirst().evidence());
+        assertEquals("nodule", parsed.anatomyFindings().getFirst().kind());
+        assertEquals("6mm", parsed.anatomyFindings().getFirst().sizeText());
+        assertNull(parsed.anatomyFindings().get(1).kind());
+        assertNull(parsed.anatomyFindings().get(1).sizeText());
         assertEquals("16", parsed.anatomyFindings().get(1).targetId());
         assertEquals("DENTAL", parsed.anatomyFindings().get(1).targetType());
     }
 
-    @Test
-    void summarizeDialogueSendsIncrementalPayloadAndParsesStructuredItems() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = { "valid", "omitted", "malformed" })
+    void summarizeDialogueSendsIncrementalPayloadAndParsesStructuredItems(String hint) throws Exception {
         AtomicReference<String> requestBody = new AtomicReference<>();
         startServer(exchange -> {
             requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-            String content = jsonCodec.write(Map.of("items", List.of(
+            var payload = new LinkedHashMap<String, Object>();
+            if (hint.equals("valid")) payload.put("changeType", "REANALYZE");
+            if (hint.equals("malformed")) payload.put("changeType", Map.of("text", "NO_CHANGE"));
+            payload.put("items", List.of(
                     Map.of("speaker", "DOCTOR", "summary", "询问疼痛部位及是否伴麻木", "sourceTurnIds", List.of("t1")),
                     Map.of("speaker", "PATIENT", "summary", "右侧臀部疼痛放射至右下肢伴轻度麻木3～4天", "sourceTurnIds", List.of("t1"))
-            )));
+            ));
+            String content = jsonCodec.write(payload);
             String response = jsonCodec.write(Map.of("choices", List.of(Map.of("message", Map.of("content", content)))));
             byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(200, bytes.length);
@@ -1068,12 +1081,16 @@ class OpenAiCompatibleClinicalAiModelGatewayTest {
         var result = new OpenAiCompatibleClinicalAiModelGateway(settings(null), jsonCodec)
                 .summarizeDialogue(req, settings(null));
 
+        assertEquals(hint.equals("valid") ? "REANALYZE" : null, result.changeType());
         assertEquals(2, result.items().size());
         assertEquals("DOCTOR", result.items().get(0).speaker());
         assertEquals("PATIENT", result.items().get(1).speaker());
         assertEquals(List.of("t1"), result.items().get(1).sourceTurnIds());
         JsonNode sent = jsonCodec.readTree(requestBody.get());
-        assertTrue(sent.get("messages").get(0).get("content").asString().contains("严守事实"));
+        String prompt = sent.get("messages").get(0).get("content").asString();
+        assertTrue(prompt.contains("严守事实"));
+        assertTrue(prompt.contains("changeType"));
+        assertTrue(prompt.contains("SAFETY_REVIEW"));
         assertTrue(sent.get("messages").get(1).get("content").asString().contains("t1"));
     }
 

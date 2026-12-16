@@ -1,4 +1,4 @@
-import type { AnatomyLaterality, BodyProfile } from './types';
+import type { AnatomyLaterality, BodyProfile, Diagram3DFinding } from './types';
 
 export interface Anatomy3DCameraPreset {
   /** 水平方位角（弧度）：0 为正前方(+Z)，Math.PI 为正后方(-Z)，>0 偏患者左侧 */
@@ -7,6 +7,10 @@ export interface Anatomy3DCameraPreset {
   elevation: number;
   /** 相机距离目标点距离（米） */
   distance: number;
+  /** 器官近景可偏离人体中线。 */
+  targetX?: number;
+  /** 四肢和体表近景按实际深度对焦，避免透视偏移。 */
+  targetZ?: number;
   /** 注视点高度 Y（米） */
   targetY: number;
 }
@@ -21,7 +25,7 @@ export interface Anatomy3DTargetMeta {
   surfaceSide: 'front' | 'back' | 'internal';
   /** 是否为体内深层器官（为 true 时自动开启表皮透视） */
   isInternal: boolean;
-  /** 未显式提及左右侧别时的解剖默认侧别 */
+  /** 手动点选解剖结构时的展示侧别，临床定位使用每条记录自身的侧别 */
   defaultLaterality: AnatomyLaterality;
   camera: Anatomy3DCameraPreset;
 }
@@ -41,11 +45,26 @@ export const BODY_3D_MODEL_ORIENTATION: Record<BodyProfile, NormalizedModelOrien
 };
 
 export const FULL_BODY_CAMERA_PRESET: Anatomy3DCameraPreset = {
-  azimuth: 0.10,
-  elevation: 0.05,
-  distance: 3.18,
-  targetY: 0.85,
+  azimuth: 0.18,
+  elevation: 0.04,
+  distance: 3.27,
+  targetY: 0.81,
 };
+
+/** 正背切换和双击复位共用全身取景，保证不同身高在画面里的占比一致。 */
+export function resolveFullBodyCamera(
+  profile: BodyProfile,
+  view: 'auto' | 'front' | 'back' = 'auto',
+): Anatomy3DCameraPreset {
+  const scale = BODY_3D_MODEL_ORIENTATION[profile].targetHeight / BODY_3D_MODEL_ORIENTATION.male.targetHeight;
+  const { azimuth, elevation, distance, targetY } = FULL_BODY_CAMERA_PRESET;
+  return {
+    azimuth: view === 'auto' ? azimuth : view === 'front' ? 0 : Math.PI,
+    elevation: elevation * scale,
+    distance: distance * scale,
+    targetY: targetY * scale,
+  };
+}
 
 export const BODY_3D_ANATOMY_MAP: Record<string, Anatomy3DTargetMeta> = {
   brain: {
@@ -68,8 +87,8 @@ export const BODY_3D_ANATOMY_MAP: Record<string, Anatomy3DTargetMeta> = {
   },
   thyroid: {
     partId: 'thyroid',
-    anchor: [0, 1.403, 0.015],
-    sideOffsetX: 0,
+    anchor: [0, 1.403, 0.012],
+    sideOffsetX: 0.018,
     surfaceSide: 'internal',
     isInternal: true,
     defaultLaterality: 'midline',
@@ -194,8 +213,8 @@ export const BODY_3D_ANATOMY_MAP: Record<string, Anatomy3DTargetMeta> = {
   },
   neck: {
     partId: 'neck',
-    anchor: [0, 1.43, 0.03],
-    sideOffsetX: 0,
+    anchor: [0, 1.43, 0.042],
+    sideOffsetX: 0.036,
     surfaceSide: 'front',
     isInternal: false,
     defaultLaterality: 'midline',
@@ -239,8 +258,8 @@ export const BODY_3D_ANATOMY_MAP: Record<string, Anatomy3DTargetMeta> = {
   },
   lower_limbs: {
     partId: 'lower_limbs',
-    anchor: [0, 0.48, 0.02],
-    sideOffsetX: 0.112,
+    anchor: [0, 0.48, 0.059],
+    sideOffsetX: 0.146,
     surfaceSide: 'front',
     isInternal: false,
     defaultLaterality: 'bilateral',
@@ -275,44 +294,88 @@ export const BODY_3D_ANATOMY_MAP: Record<string, Anatomy3DTargetMeta> = {
   },
 };
 
-interface LimbSubSiteOverride {
-  anchor: [number, number, number];
-  sideOffsetX: number;
-  cameraTargetY: number;
-  cameraDistance: number;
+type Site = Pick<Anatomy3DTargetMeta, 'anchor' | 'sideOffsetX'> & {
+  overview?: [targetY: number, distance: number];
+};
+
+// 以现有 GLB 切片的包围范围为依据，仅表示解剖分区，不能推定患者病灶的真实坐标。
+function lateralSite(sideOffsetX: number, y: number, z: number, overview?: Site['overview']): Site {
+  return { anchor: [0, y, z], sideOffsetX, overview };
 }
 
-function resolveLimbSubSiteOverride(partId: string, subSiteText?: string): LimbSubSiteOverride | null {
-  const text = (subSiteText ?? '').trim();
-  if (!text) return null;
-  if (partId === 'lower_limbs') {
-    if (/(?:足底|足跟|脚后跟|脚底|脚心|足趾|脚趾|足背|脚面|脚掌|足癣|脚癣|脚气|足部|右足|左足|双足|右脚|左脚|双脚|脚[痒痛麻肿脱])/.test(text)) {
-      return { anchor: [0, 0.048, 0.062], sideOffsetX: 0.115, cameraTargetY: 0.36, cameraDistance: 2.55 };
-    }
-    if (/(?:脚踝|踝关节|外踝|内踝|跟腱|踝部)/.test(text)) {
-      return { anchor: [0, 0.105, 0.032], sideOffsetX: 0.112, cameraTargetY: 0.42, cameraDistance: 2.65 };
-    }
-    if (/(?:小腿|腓肠肌|胫骨|胫前)/.test(text)) {
-      return { anchor: [0, 0.27, 0.024], sideOffsetX: 0.108, cameraTargetY: 0.52, cameraDistance: 2.75 };
-    }
-    if (/(?:大腿|股骨|股四头肌|髋关节|髋部|腹股沟)/.test(text)) {
-      return { anchor: [0, 0.68, 0.03], sideOffsetX: 0.105, cameraTargetY: 0.78, cameraDistance: 2.75 };
-    }
-  } else if (partId === 'upper_limbs') {
-    if (/(?:手指|手掌|手背|手心|指尖|手部|右手|左手|双手|手腕|腕关节|腕部)/.test(text)) {
-      return { anchor: [0, 0.86, 0.03], sideOffsetX: 0.275, cameraTargetY: 0.96, cameraDistance: 2.45 };
-    }
-    if (/(?:前臂|尺骨|桡骨)/.test(text)) {
-      return { anchor: [0, 1.00, 0.02], sideOffsetX: 0.25, cameraTargetY: 1.06, cameraDistance: 2.50 };
-    }
-    if (/(?:肩关节|肩部|肩膀|肩周|右肩|左肩|双肩)/.test(text)) {
-      return { anchor: [0, 1.38, 0.015], sideOffsetX: 0.185, cameraTargetY: 1.34, cameraDistance: 2.45 };
+function fixedSite(x: number, y: number, z: number): Site {
+  return { anchor: [x, y, z], sideOffsetX: 0 };
+}
+
+function resolveSubSite(meta: Anatomy3DTargetMeta, profile: BodyProfile, text = ''): Site {
+  switch (meta.partId) {
+    case 'lungs':
+      if (/肺尖|上叶|上肺|肺上部/.test(text)) return lateralSite(0.045, 1.342, 0.008);
+      if (/中叶|中肺|肺中部|舌段/.test(text)) return lateralSite(0.061, 1.278, 0.029);
+      if (/肺底|下叶|下肺|肺下部/.test(text)) return lateralSite(0.067, 1.226, -0.02);
+      break;
+    case 'thyroid':
+      if (/峡部/.test(text)) return fixedSite(0, 1.396, 0.018);
+      if (/上极|上部/.test(text)) return lateralSite(0.017, 1.418, 0.004);
+      if (/下极|下部/.test(text)) return lateralSite(0.018, 1.388, 0.01);
+      break;
+    case 'kidneys':
+      if (/上极|上盏|上部/.test(text)) return lateralSite(0.048, 1.087, -0.018);
+      if (/下极|下盏|下部/.test(text)) return lateralSite(0.062, 1.021, -0.009);
+      if (/肾盂|肾门/.test(text)) return lateralSite(0.042, 1.056, -0.007);
+      break;
+    case 'liver':
+      if (/左叶|左肝|肝左/.test(text)) return fixedSite(0.043, 1.151, 0.027);
+      if (/右叶|右肝|肝右/.test(text)) return fixedSite(-0.062, 1.171, 0.026);
+      break;
+    case 'gallbladder':
+      if (/胆囊颈|颈部/.test(text)) return fixedSite(-0.027, 1.137, 0.017);
+      if (/胆囊底|底部/.test(text)) return fixedSite(-0.042, 1.099, 0.043);
+      break;
+    case 'stomach':
+      if (/胃底/.test(text)) return fixedSite(0.069, 1.194, -0.006);
+      if (/胃窦|幽门/.test(text)) return fixedSite(0.006, 1.107, 0.035);
+      break;
+    case 'intestines':
+      if (/阑尾|回盲部/.test(text)) return fixedSite(-0.062, 0.937, 0.043);
+      break;
+    case 'abdomen':
+      if (/上腹|腹(部)?上/.test(text)) return lateralSite(0.065, 1.095, 0.103);
+      if (/下腹|小腹|腹(部)?下/.test(text)) return lateralSite(0.062, 0.916, 0.095);
+      if (/脐周|肚脐/.test(text)) return lateralSite(0.033, 1.009, 0.112);
+      break;
+    case 'chest':
+      if (/上胸|胸(部)?上/.test(text)) return lateralSite(0.075, 1.327, 0.091);
+      if (/下胸|胸(部)?下|肋缘/.test(text)) return lateralSite(0.083, 1.178, 0.101);
+      break;
+    case 'lower_limbs':
+      // 关节先于包含“脚 / 足”的泛称匹配，避免把“右脚踝”识别为足部。
+      if (/踝|跟腱/.test(text)) return lateralSite(profile === 'female' ? 0.177 : 0.191, 0.105, 0.032, [0.42, 2.65]);
+      if (/足|脚/.test(text)) return lateralSite(profile === 'female' ? 0.184 : 0.193, 0.048, 0.075, [0.36, 2.55]);
+      if (/小腿|腓肠肌|胫骨|胫前/.test(text)) return lateralSite(0.167, 0.27, 0.033, [0.52, 2.75]);
+      if (/膝|髌骨|半月板/.test(text)) return lateralSite(profile === 'male' ? 0.157 : 0.138, 0.48,
+        profile === 'male' ? 0.05 : profile === 'child' ? 0.085 : 0.068, [0.58, 2.45]);
+      if (/髋|腹股沟/.test(text)) return lateralSite(0.117, 0.825, 0.068, [0.86, 2.75]);
+      if (/大腿|股骨|股四头肌/.test(text)) return lateralSite(0.113, 0.68, 0.099, [0.78, 2.75]);
+      break;
+    case 'upper_limbs': {
+      // 人体模型双手前伸，正面近景需要保留腕部与掌部的深度差。
+      const x = profile === 'female' ? 0.24 : 0.275;
+      const z = profile === 'female' ? 0.23 : profile === 'child' ? 0.26 : 0.302;
+      if (/腕/.test(text)) return lateralSite(x, 0.933, z - 0.056, [0.98, 2.45]);
+      if (/手指|指尖|拇指|食指|中指|无名指|小指/.test(text)) return lateralSite(x, 0.824, z - 0.022, [0.95, 2.45]);
+      if (/手|掌/.test(text)) return lateralSite(x, 0.872, z, [0.96, 2.45]);
+      if (/前臂|尺骨|桡骨/.test(text)) return lateralSite(x - 0.005, 1, 0.13, [1.06, 2.50]);
+      if (/肘/.test(text)) return lateralSite(0.228, 1.096, 0.04, [1.16, 2.5]);
+      if (/肩/.test(text)) return lateralSite(profile === 'male' ? 0.193 : 0.18, 1.38, 0.026, [1.34, 2.45]);
+      if (/上臂|肱骨/.test(text)) return lateralSite(0.211, 1.234, 0.028, [1.24, 2.5]);
+      break;
     }
   }
-  return null;
+  return meta;
 }
 
-/** 计算考虑左右侧别（left:+X, right:-X）后的 3D 锚点；双侧默认先锚在患者右侧或主侧 */
+/** 侧别以患者为准。双侧和侧别未知时返回居中的取景参照，不用它生成单侧病灶。 */
 export function resolveAnatomy3DAnchor(
   partId: string,
   laterality: AnatomyLaterality,
@@ -322,40 +385,31 @@ export function resolveAnatomy3DAnchor(
   const meta = BODY_3D_ANATOMY_MAP[partId];
   const scale = profile === 'child' ? 0.86 : 1;
   if (!meta) return [0, 0.9 * scale, 0];
-  const override = resolveLimbSubSiteOverride(partId, subSiteText);
-  const [ax, ay, az] = override ? override.anchor : meta.anchor;
-  const sideOffsetX = override ? override.sideOffsetX : meta.sideOffsetX;
-  const effLat = laterality === 'midline' ? meta.defaultLaterality : laterality;
-  let dx = 0;
-  if (sideOffsetX > 0) {
-    if (effLat === 'left') dx = sideOffsetX;
-    else if (effLat === 'right') dx = -sideOffsetX;
-    else if (effLat === 'bilateral') dx = sideOffsetX;
-  }
-  return [(ax + dx) * scale, ay * scale, az * scale];
+  const { anchor: [x, y, z], sideOffsetX } = resolveSubSite(meta, profile, subSiteText);
+  const sign = laterality === 'left' ? 1 : laterality === 'right' ? -1 : 0;
+  return [(x + sign * sideOffsetX) * scale, y * scale, z * scale];
 }
 
-/** 为双侧病灶返回需要绘制热点的多个点位（如双肺、双下肢），单侧仅返回一个 */
+function needsSide(partId: string, laterality: AnatomyLaterality, text = '') {
+  if (laterality !== 'unknown' && laterality !== 'midline') return false;
+  if (partId === 'thyroid') return laterality === 'unknown' && !/峡部/.test(text);
+  return ['lungs', 'kidneys', 'upper_limbs', 'lower_limbs', 'gluteal'].includes(partId);
+}
+
+/** 成对结构未明确侧别时不在两侧或人体中线伪造热点，显式双侧才生成两个点。 */
 export function resolveAnatomy3DHotspotPositions(
   partId: string,
   laterality: AnatomyLaterality,
   profile: BodyProfile = 'male',
   subSiteText?: string,
 ): Array<[number, number, number]> {
-  const meta = BODY_3D_ANATOMY_MAP[partId];
-  const scale = profile === 'child' ? 0.86 : 1;
-  if (!meta) return [[0, 0.9 * scale, 0]];
-  const override = resolveLimbSubSiteOverride(partId, subSiteText);
-  const [ax, ay, az] = override ? override.anchor : meta.anchor;
-  const sideOffsetX = override ? override.sideOffsetX : meta.sideOffsetX;
-  const effLat = laterality === 'midline' ? meta.defaultLaterality : laterality;
-  if (sideOffsetX > 0 && effLat === 'bilateral') {
-    return [
-      [(ax + sideOffsetX) * scale, ay * scale, az * scale],
-      [(ax - sideOffsetX) * scale, ay * scale, az * scale],
-    ];
-  }
-  return [resolveAnatomy3DAnchor(partId, effLat, profile, subSiteText)];
+  if (!BODY_3D_ANATOMY_MAP[partId] || needsSide(partId, laterality, subSiteText)) return [];
+  if (partId === 'lungs' && laterality !== 'right' && subSiteText?.includes('中叶')) return [];
+  const position = (side: AnatomyLaterality) => resolveAnatomy3DAnchor(partId, side, profile, subSiteText);
+  if (laterality !== 'bilateral') return [position(laterality)];
+  const left = position('left');
+  const right = position('right');
+  return left[0] === right[0] ? [left] : [left, right];
 }
 
 /** 构造背面坐骨神经单侧放射路径控制点（腰骶 -> 臀部 -> 大腿后侧 -> 腘窝 -> 小腿后外侧 -> 足外侧） */
@@ -392,26 +446,22 @@ export function resolveAnatomy3DCamera(
   subSiteText?: string,
 ): Anatomy3DCameraPreset {
   const scale = profile === 'child' ? 0.86 : 1;
-  const base = partId && BODY_3D_ANATOMY_MAP[partId]
-    ? { ...BODY_3D_ANATOMY_MAP[partId].camera }
-    : { ...FULL_BODY_CAMERA_PRESET };
-  const override = partId && !hasRadiationPath ? resolveLimbSubSiteOverride(partId, subSiteText) : null;
-  if (override) {
-    base.targetY = override.cameraTargetY;
-    base.distance = override.cameraDistance;
+  if (!partId || !BODY_3D_ANATOMY_MAP[partId]) return resolveFullBodyCamera(profile);
+  const base = { ...BODY_3D_ANATOMY_MAP[partId].camera };
+  const site = resolveSubSite(BODY_3D_ANATOMY_MAP[partId], profile, subSiteText);
+  if (!hasRadiationPath && site.overview) {
+    [base.targetY, base.distance] = site.overview;
   }
 
   if (partId && (partId === 'gluteal' || partId === 'lower_limbs' || partId === 'lower_back') && hasRadiationPath) {
-    base.azimuth = laterality === 'left' ? Math.PI - 0.18 : Math.PI + 0.18;
+    base.azimuth = Math.PI + (laterality === 'left' ? -0.18 : laterality === 'right' ? 0.18 : 0);
     base.targetY = 0.80;
     base.distance = 3.25;
     base.elevation = 0.05;
-  } else if (partId && BODY_3D_ANATOMY_MAP[partId]?.sideOffsetX) {
+  } else if (site.sideOffsetX) {
     const sign = laterality === 'left' ? 1 : laterality === 'right' ? -1 : 0;
-    if (sign !== 0) {
-      const isBack = BODY_3D_ANATOMY_MAP[partId].surfaceSide === 'back';
-      base.azimuth = isBack ? Math.PI - sign * 0.24 : sign * 0.26;
-    }
+    const isBack = Math.cos(base.azimuth) < 0;
+    if (sign || laterality === 'unknown') base.azimuth = isBack ? Math.PI - sign * 0.24 : sign * 0.26;
   }
 
   return {
@@ -421,14 +471,58 @@ export function resolveAnatomy3DCamera(
   };
 }
 
+// 根据现有 GLB 的器官包围盒与 34° 视场角校准，双肺和肠道保留更宽的取景。
+const ORGAN_VIEW_DISTANCE: Record<string, number> = {
+  heart: 0.66, brain: 0.78, lungs: 0.93, liver: 0.84, intestines: 1.09,
+  throat: 0.94, stomach: 0.84, kidneys: 0.83,
+};
+
+/** 仅用于无临床标注时的透视点选，常规自动定位仍保留周边解剖参照。 */
+export function resolveSelectionCamera(partId: string, profile: BodyProfile, xray: boolean): Anatomy3DCameraPreset {
+  const base = resolveAnatomy3DCamera(partId, 'bilateral', profile);
+  const meta = BODY_3D_ANATOMY_MAP[partId];
+  if (!xray || !meta?.isInternal) return base;
+  const scale = profile === 'child' ? 0.86 : 1;
+  return {
+    ...base,
+    // 肝脏的标注点偏右，近景以跨越中线的整个肝脏为中心。
+    targetX: partId === 'liver' ? 0 : meta.anchor[0] * scale,
+    targetY: meta.anchor[1] * scale,
+    distance: (ORGAN_VIEW_DISTANCE[partId] ?? 0.65) * scale,
+    elevation: (partId === 'brain' ? 0.15 : base.elevation) * scale,
+  };
+}
+
+/** 医生点选时才切换近景。双侧或待核侧别保留两侧上下文，放射痛始终保留路径。 */
+export function resolveFindingCamera(finding: Diagram3DFinding, profile: BodyProfile): Anatomy3DCameraPreset {
+  const { targetId, laterality, radiationPath } = finding;
+  const text = finding.subSite || `${finding.title} ${finding.subtitle ?? ''}`;
+  const overview = resolveAnatomy3DCamera(targetId, laterality, profile, Boolean(radiationPath?.length), text);
+  const meta = BODY_3D_ANATOMY_MAP[targetId];
+  if (!meta || radiationPath?.length) return overview;
+  const site = resolveSubSite(meta, profile, text);
+  const both = laterality === 'bilateral' || needsSide(targetId, laterality, text);
+  const [targetX, targetY, targetZ] = resolveAnatomy3DAnchor(targetId, laterality, profile, text);
+  const scale = profile === 'child' ? 0.86 : 1;
+  // 34° 垂直视场、460 × 660 画布，横向保留约三分之一用于标注与边距。
+  const widthDistance = both ? (site.sideOffsetX + 0.04) / 0.15 : 0;
+  const distance = meta.isInternal
+    ? (targetId === 'lungs' && !both ? 0.72 : ORGAN_VIEW_DISTANCE[targetId] ?? 0.62)
+    : (site.overview ? 0.82 : 1.08);
+  return {
+    targetX, targetY, targetZ,
+    azimuth: both ? (Math.cos(overview.azimuth) < 0 ? Math.PI : 0) : overview.azimuth,
+    elevation: overview.elevation * scale,
+    distance: Math.max(distance, widthDistance) * scale,
+  };
+}
+
 export function isWebGLAvailable(): boolean {
   if (typeof window === 'undefined' || typeof document === 'undefined') return false;
   try {
     const canvas = document.createElement('canvas');
-    return Boolean(
-      window.WebGLRenderingContext
-      && (canvas.getContext('webgl2') || canvas.getContext('webgl') || canvas.getContext('experimental-webgl')),
-    );
+    // 当前 Three.js 渲染器和共享的三维纹理都需要 WebGL 2。
+    return Boolean(window.WebGL2RenderingContext && canvas.getContext('webgl2'));
   } catch {
     return false;
   }

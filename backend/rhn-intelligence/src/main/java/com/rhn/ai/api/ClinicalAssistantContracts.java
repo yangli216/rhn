@@ -2,6 +2,7 @@ package com.rhn.ai.api;
 
 import com.rhn.outpatient.api.RecordAnnotation;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -278,11 +279,22 @@ public final class ClinicalAssistantContracts {
     /**
      * Structured anatomical finding for digital twin clinical visualization.
      * targetType: BODY or DENTAL; targetId: canonical body/organ id or FDI tooth code;
-     * polarity: POSITIVE or NEGATIVE; severity: PRIMARY, SECONDARY, or INFO.
+     * polarity: POSITIVE or NEGATIVE; severity: PRIMARY, SECONDARY, or INFO (display priority).
+     * Optional BODY details refer to this finding alone. Omitted laterality means unspecified.
      */
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     public record AnatomyFinding(String targetType, String targetId, String polarity, String severity,
-                                 String label, String detail) {}
+                                 String label, String detail,
+                                 @Schema(allowableValues = {"left", "right", "bilateral"}) String laterality,
+                                 @Size(max = 16) String subSite,
+                                 @Schema(allowableValues = {"symptom", "exam", "report", "suspected", "diagnosis"}) String evidence,
+                                 @Schema(allowableValues = {"pain", "inflammation", "nodule", "stone", "diffuse", "joint", "radiation", "region"}) String kind,
+                                 @Size(max = 32) String sizeText) {
+        public AnatomyFinding(String targetType, String targetId, String polarity, String severity,
+                              String label, String detail) {
+            this(targetType, targetId, polarity, severity, label, detail, null, null, null, null, null);
+        }
+    }
 
     public record RecommendedPlan(Long templateId, String name, String description, String rationale) {}
 
@@ -588,13 +600,21 @@ public final class ClinicalAssistantContracts {
         }
     }
 
+    /** Batch scheduling hint only. Never replaces the source turns or the final clinical review. */
+    public enum DialogueChangeType { NO_CHANGE, UPDATE_FACTS, REANALYZE, SAFETY_REVIEW, UNCERTAIN }
+
     public record DialogueSummaryResponse(
             List<DialogueSummaryItem> items,
             String provider,
-            String model
+            String model,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) DialogueChangeType changeType
     ) {
+        public DialogueSummaryResponse(List<DialogueSummaryItem> items, String provider, String model) {
+            this(items, provider, model, DialogueChangeType.UNCERTAIN);
+        }
         public DialogueSummaryResponse {
             items = items == null ? List.of() : List.copyOf(items);
+            if (changeType == null) changeType = DialogueChangeType.UNCERTAIN;
         }
     }
 }

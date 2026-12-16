@@ -68,7 +68,9 @@ class ClinicalAssistantController {
 
     @PostMapping("/encounters/{encounterId}/suggestions")
     @ResponseStatus(HttpStatus.CREATED)
-    Suggestion generate(@PathVariable Long encounterId, @Valid @RequestBody GenerateRequest input) {
+    Suggestion generate(@PathVariable Long encounterId, @Valid @RequestBody GenerateRequest input,
+                        jakarta.servlet.http.HttpServletRequest request) {
+        VoiceRequestTrace.SUGGESTION.record(request);
         return service.generate(encounterId, input);
     }
 
@@ -76,6 +78,7 @@ class ClinicalAssistantController {
     void generateStream(@PathVariable Long encounterId, @Valid @RequestBody GenerateRequest input,
                         jakarta.servlet.http.HttpServletRequest request,
                         jakarta.servlet.http.HttpServletResponse response) throws IOException {
+        VoiceRequestTrace.SUGGESTION.record(request);
         response.setContentType("text/event-stream");
         response.setCharacterEncoding("UTF-8");
         response.setHeader("Cache-Control", "no-store");
@@ -121,13 +124,17 @@ class ClinicalAssistantController {
     record RealtimeAudioRequest(@jakarta.validation.constraints.Size(max = 43000) String audio, boolean finish) {}
 
     @PostMapping("/encounters/{encounterId}/realtime-speech")
-    com.rhn.ai.application.ClinicalRealtimeSpeechService.RealtimeSpeechStarted startRealtimeSpeech(@PathVariable Long encounterId) {
+    com.rhn.ai.application.ClinicalRealtimeSpeechService.RealtimeSpeechStarted startRealtimeSpeech(
+            @PathVariable Long encounterId, jakarta.servlet.http.HttpServletRequest request) {
+        VoiceRequestTrace.SPEECH_REALTIME.record(request);
         return realtimeSpeech.start(encounterId);
     }
 
     @PostMapping("/encounters/{encounterId}/dialogue-summary")
     DialogueSummaryResponse summarizeDialogue(@PathVariable Long encounterId,
-                                              @Valid @RequestBody DialogueSummaryRequest input) {
+                                              @Valid @RequestBody DialogueSummaryRequest input,
+                                              jakarta.servlet.http.HttpServletRequest request) {
+        VoiceRequestTrace.DIALOGUE_SUMMARY.record(request);
         return service.summarizeDialogue(encounterId, input);
     }
 

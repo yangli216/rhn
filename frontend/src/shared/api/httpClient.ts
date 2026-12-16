@@ -81,16 +81,18 @@ export class ApiClient {
   }
 
   async eventStream(path: string, signal: AbortSignal, lastEventId?: string, init?: RequestInit): Promise<Response> {
+    const voiceTrace = new Headers(init?.headers).get('X-RHN-Voice-Trace')
     const response = await fetch(path, {
       ...init,
       signal,
       credentials: 'include',
       headers: {
         Accept: 'text/event-stream',
+        ...(voiceTrace ? { 'X-RHN-Voice-Trace': voiceTrace } : {}),
         ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
         ...(this.credentials ? { Authorization: `Basic ${encodeBasicCredentials(this.credentials)}` } : {}),
         'X-Tenant-Id': this.tenantId,
-        'X-Correlation-Id': crypto.randomUUID(),
+        'X-Correlation-Id': safeRandomUUID(),
         'X-Client-Session-Id': this.clientSessionId,
         ...(lastEventId ? { 'Last-Event-ID': lastEventId } : {}),
         ...(this.workContext ? {

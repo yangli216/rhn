@@ -115,7 +115,10 @@ export interface VoiceReceptionState {
   bodyGlows: DiagramLesionGlow[]
   bodyCallouts: DiagramClinicalCallout[]
   bodyFindings3D?: Diagram3DFinding[]
-  /** 医生一键核对确认的患侧；设置后优先级高于自动提取，并消除左右侧别冲突提醒 */
+  /** 保留逐条发现供医生撤销侧别确认。 */
+  unconfirmedFindings3D?: Diagram3DFinding[]
+  confirmedSite?: { targetId: string; subSite?: string; name: string; radiation: boolean }
+  /** 医生核对的患侧仅作用于已确认的部位或放射路径。 */
   confirmedLaterality?: ConfirmedLaterality
   lesionToothIds: string[]
   localToothIds: string[]

@@ -626,6 +626,11 @@
   background: var(--color-danger);
 }
 
+.voice-legend-item.is-observed::before {
+  /* ui-allow: 与解剖模型的已记录发现使用相同色点 */
+  background: var(--color-success-strong);
+}
+
 .voice-legend-item.is-local::before {
   /* ui-allow: 局部体征图例琥珀点 */
   background: var(--color-warning);

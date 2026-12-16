@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createPortal } from 'react-dom'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { IconAlertTriangle, IconInfoCircle, IconSquare, IconSquareCheckFilled } from '@tabler/icons-react'
-import type { ClinicalAiDraftContext, ClinicalAiSuggestion, ReceptionSceneType } from '../../../shared/api/clinicalAiApi'
+import type { ClinicalAiDraftContext, ClinicalAiSuggestion, ReceptionSceneType, VoiceAnalysisTrigger } from '../../../shared/api/clinicalAiApi'
 import type { DiagnosticReport } from '../../../shared/api/diagnosticsApi'
 import type { AllergyIntolerance } from '../../../shared/api/residentsApi'
 import type { BodyProfile, DentalDentition } from '../../../shared/clinical/medical-diagrams'
@@ -24,11 +24,10 @@ import {
   Tag,
 } from '../../../shared/ui'
 import { speechRecognitionConstructor, type BrowserSpeechRecognition } from '../../../shared/utils/speechRecognition'
-import {
-  clinicalAiContextFingerprint,
-  clinicalAiDraftInput,
-  type ClinicalAiDraftRequest,
-} from '../ai/aiDraftAdapter'
+import { clinicalAiContextFingerprint, type ClinicalAiDraftRequest } from '../ai/aiDraftAdapter'
+import { clinicalAiPreview, type ClinicalAiPreview } from '../../../shared/api/clinicalAiStream'
+import { safeRandomUUID } from '../../../shared/utils/uuid'
+import { planVoiceAnalysis, voiceAnalysisInput, type PendingAnalysis, type AutomaticTrigger, type VoiceHint } from './voiceAnalysis'
 import { assessReceptionScene } from '../ai/receptionSceneAssessment'
 import { isVoiceReplayEnabled, useBailianRealtimeSpeech } from '../ai/useBailianRealtimeSpeech'
 import { outpatientReportQueries } from '../outpatientReportQueries'
@@ -42,6 +41,7 @@ import {
 } from './VoiceReceptionHeaderControls'
 import {
   applyAiSuggestionToState,
+  voiceEvidenceDraft,
   applyConfirmedLateralityToState,
   applyUtteranceToState,
   buildRealGuardrails,
@@ -55,7 +55,6 @@ import type {
   TwinFocusMode,
   VoiceDialogueSummaryItem,
   VoiceDirectWriteBackSummary,
-  VoiceReceptionState,
   VoiceSpeaker,
 } from './voiceReceptionTypes'
 import { executeDirectVoiceWriteBack } from './voiceWriteBack'
@@ -71,12 +70,6 @@ import {
 import './voice-reception.css'
 
 const DEFAULT_AI_DEBOUNCE_MS = 3500
-const MANUAL_AI_DEBOUNCE_CAP_MS = 1200
-const FINALIZE_AI_DEBOUNCE_CAP_MS = 500
-const MIN_AI_FIRST_CHARS_MANUAL = 4
-const MIN_AI_DELTA_CHARS_MANUAL = 6
-const MIN_AI_FIRST_CHARS_LIVE = 20
-const MIN_AI_DELTA_CHARS_LIVE = 30
 const DevVoiceReplayPanel = lazy(() => import('../../../dev/VoiceReceptionReplayPanel'))
 
 function VoiceReceptionWorkspaceContent({
@@ -107,7 +100,7 @@ function VoiceReceptionWorkspaceContent({
   api: RhnApi
   aiContext: ClinicalAiDraftContext | null
   busy: boolean
-  /** 自动语音推理防抖窗口（毫秒），默认 1200ms 聚合连续短句 */
+  /** 自动语音推理防抖窗口（毫秒），实时默认 3500ms 聚合连续短句 */
   aiDebounceMs?: number
   /** 患者上下文栏右侧状态区挂载节点（由 PatientWorkspace 传入以替代独占控制栏） */
   headerSupportHost?: HTMLElement | null
@@ -135,7 +128,11 @@ function VoiceReceptionWorkspaceContent({
   const session = useVoiceSession()!
   const { state, setState, bodyLayer, setBodyLayer, draftUtterance, setDraftUtterance } = session
   const clientSession = useContextSession(api)
-  const receptionIdentity = `${clientSession}:${session.key}`
+  const { receptionIdentity, traceId } = useMemo(() => ({
+    receptionIdentity: `${clientSession}:${session.key}`,
+    traceId: safeRandomUUID(),
+  }), [clientSession, session.key])
+  const [preview, setPreview] = useState<ClinicalAiPreview | null>(null)
   const identityRef = useRef(receptionIdentity)
   identityRef.current = receptionIdentity
   const [editingTurnId, setEditingTurnId] = useState<string | null>(null)
@@ -170,18 +167,13 @@ function VoiceReceptionWorkspaceContent({
   })
   const reportDataKey = JSON.stringify(reportQueries.map((query) => query.isSuccess && !query.isFetching ? query.data : []))
   const diagnosticReports = useMemo(() => JSON.parse(reportDataKey).flat() as DiagnosticReport[], [reportDataKey])
+  const facts = useMemo(() => voiceEvidenceDraft(state, session.initial).structuredDraft, [state, session.initial])
   const sceneAssessment = useMemo(() => assessReceptionScene({
     encounter,
     historyEncounters,
     diagnosticReports,
-    currentDraft: {
-      ...(aiContext ?? {}),
-      chiefComplaint: state.structuredDraft.chiefComplaint || aiContext?.chiefComplaint,
-      presentIllness: state.structuredDraft.presentIllness || aiContext?.presentIllness,
-      medicalHistory: state.structuredDraft.medicalHistory || aiContext?.medicalHistory,
-    },
-  }), [encounter, historyEncounters, diagnosticReports, aiContext,
-    state.structuredDraft.chiefComplaint, state.structuredDraft.presentIllness, state.structuredDraft.medicalHistory])
+    currentDraft: { ...(aiContext ?? {}), ...facts },
+  }), [encounter, historyEncounters, diagnosticReports, aiContext, facts])
   const effectiveScene: ReceptionSceneType = sceneOverride ?? sceneAssessment.scene
 
   const stateRef = useRef(state)
@@ -189,16 +181,16 @@ function VoiceReceptionWorkspaceContent({
   const browserRecognitionRef = useRef<BrowserSpeechRecognition | null>(null)
   const startedAtRef = useRef(session.startedAt)
   const aiDebounceTimerRef = useRef<number | null>(null)
-  const aiAbortRef = useRef<AbortController | null>(null)
-  const aiQueuedFollowUpRef = useRef(false)
-  const aiGenerationRef = useRef(0)
-  const lastAnalyzedCharsRef = useRef(0)
+  const inFlight = useRef<{ controller: AbortController; key: string; count: number; promise: Promise<boolean> } | null>(null)
+  const pendingAnalysis = useRef<PendingAnalysis | null>(null)
+  const hints = useRef(new Map<string, VoiceHint>())
+  const analyzedCount = useRef(0)
+  const analyzedKey = useRef('')
   const latestSuggestionRef = useRef(latestSuggestion)
   const completingRef = useRef(false)
   const writeBackAbortRef = useRef<AbortController | null>(null)
   const latestContextRef = useRef(aiContext)
   latestContextRef.current = aiContext
-  const analyzedTranscriptRef = useRef('')
   const bailianStateRef = useRef<'idle' | 'starting' | 'recording' | 'finishing'>('idle')
   const prevBailianStateRef = useRef<'idle' | 'starting' | 'recording' | 'finishing'>('idle')
   const summaryTimerRef = useRef<number | null>(null)
@@ -209,7 +201,12 @@ function VoiceReceptionWorkspaceContent({
     new Set((state.dialogueSummaries ?? []).flatMap((item) => item.sourceTurnIds)),
   )
   const summarySeqRef = useRef(state.dialogueSummaries?.length ?? 0)
-  const transcriptKey = (turns: VoiceReceptionState['turns']) => JSON.stringify(turns.map(t => [t.id, t.speaker, t.text]))
+  const summaryFailures = useRef(new Map<string, number>())
+  const clearScheduledAnalysis = useCallback(() => {
+    if (aiDebounceTimerRef.current !== null) window.clearTimeout(aiDebounceTimerRef.current)
+    aiDebounceTimerRef.current = null
+    pendingAnalysis.current = null
+  }, [])
 
   const cancelPendingDialogueSummary = useCallback(() => {
     if (summaryTimerRef.current !== null) {
@@ -224,17 +221,13 @@ function VoiceReceptionWorkspaceContent({
   }, [])
 
   const cancelPendingAi = useCallback(() => {
-    if (aiDebounceTimerRef.current !== null) {
-      window.clearTimeout(aiDebounceTimerRef.current)
-      aiDebounceTimerRef.current = null
-    }
-    aiQueuedFollowUpRef.current = false
-    aiAbortRef.current?.abort()
-    aiAbortRef.current = null
-    aiGenerationRef.current += 1
+    clearScheduledAnalysis()
+    inFlight.current?.controller.abort()
+    inFlight.current = null
+    setPreview(null)
     setAiSyncing(false)
     cancelPendingDialogueSummary()
-  }, [cancelPendingDialogueSummary])
+  }, [cancelPendingDialogueSummary, clearScheduledAnalysis])
 
   const capabilities = useQuery({
     queryKey: ['clinical-ai-capabilities'],
@@ -255,8 +248,10 @@ function VoiceReceptionWorkspaceContent({
     browserRecognitionRef.current = null
     setBrowserListening(false)
     startedAtRef.current = session.startedAt
-    lastAnalyzedCharsRef.current = 0
-    analyzedTranscriptRef.current = ''
+    analyzedCount.current = 0
+    analyzedKey.current = ''
+    hints.current.clear()
+    summaryFailures.current.clear()
     setLatestSuggestion(null)
     latestSuggestionRef.current = null
     setSceneOverride(null)
@@ -290,207 +285,159 @@ function VoiceReceptionWorkspaceContent({
     }
   }, [cancelPendingAi])
 
-  const runRealAiReasoning = useCallback(
-    async (turnsSnapshot: VoiceReceptionState['turns']) => {
-      if (!capabilities.data?.available || !aiContext) {
-        return false
-      }
-      if (!turnsSnapshot.length && !Object.values(stateRef.current.structuredDraft).some(value => value.trim())) {
-        return false
-      }
-      if (aiDebounceTimerRef.current !== null) {
-        window.clearTimeout(aiDebounceTimerRef.current)
-        aiDebounceTimerRef.current = null
-      }
-      aiQueuedFollowUpRef.current = false
-      aiAbortRef.current?.abort()
-      const controller = new AbortController()
-      aiAbortRef.current = controller
-      const requestGen = ++aiGenerationRef.current
-      let shouldFollowUp = false
+  const inputFor = (scene = effectiveScene) => {
+    if (!aiContext) return null
+    const { matchedConditions, selectedReportIds } = sceneAssessment
+    return voiceAnalysisInput(stateRef.current, session.initial, aiContext, scene,
+      matchedConditions.length || selectedReportIds.length ? { selectedConditions: matchedConditions, selectedReportIds } : undefined)
+  }
+  const currentInput = useRef(inputFor)
+  currentInput.current = inputFor
+  const dispatchPending = useRef<() => void>(() => {})
 
-      setAiSyncing(true)
-      setAiError('')
-      setStatusError('')
+  const runRealAiReasoning = (trigger: VoiceAnalysisTrigger, scene?: ReceptionSceneType): Promise<boolean> => {
+    const input = currentInput.current(scene)
+    if (!capabilities.data?.available || !input) return Promise.resolve(false)
+    const snapshot = stateRef.current
+    const requestKey = JSON.stringify(input)
+    clearScheduledAnalysis()
+    // Only an explicit request or a different snapshot may supersede a running analysis.
+    if (trigger === 'WRITEBACK' || trigger === 'FINALIZE') {
+      if (inFlight.current?.key === requestKey) return inFlight.current.promise
+      if (analyzedKey.current === requestKey && !inFlight.current && latestSuggestionRef.current &&
+          Date.parse(latestSuggestionRef.current.expiresAt) > Date.now()) return Promise.resolve(true)
+    }
+    inFlight.current?.controller.abort()
+    const controller = new AbortController()
+    const isCurrent = () => !controller.signal.aborted && identityRef.current === receptionIdentity
+    const canPreview = () => isCurrent() && stateRef.current.turns.length === snapshot.turns.length &&
+      stateRef.current.confirmedLaterality === snapshot.confirmedLaterality
+    setAiSyncing(true)
+    setPreview(null)
+    setAiError('')
+    setStatusError('')
+    const execute = async () => {
       try {
-        const current = stateRef.current
-        const baseTranscript = turnsSnapshot
-          .map((t) => `${voiceSpeakerLabel(t.speaker)}${t.kind === 'QUESTION' ? '（提问）' : ''}：${t.text}`)
-          .join('\n')
-        const confirmedLabel = current.confirmedLaterality === 'left'
-          ? '左侧'
-          : current.confirmedLaterality === 'right'
-            ? '右侧'
-            : current.confirmedLaterality === 'bilateral'
-              ? '双侧'
-              : ''
-        const transcriptText = confirmedLabel
-          ? [baseTranscript, `接诊医师（核对确认）：本次患侧已确认为${confirmedLabel}，请以${confirmedLabel}为准生成主诉、现病史与检查部位。`]
-              .filter(Boolean)
-              .join('\n')
-          : baseTranscript
-        const baseDraft = clinicalAiDraftInput(aiContext)
-        const hasSceneContext = sceneAssessment.matchedConditions.length > 0 || sceneAssessment.selectedReportIds.length > 0
-        const suggestion = await api.clinicalAi.generate(
-          encounter.id,
-          {
-            receptionScene: effectiveScene,
-            ...(hasSceneContext ? {
-              receptionSceneContext: {
-                selectedConditions: sceneAssessment.matchedConditions,
-                selectedReportIds: sceneAssessment.selectedReportIds,
-              },
-            } : {}),
-            clientContextFingerprint: clinicalAiContextFingerprint(aiContext),
-            voiceTranscript: transcriptText || undefined,
-            draft: {
-              ...baseDraft,
-              ...current.structuredDraft,
-              chiefComplaint: current.structuredDraft.chiefComplaint || baseDraft.chiefComplaint,
-              presentIllness: current.structuredDraft.presentIllness || baseDraft.presentIllness,
-              physicalExam: current.structuredDraft.physicalExam || baseDraft.physicalExam,
-              allergyHistory: current.structuredDraft.allergyHistory || baseDraft.allergyHistory,
-              ...(typeof current.vitals.temperature === 'number' ? { temperature: current.vitals.temperature } : {}),
-              ...(typeof current.vitals.pulseRate === 'number' ? { pulseRate: current.vitals.pulseRate } : {}),
-              ...(typeof current.vitals.oxygenSaturation === 'number'
-                ? { oxygenSaturation: current.vitals.oxygenSaturation }
-                : {}),
-              ...(typeof current.vitals.systolic === 'number' ? { systolic: current.vitals.systolic } : {}),
-              ...(typeof current.vitals.diastolic === 'number' ? { diastolic: current.vitals.diastolic } : {}),
-            },
-          },
-          controller.signal
-        )
-        if (controller.signal.aborted || requestGen !== aiGenerationRef.current || identityRef.current !== receptionIdentity) {
-          return false
+        if ((input.voiceTranscript?.length ?? 0) > 10000) throw new Error('转写超过一万字，已保留全部原话。请精简转写后重新分析。')
+        const trace = { traceId, trigger }
+        let text = '', lastPaint = -Infinity
+        const suggestion = capabilities.data?.features?.includes('STREAMING_DRAFT') && api.clinicalAi.generateStream
+          ? await api.clinicalAi.generateStream(encounter.id, input, controller.signal, (delta) => {
+              if (!canPreview() || text.length > 262144) return
+              text += delta
+              if (Date.now() - lastPaint >= 80 && text.length <= 262144) {
+                lastPaint = Date.now()
+                const draft = clinicalAiPreview(text)
+                setPreview(previous => previous?.phase ? previous : draft)
+              }
+            }, (stage) => {
+              if (canPreview() && stage.clientContextFingerprint === input.clientContextFingerprint) {
+                setPreview({ recordDraft: stage.content.recordDraft, phase: stage.phase })
+              }
+            }, trace)
+          : await api.clinicalAi.generate(encounter.id, input, controller.signal, trace)
+        if (!isCurrent()) return false
+        if (!latestContextRef.current || clinicalAiContextFingerprint(latestContextRef.current) !== input.clientContextFingerprint) {
+          throw new Error('接诊上下文已变化，请重新分析。')
         }
-        lastAnalyzedCharsRef.current = turnsSnapshot.reduce((sum, t) => sum + t.text.length, 0)
-        analyzedTranscriptRef.current = transcriptKey(turnsSnapshot)
+        const latest = stateRef.current
+        if (snapshot.confirmedLaterality !== latest.confirmedLaterality) return false
+        // Merge against the original source, then replay later facts so a slow response
+        // cannot undo newer vitals or localization while another analysis is queued.
+        const tail = latest.turns.slice(snapshot.turns.length)
+        let next = applyAiSuggestionToState({ current: { ...latest, turns: snapshot.turns }, initial: session.initial,
+          suggestion, allergies, bodyProfile, defaultDentition })
+        for (const turn of tail) {
+          if (turn.kind !== 'QUESTION') next = applyUtteranceToState({ current: next, encounter, departmentName,
+            text: turn.text, speaker: turn.speaker, timestampLabel: turn.timestamp, allergies, bodyProfile, defaultDentition })
+        }
+        if (tail.length) {
+          next = { ...next, turns: latest.turns, guardrails: buildRealGuardrails({ allergies, vitals: next.vitals,
+            turns: latest.turns, aiAlerts: suggestion.safetyAlerts, confirmedLaterality: latest.confirmedLaterality }) }
+        }
+        analyzedCount.current = snapshot.turns.length
+        analyzedKey.current = requestKey
         setLatestSuggestion(suggestion)
         latestSuggestionRef.current = suggestion
-        const next = applyAiSuggestionToState({
-          current: stateRef.current,
-          suggestion,
-          allergies,
-          bodyProfile,
-          defaultDentition,
-        })
         stateRef.current = next
         setState(next)
-        const targetLayer = recommendedBodyLayerForFindings(suggestion.anatomyFindings) ?? next.recommendedBodyLayer
+        const targetLayer = tail.length ? next.recommendedBodyLayer
+          : recommendedBodyLayerForFindings(suggestion.anatomyFindings) ?? next.recommendedBodyLayer
         if (targetLayer) setBodyLayer(targetLayer)
         if (next.recommendedDentition) setDentition(next.recommendedDentition)
-        const currentTurns = stateRef.current.turns
-        const hasUnanalyzedTurns = transcriptKey(currentTurns) !== analyzedTranscriptRef.current
-        const totalChars = currentTurns.reduce((sum, t) => sum + t.text.length, 0)
-        const deltaChars = totalChars - lastAnalyzedCharsRef.current
-        const speechState = bailianStateRef.current
-        const liveNeedsFollowUp = speechState === 'recording'
-          ? deltaChars >= MIN_AI_DELTA_CHARS_LIVE
-          : speechState === 'idle'
-        shouldFollowUp = aiQueuedFollowUpRef.current && hasUnanalyzedTurns && liveNeedsFollowUp
         return true
       } catch (error) {
-        if ((error as Error)?.name === 'AbortError' || controller.signal.aborted) {
-          return false
-        }
+        if (!isCurrent() || (error as Error)?.name === 'AbortError') return false
         const message = error instanceof Error ? error.message : errorMessage(error)
         const resolved = message && message !== '操作失败，请稍后重试'
-          ? message
-          : '临床 AI 实时分析失败，已保留已捕获对话与生命体征。'
+          ? message : '临床 AI 实时分析失败，已保留已捕获对话与生命体征。'
         setAiError(resolved)
         setStatusError(resolved)
         return false
       } finally {
-        if (aiAbortRef.current === controller) {
-          aiAbortRef.current = null
+        if (inFlight.current?.controller === controller) {
+          inFlight.current = null
           setAiSyncing(false)
-          if (shouldFollowUp && !completingRef.current && identityRef.current === receptionIdentity) {
-            aiQueuedFollowUpRef.current = false
-            const followUpDelay = bailianStateRef.current === 'idle'
-              ? Math.min(aiDebounceMs, FINALIZE_AI_DEBOUNCE_CAP_MS)
-              : aiDebounceMs
-            aiDebounceTimerRef.current = window.setTimeout(() => {
-              aiDebounceTimerRef.current = null
-              void runRealAiReasoning(stateRef.current.turns)
-            }, followUpDelay)
-          }
+          setPreview(null)
+          if (isCurrent() && !completingRef.current) dispatchPending.current()
         }
       }
-    },
-    [api, encounter.id, aiContext, capabilities.data?.available, allergies, receptionIdentity, setState,
-      setBodyLayer, effectiveScene, sceneAssessment.matchedConditions, sceneAssessment.selectedReportIds,
-      aiDebounceMs, bodyProfile, defaultDentition]
-  )
+    }
+    const promise = Promise.resolve().then(() => controller.signal.aborted ? false : execute())
+    inFlight.current = { controller, key: requestKey, count: snapshot.turns.length, promise }
+    return promise
+  }
 
-  const scheduleAiReasoning = useCallback(
-    (turnsSnapshot: VoiceReceptionState['turns'], source: 'live' | 'manual' | 'finalize' = 'manual') => {
-      if (!capabilities.data?.available || !aiContext) return
-      if (!hasClinicalInputForAutoAi(turnsSnapshot, stateRef.current.structuredDraft)) return
-      if (source === 'live' && bailianStateRef.current === 'finishing') {
-        // ASR 正在排空收齐尾句：先挂起，待切换回 idle 后合并为最终定稿推理
-        aiQueuedFollowUpRef.current = true
-        return
+  // Keep the first eligible deadline even when more speech or a late summary changes the plan.
+  dispatchPending.current = () => {
+    if (aiDebounceTimerRef.current !== null) window.clearTimeout(aiDebounceTimerRef.current)
+    aiDebounceTimerRef.current = null
+    const pending = pendingAnalysis.current
+    if (!pending || completingRef.current || bailianStateRef.current === 'finishing') return
+    const { turns } = stateRef.current
+    const covered = inFlight.current?.count ?? analyzedCount.current
+    const plan = planVoiceAnalysis(pending, turns, covered, hints.current, aiDebounceMs)
+    if (!plan || (plan.trigger !== 'SAFETY' && plan.trigger !== 'CORRECTION' &&
+      !hasClinicalInputForAutoAi(turns, voiceEvidenceDraft(stateRef.current, session.initial).structuredDraft))) {
+      // Short turns can still receive a late escalation. Do not start the clock until eligible.
+      pending.since = undefined
+      if (pending.source !== 'LIVE' || turns.slice(covered).every(t => hints.current.has(t.id))) {
+        pendingAnalysis.current = null
       }
-      const totalChars = turnsSnapshot.reduce((sum, t) => sum + t.text.length, 0)
-      const deltaChars = totalChars - lastAnalyzedCharsRef.current
-      if (source !== 'finalize') {
-        const minFirst = source === 'live' ? MIN_AI_FIRST_CHARS_LIVE : MIN_AI_FIRST_CHARS_MANUAL
-        const minDelta = source === 'live' ? MIN_AI_DELTA_CHARS_LIVE : MIN_AI_DELTA_CHARS_MANUAL
-        if (totalChars < minFirst) return
-        if (lastAnalyzedCharsRef.current > 0 && deltaChars < minDelta) return
-      } else if (transcriptKey(turnsSnapshot) === analyzedTranscriptRef.current) {
-        return
-      }
-
-      // Single-flight trailing throttle: let an active live request finish instead of aborting every sentence.
-      if (aiAbortRef.current) {
-        aiQueuedFollowUpRef.current = true
-        return
-      }
-      if (aiDebounceTimerRef.current !== null) {
-        window.clearTimeout(aiDebounceTimerRef.current)
-      }
-      const delay = source === 'finalize'
-        ? Math.min(aiDebounceMs, FINALIZE_AI_DEBOUNCE_CAP_MS)
-        : source === 'manual'
-          ? Math.min(aiDebounceMs, MANUAL_AI_DEBOUNCE_CAP_MS)
-          : aiDebounceMs
-      aiDebounceTimerRef.current = window.setTimeout(() => {
-        aiDebounceTimerRef.current = null
-        void runRealAiReasoning(stateRef.current.turns)
-      }, delay)
-    },
-    [capabilities.data?.available, aiContext, aiDebounceMs, runRealAiReasoning]
-  )
+      return
+    }
+    pending.since ??= pending.changed
+    if (inFlight.current && plan.trigger !== 'SAFETY') return
+    const delay = plan.at - Date.now()
+    if (delay > 0) {
+      aiDebounceTimerRef.current = window.setTimeout(() => dispatchPending.current(), delay)
+    } else {
+      void runRealAiReasoning(plan.trigger)
+    }
+  }
+  const scheduleAiReasoning = useCallback((source: AutomaticTrigger) => {
+    if (!capabilities.data?.available || !latestContextRef.current || completingRef.current) return
+    const now = Date.now()
+    const previous = pendingAnalysis.current
+    pendingAnalysis.current = previous?.source === 'CORRECTION' && source !== 'FINALIZE'
+      ? previous : { source, since: previous?.since, changed: now }
+    dispatchPending.current()
+  }, [capabilities.data?.available])
 
   const runDialogueSummary = useCallback(async () => {
     if (!capabilities.data?.available || typeof api.clinicalAi.summarizeDialogue !== 'function') return
     if (completingRef.current) return
     const currentTurns = stateRef.current.turns
     const unsummarized = currentTurns.filter(
-      (turn) => turn.kind !== 'QUESTION' && !summarizedTurnIdsRef.current.has(turn.id),
+      (turn) => turn.kind !== 'QUESTION' && !summarizedTurnIdsRef.current.has(turn.id) && (summaryFailures.current.get(turn.id) ?? 0) < 2,
     )
     if (unsummarized.length === 0) return
 
     const batch = unsummarized.slice(0, 12)
-    const existingSummaries = stateRef.current.dialogueSummaries ?? []
-    const contextTurns = existingSummaries.length > 0
-      ? existingSummaries.slice(-2).map((item) => ({
-          id: item.id,
-          speaker: item.speaker,
-          text: item.summary,
-          timestamp: item.timestamp,
-        }))
-      : currentTurns
-          .filter((turn) => turn.kind !== 'QUESTION' && summarizedTurnIdsRef.current.has(turn.id))
-          .slice(-2)
-          .map((turn) => ({
-            id: turn.id,
-            speaker: turn.speaker,
-            text: turn.text,
-            timestamp: turn.timestamp,
-          }))
+    // Compare actual wording and speakers, never a role guessed by a previous summary.
+    const contextTurns = currentTurns.slice(0, currentTurns.indexOf(batch[0]))
+      .filter(turn => turn.kind !== 'QUESTION').slice(-2)
+      .map(({ id, speaker, text, timestamp }) => ({ id, speaker, text: text.slice(0, 1000), timestamp }))
 
     const controller = new AbortController()
     const requestIdentity = receptionIdentity
@@ -498,6 +445,7 @@ function VoiceReceptionWorkspaceContent({
     summaryAbortRef.current = controller
     summaryQueuedRef.current = false
     setDialogueSummarizing(true)
+    let retry = false
 
     try {
       const response = await api.clinicalAi.summarizeDialogue(
@@ -511,18 +459,24 @@ function VoiceReceptionWorkspaceContent({
             timestamp: turn.timestamp,
           })),
         },
-        controller.signal,
+        controller.signal, traceId,
       )
       if (controller.signal.aborted || identityRef.current !== requestIdentity || summaryGenerationRef.current !== generation) {
         return
       }
       const turnById = new Map(batch.map((turn) => [turn.id, turn]))
-      batch.forEach((turn) => summarizedTurnIdsRef.current.add(turn.id))
+      const covered = new Set(response.items?.filter(item => item.summary.trim()).flatMap(item => item.sourceTurnIds))
+      const complete = batch.every(t => covered.has(t.id)) && [...covered].every(id => turnById.has(id))
+      for (const turn of batch) {
+        summarizedTurnIdsRef.current.add(turn.id)
+        summaryFailures.current.delete(turn.id)
+        hints.current.set(turn.id, complete ? response.changeType ?? 'UNCERTAIN' : 'UNCERTAIN')
+      }
+      dispatchPending.current()
       const appended: VoiceDialogueSummaryItem[] = (response.items ?? [])
-        .filter((item) => item.summary.trim().length > 0)
+        .filter((item) => item.summary.trim() && item.sourceTurnIds?.length && item.sourceTurnIds.every(id => turnById.has(id)))
         .map((item) => {
-          const validIds = (item.sourceTurnIds ?? []).filter((id) => turnById.has(id))
-          const sourceTurnIds = validIds.length > 0 ? validIds : batch.map((turn) => turn.id)
+          const sourceTurnIds = item.sourceTurnIds
           const timestamp = item.timestamp || turnById.get(sourceTurnIds[0])?.timestamp || batch[0].timestamp
           return {
             id: `sum-${++summarySeqRef.current}`,
@@ -540,24 +494,32 @@ function VoiceReceptionWorkspaceContent({
         })
       }
     } catch {
-      // 要点整理失败时静默保留原始转写兜底，不阻塞接诊流程
+      if (!controller.signal.aborted && identityRef.current === requestIdentity) {
+        for (const turn of batch) {
+          const attempts = (summaryFailures.current.get(turn.id) ?? 0) + 1
+          summaryFailures.current.set(turn.id, attempts)
+          if (attempts < 2) retry = true
+          else hints.current.set(turn.id, 'UNCERTAIN')
+        }
+        dispatchPending.current()
+      }
     } finally {
       if (summaryAbortRef.current === controller) {
         summaryAbortRef.current = null
         setDialogueSummarizing(false)
         const hasMore = stateRef.current.turns.some(
-          (turn) => turn.kind !== 'QUESTION' && !summarizedTurnIdsRef.current.has(turn.id),
+          (turn) => turn.kind !== 'QUESTION' && !summarizedTurnIdsRef.current.has(turn.id) && (summaryFailures.current.get(turn.id) ?? 0) < 2,
         )
         if ((summaryQueuedRef.current || hasMore) && !completingRef.current && identityRef.current === requestIdentity) {
           summaryQueuedRef.current = false
           summaryTimerRef.current = window.setTimeout(() => {
             summaryTimerRef.current = null
             void runDialogueSummary()
-          }, Math.min(aiDebounceMs, 450))
+          }, retry ? 1500 : Math.min(aiDebounceMs, 450))
         }
       }
     }
-  }, [api.clinicalAi, capabilities.data?.available, encounter.id, receptionIdentity, setState, aiDebounceMs])
+  }, [api.clinicalAi, capabilities.data?.available, encounter.id, receptionIdentity, setState, aiDebounceMs, traceId])
 
   const scheduleDialogueSummary = useCallback(() => {
     if (!capabilities.data?.available || typeof api.clinicalAi.summarizeDialogue !== 'function') return
@@ -594,7 +556,8 @@ function VoiceReceptionWorkspaceContent({
       if (next.recommendedBodyLayer) setBodyLayer(next.recommendedBodyLayer)
       if (next.recommendedDentition) setDentition(next.recommendedDentition)
       if (next.turns.length > 0) {
-        scheduleAiReasoning(next.turns, source)
+        setPreview(null)
+        scheduleAiReasoning(source === 'live' ? 'LIVE' : 'MANUAL')
         scheduleDialogueSummary()
       }
     },
@@ -620,7 +583,7 @@ function VoiceReceptionWorkspaceContent({
         }
       },
       (errMsg) => setStatusError(errMsg),
-      microphoneId,
+      microphoneId, traceId,
     )
 
   const bailianAvailable = Boolean(bailianSupported && capabilities.data?.features?.includes('REALTIME_SPEECH'))
@@ -631,12 +594,8 @@ function VoiceReceptionWorkspaceContent({
     const prev = prevBailianStateRef.current
     bailianStateRef.current = bailianState
     prevBailianStateRef.current = bailianState
-    if ((prev === 'recording' || prev === 'finishing') && bailianState === 'idle' && !completingRef.current) {
-      const turns = stateRef.current.turns
-      if (turns.length > 0 && transcriptKey(turns) !== analyzedTranscriptRef.current) {
-        scheduleAiReasoning(turns, 'finalize')
-      }
-    }
+    if (bailianState === 'finishing') dispatchPending.current()
+    if ((prev === 'recording' || prev === 'finishing') && bailianState === 'idle') scheduleAiReasoning('FINALIZE')
   }, [bailianState, scheduleAiReasoning])
 
   const startSpeech = () => {
@@ -702,6 +661,7 @@ function VoiceReceptionWorkspaceContent({
         browserRecognitionRef.current = null
         setBrowserListening(false)
         setSpeechInterim('')
+        scheduleAiReasoning('FINALIZE')
       }
       browserRecognitionRef.current = recognition
       recognition.start()
@@ -759,15 +719,19 @@ function VoiceReceptionWorkspaceContent({
       return
     }
     completingRef.current = true
-    cancelPendingAi()
+    clearScheduledAnalysis()
+    cancelPendingDialogueSummary()
     setCompleting(true)
     setStatusError('')
     const finishIdentity = receptionIdentity
     try {
-      const turns = stateRef.current.turns
-      if (capabilities.data?.available && aiContext && transcriptKey(turns) !== analyzedTranscriptRef.current) {
-        // Include the final short correction even when it is below the live debounce threshold.
-        if (!await runRealAiReasoning(turns)) return
+      if (capabilities.data?.available && stateRef.current.turns.length) {
+        if (!await runRealAiReasoning('WRITEBACK')) return
+        if (identityRef.current !== finishIdentity) return
+        if (analyzedKey.current !== JSON.stringify(currentInput.current())) {
+          setStatusError('接诊内容已变化，请重新分析后再回填。')
+          return
+        }
       }
       if (identityRef.current !== finishIdentity) return
       const controller = new AbortController()
@@ -826,8 +790,10 @@ function VoiceReceptionWorkspaceContent({
     setSpeechInterim('')
     setLatestSuggestion(null)
     latestSuggestionRef.current = null
-    lastAnalyzedCharsRef.current = 0
-    analyzedTranscriptRef.current = ''
+    analyzedCount.current = 0
+    analyzedKey.current = ''
+    hints.current.clear()
+    summaryFailures.current.clear()
     setReplayResetSignal((n) => n + 1)
     setStatusError('')
     setAiError('')
@@ -877,26 +843,23 @@ function VoiceReceptionWorkspaceContent({
     startSpeechRef.current()
   }, [receptionIdentity, capabilities.isPending, autoListen, anySpeechSupported, editing, completing, busy, speechActive])
 
-  const handleConfirmLaterality = useCallback(
-    (side: ConfirmedLaterality) => {
-      const next = applyConfirmedLateralityToState({
-        current: stateRef.current,
-        laterality: side,
-        allergies,
-        aiAlerts: latestSuggestionRef.current?.safetyAlerts,
-      })
-      stateRef.current = next
-      setState(next)
-      const draftLaterality = extractLateralityInfo(
-        [next.structuredDraft.chiefComplaint, next.structuredDraft.presentIllness].filter(Boolean).join('。'),
-      ).laterality
-      if (draftLaterality !== side && capabilities.data?.available && aiContext && !editing && !completing) {
-        analyzedTranscriptRef.current = ''
-        void runRealAiReasoning(next.turns)
-      }
-    },
-    [allergies, capabilities.data?.available, aiContext, editing, completing, runRealAiReasoning, setState],
-  )
+  const handleConfirmLaterality = (side: ConfirmedLaterality) => {
+    const next = applyConfirmedLateralityToState({
+      current: stateRef.current,
+      laterality: side,
+      allergies,
+      aiAlerts: latestSuggestionRef.current?.safetyAlerts,
+    })
+    stateRef.current = next
+    setState(next)
+    const draftLaterality = extractLateralityInfo(
+      [next.structuredDraft.chiefComplaint, next.structuredDraft.presentIllness].filter(Boolean).join('。'),
+    ).laterality
+    if (draftLaterality !== side && capabilities.data?.available && aiContext && !editing && !completing) {
+      analyzedKey.current = ''
+      void runRealAiReasoning('CORRECTION')
+    }
+  }
 
   const handleResetLateralityConfirmation = useCallback(() => {
     const next = applyConfirmedLateralityToState({
@@ -922,6 +885,9 @@ function VoiceReceptionWorkspaceContent({
   const adoptedCount = state.differentials.filter((d) => d.adopted).length
   const primaryAdoptedId = state.differentials.find((d) => d.adopted)?.id
   const checkedOrderCount = state.orders.filter((o) => o.checked).length
+  const displayedSummaryIds = new Set(state.dialogueSummaries?.flatMap(item => item.sourceTurnIds))
+  const previewText = preview && [!state.protectedFields.includes('chiefComplaint') && preview.recordDraft.chiefComplaint,
+    !state.protectedFields.includes('presentIllness') && preview.recordDraft.presentIllness].filter(Boolean).join(' · ')
   const hasPromptInput = state.turns.length > 0 || Object.values(state.structuredDraft).some(value => value.trim())
   const hasAnyCapturedData =
     hasPromptInput ||
@@ -1029,9 +995,9 @@ function VoiceReceptionWorkspaceContent({
                     value={effectiveScene}
                     onChange={(next) => {
                       setSceneOverride(next as ReceptionSceneType)
-                      analyzedTranscriptRef.current = ''
+                      analyzedKey.current = ''
                       if (!editing && hasPromptInput) {
-                        void runRealAiReasoning(stateRef.current.turns)
+                        void runRealAiReasoning('SCENE', next as ReceptionSceneType)
                       }
                     }}
                     items={[
@@ -1045,7 +1011,7 @@ function VoiceReceptionWorkspaceContent({
                     variant="text"
                     disabled={editing || completing || !capabilities.data?.available || !hasPromptInput}
                     title="基于当前对话与场景重新生成临床 AI 推理建议"
-                    onClick={() => { if (!editing) void runRealAiReasoning(state.turns) }}
+                    onClick={() => { if (!editing) void runRealAiReasoning('MANUAL') }}
                   >
                     <Icon name="refresh" />
                     {aiError ? '重试分析' : '重新分析'}
@@ -1103,6 +1069,9 @@ function VoiceReceptionWorkspaceContent({
             )}
             <div className="voice-reasoning-body">
               <div className="voice-chief-card">
+                {previewText && <p className="voice-record-brief" aria-label="病历草稿预览">
+                  <strong>生成中，待核对</strong> {previewText}
+                </p>}
                 <div className="voice-chief-head">
                   <span className="voice-chief-label">主诉</span>
                   <strong>{state.structuredDraft.chiefComplaint || '等待捕获患者主诉…'}</strong>
@@ -1404,7 +1373,7 @@ function VoiceReceptionWorkspaceContent({
                     )
                   })}
                   {state.turns
-                    .filter((turn) => !summarizedTurnIdsRef.current.has(turn.id))
+                    .filter((turn) => !displayedSummaryIds.has(turn.id))
                     .map((turn) => {
                       const turnIndex = state.turns.findIndex((t) => t.id === turn.id)
                       return (
@@ -1539,10 +1508,12 @@ function VoiceReceptionWorkspaceContent({
           stateRef.current = next; setState(next)
           if (next.recommendedBodyLayer) setBodyLayer(next.recommendedBodyLayer)
           if (next.recommendedDentition) setDentition(next.recommendedDentition)
-          lastAnalyzedCharsRef.current = 0; analyzedTranscriptRef.current = ''
+          analyzedCount.current = 0; analyzedKey.current = ''
           latestSuggestionRef.current = null; setLatestSuggestion(null)
           setEditingTurnId(null)
-          scheduleAiReasoning(next.turns)
+          hints.current.clear()
+          summaryFailures.current.clear()
+          scheduleAiReasoning('CORRECTION')
           scheduleDialogueSummary()
         }} />}
       {recordEditorOpen && <VoiceRecordDraftDialog state={state} onClose={() => setRecordEditorOpen(false)}
@@ -1561,7 +1532,7 @@ function VoiceReceptionWorkspaceContent({
             }),
           }
           stateRef.current = next; setState(next)
-          analyzedTranscriptRef.current = ''
+          analyzedKey.current = ''
           setRecordEditorOpen(false)
         }} />}
     </section>

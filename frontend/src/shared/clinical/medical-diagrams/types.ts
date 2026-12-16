@@ -96,13 +96,17 @@ export interface DentalSelectPayload {
 }
 
 export type DiagramFindingTone = 'lesion' | 'local' | 'calm' | 'normal';
-export type AnatomyLaterality = 'left' | 'right' | 'bilateral' | 'midline';
+export type AnatomyLaterality = 'left' | 'right' | 'bilateral' | 'midline' | 'unknown';
 
 export interface Diagram3DFinding {
   id: string;
   targetId: string;
   tone: DiagramFindingTone;
   laterality: AnatomyLaterality;
+  subSite?: string;
+  kind?: 'pain' | 'inflammation' | 'nodule' | 'stone' | 'diffuse' | 'joint' | 'radiation' | 'region';
+  evidence?: 'symptom' | 'exam' | 'report' | 'suspected' | 'diagnosis';
+  sizeText?: string;
   /** 中线锚点（如腰骶 lower_back）附带单侧放射路径时，显式指定放射侧别，避免默认落到左侧 */
   radiationLaterality?: 'left' | 'right' | 'bilateral';
   title: string;

@@ -28,8 +28,15 @@ public interface ClinicalAiModelGateway {
                 .map(String::trim).filter(term -> !term.isEmpty() && term.length() <= 80).distinct().limit(8).toList(); }
     }
 
-    record DialogueSummaryResult(List<DialogueSummaryItem> items) {
+    record DialogueSummaryResult(List<DialogueSummaryItem> items, String changeType) {
+        public DialogueSummaryResult(List<DialogueSummaryItem> items) {
+            this(items, null);
+        }
         public DialogueSummaryResult {
+            if (items != null && items.stream().anyMatch(java.util.Objects::isNull)) {
+                items = items.stream().filter(java.util.Objects::nonNull).toList();
+                changeType = null;
+            }
             items = items == null ? List.of() : List.copyOf(items);
         }
     }

@@ -12,11 +12,9 @@ import {
   ANATOMY_DATA,
   DENTAL_ARCH_GEOM,
   getBodyGeomMap,
-  type AnatomyLaterality,
   type BodyLayer,
   type BodyProfile,
   type DentalDentition,
-  type Diagram3DFinding,
   type DiagramClinicalCallout,
   type DiagramFindingTone,
   type DiagramLesionGlow,
@@ -38,132 +36,17 @@ import type {
 } from './voiceReceptionTypes'
 import { aiRecordDraftFields } from '../ai/aiDraftAdapter'
 
-interface BodyPartKeywordRule {
-  partId: string
-  layer: BodyLayer
-  title: string
-  patterns: RegExp[]
-}
-
-const BODY_PART_RULES: BodyPartKeywordRule[] = [
-  // 内脏器官（organs）
-  { partId: 'lungs', layer: 'organs', title: '呼吸 / 肺部', patterns: [/肺/, /咯血/, /呼吸急促/, /呼吸困难/, /湿啰音/, /哮鸣音/, /胸闷/, /气短/, /气促/] },
-  { partId: 'throat', layer: 'organs', title: '咽喉 / 气道', patterns: [/咽痛/, /咽痒/, /咽干/, /咽红/, /喉/, /扁桃体/, /声音嘶哑/, /咳嗽/, /咳痰/, /鼻塞/, /流涕/] },
-  { partId: 'thyroid', layer: 'organs', title: '甲状腺', patterns: [/甲状腺/, /颈前肿大/, /甲亢/, /甲减/] },
-  { partId: 'heart', layer: 'organs', title: '心脏 / 胸痛', patterns: [/心前区/, /心悸/, /心慌/, /胸痛/, /胸骨后/, /压榨感/, /心律/] },
-  { partId: 'stomach', layer: 'organs', title: '胃 / 上腹', patterns: [/胃/, /反酸/, /烧心/, /恶心/, /呕吐/, /上腹痛/, /嗳气/] },
-  { partId: 'liver', layer: 'organs', title: '肝脏', patterns: [/肝/, /黄疸/, /右上腹/] },
-  { partId: 'gallbladder', layer: 'organs', title: '胆囊', patterns: [/胆囊/, /胆绞痛/, /口苦/] },
-  { partId: 'pancreas', layer: 'organs', title: '胰腺', patterns: [/胰腺/, /脂肪泻/] },
-  { partId: 'spleen', layer: 'organs', title: '脾脏', patterns: [/脾脏/, /脾大/, /左上腹/] },
-  { partId: 'brain', layer: 'organs', title: '头部 / 神经', patterns: [/头晕/, /眩晕/, /昏迷/, /抽搐/, /偏瘫/, /脑/] },
-  { partId: 'kidneys', layer: 'organs', title: '肾脏 / 泌尿', patterns: [/肾/, /肾绞痛/, /血尿/, /泡沫尿/, /蛋白尿/] },
-  { partId: 'intestines', layer: 'organs', title: '肠道 / 消化', patterns: [/腹泻/, /便秘/, /便血/, /肠鸣/, /脐周/] },
-  { partId: 'bladder', layer: 'organs', title: '膀胱 / 排尿', patterns: [/膀胱/, /尿频/, /尿急/, /尿痛/, /排尿/] },
-  { partId: 'uterus', layer: 'organs', title: '子宫 / 卵巢', patterns: [/子宫/, /卵巢/, /痛经/, /月经/, /闭经/, /白带/] },
-  // 体表正面（front）
-  { partId: 'head', layer: 'front', title: '头部 / 前额', patterns: [/头痛/, /偏头痛/, /头皮/, /前额/, /太阳穴/, /后脑/, /头部外伤/] },
-  { partId: 'face', layer: 'front', title: '面部 / 五官', patterns: [/鼻塞/, /流涕/, /打喷嚏/, /耳痛/, /耳鸣/, /眼红/, /眼痛/, /结膜/, /口腔溃疡/, /面部皮疹/, /面部浮肿/, /口角歪斜/] },
-  { partId: 'neck', layer: 'front', title: '颈部 / 颈椎', patterns: [/颈痛/, /颈椎/, /落枕/, /颈部僵硬/, /颈部淋巴结/] },
-  { partId: 'chest', layer: 'front', title: '胸部体表', patterns: [/胸壁/, /肋间/, /乳房/, /乳腺/, /胸部皮疹/] },
-  { partId: 'abdomen', layer: 'front', title: '腹部体表', patterns: [/腹痛/, /腹胀/, /腹部压痛/, /反跳痛/, /腹部皮疹/] },
-  { partId: 'pelvis', layer: 'front', title: '盆腔 / 下腹', patterns: [/下腹坠痛/, /腹股沟/, /会阴/] },
-  { partId: 'upper_limbs', layer: 'front', title: '上肢 / 肩臂手', patterns: [/肩痛/, /肩关节/, /手臂/, /上肢/, /肘关节/, /手腕/, /手指麻/, /手麻/, /手肿/] },
-  { partId: 'lower_limbs', layer: 'front', title: '下肢 / 膝腿足', patterns: [/腿痛/, /下肢/, /膝盖/, /膝关节/, /小腿/, /脚踝/, /踝关节/, /足底/, /脚肿/, /下肢水肿/, /(?:脚|踝|膝|腿|下肢)扭伤/, /静脉曲张/, /跛行/] },
-  // 体表背面（back）
-  { partId: 'upper_back', layer: 'back', title: '上背 / 肩胛', patterns: [/背痛/, /后背/, /上背/, /肩胛/, /背部皮疹/, /胸椎/] },
-  { partId: 'lower_back', layer: 'back', title: '腰部 / 腰椎', patterns: [/腰痛/, /腰酸/, /腰椎/, /腰肌/, /闪腰/, /腰部扭伤/, /肾区叩击痛/, /弯腰受限/] },
-  { partId: 'gluteal', layer: 'back', title: '臀部 / 骶尾', patterns: [/臀部/, /屁股/, /坐骨神经/, /骶尾/, /肛周/] },
-]
-
-const LEFT_LATERALITY_RE = /左(?:侧|边|半边|这?(?:条|只|个)?(?:腿|脚|足|下肢|上肢|手|臂|肩|膝|踝|臀|屁股|腰|胸|肺|眼|耳|脸|肾))/g
-const RIGHT_LATERALITY_RE = /右(?:侧|边|半边|这?(?:条|只|个)?(?:腿|脚|足|下肢|上肢|手|臂|肩|膝|踝|臀|屁股|腰|胸|肺|眼|耳|脸|肾))/g
-const BILATERAL_LATERALITY_RE = /双(?:侧|肺|下肢|上肢|腿|脚|膝|踝|手|肩|臀|肾|眼|耳)|两(?:侧|腿|脚|膝|手)/
-const MIDLINE_PART_IDS = new Set([
-  'brain',
-  'throat',
-  'thyroid',
-  'heart',
-  'liver',
-  'gallbladder',
-  'stomach',
-  'spleen',
-  'pancreas',
-  'intestines',
-  'bladder',
-  'uterus',
-  'head',
-  'neck',
-  'chest',
-  'abdomen',
-  'pelvis',
-  'upper_back',
-  'lower_back',
-])
-const SCIATIC_RADIATION_RE = /坐骨神经|(?:臀部|屁股).*(?:放射|拉着|扯着|连着|腿|脚|麻)|(?:放射|拉着|扯着).*(?:腿|脚|下肢)/
-
-/** 侧别询问（“左边还是右边”“哪边”）或否定侧别（“左侧无不适”“左边不疼”）不能作为患侧证据。 */
-const LATERALITY_QUESTION_CLAUSE_RE = /还是|哪(?:边|侧|一边|一侧|条|只)|[？?]$|(?:吗|呢)$/
-const LATERALITY_NEGATED_CLAUSE_RE = /(?:无|没有?|未|不)(?:疼|痛|麻|肿|胀|酸|不适|异常|明显|症状)|正常|没事|还好/
-
-function lateralityEvidenceText(corpus: string): string {
-  return corpus
-    .replace(/([？?])/g, '$1\n')
-    .split(/[，,。；;！!\n]+/)
-    .map((clause) => clause.trim())
-    .filter((clause) => clause && !LATERALITY_QUESTION_CLAUSE_RE.test(clause) && !LATERALITY_NEGATED_CLAUSE_RE.test(clause))
-    .join('。')
-}
-
-/**
- * 按优先级依次尝试多个语料，返回第一个明确提及左/右侧的结果。
- * AI 结构化主诉/现病史已综合医患纠正，优先于未区分角色的 ASR 原文（后者常把“这边”误识为“左边”）。
- */
-export function resolveLateralityFromSources(sources: Array<string | undefined>): {
-  laterality: AnatomyLaterality
-  conflict: boolean
-} {
-  let fallback: { laterality: AnatomyLaterality; conflict: boolean } | null = null
-  for (const source of sources) {
-    if (!source?.trim()) continue
-    const info = extractLateralityInfo(source)
-    if (info.laterality === 'left' || info.laterality === 'right') return info
-    fallback ??= info
-  }
-  return fallback ?? { laterality: 'bilateral', conflict: false }
-}
-
-export function extractLateralityInfo(corpus: string): {
-  laterality: AnatomyLaterality
-  conflict: boolean
-} {
-  const sanitized = lateralityEvidenceText(corpus)
-    .replace(/双?肺呼吸音清[^，,。；;\n]*/g, '')
-    .replace(/(?:无|未见|否认|未闻及)[^，,。；;\n]*/g, '')
-  let lastLeftIndex = -1
-  let lastRightIndex = -1
-  for (const m of sanitized.matchAll(LEFT_LATERALITY_RE)) {
-    if (typeof m.index === 'number') lastLeftIndex = m.index
-  }
-  for (const m of sanitized.matchAll(RIGHT_LATERALITY_RE)) {
-    if (typeof m.index === 'number') lastRightIndex = m.index
-  }
-  if (lastLeftIndex >= 0 && lastRightIndex >= 0) {
-    return { laterality: lastLeftIndex > lastRightIndex ? 'left' : 'right', conflict: true }
-  }
-  if (lastLeftIndex >= 0) return { laterality: 'left', conflict: false }
-  if (lastRightIndex >= 0) return { laterality: 'right', conflict: false }
-  if (BILATERAL_LATERALITY_RE.test(sanitized)) return { laterality: 'bilateral', conflict: false }
-  return { laterality: 'bilateral', conflict: false }
-}
+import {
+  BODY_PART_RULES, SCIATIC_RADIATION_RE, buildBodyFindings3D, extractLateralityInfo,
+  compactFindingTitle, confirmationSite, confirmedFindings, matchBodyRules, positiveClinicalClauses, safeBodyHints, type BodyPartKeywordRule,
+} from './voiceBodyFindings'
+export { extractLateralityInfo, positiveClinicalClauses, resolveLateralityFromSources } from './voiceBodyFindings'
 
 const DENTAL_SIGNAL_RE = /口腔|牙|龋|牙髓|牙周|牙龈|智齿|咬合|换牙|乳牙|恒牙|多生牙|#[1-8][1-8]\b|[1-8][1-8]\s*号?牙/
 const GREETING_ONLY_RE = /^(?:您好|你好|早上好|下午好|晚上好|请坐|请问|谢谢|不客气|嗯|好的|哦|是吗|没事)$/
 const PRIMARY_TOOTH_RE = /^[5-8][1-5]$/
 const PERMANENT_TOOTH_RE = /^[1-4][1-8]$/
 
-const QUESTION_CLAUSE_RE = /[？?]$|(?:有没有|有无|是否|吗|呢)$/
-const NEGATIVE_CLAUSE_RE = /(?:否认|未见|未诉|未出现|没有|不伴|不过敏|未过敏|无过敏|无药物过敏|无食物过敏|排除|并非|不是|呼吸音清|未闻及|家族史|父亲|母亲|无明显|(?:^|[、，,；;\s])无(?!创|法|力|奈|故|诱因))/
 const HISTORICAL_VITAL_RE = /(?:最高|最低|昨晚|昨夜|昨天|前天|前晚|之前|此前|以前|曾经|当时|退热前|退烧前|烧到|高烧到|发烧到|平时)/
 const NON_INQUIRY_MISSING_RE = /^(?:补充主诉|补充现病史|补充既往史|补充与本次就诊相关的查体|补充诊疗计划|补录血压|补充至少一条.*诊断|完善.*病历|补充.*体格检查|补充.*随访)/
 
@@ -172,28 +55,13 @@ export function isClinicalInquiryHint(text: string): boolean {
   return Boolean(trimmed) && !NON_INQUIRY_MISSING_RE.test(trimmed)
 }
 
-/** Split free text into clinically affirmative clauses, filtering out questions, negations, and family history. */
-export function positiveClinicalClauses(text: string): string[] {
-  return text
-    .replace(/([？?])/g, '$1\n')
-    .split(/[，,。；;！!\n]+/)
-    .map((raw) => raw.trim())
-    .filter(Boolean)
-    .filter((clause) => {
-      if (QUESTION_CLAUSE_RE.test(clause)) return false
-      const normalized = clause.replace(/无明显诱因|无诱因/g, '').trim()
-      if (!normalized) return false
-      return !NEGATIVE_CLAUSE_RE.test(normalized)
-    })
+type VoiceVitalValues = Pick<VoiceVitalState, 'temperature' | 'pulseRate' | 'oxygenSaturation' | 'systolic' | 'diastolic'>
+
+function voiceVitalValues({ temperature, pulseRate, oxygenSaturation, systolic, diastolic }: VoiceVitalState): VoiceVitalValues {
+  return { temperature, pulseRate, oxygenSaturation, systolic, diastolic }
 }
 
-export function evaluateVitalsPresentation(raw: {
-  temperature?: number
-  pulseRate?: number
-  oxygenSaturation?: number
-  systolic?: number
-  diastolic?: number
-}): VoiceVitalState {
+export function evaluateVitalsPresentation(raw: VoiceVitalValues): VoiceVitalState {
   const { temperature, pulseRate, oxygenSaturation, systolic, diastolic } = raw
 
   let temperatureTone: DiagramFindingTone = 'normal'
@@ -438,6 +306,10 @@ const DIAGNOSIS_BODY_RULES: Array<{
   { partId: 'neck', layer: 'front', title: '颈部 / 颈椎', code: /^M50|^M54\.2/i, name: /颈椎/ },
   { partId: 'lower_limbs', layer: 'front', title: '下肢 / 膝腿足', code: /^M17/i, name: /膝关节|半月板/ },
   { partId: 'heart', layer: 'organs', title: '心脏 / 胸痛', code: /^I2[0-5]|^I4[7-9]/i, name: /冠心病|心绞痛|心律/ },
+  { partId: 'gallbladder', layer: 'organs', title: '胆囊', code: /^K8[01]/i, name: /胆囊|胆结石/ },
+  { partId: 'kidneys', layer: 'organs', title: '肾脏', code: /^N20\.0/i, name: /肾结石|肾盂/ },
+  { partId: 'intestines', layer: 'organs', title: '肠道', code: /^K3[5-7]/i, name: /阑尾炎/ },
+  { partId: 'thyroid', layer: 'organs', title: '甲状腺', code: /^E0[4-6]/i, name: /甲状腺/ },
   { partId: 'stomach', layer: 'organs', title: '胃 / 上腹', code: /^K2[1-9]/i, name: /胃炎|胃溃疡|反流/ },
 ]
 
@@ -456,12 +328,6 @@ function detectCalmBodyIds(corpus: string): string[] {
   return calm
 }
 
-function matchBodyRules(text: string): BodyPartKeywordRule[] {
-  const positiveCorpus = positiveClinicalClauses(text).join(' ')
-  if (!positiveCorpus) return []
-  return BODY_PART_RULES.filter((rule) => rule.patterns.some((p) => p.test(positiveCorpus)))
-}
-
 function buildBodyOverlayFromCorpus(
   corpus: string,
   chiefOrDxTitle?: string,
@@ -469,9 +335,10 @@ function buildBodyOverlayFromCorpus(
   focusText?: string,
   priorityRule?: BodyPartKeywordRule | null,
 ) {
+  const title = compactFindingTitle(chiefOrDxTitle ?? '')
   const fullMatched = matchBodyRules(corpus)
   const focusMatched = focusText ? matchBodyRules(focusText) : []
-  const sciaticBoostRule = SCIATIC_RADIATION_RE.test(corpus)
+  const sciaticBoostRule = positiveClinicalClauses(corpus).some((text) => SCIATIC_RADIATION_RE.test(text))
     ? BODY_PART_RULES.find((rule) => rule.partId === 'gluteal') ?? null
     : null
   const orderedRules: BodyPartKeywordRule[] = []
@@ -485,18 +352,18 @@ function buildBodyOverlayFromCorpus(
       orderedRules.push(rule)
     }
   }
-  const matchedRules = orderedRules.slice(0, 3)
   const lesionBodyIds: string[] = []
   const localBodyIds: string[] = []
   const bodyGlows: DiagramLesionGlow[] = []
   const bodyCallouts: DiagramClinicalCallout[] = []
 
-  matchedRules.forEach((rule, index) => {
+  orderedRules.forEach((rule, index) => {
     const geom = getBodyGeomMap(bodyProfile, rule.layer)[rule.partId] ?? ADULT_ORGANS_GEOM[rule.partId]
     if (!geom) return
     const tone: DiagramFindingTone = index === 0 ? 'lesion' : 'local'
     if (index === 0) lesionBodyIds.push(rule.partId)
     else localBodyIds.push(rule.partId)
+    if (index >= 3) return
 
     const anchorX = geom.badge.x
     const anchorY = geom.badge.y
@@ -529,80 +396,21 @@ function buildBodyOverlayFromCorpus(
       boxX,
       boxY,
       boxWidth,
-      title: index === 0 && chiefOrDxTitle
-        ? (chiefOrDxTitle.length > 10 ? `${chiefOrDxTitle.slice(0, 10)}…` : chiefOrDxTitle)
+      title: index === 0 && title
+        ? (title.length > 10 ? `${title.slice(0, 10)}…` : title)
         : rule.title,
       subtitle: '实时语音与病历特征定位',
     })
   })
 
   return {
-    recommendedBodyLayer: matchedRules[0]?.layer ?? null,
-    selectedPartId: matchedRules[0]?.partId ?? '',
+    recommendedBodyLayer: orderedRules[0]?.layer ?? null,
+    selectedPartId: orderedRules[0]?.partId ?? '',
     lesionBodyIds,
     localBodyIds,
     bodyGlows,
     bodyCallouts,
   }
-}
-
-function buildBodyFindings3D(params: {
-  lesionBodyIds: string[]
-  localBodyIds: string[]
-  calmBodyIds: string[]
-  bodyCallouts: DiagramClinicalCallout[]
-  corpus: string
-  /** 按优先级排列的侧别语料；首个明确左/右侧的语料胜出，全部缺省时回退 corpus。 */
-  lateralitySources?: Array<string | undefined>
-  /** 医生一键核对确认的患侧，优先级最高。 */
-  confirmedLaterality?: ConfirmedLaterality
-}): Diagram3DFinding[] {
-  const { lesionBodyIds, localBodyIds, calmBodyIds, bodyCallouts, corpus, lateralitySources, confirmedLaterality } = params
-  const latInfo = confirmedLaterality
-    ? { laterality: confirmedLaterality as AnatomyLaterality, conflict: false }
-    : resolveLateralityFromSources([...(lateralitySources ?? []), corpus])
-  const hasSciaticRadiation = SCIATIC_RADIATION_RE.test(corpus)
-  const findings: Diagram3DFinding[] = []
-  const seen = new Set<string>()
-
-  const resolveLaterality = (partId: string): AnatomyLaterality => {
-    if (MIDLINE_PART_IDS.has(partId)) return 'midline'
-    return latInfo.laterality === 'midline' ? 'bilateral' : latInfo.laterality
-  }
-
-  const radiationLaterality: 'left' | 'right' | 'bilateral' =
-    latInfo.laterality === 'right' || latInfo.laterality === 'left'
-      ? latInfo.laterality
-      : 'bilateral'
-
-  const pushFinding = (partId: string, tone: DiagramFindingTone) => {
-    if (seen.has(partId)) return
-    seen.add(partId)
-    const callout = bodyCallouts.find((c) => c.targetId === partId)
-    const label = ANATOMY_DATA[partId]?.name ?? partId
-    const radiationPath = tone === 'lesion' && hasSciaticRadiation
-      ? (partId === 'lower_back'
-        ? ['lower_back', 'gluteal', 'lower_limbs']
-        : partId === 'gluteal' || partId === 'lower_limbs'
-          ? ['gluteal', 'lower_limbs']
-          : undefined)
-      : undefined
-    findings.push({
-      id: `3d-${partId}`,
-      targetId: partId,
-      tone,
-      laterality: resolveLaterality(partId),
-      ...(radiationPath ? { radiationLaterality } : {}),
-      title: callout?.title ?? label,
-      subtitle: tone === 'calm' ? '实时查体平稳 / 已排除' : (callout?.subtitle ?? '实时语音与病历特征定位'),
-      ...(radiationPath ? { radiationPath } : {}),
-    })
-  }
-
-  lesionBodyIds.forEach((id) => pushFinding(id, 'lesion'))
-  localBodyIds.forEach((id) => pushFinding(id, 'local'))
-  calmBodyIds.forEach((id) => pushFinding(id, 'calm'))
-  return findings
 }
 
 function buildDentalOverlayFromCorpus(
@@ -694,7 +502,10 @@ function buildOverlaysFromAnatomyFindings(
   const dentalGlows: DiagramLesionGlow[] = []
   const dentalCallouts: DiagramClinicalCallout[] = []
 
+  // 2D 每个器官只绘制一套图形，阳性主发现优先。3D 继续使用完整结构化列表。
   const bodyFindings = findings.filter((item) => item.targetType === 'BODY')
+  const priority = (item: ClinicalAiAnatomyFinding) => item.polarity === 'NEGATIVE' ? 2 : item.severity === 'PRIMARY' ? 0 : 1
+  bodyFindings.sort((a, b) => priority(a) - priority(b))
   const dentalFindings = findings.filter((item) => item.targetType === 'DENTAL')
   const geomKey: 'permanent' | 'mixed' | 'primary' = dentition === 'supernumerary' ? 'permanent' : dentition
   const dentalGeomMap = DENTAL_ARCH_GEOM[geomKey]
@@ -702,6 +513,7 @@ function buildOverlaysFromAnatomyFindings(
   let bodyCalloutIndex = 0
   for (const finding of bodyFindings) {
     const partId = finding.targetId
+    if (lesionBodyIds.includes(partId) || localBodyIds.includes(partId)) continue
     const layer = ANATOMY_DATA[partId]?.layer ?? 'organs'
     const geom = getBodyGeomMap(bodyProfile, layer)[partId] ?? ADULT_ORGANS_GEOM[partId]
     if (finding.polarity === 'NEGATIVE') {
@@ -853,13 +665,18 @@ export function createInitialVoiceState(params: {
     diastolic: aiContext?.diastolic ?? triageVitals?.diastolic ?? encounter.diastolic,
   })
 
-  const corpus = [structuredDraft.chiefComplaint, structuredDraft.presentIllness, structuredDraft.physicalExam].join(' ')
+  const chartDiagnoses = aiContext?.diagnoses?.length ? aiContext.diagnoses : encounter.diagnoses
+  const corpus = [structuredDraft.chiefComplaint, structuredDraft.presentIllness, structuredDraft.physicalExam,
+    structuredDraft.auxiliaryExaminations, ...chartDiagnoses.map((item) => item.display)].join('。')
   const twinMode = detectDefaultTwinMode(encounter, corpus, departmentName)
   const recommendedDentition = recommendedDentitionForContext({ defaultDentition, corpus })
   const bodyOverlay = buildBodyOverlayFromCorpus(corpus, structuredDraft.chiefComplaint || undefined, bodyProfile)
   const dentalOverlay = buildDentalOverlayFromCorpus(corpus, structuredDraft.chiefComplaint || undefined, recommendedDentition)
 
-  const existingDiagnoses: VoiceDifferentialDiagnosis[] = (aiContext?.diagnoses?.length ? aiContext.diagnoses : encounter.diagnoses).map(
+  const calmBodyIds = detectCalmBodyIds(corpus).filter(
+    (id) => !bodyOverlay.lesionBodyIds.includes(id) && !bodyOverlay.localBodyIds.includes(id),
+  )
+  const existingDiagnoses: VoiceDifferentialDiagnosis[] = chartDiagnoses.map(
     (d, idx) => ({
       id: `existing-dx-${d.code}-${idx}`,
       code: d.code,
@@ -878,14 +695,15 @@ export function createInitialVoiceState(params: {
     selectedToothId: dentalOverlay.selectedToothId,
     lesionBodyIds: bodyOverlay.lesionBodyIds,
     localBodyIds: bodyOverlay.localBodyIds,
-    calmBodyIds: [],
+    calmBodyIds,
     bodyGlows: bodyOverlay.bodyGlows,
     bodyCallouts: bodyOverlay.bodyCallouts,
     bodyFindings3D: buildBodyFindings3D({
       lesionBodyIds: bodyOverlay.lesionBodyIds,
       localBodyIds: bodyOverlay.localBodyIds,
-      calmBodyIds: [],
-      bodyCallouts: bodyOverlay.bodyCallouts,
+      calmBodyIds,
+      draft: structuredDraft,
+      diagnoses: chartDiagnoses.map((item) => item.display),
       corpus,
     }),
     lesionToothIds: dentalOverlay.lesionToothIds,
@@ -931,6 +749,68 @@ export function extractVoiceEntitiesFromText(text: string): string[] {
   return tags
 }
 
+function appendVoiceFacts(nextDraft: VoiceStructuredRecordDraft, vitals: VoiceVitalValues, turn: VoiceDialogueTurn) {
+  const trimmed = turn.text.trim()
+  const speaker = turn.speaker
+  const positiveClauses = positiveClinicalClauses(trimmed)
+  const currentVitalClauses = positiveClauses.filter((clause) => !HISTORICAL_VITAL_RE.test(clause))
+
+  for (const clause of currentVitalClauses) {
+    const tempMatch = clause.match(/(?:体温)?\s*(\d{2}(?:\.\d)?)\s*[度℃]/)
+    if (tempMatch) {
+      const val = Number(tempMatch[1])
+      if (val >= 35 && val <= 42.5) vitals.temperature = val
+    }
+
+    const bpMatch = clause.match(/(\d{2,3})\s*[/／]\s*(\d{2,3})/)
+    if (bpMatch) {
+      const s = Number(bpMatch[1])
+      const d = Number(bpMatch[2])
+      if (s >= 70 && s <= 240 && d >= 40 && d <= 150 && s > d) {
+        vitals.systolic = s
+        vitals.diastolic = d
+      }
+    }
+
+    const hrMatch = clause.match(/(?:心率|脉搏)\s*(\d{2,3})/)
+    if (hrMatch) {
+      const hr = Number(hrMatch[1])
+      if (hr >= 35 && hr <= 220) vitals.pulseRate = hr
+    }
+
+    const spo2Match = clause.match(/(?:血氧|指脉氧|spo2)\s*(\d{2,3})%?/i)
+    if (spo2Match) {
+      const sp = Number(spo2Match[1])
+      if (sp >= 50 && sp <= 100) vitals.oxygenSaturation = sp
+    }
+  }
+
+  if (speaker === 'PATIENT') {
+    nextDraft.chiefComplaint = nextDraft.chiefComplaint || trimmed.slice(0, 32)
+    nextDraft.presentIllness = nextDraft.presentIllness ? `${nextDraft.presentIllness}\n${trimmed}` : trimmed
+    const positiveAllergyClauses = positiveClauses.filter((clause) => /过敏/.test(clause))
+    if (positiveAllergyClauses.length > 0) {
+      const allergyNote = positiveAllergyClauses.join('；')
+      nextDraft.allergyHistory = nextDraft.allergyHistory ? `${nextDraft.allergyHistory}；${allergyNote}` : allergyNote
+    }
+  } else if (speaker === 'DOCTOR') {
+    nextDraft.physicalExam = nextDraft.physicalExam ? `${nextDraft.physicalExam}\n${trimmed}` : trimmed
+  }
+  return positiveClauses
+}
+
+/** Only the original chart, corrected source turns and doctor-owned fields are evidence.
+ * Replaying the same extractor keeps parked sessions usable without persisting a second draft. */
+export function voiceEvidenceDraft(state: VoiceReceptionState, initial: VoiceReceptionState) {
+  const structuredDraft = { ...initial.structuredDraft }
+  const vitals = voiceVitalValues(initial.vitals)
+  for (const turn of state.turns) {
+    if (turn.kind !== 'QUESTION') appendVoiceFacts(structuredDraft, vitals, turn)
+  }
+  copyProtectedFields(state, structuredDraft, vitals)
+  return { structuredDraft, vitals }
+}
+
 export function applyUtteranceToState(params: {
   current: VoiceReceptionState
   text: string
@@ -967,59 +847,25 @@ export function applyUtteranceToState(params: {
 
   const nextTurns = [...current.turns, newTurn]
 
-  let { temperature, pulseRate, oxygenSaturation, systolic, diastolic } = current.vitals
-  const positiveClauses = positiveClinicalClauses(trimmed)
-  const currentVitalClauses = positiveClauses.filter((clause) => !HISTORICAL_VITAL_RE.test(clause))
+  const nextDraft = { ...current.structuredDraft }
+  const values = voiceVitalValues(current.vitals)
+  const positiveClauses = appendVoiceFacts(nextDraft, values, newTurn)
+  const vitals = evaluateVitalsPresentation(values)
 
-  for (const clause of currentVitalClauses) {
-    const tempMatch = clause.match(/(?:体温)?\s*(\d{2}(?:\.\d)?)\s*[度℃]/)
-    if (tempMatch) {
-      const val = Number(tempMatch[1])
-      if (val >= 35 && val <= 42.5) temperature = val
-    }
-
-    const bpMatch = clause.match(/(\d{2,3})\s*[/／]\s*(\d{2,3})/)
-    if (bpMatch) {
-      const s = Number(bpMatch[1])
-      const d = Number(bpMatch[2])
-      if (s >= 70 && s <= 240 && d >= 40 && d <= 150 && s > d) {
-        systolic = s
-        diastolic = d
-      }
-    }
-
-    const hrMatch = clause.match(/(?:心率|脉搏)\s*(\d{2,3})/)
-    if (hrMatch) {
-      const hr = Number(hrMatch[1])
-      if (hr >= 35 && hr <= 220) pulseRate = hr
-    }
-
-    const spo2Match = clause.match(/(?:血氧|指脉氧|spo2)\s*(\d{2,3})%?/i)
-    if (spo2Match) {
-      const sp = Number(spo2Match[1])
-      if (sp >= 50 && sp <= 100) oxygenSaturation = sp
-    }
+  // 上轮生成的病历只供展示。定位证据取医生维护的病历、就诊原始主诉和非提问的原话。
+  const chart = {
+    ...nextDraft,
+    chiefComplaint: current.protectedFields.includes('chiefComplaint') ? nextDraft.chiefComplaint : encounter.chiefComplaint ?? '',
+    presentIllness: current.protectedFields.includes('presentIllness') ? nextDraft.presentIllness : '',
+    physicalExam: current.protectedFields.includes('physicalExam') ? nextDraft.physicalExam : '',
+    auxiliaryExaminations: current.protectedFields.includes('auxiliaryExaminations') ? nextDraft.auxiliaryExaminations : '',
   }
-
-  const vitals = evaluateVitalsPresentation({ temperature, pulseRate, oxygenSaturation, systolic, diastolic })
-
-  const nextDraft: VoiceStructuredRecordDraft = { ...current.structuredDraft }
-  if (speaker === 'PATIENT') {
-    nextDraft.chiefComplaint = nextDraft.chiefComplaint || trimmed.slice(0, 32)
-    nextDraft.presentIllness = nextDraft.presentIllness ? `${nextDraft.presentIllness}\n${trimmed}` : trimmed
-    const positiveAllergyClauses = positiveClauses.filter((clause) => /过敏/.test(clause))
-    if (positiveAllergyClauses.length > 0) {
-      const allergyNote = positiveAllergyClauses.join('；')
-      nextDraft.allergyHistory = nextDraft.allergyHistory ? `${nextDraft.allergyHistory}；${allergyNote}` : allergyNote
-    }
-  } else if (speaker === 'DOCTOR') {
-    nextDraft.physicalExam = nextDraft.physicalExam ? `${nextDraft.physicalExam}\n${trimmed}` : trimmed
-  }
-
   const fullCorpus = [
-    nextDraft.chiefComplaint,
-    nextDraft.presentIllness,
-    nextDraft.physicalExam,
+    chart.chiefComplaint,
+    chart.presentIllness,
+    chart.physicalExam,
+    chart.auxiliaryExaminations,
+    ...current.differentials.filter((item) => item.sourceDiagnosis && item.adopted).map((item) => item.display),
     ...nextTurns.filter((t) => t.kind !== 'QUESTION').map((t) => t.text),
   ].join('。')
 
@@ -1060,15 +906,15 @@ export function applyUtteranceToState(params: {
     calmBodyIds,
     bodyGlows: bodyOverlay.bodyGlows,
     bodyCallouts: bodyOverlay.bodyCallouts,
-    bodyFindings3D: buildBodyFindings3D({
+    ...confirmedFindings(buildBodyFindings3D({
       lesionBodyIds: bodyOverlay.lesionBodyIds,
       localBodyIds: bodyOverlay.localBodyIds,
       calmBodyIds,
-      bodyCallouts: bodyOverlay.bodyCallouts,
+      draft: chart,
+      diagnoses: current.differentials.filter((item) => item.sourceDiagnosis && item.adopted).map((item) => item.display),
       corpus: fullCorpus,
-      lateralitySources: [nextTurns.filter((t) => t.kind !== 'QUESTION').map((t) => t.text).join('。')],
-      confirmedLaterality: current.confirmedLaterality,
-    }),
+      spoken: nextTurns.filter((t) => t.kind !== 'QUESTION').map((t) => t.text).join('。'),
+    }), current),
     lesionToothIds: dentalOverlay.lesionToothIds,
     localToothIds: dentalOverlay.localToothIds,
     dentalGlows: dentalOverlay.dentalGlows,
@@ -1085,21 +931,27 @@ export function applyUtteranceToState(params: {
   })
 }
 
-/** Explicitly edited or existing chart fields remain owned by the doctor. */
-export function preserveVoiceFields(current: VoiceReceptionState, next: VoiceReceptionState): VoiceReceptionState {
+function copyProtectedFields(current: VoiceReceptionState, structuredDraft: VoiceStructuredRecordDraft, vitals: VoiceVitalValues) {
   for (const field of current.protectedFields) {
-    if (field in current.structuredDraft) {
+    if (field in structuredDraft) {
       const key = field as keyof VoiceStructuredRecordDraft
-      next.structuredDraft[key] = current.structuredDraft[key]
-    } else if (field in current.vitals) {
-      const key = field as 'temperature' | 'pulseRate' | 'oxygenSaturation' | 'systolic' | 'diastolic'
-      next.vitals[key] = current.vitals[key]
+      structuredDraft[key] = current.structuredDraft[key]
+    } else if (field in vitals) {
+      const key = field as keyof VoiceVitalValues
+      vitals[key] = current.vitals[key]
     }
   }
+}
+
+/** Explicitly edited or existing chart fields remain owned by the doctor. */
+export function preserveVoiceFields(current: VoiceReceptionState, next: VoiceReceptionState): VoiceReceptionState {
+  copyProtectedFields(current, next.structuredDraft, next.vitals)
   next.vitals = evaluateVitalsPresentation(next.vitals)
   next.protectedFields = current.protectedFields
   if (current.confirmedLaterality && !next.confirmedLaterality) {
     next.confirmedLaterality = current.confirmedLaterality
+    next.confirmedSite = current.confirmedSite
+    Object.assign(next, confirmedFindings(next.bodyFindings3D, current))
   }
   return next
 }
@@ -1112,29 +964,12 @@ export function applyConfirmedLateralityToState(params: {
   aiAlerts?: ClinicalAiSuggestion['safetyAlerts']
 }): VoiceReceptionState {
   const { current, laterality, allergies, aiAlerts } = params
-  const turnsText = current.turns.filter((t) => t.kind !== 'QUESTION').map((t) => t.text).join('。')
-  const draftCorpus = [
-    current.structuredDraft.chiefComplaint,
-    current.differentials.map((d) => d.display).join('。'),
-    current.structuredDraft.presentIllness,
-    current.structuredDraft.physicalExam,
-  ].filter(Boolean).join('。')
-  const sciaticCorpus = [draftCorpus, turnsText].filter(Boolean).join('。')
+  const confirmedSite = laterality ? current.confirmedSite ?? confirmationSite(current) : undefined
   return {
     ...current,
     confirmedLaterality: laterality,
-    bodyFindings3D: buildBodyFindings3D({
-      lesionBodyIds: current.lesionBodyIds,
-      localBodyIds: current.localBodyIds,
-      calmBodyIds: current.calmBodyIds,
-      bodyCallouts: current.bodyCallouts,
-      corpus: sciaticCorpus,
-      lateralitySources: [
-        [current.structuredDraft.chiefComplaint, current.structuredDraft.presentIllness].filter(Boolean).join('。'),
-        turnsText,
-      ],
-      confirmedLaterality: laterality,
-    }),
+    confirmedSite,
+    ...confirmedFindings(current.unconfirmedFindings3D ?? current.bodyFindings3D, { confirmedSite, confirmedLaterality: laterality }),
     guardrails: buildRealGuardrails({
       allergies,
       vitals: current.vitals,
@@ -1167,33 +1002,38 @@ export function rebuildVoiceTurns(params: {
 
 export function applyAiSuggestionToState(params: {
   current: VoiceReceptionState
+  initial?: VoiceReceptionState
   suggestion: ClinicalAiSuggestion
   allergies: AllergyIntolerance[]
   bodyProfile?: BodyProfile
   defaultDentition?: DentalDentition
 }): VoiceReceptionState {
-  const { current, suggestion, allergies, bodyProfile = 'male', defaultDentition = 'permanent' } = params
+  const { current, initial, suggestion, allergies, bodyProfile = 'male', defaultDentition = 'permanent' } = params
   const draft = suggestion.recordDraft ?? {}
+  const { structuredDraft: source, vitals: sourceVitals } = initial ? voiceEvidenceDraft(current, initial) : current
 
   const nextDraft: VoiceStructuredRecordDraft = {
-    chiefComplaint: draft.chiefComplaint || current.structuredDraft.chiefComplaint,
-    presentIllness: draft.presentIllness || current.structuredDraft.presentIllness,
-    medicalHistory: draft.medicalHistory || current.structuredDraft.medicalHistory,
-    physicalExam: draft.physicalExam || current.structuredDraft.physicalExam,
-    allergyHistory: draft.allergyHistory || current.structuredDraft.allergyHistory,
-    medicationHistory: draft.medicationHistory || current.structuredDraft.medicationHistory,
-    auxiliaryExaminations: draft.auxiliaryExaminations || current.structuredDraft.auxiliaryExaminations,
-    healthEducation: draft.healthEducation || current.structuredDraft.healthEducation,
-    followUp: draft.followUp || current.structuredDraft.followUp,
+    chiefComplaint: draft.chiefComplaint || source.chiefComplaint,
+    presentIllness: draft.presentIllness || source.presentIllness,
+    medicalHistory: draft.medicalHistory || source.medicalHistory,
+    physicalExam: draft.physicalExam || source.physicalExam,
+    allergyHistory: draft.allergyHistory || source.allergyHistory,
+    medicationHistory: draft.medicationHistory || source.medicationHistory,
+    auxiliaryExaminations: draft.auxiliaryExaminations || source.auxiliaryExaminations,
+    healthEducation: draft.healthEducation || source.healthEducation,
+    followUp: draft.followUp || source.followUp,
   }
 
-  const vitals = evaluateVitalsPresentation({
-    temperature: draft.temperature ?? current.vitals.temperature,
-    pulseRate: draft.pulseRate ?? current.vitals.pulseRate,
-    oxygenSaturation: draft.oxygenSaturation ?? current.vitals.oxygenSaturation,
-    systolic: draft.systolic ?? current.vitals.systolic,
-    diastolic: draft.diastolic ?? current.vitals.diastolic,
-  })
+  const values: VoiceVitalValues = {
+    temperature: draft.temperature ?? sourceVitals.temperature,
+    pulseRate: draft.pulseRate ?? sourceVitals.pulseRate,
+    oxygenSaturation: draft.oxygenSaturation ?? sourceVitals.oxygenSaturation,
+    systolic: draft.systolic ?? sourceVitals.systolic,
+    diastolic: draft.diastolic ?? sourceVitals.diastolic,
+  }
+  // Derive overlays and guardrails from the same values the doctor will review.
+  copyProtectedFields(current, nextDraft, values)
+  const vitals = evaluateVitalsPresentation(values)
 
   // 合并真实诊断候选与鉴别诊断
   const seenCodes = new Set<string>()
@@ -1202,21 +1042,26 @@ export function applyAiSuggestionToState(params: {
   for (const [idx, item] of candidates.entries()) {
     if (!item.code || seenCodes.has(item.code)) continue
     seenCodes.add(item.code)
+    const existing = current.differentials.find((entry) => entry.code === item.code)
     nextDifferentials.push({
       id: `ai-dx-${item.code}-${idx}`,
       code: item.code,
-      display: item.display,
+      display: existing?.sourceDiagnosis?.display ?? item.display,
       probability: typeof item.confidence === 'number' && Number.isFinite(item.confidence)
         ? Math.round(Math.max(0, Math.min(1, item.confidence)) * 100) : undefined,
       evidence: item.rationale ? [item.rationale] : [],
-      adopted: current.differentials.find((existing) => existing.code === item.code)?.adopted ?? idx === 0,
-      selectionChanged: current.differentials.find((existing) => existing.code === item.code)?.selectionChanged,
-      sourceDiagnosis: current.differentials.find((existing) => existing.code === item.code)?.sourceDiagnosis,
+      adopted: existing?.adopted ?? idx === 0,
+      selectionChanged: existing?.selectionChanged,
+      sourceDiagnosis: existing?.sourceDiagnosis,
     })
   }
   // Existing diagnoses and explicit selections survive subsequent live analyses.
   for (const existing of current.differentials) {
-    if (!seenCodes.has(existing.code) && (existing.id.startsWith('existing-dx-') || (existing.selectionChanged && existing.adopted))) {
+    if (seenCodes.has(existing.code)) continue
+    const original = initial?.differentials.find((entry) => entry.code === existing.code)
+    if (original) {
+      nextDifferentials.push({ ...original, adopted: existing.adopted, selectionChanged: existing.selectionChanged })
+    } else if (existing.sourceDiagnosis || existing.id.startsWith('existing-dx-') || (existing.selectionChanged && existing.adopted)) {
       nextDifferentials.push(existing)
     }
   }
@@ -1287,12 +1132,19 @@ export function applyAiSuggestionToState(params: {
   const hasWarningAlert = (suggestion.safetyAlerts ?? []).some((a) => a.level === 'WARNING')
   const riskLevel: 'LOW' | 'MEDIUM' | 'HIGH' = hasCriticalAlert ? 'HIGH' : hasWarningAlert ? 'MEDIUM' : 'LOW'
 
-  const structuredFindings = suggestion.anatomyFindings ?? []
+  const structuredFindings = safeBodyHints(suggestion.anatomyFindings ?? []).map((finding) => {
+    if (finding.targetType !== 'BODY' || finding.polarity !== 'POSITIVE' || (finding.evidence && finding.evidence !== 'symptom')) return finding
+    const text = `${finding.label} ${finding.detail ?? ''}`
+    if (finding.targetId === 'heart' && /胸(?:部|口)?(?:疼|痛|闷)/.test(text) && !/心脏|心律|心绞痛|心肌|冠心病/.test(text)) return { ...finding, targetId: 'chest' }
+    if (finding.targetId === 'brain' && /头晕|头痛|眩晕/.test(text) && !/脑/.test(text)) return { ...finding, targetId: 'head' }
+    return finding
+  })
   const structuredCorpus = [
     nextDraft.chiefComplaint,
-    nextDifferentials.map((d) => d.display).join('。'),
+    nextDifferentials.filter((item) => item.adopted).map((d) => d.display).join('。'),
     nextDraft.presentIllness,
     nextDraft.physicalExam,
+    source.auxiliaryExaminations,
   ].filter(Boolean).join('。')
   const corpus = structuredCorpus || current.turns.filter((t) => t.kind !== 'QUESTION').map((t) => t.text).join('。')
   const recommendedDentition = recommendedDentitionForContext({
@@ -1337,16 +1189,16 @@ export function applyAiSuggestionToState(params: {
     dentalCallouts = llmOverlay.dentalCallouts
   } else {
     // Fallback when provider/mock does not return structured anatomyFindings.
-    const primaryDx = nextDifferentials[0]
+    const primaryDx = nextDifferentials.find((item) => item.adopted)
     const primaryDxTitle = primaryDx?.display || nextDraft.chiefComplaint || undefined
     const turnsText = current.turns.filter((t) => t.kind !== 'QUESTION').map((t) => t.text).join('。')
-  const bodyOverlay = buildBodyOverlayFromCorpus(
-    `${corpus}。${turnsText}`,
-    primaryDxTitle,
-    bodyProfile,
-    undefined,
-    diagnosisBodyRule(primaryDx),
-  )
+    const bodyOverlay = buildBodyOverlayFromCorpus(
+      `${corpus}。${turnsText}`,
+      primaryDxTitle,
+      bodyProfile,
+      undefined,
+      diagnosisBodyRule(primaryDx),
+    )
     const dentalOverlay = buildDentalOverlayFromCorpus(corpus, primaryDxTitle, recommendedDentition)
     const hasDentalSignal = dentalOverlay.lesionToothIds.length > 0 || DENTAL_SIGNAL_RE.test(positiveClinicalClauses(corpus).join(' '))
     const hasBodySignal = bodyOverlay.lesionBodyIds.length > 0
@@ -1371,7 +1223,7 @@ export function applyAiSuggestionToState(params: {
   const turnsLateralityCorpus = current.turns.filter((t) => t.kind !== 'QUESTION').map((t) => t.text).join('。')
   const sciaticCorpus = `${corpus}。${turnsLateralityCorpus}`
 
-  return preserveVoiceFields(current, {
+  return {
     ...current,
     twinMode: nextTwinMode,
     recommendedBodyLayer,
@@ -1383,29 +1235,31 @@ export function applyAiSuggestionToState(params: {
     calmBodyIds,
     bodyGlows,
     bodyCallouts,
-    bodyFindings3D: buildBodyFindings3D({
+    ...confirmedFindings(buildBodyFindings3D({
       lesionBodyIds,
       localBodyIds,
       calmBodyIds,
-      bodyCallouts,
+      draft: source,
+      spoken: turnsLateralityCorpus,
+      diagnoses: nextDifferentials.filter((item) => item.sourceDiagnosis && item.adopted).map((item) => item.display),
+      structured: structuredFindings,
       corpus: sciaticCorpus,
       lateralitySources: [
         [nextDraft.chiefComplaint, nextDraft.presentIllness].filter(Boolean).join('。'),
         turnsLateralityCorpus,
       ],
-      confirmedLaterality: current.confirmedLaterality,
-    }),
+    }), current),
     lesionToothIds,
     localToothIds,
     dentalGlows,
     dentalCallouts,
     vitals,
-    differentials: nextDifferentials.length ? nextDifferentials : current.differentials,
+    differentials: nextDifferentials,
     followUps,
     orders: realOrders,
     structuredDraft: nextDraft,
     riskLevel,
-    riskSummary: suggestion.summary || current.riskSummary,
+    riskSummary: suggestion.summary || '',
     guardrails: buildRealGuardrails({
       allergies,
       vitals,
@@ -1414,5 +1268,5 @@ export function applyAiSuggestionToState(params: {
       confirmedLaterality: current.confirmedLaterality,
     }),
     aiStatusMessage: `已同步实时临床推理（${suggestion.model ?? suggestion.provider}）`,
-  })
+  }
 }

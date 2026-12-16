@@ -361,6 +361,30 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
+  container-type: inline-size;
+}
+
+.rhn-diagram-3d .rhn-diagram__toolbar {
+  padding: var(--space-2) var(--space-3);
+  gap: var(--space-2);
+}
+
+@container (width < 33rem) {
+  .rhn-diagram-3d__profile-prefix {
+    display: none;
+  }
+}
+
+@container (width >= 36rem) {
+  .rhn-diagram-3d .rhn-diagram__toolbar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    justify-items: start;
+  }
+
+  .rhn-diagram-3d__controls {
+    justify-self: end;
+  }
 }
 
 .rhn-diagram-3d__controls {
@@ -372,13 +396,31 @@
 .rhn-diagram-3d__stage {
   position: relative;
   flex: 1;
-  min-height: 22rem;
+  min-height: 0;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 44%, var(--color-surface) 0%, var(--color-surface-subtle) 68%, var(--color-bg-subtle) 100%);
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse 27% 72% at 50% 46%, var(--color-surface) 5%, transparent 100%),
+    radial-gradient(ellipse 78% 90% at 50% 92%, var(--color-info-border), transparent 88%),
+    linear-gradient(150deg, var(--color-info-soft), var(--color-surface-muted) 46%, var(--color-brand-soft));
   user-select: none;
 }
 
+.rhn-diagram-3d__stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -2;
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-info) 13%, transparent) 0.8px, transparent 1px)
+    center / var(--space-6) var(--space-6);
+  mask-image: radial-gradient(ellipse 60% 85%, transparent 20%, black 84%);
+}
+
 .rhn-diagram-3d__canvas {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   display: block;
   width: 100%;
   height: 100%;
@@ -404,54 +446,74 @@
   pointer-events: none;
 }
 
-.rhn-diagram-3d__callout-line {
+.rhn-diagram-3d__guide polyline {
   fill: none;
-  stroke-width: 1.5;
-  stroke-linecap: round;
+  stroke: color-mix(in srgb, var(--color-info) 65%, transparent);
   stroke-linejoin: round;
 }
 
-.rhn-diagram-3d__callout-box {
-  fill: color-mix(in srgb, var(--color-surface) 94%, transparent);
-  stroke-width: 1.2;
+.rhn-diagram-3d__guide circle {
+  fill: var(--color-info);
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
 }
 
-.rhn-diagram-3d__callout-title {
-  font-size: var(--font-size-small);
-  font-weight: var(--font-weight-semibold);
-  fill: var(--color-text-primary);
+.rhn-diagram-3d__guide .rhn-diagram-3d__guide-halo {
+  fill: color-mix(in srgb, var(--color-surface) 28%, transparent);
+  stroke: none;
 }
 
-.rhn-diagram-3d__callout-sub {
-  font-size: var(--font-size-small);
-  fill: var(--color-text-secondary);
+.rhn-diagram-3d__guide:is(:hover, :focus-within) polyline {
+  stroke: var(--color-info-strong);
+  stroke-width: 1.5;
 }
 
-.rhn-diagram-3d__callout.is-lesion .rhn-diagram-3d__callout-line,
-.rhn-diagram-3d__callout.is-lesion .rhn-diagram-3d__callout-box {
-  stroke: var(--color-danger);
-}
-.rhn-diagram-3d__callout.is-lesion .rhn-diagram-3d__callout-dot,
-.rhn-diagram-3d__callout.is-lesion .rhn-diagram-3d__callout-title {
-  fill: var(--color-danger-strong);
+.rhn-diagram-3d__guide-label {
+  position: absolute;
+  transform: translateY(-50%);
 }
 
-.rhn-diagram-3d__callout.is-local .rhn-diagram-3d__callout-line,
-.rhn-diagram-3d__callout.is-local .rhn-diagram-3d__callout-box {
-  stroke: var(--color-warning);
-}
-.rhn-diagram-3d__callout.is-local .rhn-diagram-3d__callout-dot,
-.rhn-diagram-3d__callout.is-local .rhn-diagram-3d__callout-title {
-  fill: var(--color-warning-strong);
+.rhn-diagram-3d__guide-label.is-left {
+  transform: translate(-100%, -50%);
 }
 
-.rhn-diagram-3d__callout.is-calm .rhn-diagram-3d__callout-line,
-.rhn-diagram-3d__callout.is-calm .rhn-diagram-3d__callout-box {
-  stroke: var(--color-info);
+.rhn-diagram-3d__callout,
+.rhn-diagram-3d__callout-card {
+  color: var(--color-info-strong);
 }
-.rhn-diagram-3d__callout.is-calm .rhn-diagram-3d__callout-dot,
-.rhn-diagram-3d__callout.is-calm .rhn-diagram-3d__callout-title {
-  fill: var(--color-info-strong);
+
+.rhn-diagram-3d__stage .is-pending {
+  color: var(--color-warning-strong);
+}
+
+.rhn-diagram-3d__stage .is-observed {
+  color: var(--color-success-strong);
+}
+
+.rhn-diagram-3d__callout-dot {
+  fill: currentColor;
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
+}
+
+.rhn-diagram-3d__target,
+.rhn-diagram-3d__callout-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 1px var(--color-surface));
+}
+
+.rhn-diagram-3d__target {
+  stroke: var(--color-surface);
+  stroke-width: 1.75;
+  filter: drop-shadow(0 0 2px currentColor);
+}
+
+.rhn-diagram-3d__callout:is(.is-pending, .is-symptom) .rhn-diagram-3d__target {
+  stroke-dasharray: 4 3;
 }
 
 .rhn-diagram-3d__callout-layer {
@@ -461,60 +523,63 @@
   overflow: hidden;
 }
 
-.rhn-diagram-3d__callout-card {
+.rhn-diagram-3d__callout-card,
+.rhn-diagram-3d__navigator {
   position: absolute;
-  box-sizing: border-box;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-surface) 95%, transparent);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-sm);
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  box-sizing: border-box;
+  pointer-events: auto;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(12px);
 }
 
-.rhn-diagram-3d__callout-card-title {
-  font-size: var(--font-size-small);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--line-height-small);
+.rhn-diagram-3d__callout-card {
+  border-inline-start: 3px solid currentColor;
+}
+
+.rhn-diagram-3d__navigator {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: var(--space-2);
+  width: min(calc(100% - var(--space-4)), 32rem);
   color: var(--color-text-primary);
-  overflow-wrap: anywhere;
 }
 
-.rhn-diagram-3d__callout-card-sub {
+.rhn-diagram-3d__copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   font-size: var(--font-size-small);
   line-height: var(--line-height-small);
+}
+
+.rhn-diagram-3d__copy strong,
+.rhn-diagram-3d__copy span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rhn-diagram-3d__copy strong {
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-body);
+}
+
+.rhn-diagram-3d__copy span {
   color: var(--color-text-secondary);
-  overflow-wrap: anywhere;
-}
-
-.rhn-diagram-3d__callout-card.is-lesion {
-  border-color: var(--color-danger);
-}
-.rhn-diagram-3d__callout-card.is-lesion .rhn-diagram-3d__callout-card-title {
-  color: var(--color-danger-strong);
-}
-
-.rhn-diagram-3d__callout-card.is-local {
-  border-color: var(--color-warning);
-}
-.rhn-diagram-3d__callout-card.is-local .rhn-diagram-3d__callout-card-title {
-  color: var(--color-warning-strong);
-}
-
-.rhn-diagram-3d__callout-card.is-calm {
-  border-color: var(--color-info);
-}
-.rhn-diagram-3d__callout-card.is-calm .rhn-diagram-3d__callout-card-title {
-  color: var(--color-info-strong);
 }
 
 .rhn-diagram-3d__hover-pill {
   position: absolute;
-  top: var(--space-2);
-  left: 50%;
-  transform: translateX(-50%);
+  top: var(--space-3);
+  left: var(--space-3);
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--color-surface) 92%, transparent);
@@ -527,16 +592,21 @@
 
 .rhn-diagram-3d__hint {
   position: absolute;
-  bottom: var(--space-2);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 2px var(--space-2);
+  bottom: var(--space-3);
+  left: var(--space-3);
+  padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--color-surface) 84%, transparent);
   font-size: var(--font-size-small);
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   white-space: nowrap;
   pointer-events: none;
+}
+
+@container (width < 44rem) {
+  .rhn-diagram-3d__hint span {
+    display: none;
+  }
 }
 
 .rhn-diagram-3d-fallback {

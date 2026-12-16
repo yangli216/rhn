@@ -7,23 +7,34 @@ import {
   BODY_3D_MODEL_ORIENTATION,
   FULL_BODY_CAMERA_PRESET,
   buildSciaticCurvePoints,
+  resolveAnatomy3DAnchor,
   resolveAnatomy3DCamera,
   resolveAnatomy3DHotspotPositions,
+  resolveFindingCamera,
+  resolveFullBodyCamera,
+  resolveSelectionCamera,
   type Anatomy3DCameraPreset,
 } from './body3dAnatomyMap';
 import { createAnatomyOrganSystem } from './body3dOrgans';
-import type { AnatomyLaterality, BodyProfile, Diagram3DFinding, DiagramFindingTone } from './types';
+import { createFindingHalo, createFindingSymbol, findingPositions, findingStyle, hasSolidSymbol } from './body3dFindings';
+import type { BodyProfile, Diagram3DFinding } from './types';
 
-export interface ProjectedCallout3D {
-  id: string;
-  targetId: string;
-  tone: DiagramFindingTone;
-  laterality: AnatomyLaterality;
-  title: string;
-  subtitle?: string;
+export interface ProjectedCallout3D extends Diagram3DFinding {
+  secondary?: { x: number; y: number };
   x: number;
   y: number;
   visible: boolean;
+}
+
+// 全景器官索引和临床标注分开，索引不参与病灶高亮、侧别判断和自动运镜。
+const OVERVIEW_ORGANS = ['brain', 'thyroid', 'lungs', 'heart', 'liver', 'intestines'] as const;
+
+export interface ProjectedOrganGuide {
+  partId: string;
+  x: number;
+  y: number;
+  side: 'left' | 'right';
+  row: number;
 }
 
 export interface Body3DSceneOptions {
@@ -31,78 +42,81 @@ export interface Body3DSceneOptions {
   assetBaseUrl: string;
   profile: BodyProfile;
   onSelectPart: (partId: string) => void;
+  onFocusFinding?: (id: string | null) => void;
   onHoverPart?: (partId: string | null) => void;
   onModelReady?: () => void;
   onModelError?: () => void;
-  onProjectCallouts?: (items: ProjectedCallout3D[]) => void;
+  onProjectCallouts?: (items: ProjectedCallout3D[], guides: ProjectedOrganGuide[]) => void;
 }
 
-const TONE_HEX_COLOR: Record<DiagramFindingTone, number> = {
-  lesion: 0xdc2626,
-  local: 0xd97706,
-  calm: 0x0284c7,
-  normal: 0x64748b,
-};
-
 function cameraVectorsFromPreset(preset: Anatomy3DCameraPreset): { pos: THREE.Vector3; target: THREE.Vector3 } {
-  const target = new THREE.Vector3(0, preset.targetY, 0);
+  const target = new THREE.Vector3(preset.targetX ?? 0, preset.targetY, preset.targetZ ?? 0);
   const pos = new THREE.Vector3(
-    Math.sin(preset.azimuth) * preset.distance,
+    target.x + Math.sin(preset.azimuth) * preset.distance,
     preset.targetY + preset.elevation,
-    Math.cos(preset.azimuth) * preset.distance,
+    target.z + Math.cos(preset.azimuth) * preset.distance,
   );
   return { pos, target };
 }
 
-const SKIN_SOLID_COLOR = new THREE.Color(0xe0e5ec);
-const GARMENT_COLOR = new THREE.Color(0x9ab2cc);
-const GARMENT_SHEEN_COLOR = new THREE.Color(0xe6eff9);
+const SKIN_SOLID_COLOR = new THREE.Color(0x8fbddd);
+const GARMENT_COLOR = new THREE.Color(0x1d527d);
+const GARMENT_SHEEN_COLOR = new THREE.Color(0x86cde9);
 
-/**
- * 定制 GLSL 菲涅尔（Fresnel）临床玻璃外壳着色器：
- * - 面向镜头中心几乎完全清澈通透（不泛白、不遮挡内部精细彩色 3D 脏器）
- * - 身体外轮廓切线边缘凝结为高雅锐利的临床冷灰蓝玻璃微光（无口腔袋/眼球重影）
- */
+/** 以模型高度归一化透视区域。轮廓随视角变化，观察窗始终跟随颅腔和躯干。 */
 function createFresnelGlassMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
-      uOpacity: { value: 1.0 },
-      uRimColor: { value: new THREE.Color(0x526b88) },
-      uFillColor: { value: new THREE.Color(0xdbe7f3) },
-      uLightDir: { value: new THREE.Vector3(0.45, 0.82, 0.42).normalize() },
+      uReveal: { value: 1 },
+      uHeight: { value: BODY_3D_MODEL_ORIENTATION.male.targetHeight },
+      uEdge: { value: new THREE.Color(0x085793) },
+      uGlass: { value: new THREE.Color(0x167ec6) },
+      uSky: { value: new THREE.Color(0xa8eaff) },
     },
     vertexShader: `
+      uniform float uHeight;
       varying vec3 vNormalView;
       varying vec3 vViewDir;
-      varying vec3 vWorldNormal;
+      varying vec3 vBody;
       void main() {
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-        vNormalView = normalize(normalMatrix * normal);
-        vViewDir = normalize(-mvPosition.xyz);
-        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        vNormalView = normalMatrix * normal;
+        vViewDir = -mvPosition.xyz;
+        vBody = (modelMatrix * vec4(position, 1.0)).xyz / uHeight;
         gl_Position = projectionMatrix * mvPosition;
       }
     `,
     fragmentShader: `
-      uniform float uOpacity;
-      uniform vec3 uRimColor;
-      uniform vec3 uFillColor;
-      uniform vec3 uLightDir;
+      uniform float uReveal;
+      uniform vec3 uEdge, uGlass, uSky;
       varying vec3 vNormalView;
       varying vec3 vViewDir;
-      varying vec3 vWorldNormal;
+      varying vec3 vBody;
       void main() {
         vec3 n = normalize(vNormalView);
         vec3 v = normalize(vViewDir);
-        float ndotv = clamp(abs(dot(n, v)), 0.0, 1.0);
-        // 精准两段式菲涅尔轮廓：中心清澈、边沿优雅凝实
-        float rimSoft = pow(1.0 - ndotv, 1.85);
-        float rimCrisp = pow(1.0 - ndotv, 3.6);
-        float topShade = clamp(dot(normalize(vWorldNormal), uLightDir) * 0.5 + 0.5, 0.0, 1.0);
-        vec3 col = mix(uFillColor, uRimColor, smoothstep(0.08, 0.88, rimSoft));
-        col = mix(col, vec3(0.96, 0.99, 1.0), topShade * 0.14 * (1.0 - rimCrisp));
-        float alpha = (0.025 + rimSoft * 0.30 + rimCrisp * 0.28) * uOpacity;
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.62));
+        float facing = clamp(dot(n, v), 0.0, 1.0);
+        float rim = 1.0 - facing;
+        float x = abs(vBody.x);
+        float torso = smoothstep(0.415, 0.52, vBody.y) * (1.0 - smoothstep(0.053, 0.104, x));
+        float window = torso * (1.0 - smoothstep(0.84, 0.88, vBody.y))
+                     + 0.8 * smoothstep(0.88, 0.93, vBody.y);
+
+        // 冷暖两侧柔光带沿曲面反射，避免四肢正对镜头的区域退成白底。
+        float key = smoothstep(-0.45, 0.95, dot(n, normalize(vec3(-0.76, 0.64, 0.32))));
+        vec3 reflection = reflect(-v, n);
+        float strip = pow(max(0.0, dot(reflection, normalize(vec3(-0.93, 0.24, 0.38)))), 12.0);
+        float edgeLight = pow(max(0.0, dot(reflection, normalize(vec3(0.72, 0.22, -0.70)))), 6.0);
+        vec3 col = mix(uGlass, uSky, key);
+        col = mix(col, uEdge, smoothstep(0.04, 0.84, rim));
+        col += vec3(0.72, 0.92, 1.0) * strip + vec3(0.07, 0.52, 0.78) * edgeLight;
+        float fill = mix(0.68, 0.075, window * uReveal);
+        float alpha = mix(fill, 0.97, pow(rim, 1.35)) + 0.24 * strip;
+        // 透视时衰减眼窝、鼻腔和口腔内壁的多层反射，保留颅骨外缘。
+        float face = smoothstep(0.86, 0.90, vBody.y) * (1.0 - smoothstep(0.029, 0.043, x));
+        face *= smoothstep(0.002, 0.023, vBody.z) * (1.0 - smoothstep(0.948, 0.981, vBody.y));
+        gl_FragColor = vec4(col, min(alpha, 1.0) * (1.0 - 0.91 * face * uReveal));
+        #include <colorspace_fragment>
       }
     `,
     transparent: true,
@@ -236,6 +250,7 @@ export class BodyDigitalTwinScene {
   private readonly scene = new THREE.Scene();
   private readonly camera: THREE.PerspectiveCamera;
   private readonly controls: OrbitControls;
+  private readonly base?: THREE.Mesh;
   private readonly skinGroup = new THREE.Group();
   private readonly markersGroup = new THREE.Group();
   private readonly organSystem = createAnatomyOrganSystem();
@@ -253,9 +268,11 @@ export class BodyDigitalTwinScene {
   private readonly staticDisposables: Array<{ dispose: () => void }> = [];
   private readonly markerAnchors: Array<{
     finding: Diagram3DFinding;
-    worldPos: THREE.Vector3;
+    positions: THREE.Vector3[];
+    group: THREE.Group;
   }> = [];
-  private readonly pulseRings: THREE.Mesh[] = [];
+  private readonly onFocusFinding?: Body3DSceneOptions['onFocusFinding'];
+  private projected: ProjectedCallout3D[] = [];
   private readonly flowBeads: Array<{ mesh: THREE.Mesh; curve: THREE.CatmullRomCurve3 }> = [];
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointer = new THREE.Vector2();
@@ -265,21 +282,26 @@ export class BodyDigitalTwinScene {
   private assetBaseUrl: string;
   private xrayTarget = false;
   private xrayProgress = 0;
-  private autoCameraActive = true;
-  private cameraTargetPos = new THREE.Vector3();
-  private cameraTargetLook = new THREE.Vector3();
+  private cameraMoveStart: number | null = null;
+  private readonly orbitFrom = new THREE.Spherical();
+  private readonly orbitTo = new THREE.Spherical();
+  private readonly lookFrom = new THREE.Vector3();
+  private readonly lookTo = new THREE.Vector3();
+  private needsRender = true;
   private loadedModelKey = '';
   private rafId = 0;
   private startMs = performance.now();
   private disposed = false;
   private pointerDownPos = { x: 0, y: 0 };
   private lastProjectionKey = '';
+  private isOverview = false;
+  private reserveNavigator = false;
 
   private readonly onSelectPart: (partId: string) => void;
   private readonly onHoverPart?: (partId: string | null) => void;
   private readonly onModelReady?: () => void;
   private readonly onModelError?: () => void;
-  private readonly onProjectCallouts?: (items: ProjectedCallout3D[]) => void;
+  private readonly onProjectCallouts?: Body3DSceneOptions['onProjectCallouts'];
 
   constructor(options: Body3DSceneOptions) {
     this.container = options.container;
@@ -287,21 +309,24 @@ export class BodyDigitalTwinScene {
     this.assetBaseUrl = options.assetBaseUrl.replace(/\/$/, '');
     this.onSelectPart = options.onSelectPart;
     this.onHoverPart = options.onHoverPart;
+    this.onFocusFinding = options.onFocusFinding;
     this.onModelReady = options.onModelReady;
     this.onModelError = options.onModelError;
     this.onProjectCallouts = options.onProjectCallouts;
 
-    const width = Math.max(240, this.container.clientWidth || 480);
-    const height = Math.max(300, this.container.clientHeight || 520);
+    const width = this.container.clientWidth || 480;
+    const height = this.container.clientHeight || 520;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setSize(width, height);
+    this.renderer.setSize(width, height, false);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.98;
+    this.renderer.toneMappingExposure = 0.81;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // 灯光和模型静止，轨道相机移动不需要重新计算阴影。
+    this.renderer.shadowMap.autoUpdate = false;
     this.renderer.domElement.className = 'rhn-diagram-3d__canvas';
     this.container.appendChild(this.renderer.domElement);
 
@@ -311,38 +336,38 @@ export class BodyDigitalTwinScene {
     this.staticDisposables.push(this.knitTexture, this.porcelainTexture, this.fresnelGlassMaterial);
 
     this.camera = new THREE.PerspectiveCamera(34, width / height, 0.08, 25);
-    const initCam = cameraVectorsFromPreset(FULL_BODY_CAMERA_PRESET);
+    const initCam = cameraVectorsFromPreset(resolveFullBodyCamera(this.profile));
     this.camera.position.copy(initCam.pos);
-    this.cameraTargetPos.copy(initCam.pos);
-    this.cameraTargetLook.copy(initCam.target);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.enablePan = true;
     this.controls.screenSpacePanning = true;
-    this.controls.minDistance = 0.95;
     this.controls.maxDistance = 4.6;
     this.controls.maxPolarAngle = Math.PI * 0.88;
     this.controls.minPolarAngle = Math.PI * 0.12;
     this.controls.target.copy(initCam.target);
     this.controls.addEventListener('start', () => {
-      this.autoCameraActive = false;
+      this.cameraMoveStart = null;
     });
+    this.controls.addEventListener('change', () => { this.needsRender = true; });
 
     this.setupStudioLighting();
-    this.setupFloorShadow();
+    this.base = this.setupFloorShadow();
     this.scene.add(this.skinGroup, this.organSystem.root, this.markersGroup);
 
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(this.container);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored);
     this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDown);
     this.renderer.domElement.addEventListener('pointerup', this.handlePointerUp);
     this.renderer.domElement.addEventListener('pointermove', this.handlePointerMove);
     this.renderer.domElement.addEventListener('dblclick', this.handleDoubleClick);
+    this.renderer.domElement.addEventListener('pointerleave', this.handlePointerLeave);
 
     void this.loadSkinModel(this.profile);
-    void this.organSystem.loadRealOrgans(this.assetBaseUrl);
+    void this.organSystem.loadRealOrgans(this.assetBaseUrl, () => { this.needsRender = true; });
     this.animate();
   }
 
@@ -352,16 +377,17 @@ export class BodyDigitalTwinScene {
     const roomEnv = new RoomEnvironment();
     const envRT = pmrem.fromScene(roomEnv, 0.045);
     this.scene.environment = envRT.texture;
+    this.scene.environmentIntensity = 0.57;
     roomEnv.dispose();
     pmrem.dispose();
     this.staticDisposables.push(envRT);
 
     // 轻柔天光补底，保持雕塑暗部层次而不显死黑
-    const hemi = new THREE.HemisphereLight(0xf8fbff, 0xcad6e4, 0.36);
+    const hemi = new THREE.HemisphereLight(0xeaf6ff, 0x587fa6, 0.26);
 
     // 侧上方主柔光（55° 侧光雕琢锁骨、胸廓、腰线、面部与内衣立体明暗过渡）
-    const keyLight = new THREE.DirectionalLight(0xfffdf9, 1.28);
-    keyLight.position.set(2.25, 2.75, 1.45);
+    const keyLight = new THREE.DirectionalLight(0xfff7ef, 2.7);
+    keyLight.position.set(-2.45, 2.80, 1.75);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(2048, 2048);
     keyLight.shadow.camera.near = 0.5;
@@ -372,90 +398,82 @@ export class BodyDigitalTwinScene {
     keyLight.shadow.camera.bottom = -0.15;
     keyLight.shadow.bias = -0.0003;
     keyLight.shadow.normalBias = 0.014;
-    keyLight.shadow.radius = 3.5;
+    keyLight.shadow.radius = 4;
+    keyLight.shadow.intensity = 0.32;
 
     // 侧后轮廓光（冷调浅冰蓝），勾勒清晰体表边缘轮廓
-    const rimBack = new THREE.DirectionalLight(0xd4e6ff, 0.84);
-    rimBack.position.set(-2.05, 1.85, -1.95);
+    const rimBack = new THREE.DirectionalLight(0x95e3ff, 4.0);
+    rimBack.position.set(2.05, 1.45, -1.65);
 
-    // 柔和左侧补光（控制光比，避免正面泛白洗掉立体感）
-    const fillLight = new THREE.DirectionalLight(0xeef4fb, 0.24);
-    fillLight.position.set(-1.7, 1.0, 1.6);
+    // 柔和右侧补光（控制光比，避免正面泛白洗掉立体感）
+    const fillLight = new THREE.DirectionalLight(0xb2daff, 0.16);
+    fillLight.position.set(1.7, 0.3, 1.6);
 
     this.scene.add(hemi, keyLight, rimBack, fillLight);
   }
 
+  /** 刻度、光环和双脚接触阴影合为一张纹理，跟随模型和镜头的真实透视。 */
   private setupFloorShadow() {
-    // 1) 柔和脚底环境遮蔽接触晕影（纯像素缓冲计算，规整落于双脚下方同心底座内）
-    const size = 256;
     const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
+    canvas.width = canvas.height = 1024;
     const ctx = canvas.getContext('2d');
-    if (ctx) {
-      const img = ctx.createImageData(size, size);
-      const data = img.data;
-      const footCenters = [100, 156];
-      for (let y = 0; y < size; y += 1) {
-        for (let x = 0; x < size; x += 1) {
-          const distMain = Math.hypot(x - 128, y - 128) / 122;
-          const mainAlpha = distMain >= 1 ? 0 : 0.18 * Math.pow(1 - distMain, 2.2);
-          let footAlpha = 0;
-          for (const fx of footCenters) {
-            const df = Math.hypot(x - fx, y - 130) / 28;
-            if (df < 1) footAlpha = Math.max(footAlpha, 0.20 * Math.pow(1 - df, 1.8));
-          }
-          const alpha = Math.min(1, mainAlpha + footAlpha * (1 - mainAlpha));
-          const offset = (y * size + x) * 4;
-          data[offset] = 24;
-          data[offset + 1] = 44;
-          data[offset + 2] = 72;
-          data[offset + 3] = Math.round(alpha * 255);
-        }
-      }
-      ctx.putImageData(img, 0, 0);
+    if (!ctx) return;
+    const theme = getComputedStyle(this.container);
+    const info = theme.getPropertyValue('--color-info');
+    const dark = theme.getPropertyValue('--color-info-strong');
+    const light = theme.getPropertyValue('--color-surface');
+    const tint = (color: string, percent: number) => `color-mix(in srgb, ${color} ${percent}%, transparent)`;
+    if (![info, dark, light].every((color) => color.trim() && CSS.supports('color', tint(color, 50)))) return;
+    ctx.translate(512, 512);
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 512);
+    glow.addColorStop(0, tint(dark, 23));
+    glow.addColorStop(0.55, tint(info, 22));
+    glow.addColorStop(0.70, tint(light, 82));
+    glow.addColorStop(0.78, tint(info, 14));
+    glow.addColorStop(1, 'transparent');
+    ctx.fillStyle = glow;
+    ctx.fillRect(-512, -512, 1024, 1024);
+
+    for (const x of [-193, 193]) {
+      ctx.save();
+      ctx.translate(x, 35);
+      ctx.scale(1, 2.1);
+      const contact = ctx.createRadialGradient(0, 0, 0, 0, 0, 93);
+      contact.addColorStop(0, tint(dark, 62));
+      contact.addColorStop(1, 'transparent');
+      ctx.fillStyle = contact;
+      ctx.fillRect(-93, -93, 186, 186);
+      ctx.restore();
     }
-    const texture = new THREE.CanvasTexture(canvas);
-    const discGeo = new THREE.CircleGeometry(0.42, 48);
-    const discMat = new THREE.MeshBasicMaterial({
-      map: texture,
-      transparent: true,
-      depthWrite: false,
-    });
-    const disc = new THREE.Mesh(discGeo, discMat);
-    disc.rotation.x = -Math.PI / 2;
-    disc.position.y = 0.0015;
-    this.scene.add(disc);
-    this.staticDisposables.push(texture, discGeo, discMat);
+    const ring = (radius: number, width: number, color: string) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, 2 * Math.PI);
+      ctx.stroke();
+    };
+    ring(318, 4, tint(info, 68));
+    ring(330, 10, light);
+    ring(389, 3, tint(info, 58));
+    ring(466, 2, tint(info, 44));
+    for (let tick = 0; tick < 120; tick++) {
+      ctx.fillStyle = tick % 5 === 0 ? info : tint(info, 48);
+      ctx.fillRect(-1.5, 394, 3, tick % 5 === 0 ? 30 : 13);
+      ctx.rotate(Math.PI / 60);
+    }
 
-    // 2) 极克制的医疗空间同心底座细环（随 3D 透视旋转，强化舞台精密度）
-    const innerRingGeo = new THREE.RingGeometry(0.285, 0.290, 72);
-    const innerRingMat = new THREE.MeshBasicMaterial({
-      color: 0x94a3b8,
-      transparent: true,
-      opacity: 0.28,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    const innerRing = new THREE.Mesh(innerRingGeo, innerRingMat);
-    innerRing.rotation.x = -Math.PI / 2;
-    innerRing.position.y = 0.002;
-    this.scene.add(innerRing);
-
-    const outerRingGeo = new THREE.RingGeometry(0.395, 0.399, 72);
-    const outerRingMat = new THREE.MeshBasicMaterial({
-      color: 0xcbd5e1,
-      transparent: true,
-      opacity: 0.38,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    const outerRing = new THREE.Mesh(outerRingGeo, outerRingMat);
-    outerRing.rotation.x = -Math.PI / 2;
-    outerRing.position.y = 0.002;
-    this.scene.add(outerRing);
-
-    this.staticDisposables.push(innerRingGeo, innerRingMat, outerRingGeo, outerRingMat);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    const geometry = new THREE.PlaneGeometry(1.024, 1.024);
+    const material = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
+    const base = new THREE.Mesh(geometry, material);
+    base.rotation.x = -Math.PI / 2;
+    base.position.y = -0.001;
+    base.renderOrder = -1;
+    this.scene.add(base);
+    this.staticDisposables.push(map, geometry, material);
+    return base;
   }
 
   private clearSkinGroup() {
@@ -480,7 +498,9 @@ export class BodyDigitalTwinScene {
   private syncSkinAppearance() {
     const p = THREE.MathUtils.clamp(this.xrayProgress, 0, 1);
     const isSolid = p <= 0.008;
+    this.needsRender = true;
     const useGlassShell = p >= 0.36;
+    if (isSolid) this.renderer.shadowMap.needsUpdate = true;
 
     // 1) 主体皮肤：实心瓷白模式 <-> 定制 GLSL Fresnel 临床玻璃外壳
     for (let i = 0; i < this.skinMeshes.length; i += 1) {
@@ -499,7 +519,7 @@ export class BodyDigitalTwinScene {
         if (mesh.material !== solidMat) {
           mesh.material = solidMat;
         }
-        const fade = 1.0 - p / 0.36;
+        const fade = 1.0 - p;
         const wantTrans = !isSolid;
         if (solidMat.transparent !== wantTrans) {
           solidMat.transparent = wantTrans;
@@ -514,8 +534,7 @@ export class BodyDigitalTwinScene {
     }
 
     if (useGlassShell) {
-      const glassAlpha = THREE.MathUtils.smoothstep(p, 0.36, 0.92);
-      this.fresnelGlassMaterial.uniforms.uOpacity.value = Math.max(0.28, glassAlpha);
+      this.fresnelGlassMaterial.uniforms.uReveal.value = THREE.MathUtils.smoothstep(p, 0.36, 0.90);
     }
 
     // 2) 独立眼球节点：实心模式与瓷白面部无缝一体，透视模式彻底隐去（根治弹珠眼穿帮）
@@ -538,7 +557,7 @@ export class BodyDigitalTwinScene {
       }
     }
 
-    // 3) 临床内衣：实心体表态呈现高定浅雾灰蓝针织质感；进入 X 光透视态彻底淡隐，杜绝塑料短裤桶
+    // 3) 体表模式显示针织衣物，透视模式淡出
     for (let i = 0; i < this.garmentMeshes.length; i += 1) {
       const mesh = this.garmentMeshes[i];
       const mat = this.garmentMaterials[i];
@@ -609,12 +628,12 @@ export class BodyDigitalTwinScene {
           roughness: 0.52,
           roughnessMap: this.porcelainTexture,
           metalness: 0.0,
-          clearcoat: 0.07,
-          clearcoatRoughness: 0.44,
-          sheen: 0.18,
+          clearcoat: 0.15,
+          clearcoatRoughness: 0.36,
+          sheen: 0.09,
           sheenRoughness: 0.70,
           sheenColor: new THREE.Color(0xf8fbff),
-          envMapIntensity: 0.34,
+          envMapIntensity: 0.16,
           transparent: false,
           opacity: 1.0,
           depthWrite: true,
@@ -629,6 +648,9 @@ export class BodyDigitalTwinScene {
         this.skinMeshes.push(node);
       });
       normalizeBodyModelGroup(skinRoot, profile);
+      const height = BODY_3D_MODEL_ORIENTATION[profile].targetHeight;
+      this.fresnelGlassMaterial.uniforms.uHeight.value = height;
+      this.base?.scale.setScalar(height / BODY_3D_MODEL_ORIENTATION.male.targetHeight);
       this.syncSkinAppearance();
       this.skinGroup.add(skinRoot);
       this.onModelReady?.();
@@ -644,6 +666,7 @@ export class BodyDigitalTwinScene {
     xrayOverride?: boolean | null;
     viewPreset?: 'auto' | 'front' | 'back';
     focusTrigger?: number;
+    focusedId?: string;
   }) {
     if (this.disposed) return;
     if (params.profile !== this.profile) {
@@ -651,26 +674,27 @@ export class BodyDigitalTwinScene {
       void this.loadSkinModel(this.profile);
     }
 
-    const toneMap = new Map<string, { tone: DiagramFindingTone; laterality: AnatomyLaterality }>();
-    for (const f of params.findings) {
-      if (!toneMap.has(f.targetId)) {
-        toneMap.set(f.targetId, { tone: f.tone, laterality: f.laterality });
-      }
-    }
-
-    const hasInternalFinding = params.findings.some((f) => BODY_3D_ANATOMY_MAP[f.targetId]?.isInternal);
-    const hasSelectedInternal = Boolean(params.selectedPartId && BODY_3D_ANATOMY_MAP[params.selectedPartId]?.isInternal);
+    const focus = params.findings.find((f) => f.id === params.focusedId);
+    const shown = focus ? [focus] : params.findings;
+    const activePart = focus?.targetId ?? params.selectedPartId;
+    const hasInternalFinding = shown.some((f) => BODY_3D_ANATOMY_MAP[f.targetId]?.isInternal);
+    const hasSelectedInternal = Boolean(activePart && BODY_3D_ANATOMY_MAP[activePart]?.isInternal);
     this.xrayTarget = params.xrayOverride ?? (hasInternalFinding || hasSelectedInternal);
-
-    this.organSystem.applyStates(toneMap, this.xrayTarget, params.selectedPartId, this.profile);
-    this.rebuildSurfaceMarkers(params.findings, params.selectedPartId);
-
-    if (params.viewPreset === 'front') {
-      this.setPresetCamera({ ...FULL_BODY_CAMERA_PRESET, azimuth: 0 });
+    this.isOverview = !activePart && !shown.length;
+    const reserve = shown.some((item) => item.tone !== 'calm');
+    if (reserve !== this.reserveNavigator) {
+      this.reserveNavigator = reserve;
+      this.handleResize();
+    }
+    this.organSystem.applyStates(shown, this.xrayTarget, activePart, this.profile);
+    this.rebuildSurfaceMarkers(shown, activePart);
+    if (focus) {
+      this.setPresetCamera(resolveFindingCamera(focus, this.profile));
       return;
     }
-    if (params.viewPreset === 'back') {
-      this.setPresetCamera({ ...FULL_BODY_CAMERA_PRESET, azimuth: Math.PI });
+
+    if (params.viewPreset === 'front' || params.viewPreset === 'back') {
+      this.setPresetCamera(resolveFullBodyCamera(this.profile, params.viewPreset));
       return;
     }
 
@@ -683,25 +707,35 @@ export class BodyDigitalTwinScene {
         primary.laterality,
         this.profile,
         Boolean(primary.radiationPath?.length),
-        `${primary.title} ${primary.subtitle ?? ''}`,
+        primary.subSite || `${primary.title} ${primary.subtitle ?? ''}`,
       );
+      // 跨区域主诉（如肩和膝）需要同时进入视野，不能只按第一项取景。
+      const heights = this.markerAnchors.flatMap((m) => m.positions.map((point) => point.y));
+      const span = Math.max(...heights) - Math.min(...heights);
+      if (span > 0.44 && !primary.radiationPath?.length) {
+        cam.targetY = (Math.max(...heights) + Math.min(...heights)) / 2;
+        cam.distance = Math.max(cam.distance, span / 0.45);
+        cam.azimuth = Math.cos(cam.azimuth) < 0 ? Math.PI : 0;
+      }
       this.setPresetCamera(cam);
     } else if (params.selectedPartId) {
-      this.setPresetCamera(resolveAnatomy3DCamera(params.selectedPartId, 'bilateral', this.profile));
+      this.setPresetCamera(resolveSelectionCamera(params.selectedPartId, this.profile, this.xrayTarget));
     } else {
-      this.setPresetCamera(FULL_BODY_CAMERA_PRESET);
+      this.setPresetCamera(resolveFullBodyCamera(this.profile));
     }
   }
 
   public setPresetCamera(preset: Anatomy3DCameraPreset) {
-    const scale = this.profile === 'child' ? 0.86 : 1;
-    const adjusted = preset === FULL_BODY_CAMERA_PRESET
-      ? { ...preset, targetY: preset.targetY * scale, distance: preset.distance * (this.profile === 'child' ? 0.92 : 1) }
-      : preset;
-    const { pos, target } = cameraVectorsFromPreset(adjusted);
-    this.cameraTargetPos.copy(pos);
-    this.cameraTargetLook.copy(target);
-    this.autoCameraActive = true;
+    const { pos, target } = cameraVectorsFromPreset(preset);
+    this.lookFrom.copy(this.controls.target);
+    this.lookTo.copy(target);
+    this.orbitFrom.setFromVector3(this.camera.position.clone().sub(this.lookFrom));
+    this.orbitTo.setFromVector3(pos.sub(target));
+    // 走短弧，避免正背面切换时相机穿过模型或撞上 OrbitControls 的最近距离限制。
+    const delta = this.orbitTo.theta - this.orbitFrom.theta;
+    this.orbitTo.theta = this.orbitFrom.theta + Math.atan2(Math.sin(delta), Math.cos(delta));
+    this.cameraMoveStart = performance.now();
+    this.needsRender = true;
   }
 
   private clearSurfaceMarkers() {
@@ -711,62 +745,42 @@ export class BodyDigitalTwinScene {
     this.dynamicDisposables.forEach((d) => d.dispose());
     this.dynamicDisposables.length = 0;
     this.markerAnchors.length = 0;
-    this.pulseRings.length = 0;
+    this.projected = [];
+    this.lastProjectionKey = '';
     this.flowBeads.length = 0;
   }
 
   private rebuildSurfaceMarkers(findings: Diagram3DFinding[], selectedPartId: string) {
     this.clearSurfaceMarkers();
     const sphereGeo = new THREE.SphereGeometry(0.017, 16, 14);
-    const ringGeo = new THREE.RingGeometry(0.022, 0.032, 24);
+    const scale = this.profile === 'child' ? 0.86 : 1;
     const beadGeo = new THREE.SphereGeometry(0.013, 12, 10);
-    this.dynamicDisposables.push(sphereGeo, ringGeo, beadGeo);
+    this.dynamicDisposables.push(sphereGeo, beadGeo);
 
     for (const f of findings) {
       const meta = BODY_3D_ANATOMY_MAP[f.targetId];
-      const color = TONE_HEX_COLOR[f.tone];
-      const positions = resolveAnatomy3DHotspotPositions(
-        f.targetId,
-        f.laterality,
-        this.profile,
-        `${f.title} ${f.subtitle ?? ''}`,
-      );
-      const firstPos = positions[0];
-      if (firstPos) {
-        this.markerAnchors.push({ finding: f, worldPos: new THREE.Vector3(...firstPos) });
-      }
-
-      if (!meta?.isInternal || f.tone === 'lesion') {
-        for (const pos of positions) {
-          const dotMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: f.tone === 'calm' ? 0.72 : 0.92 });
-          const dot = new THREE.Mesh(sphereGeo, dotMat);
-          dot.position.set(...pos);
-          dot.userData = { partId: f.targetId };
-          this.markersGroup.add(dot);
-          this.dynamicDisposables.push(dotMat);
-
-          if (f.tone === 'lesion' || f.tone === 'local') {
-            const ringMat = new THREE.MeshBasicMaterial({
-              color,
-              side: THREE.DoubleSide,
-              transparent: true,
-              opacity: 0.55,
-              depthWrite: false,
-            });
-            const ring = new THREE.Mesh(ringGeo, ringMat);
-            ring.position.set(...pos);
-            if (meta?.surfaceSide === 'back') ring.rotation.y = Math.PI;
-            this.markersGroup.add(ring);
-            this.pulseRings.push(ring);
-            this.dynamicDisposables.push(ringMat);
-          }
+      if (!meta || f.tone === 'calm' || (meta.isInternal && !this.xrayTarget)) continue;
+      const positions = findingPositions(f, this.profile).map((pos) => new THREE.Vector3(...pos));
+      const group = new THREE.Group();
+      this.markersGroup.add(group);
+      this.markerAnchors.push({ finding: f, positions, group });
+      for (const pos of positions) {
+        const halo = createFindingHalo(f, scale);
+        halo.position.copy(pos);
+        group.add(halo);
+        this.dynamicDisposables.push(halo.geometry, halo.material);
+        if (hasSolidSymbol(f)) {
+          const symbol = createFindingSymbol(f, scale);
+          symbol.position.copy(pos);
+          group.add(symbol);
+          this.dynamicDisposables.push(symbol.geometry, symbol.material);
         }
       }
 
       if (f.radiationPath?.length) {
-        const explicitLat = f.radiationLaterality ?? f.laterality;
-        const siblingSide = findings.find((item) => item.laterality === 'right' || item.laterality === 'left')?.laterality;
-        const resolvedLat = explicitLat === 'midline' && siblingSide ? siblingSide : explicitLat;
+        const resolvedLat = f.radiationLaterality ?? f.laterality;
+        if (resolvedLat === 'unknown' || resolvedLat === 'midline') continue;
+        const color = findingStyle(f).color;
         const sides: Array<'left' | 'right'> = resolvedLat === 'right'
           ? ['right']
           : resolvedLat === 'left'
@@ -779,25 +793,25 @@ export class BodyDigitalTwinScene {
 
           const glowGeo = new THREE.TubeGeometry(curve, 40, 0.0125, 10, false);
           const glowMat = new THREE.MeshBasicMaterial({
-            color: 0xf87171,
+            color,
             transparent: true,
             opacity: 0.22,
             depthWrite: false,
           });
-          this.markersGroup.add(new THREE.Mesh(glowGeo, glowMat));
+          group.add(new THREE.Mesh(glowGeo, glowMat));
 
           const tubeGeo = new THREE.TubeGeometry(curve, 40, 0.0055, 10, false);
           const tubeMat = new THREE.MeshBasicMaterial({
-            color: 0xef4444,
+            color,
             transparent: true,
             opacity: 0.88,
           });
-          this.markersGroup.add(new THREE.Mesh(tubeGeo, tubeMat));
+          group.add(new THREE.Mesh(tubeGeo, tubeMat));
           this.dynamicDisposables.push(glowGeo, glowMat, tubeGeo, tubeMat);
 
           const beadMat = new THREE.MeshBasicMaterial({ color: 0xfef2f2 });
           const bead = new THREE.Mesh(beadGeo, beadMat);
-          this.markersGroup.add(bead);
+          group.add(bead);
           this.flowBeads.push({ mesh: bead, curve });
           this.dynamicDisposables.push(beadMat);
         }
@@ -819,13 +833,25 @@ export class BodyDigitalTwinScene {
     }
   }
 
+  private handleContextRestored = () => {
+    this.renderer.shadowMap.needsUpdate = true;
+    this.needsRender = true;
+  };
+
   private handleResize() {
     if (this.disposed) return;
-    const width = Math.max(240, this.container.clientWidth);
-    const height = Math.max(300, this.container.clientHeight);
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
-    this.renderer.setSize(width, height);
+    const { clientWidth: width, clientHeight: height } = this.container;
+    if (!width || !height) return;
+    this.needsRender = true;
+    // 从取景区域预留底部导航，投影仍相对于整个 canvas，足踝标记不会被盖住。
+    if (this.reserveNavigator && height > 164) {
+      this.camera.setViewOffset(width, height - 72, 0, 0, width, height);
+    } else {
+      this.camera.clearViewOffset();
+      this.camera.aspect = width / height;
+      this.camera.updateProjectionMatrix();
+    }
+    this.renderer.setSize(width, height, false);
   }
 
   private pickPartAt(clientX: number, clientY: number): string | null {
@@ -834,7 +860,9 @@ export class BodyDigitalTwinScene {
     this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     this.raycaster.setFromCamera(this.pointer, this.camera);
-    const hits = this.raycaster.intersectObjects(this.organSystem.pickables, false);
+    const targets = this.organSystem.pickables.filter((mesh) =>
+      !mesh.userData.isOrgan || (this.xrayTarget && mesh.parent?.visible));
+    const hits = this.raycaster.intersectObjects(targets, false);
     if (!hits.length) return null;
     if (this.xrayTarget) {
       const organHit = hits.find((h) => h.object.userData?.isOrgan);
@@ -852,52 +880,91 @@ export class BodyDigitalTwinScene {
     if (e.button !== 0) return;
     const dist = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
     if (dist > 6) return;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const distance = ({ x, y }: { x: number; y: number }) => Math.hypot(e.clientX - rect.left - x, e.clientY - rect.top - y);
+    let closest = 18;
+    let selected: string | undefined;
+    for (const item of this.projected) {
+      if (!item.visible) continue;
+      const delta = Math.min(distance(item), item.secondary ? distance(item.secondary) : Infinity);
+      if (delta < closest) { closest = delta; selected = item.id; }
+    }
+    if (selected && this.onFocusFinding) return this.onFocusFinding(selected);
     const partId = this.pickPartAt(e.clientX, e.clientY);
     if (partId) this.onSelectPart(partId);
   };
 
   private handleDoubleClick = () => {
-    this.setPresetCamera(FULL_BODY_CAMERA_PRESET);
+    this.onFocusFinding?.(null);
+    this.setPresetCamera(resolveFullBodyCamera(this.profile));
   };
 
+  private handlePointerLeave = () => this.onHoverPart?.(null);
+
   private handlePointerMove = (e: PointerEvent) => {
+    if (e.buttons) return this.handlePointerLeave();
     const partId = this.pickPartAt(e.clientX, e.clientY);
     this.renderer.domElement.style.cursor = partId ? 'pointer' : 'grab';
     this.onHoverPart?.(partId);
   };
 
+  private projectOverview(width: number, height: number): ProjectedOrganGuide[] {
+    // 仅在正向全景显示索引，侧背面、放大、临床记录或模型未加载时均不覆盖人体。
+    if (!this.isOverview || !this.xrayTarget || this.xrayProgress < 0.95 || !this.skinMeshes.length
+      || width < 420 || height < 260 || width < height * 0.46 + 176
+      || Math.abs(this.controls.getAzimuthalAngle()) > 0.32
+      || Math.abs(this.controls.getPolarAngle() - Math.PI / 2) > 0.12
+      || this.controls.getDistance() < resolveFullBodyCamera(this.profile).distance * 0.97) return [];
+
+    const guides: ProjectedOrganGuide[] = [];
+    OVERVIEW_ORGANS.forEach((partId, index) => {
+      const loaded = this.organSystem.pickables.some((mesh) => mesh.userData.isOrgan
+        && mesh.userData.partId === partId && mesh.parent?.visible);
+      if (!loaded) return;
+      const anchor = resolveAnatomy3DAnchor(partId, partId === 'lungs' ? 'right' : 'midline', this.profile);
+      const ndc = new THREE.Vector3(...anchor).project(this.camera);
+      guides.push({
+        partId,
+        x: (ndc.x + 1) * width / 2,
+        y: (1 - ndc.y) * height / 2,
+        side: index % 2 === 0 ? 'left' : 'right',
+        row: Math.floor(index / 2),
+      });
+    });
+    return guides;
+  }
+
   private projectCalloutAnchors() {
-    if (!this.onProjectCallouts) return;
     const width = this.renderer.domElement.clientWidth;
     const height = this.renderer.domElement.clientHeight;
     if (!width || !height) return;
 
-    const projected: ProjectedCallout3D[] = this.markerAnchors.slice(0, 3).map(({ finding, worldPos }) => {
-      const ndc = worldPos.clone().project(this.camera);
-      return {
-        id: finding.id,
-        targetId: finding.targetId,
-        tone: finding.tone,
-        laterality: finding.laterality,
-        title: finding.title,
-        subtitle: finding.subtitle,
-        x: (ndc.x * 0.5 + 0.5) * width,
-        y: (-ndc.y * 0.5 + 0.5) * height,
-        visible: ndc.z >= -1 && ndc.z <= 1,
-      };
-    });
-
-    const key = projected.map((p) => `${p.id}:${Math.round(p.x)}:${Math.round(p.y)}:${p.tone}:${p.title}`).join('|');
+    const projected: ProjectedCallout3D[] = [];
+    const viewZ = Math.cos(this.controls.getAzimuthalAngle());
+    for (const { finding, positions, group } of this.markerAnchors) {
+      const surface = BODY_3D_ANATOMY_MAP[finding.targetId].surfaceSide;
+      group.visible = surface === 'internal' || (surface === 'back' || finding.radiationPath?.length ? viewZ < 0 : viewZ > 0);
+      if (!group.visible) continue;
+      const points = positions.map((pos) => pos.clone().project(this.camera))
+        .filter((v) => Math.abs(v.z) <= 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1)
+        .map((v) => ({ x: (1 + v.x) * width / 2, y: (1 - v.y) * height / 2 }));
+      if (points.length) projected.push({ ...finding, ...points[0], secondary: points[1], visible: true });
+    }
+    this.projected = projected;
+    const guides = this.projectOverview(width, height);
+    const key = JSON.stringify([width, height, projected, guides], (_, value) =>
+      typeof value === 'number' ? Math.round(value) : value);
     if (key !== this.lastProjectionKey) {
       this.lastProjectionKey = key;
-      this.onProjectCallouts(projected);
+      this.onProjectCallouts?.(projected, guides);
     }
   }
 
   private animate = () => {
     if (this.disposed) return;
     this.rafId = window.requestAnimationFrame(this.animate);
-    const elapsed = (performance.now() - this.startMs) / 1000;
+    const now = performance.now();
+    const elapsed = (now - this.startMs) / 1000;
 
     // 表皮实心瓷白 <-> 菲涅尔临床玻璃外壳平滑过渡（透视态同步隐去眼球与内衣）
     const targetXray = this.xrayTarget ? 1.0 : 0.0;
@@ -910,26 +977,28 @@ export class BodyDigitalTwinScene {
     }
 
     // 平滑运镜至推荐临床视角；手动操作时保持安全视域边界并在拉远看全身时自动弹性回中
-    if (this.autoCameraActive) {
-      this.camera.position.lerp(this.cameraTargetPos, 0.10);
-      this.controls.target.lerp(this.cameraTargetLook, 0.10);
-      if (
-        this.camera.position.distanceTo(this.cameraTargetPos) < 0.012
-        && this.controls.target.distanceTo(this.cameraTargetLook) < 0.012
-      ) {
-        this.autoCameraActive = false;
-      }
+    if (this.cameraMoveStart !== null) {
+      const t = THREE.MathUtils.smoothstep(now - this.cameraMoveStart, 0, 620);
+      const from = this.orbitFrom;
+      const to = this.orbitTo;
+      this.controls.target.lerpVectors(this.lookFrom, this.lookTo, t);
+      this.camera.position.setFromSphericalCoords(
+        THREE.MathUtils.lerp(from.radius, to.radius, t),
+        THREE.MathUtils.lerp(from.phi, to.phi, t),
+        THREE.MathUtils.lerp(from.theta, to.theta, t),
+      ).add(this.controls.target);
+      if (t === 1) this.cameraMoveStart = null;
     } else {
-      const scale = this.profile === 'child' ? 0.86 : 1;
+      const scale = BODY_3D_MODEL_ORIENTATION[this.profile].targetHeight / BODY_3D_MODEL_ORIENTATION.male.targetHeight;
       const centerY = FULL_BODY_CAMERA_PRESET.targetY * scale;
       // 夹紧平移边界，防止人物被拖出视野
-      this.controls.target.x = THREE.MathUtils.clamp(this.controls.target.x, -0.26, 0.26);
-      this.controls.target.y = THREE.MathUtils.clamp(this.controls.target.y, 0.22 * scale, 1.56 * scale);
-      this.controls.target.z = THREE.MathUtils.clamp(this.controls.target.z, -0.20, 0.20);
+      this.controls.target.x = THREE.MathUtils.clamp(this.controls.target.x, -0.31 * scale, 0.31 * scale);
+      this.controls.target.y = THREE.MathUtils.clamp(this.controls.target.y, 0.04 * scale, 1.66 * scale);
+      this.controls.target.z = THREE.MathUtils.clamp(this.controls.target.z, -0.20 * scale, 0.35 * scale);
 
       // 当用户拉远镜头（查看全身）时，自动将注视中心弹性拉回全身正中，避免缩放后人物偏上或偏下
       const camDist = this.camera.position.distanceTo(this.controls.target);
-      const recenterStart = 2.35 * scale;
+      const recenterStart = Math.max(2.35 * scale, this.orbitTo.radius + 0.02);
       if (camDist > recenterStart) {
         const pull = THREE.MathUtils.clamp((camDist - recenterStart) / (0.85 * scale), 0, 1) * 0.12;
         const deltaX = -this.controls.target.x * pull;
@@ -944,21 +1013,24 @@ export class BodyDigitalTwinScene {
       }
     }
 
-    // 病灶与神经放射动画
-    this.organSystem.pulse(elapsed);
-    for (const ring of this.pulseRings) {
-      const s = 1 + 0.45 * ((elapsed * 1.1) % 1);
-      ring.scale.setScalar(s);
-      (ring.material as THREE.MeshBasicMaterial).opacity = Math.max(0.08, 0.65 * (1 - ((elapsed * 1.1) % 1)));
+    // 允许点选近景继续放大，退出时随镜头平滑恢复原来的缩放边界。
+    this.controls.minDistance = this.cameraMoveStart !== null ? 0.5 : Math.min(0.95, this.orbitTo.radius * 0.85);
+    this.controls.update();
+    // 静止全景无需持续重绘高精度网格。保留惯性控制、模型加载和临床动态标记。
+    if (!this.needsRender && !this.flowBeads.length) return;
+    const shouldProject = this.needsRender;
+    this.needsRender = false;
+
+    if (shouldProject) {
+      this.camera.updateMatrixWorld();
+      this.projectCalloutAnchors();
     }
     for (const item of this.flowBeads) {
       const t = (elapsed * 0.48) % 1;
       item.mesh.position.copy(item.curve.getPointAt(t));
     }
 
-    this.controls.update();
     this.renderer.render(this.scene, this.camera);
-    this.projectCalloutAnchors();
   };
 
   public dispose() {
@@ -966,10 +1038,12 @@ export class BodyDigitalTwinScene {
     this.disposed = true;
     window.cancelAnimationFrame(this.rafId);
     this.resizeObserver.disconnect();
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
     this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown);
     this.renderer.domElement.removeEventListener('pointerup', this.handlePointerUp);
     this.renderer.domElement.removeEventListener('pointermove', this.handlePointerMove);
     this.renderer.domElement.removeEventListener('dblclick', this.handleDoubleClick);
+    this.renderer.domElement.removeEventListener('pointerleave', this.handlePointerLeave);
     this.controls.dispose();
     this.clearSkinGroup();
     this.clearSurfaceMarkers();

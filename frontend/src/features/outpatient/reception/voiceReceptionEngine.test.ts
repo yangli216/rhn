@@ -9,6 +9,7 @@ import {
   evaluateVitalsPresentation,
   extractLateralityInfo,
   rebuildVoiceTurns,
+  voiceEvidenceDraft,
 } from './voiceReceptionEngine'
 
 const encounter = { id: 'enc-1', residentId: 'res-1', diagnoses: [] } as unknown as Encounter
@@ -41,6 +42,107 @@ describe('voice source correction and ownership', () => {
     const suggestion = { recordDraft: { chiefComplaint: 'AI 新主诉', presentIllness: 'AI 覆盖', physicalExam: 'AI 查体', medicalHistory: '可补充的既往史' } } as ClinicalAiSuggestion
     const next = applyAiSuggestionToState({ current: state, suggestion, allergies: [] })
     expect(next.structuredDraft).toMatchObject({ chiefComplaint: '医生原有主诉', presentIllness: '医生修订现病史', physicalExam: '', medicalHistory: '可补充的既往史' })
+  })
+
+  it('reconstructs evidence from raw turns after AI display replacements and a checkpoint restore', () => {
+    const source = createInitialVoiceState({ encounter, allergies: [],
+      aiContext: { medicalHistory: '原病历' } as ClinicalAiDraftContext,
+      triageVitals: { pulseRate: 76 },
+    })
+    const spoken = applyUtteranceToState({ encounter, allergies: [], current: source,
+      text: '咳嗽两天，体温37.6度', speaker: 'PATIENT', timestampLabel: '00:01' })
+    const suggested = applyAiSuggestionToState({ current: spoken, allergies: [], suggestion: {
+      recordDraft: { chiefComplaint: '生成主诉', presentIllness: '生成现病史', temperature: 39,
+        pulseRate: 115, oxygenSaturation: 92, medicationHistory: '未经核对的用药', followUp: '生成建议' },
+    } as ClinicalAiSuggestion })
+    const state = applyUtteranceToState({ encounter, allergies: [], current: suggested,
+      text: '对头孢过敏', speaker: 'PATIENT', timestampLabel: '00:02' })
+    const restored = JSON.parse(JSON.stringify({ state, source }))
+    const evidence = voiceEvidenceDraft(restored.state, restored.source)
+    expect(evidence.structuredDraft).toMatchObject({
+      chiefComplaint: '咳嗽两天，体温37.6度', presentIllness: '咳嗽两天，体温37.6度\n对头孢过敏',
+      medicalHistory: '原病历', allergyHistory: '对头孢过敏', medicationHistory: '', followUp: '',
+    })
+    expect(evidence.vitals).toStrictEqual({ temperature: 37.6, pulseRate: 76,
+      oxygenSaturation: undefined, systolic: undefined, diastolic: undefined })
+    expect(restored.state.structuredDraft.presentIllness).toBe('生成现病史\n对头孢过敏')
+    expect(restored.state.vitals.temperature).toBe(39)
+    expect(restored.source.structuredDraft.presentIllness).toBe('')
+  })
+
+  it('respects doctor confirmation, correction and deliberate clears when building the next request', () => {
+    const source = createInitialVoiceState({ encounter, allergies: [],
+      aiContext: { chiefComplaint: '原主诉', pulseRate: 86 } as ClinicalAiDraftContext })
+    const spoken = applyUtteranceToState({ encounter, allergies: [], current: source,
+      text: '体温38.6度', speaker: 'PATIENT', timestampLabel: '00:01' })
+    const state = applyAiSuggestionToState({ current: spoken, allergies: [], suggestion: {
+      recordDraft: { presentIllness: '原生成内容', medicalHistory: '已核对的既往史', oxygenSaturation: 98 },
+    } as ClinicalAiSuggestion })
+    state.structuredDraft.chiefComplaint = ''
+    state.vitals.pulseRate = undefined
+    state.protectedFields.push('medicalHistory', 'oxygenSaturation')
+    const corrected = rebuildVoiceTurns({ encounter, allergies: [], initial: source, current: state, turns: [
+      { ...state.turns[0], speaker: 'DOCTOR', text: '体温37.2度' },
+      { id: 'q1', speaker: 'DOCTOR', kind: 'QUESTION', text: '体温39度', timestamp: '00:02' },
+      { id: 'u2', speaker: 'UNKNOWN', text: '昨晚体温40度', timestamp: '00:03' },
+    ] })
+    const evidence = voiceEvidenceDraft(corrected, source)
+    expect(evidence.structuredDraft).toMatchObject({ chiefComplaint: '', presentIllness: '',
+      physicalExam: '体温37.2度', medicalHistory: '已核对的既往史' })
+    expect(evidence.vitals).toMatchObject({ temperature: 37.2, pulseRate: undefined, oxygenSaturation: 98 })
+    expect(voiceEvidenceDraft({ ...corrected, protectedFields: [] }, source).structuredDraft.medicalHistory).toBe('')
+  })
+
+  it('falls back to the chart and dialogue when the latest analysis omits earlier suggestions', () => {
+    const source = createInitialVoiceState({ encounter, allergies: [], triageVitals: { pulseRate: 76 } })
+    const spoken = applyUtteranceToState({ encounter, allergies: [], current: source,
+      text: '咳嗽两天，体温37.6度', speaker: 'PATIENT', timestampLabel: '00:01' })
+    const first = applyAiSuggestionToState({ current: spoken, initial: source, allergies: [], suggestion: {
+      recordDraft: { chiefComplaint: '生成主诉', presentIllness: '生成现病史', medicationHistory: '旧用药',
+        followUp: '已确认随访', temperature: 39, pulseRate: 115, oxygenSaturation: 91 },
+      summary: '旧结论',
+      diagnosisCandidates: [{ code: 'J20.9', display: '急性支气管炎', type: 'PRIMARY', confidence: 0.7 }],
+    } as ClinicalAiSuggestion })
+    first.structuredDraft.medicalHistory = ''
+    first.vitals.oxygenSaturation = undefined
+    first.protectedFields.push('followUp', 'medicalHistory', 'oxygenSaturation')
+    const latest = applyAiSuggestionToState({ current: first, initial: source, allergies: [], suggestion: {
+      recordDraft: { chiefComplaint: '本轮主诉', medicalHistory: '建议补充', oxygenSaturation: 89 },
+    } as ClinicalAiSuggestion })
+    expect(latest.structuredDraft).toMatchObject({ chiefComplaint: '本轮主诉', presentIllness: '咳嗽两天，体温37.6度',
+      medicationHistory: '', medicalHistory: '', followUp: '已确认随访' })
+    expect(latest.vitals).toMatchObject({ temperature: 37.6, temperatureBadge: '低热', pulseRate: 76, oxygenSaturation: undefined })
+    expect(latest.guardrails.some((item) => item.id === 'guard-vitals-spo2')).toBe(false)
+    expect(latest.differentials).toEqual([])
+    expect(latest.riskSummary).not.toBe('旧结论')
+    expect(first.vitals.temperature).toBe(39)
+  })
+
+  it('keeps chart diagnoses, explicit selections and order checkboxes when suggestions change', () => {
+    const diagnosis = { code: 'J06.9', display: '原有诊断', type: 'PRIMARY' as const, conceptId: 'dx-1' }
+    const source = createInitialVoiceState({ encounter: { ...encounter, diagnoses: [diagnosis] }, allergies: [] })
+    const first = applyAiSuggestionToState({ current: source, initial: source, allergies: [], suggestion: {
+      diagnosisCandidates: [
+        { code: 'J20.9', display: '旧候选', type: 'PRIMARY', confidence: 0.7 },
+        { code: 'J06.9', display: '同编码候选', type: 'SECONDARY', confidence: 0.5, rationale: '旧推理' },
+        { code: 'J18.9', display: '手动主诊断', type: 'SECONDARY', confidence: 0.3 },
+      ],
+      treatmentRecommendations: [{ type: 'LABORATORY', catalogItemId: 'cbc', name: '血常规' }],
+    } as ClinicalAiSuggestion })
+    const current = {
+      ...first,
+      differentials: [{ ...first.differentials[2], selectionChanged: true, adopted: true },
+        first.differentials[0], { ...first.differentials[1], selectionChanged: true, adopted: false }],
+      orders: [{ ...first.orders[0], checked: false }],
+    }
+    const latest = applyAiSuggestionToState({ current, initial: source, allergies: [], suggestion: {
+      treatmentRecommendations: [{ type: 'LABORATORY', catalogItemId: 'cbc', name: '血常规' }],
+    } as ClinicalAiSuggestion })
+    expect(latest.differentials).toMatchObject([
+      { code: 'J18.9', adopted: true, selectionChanged: true },
+      { code: 'J06.9', display: '原有诊断', sourceDiagnosis: diagnosis, adopted: false, evidence: ['当前就诊已有诊断'] },
+    ])
+    expect(latest.orders).toMatchObject([{ id: 'LABORATORY:cbc', checked: false }])
   })
 
   it('ignores negated allergies, screening questions, and historical fever values in frontend extraction', () => {

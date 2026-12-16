@@ -8,6 +8,7 @@ import com.rhn.ai.api.ClinicalAssistantContracts.TreatmentMatch;
 import com.rhn.ai.api.ClinicalAssistantContracts.TreatmentMatchRequest;
 import com.rhn.ai.api.ClinicalAssistantContracts.TreatmentRecommendation;
 import com.rhn.ai.api.ClinicalAssistantContracts.DiagnosisCandidate;
+import com.rhn.ai.api.ClinicalAssistantContracts.DialogueChangeType;
 import com.rhn.ai.api.ClinicalAssistantContracts.DialogueSummaryInputTurn;
 import com.rhn.ai.api.ClinicalAssistantContracts.DialogueSummaryItem;
 import com.rhn.ai.api.ClinicalAssistantContracts.DialogueSummaryRequest;
@@ -78,7 +79,7 @@ import static com.rhn.shared.api.BusinessErrors.notFound;
 public class ClinicalAssistantApplicationService {
     private static final Logger log = LoggerFactory.getLogger(ClinicalAssistantApplicationService.class);
     private static final String ICD10_SYSTEM = "WHO.BD.CS.ICD10";
-    private static final String PROMPT_VERSION = "RHN-CLINICAL-ASSISTANT-V16";
+    private static final String PROMPT_VERSION = "RHN-CLINICAL-ASSISTANT-V17";
     private static final String LOCAL_PROMPT_VERSION = "local-assist-v2";
     /** Record-only expansion of a short chief complaint; never retrieves plans or drafts diagnoses/orders. */
     private static final String RECORD_EXPANSION_PROMPT_VERSION = "RHN-RECORD-EXPANSION-V2";
@@ -294,8 +295,6 @@ public class ClinicalAssistantApplicationService {
         if (newTurns.isEmpty()) {
             return new DialogueSummaryResponse(List.of(), runtime.provider(), runtime.model());
         }
-        var turnById = new java.util.LinkedHashMap<String, DialogueSummaryInputTurn>();
-        for (var turn : newTurns) turnById.put(turn.id(), turn);
         if (runtime.mode() != ClinicalAssistantSettings.Mode.MODEL) {
             return new DialogueSummaryResponse(mockSummarizeDialogue(newTurns), runtime.provider(), runtime.model());
         }
@@ -307,24 +306,56 @@ public class ClinicalAssistantApplicationService {
             throw new BusinessException("AI_DIALOGUE_SUMMARY_UNAVAILABLE",
                     "对话要点整理暂时不可用，已保留原始转写。", HttpStatus.BAD_GATEWAY);
         }
-        List<DialogueSummaryItem> normalized = new java.util.ArrayList<>();
-        List<String> fallbackIds = List.copyOf(turnById.keySet());
-        if (result != null && result.items() != null) {
-            for (var item : result.items()) {
-                if (item == null || blank(item.summary())) continue;
-                List<String> ids = item.sourceTurnIds() == null ? List.of() : item.sourceTurnIds().stream()
-                        .filter(turnById::containsKey).distinct().toList();
-                if (ids.isEmpty()) ids = fallbackIds;
-                String timestamp = turnById.get(ids.getFirst()).timestamp();
-                normalized.add(new DialogueSummaryItem(
-                        normalizeSpeaker(item.speaker()),
-                        clipped(item.summary(), 300),
-                        ids,
-                        timestamp));
-                if (normalized.size() >= 30) break;
+        return normalizeDialogueSummary(sanitized, result, runtime.provider(), runtime.model());
+    }
+
+    static DialogueSummaryResponse normalizeDialogueSummary(DialogueSummaryRequest request,
+            ClinicalAiModelGateway.DialogueSummaryResult result, String provider, String model) {
+        if (result == null || result.items().isEmpty()) return new DialogueSummaryResponse(List.of(), provider, model);
+        var turnById = new LinkedHashMap<String, DialogueSummaryInputTurn>();
+        for (var turn : request.newTurns()) turnById.put(turn.id(), turn);
+        List<DialogueSummaryItem> normalized = new ArrayList<>();
+        Set<String> covered = new LinkedHashSet<>();
+        List<DialogueSummaryInputTurn> context = request.contextTurns() == null ? List.of() : request.contextTurns();
+        boolean reliable = turnById.size() == request.newTurns().size() && result.items().size() <= 30
+                && context.stream().noneMatch(turn -> turnById.containsKey(turn.id()));
+        for (var item : result.items()) {
+            if (normalized.size() >= 30) break;
+            List<String> ids = item.sourceTurnIds().stream().filter(turnById::containsKey).distinct().toList();
+            // Never fabricate provenance for an unlinked item or silently transfer a context result to the new batch.
+            if (blank(item.summary()) || ids.isEmpty() || ids.size() != item.sourceTurnIds().size()) {
+                reliable = false;
+                continue;
             }
+            String speaker = normalizeSpeaker(item.speaker());
+            if (!speaker.equals(item.speaker()) || item.summary().length() > 300 || ids.stream()
+                    .map(turnById::get).anyMatch(t -> !"UNKNOWN".equals(t.speaker()) && !t.speaker().equals(speaker))) {
+                reliable = false;
+            }
+            covered.addAll(ids);
+            normalized.add(new DialogueSummaryItem(speaker, clipped(item.summary(), 300), ids, turnById.get(ids.getFirst()).timestamp()));
         }
-        return new DialogueSummaryResponse(normalized, runtime.provider(), runtime.model());
+        DialogueChangeType change = reliable && covered.equals(turnById.keySet())
+                ? dialogueChangeType(request.newTurns(), context, result.changeType()) : DialogueChangeType.UNCERTAIN;
+        return new DialogueSummaryResponse(normalized, provider, model, change);
+    }
+
+    private static DialogueChangeType dialogueChangeType(List<DialogueSummaryInputTurn> turns,
+            List<DialogueSummaryInputTurn> context, String signal) {
+        if (signal == null) return DialogueChangeType.UNCERTAIN;
+        DialogueChangeType change;
+        try {
+            change = DialogueChangeType.valueOf(signal);
+        } catch (IllegalArgumentException invalid) {
+            return DialogueChangeType.UNCERTAIN;
+        }
+        // A model's no-change claim alone cannot suppress a new statement or a short reply to a question.
+        if (change == DialogueChangeType.NO_CHANGE && turns.stream().anyMatch(turn ->
+                !turn.text().matches("(?:你好|您好|谢谢|再见)[，。！!]*") && context.stream().noneMatch(prior ->
+                        turn.text().length() > 2 && prior.speaker().equals(turn.speaker()) && prior.text().equals(turn.text())))) {
+            return DialogueChangeType.UNCERTAIN;
+        }
+        return change;
     }
 
     private static String normalizeSpeaker(String speaker) {
@@ -751,7 +782,7 @@ public class ClinicalAssistantApplicationService {
         List<DiagnosisCandidate> differentials = validatedDiagnosisCandidates(raw.differentialDiagnoses(), 5);
         List<RecommendedPlan> plans = validatedPlans(raw.recommendedPlans(),
                 planMatches.stream().map(ClinicalPlanRetrievalService.Match::plan).toList());
-        List<AnatomyFinding> anatomyFindings = validatedAnatomyFindings(raw.anatomyFindings());
+        List<AnatomyFinding> anatomyFindings = validatedAnatomyFindings(raw.anatomyFindings(), input, serverContext.reports());
         RecordDraft recordDraft = enrichRecordDraftFromInput(validatedRecordDraft(raw.recordDraft()), input);
         String summary = clipped(raw.summary(), 1000);
         if (blank(summary)) {
@@ -1151,9 +1182,11 @@ public class ClinicalAssistantApplicationService {
     private static final java.util.regex.Pattern FDI_TOOTH_ID =
             java.util.regex.Pattern.compile("^([1-4][1-8]|[5-8][1-5])$");
 
-    private List<AnatomyFinding> validatedAnatomyFindings(List<AnatomyFinding> values) {
+    private List<AnatomyFinding> validatedAnatomyFindings(List<AnatomyFinding> values, GenerateRequest input,
+                                                          List<DiagnosticReportResponse> reports) {
         if (values == null || values.isEmpty()) return List.of();
-        Map<String, AnatomyFinding> dedup = new LinkedHashMap<>();
+        var sources = new AnatomyFindingEvidence(input, reports);
+        Map<AnatomyFindingEvidence.Site, AnatomyFinding> dedup = new LinkedHashMap<>();
         for (AnatomyFinding value : values) {
             if (value == null) continue;
             String rawTargetId = safe(value.targetId());
@@ -1196,14 +1229,23 @@ public class ClinicalAssistantApplicationService {
             if (blank(label)) continue;
             String detail = clipped(value.detail(), 120);
             AnatomyFinding clean = new AnatomyFinding(targetType, targetId, polarity, severity, label, detail);
-            String key = targetType + ":" + targetId;
+            if ("BODY".equals(targetType)) clean = sources.enrich(clean, value);
+            var key = AnatomyFindingEvidence.site(clean);
             AnatomyFinding existing = dedup.get(key);
             if (existing == null || anatomyFindingRank(clean) > anatomyFindingRank(existing)) {
                 if (existing == null && dedup.size() >= 8) continue;
                 dedup.put(key, clean);
             }
         }
-        return List.copyOf(dedup.values());
+        // Preserve the old priority rule for a coarse negative without evidence, but never discard
+        // another positive location or a separately documented negative exam of the same organ.
+        var positiveTargets = new LinkedHashSet<String>();
+        for (AnatomyFinding finding : dedup.values()) {
+            if ("POSITIVE".equals(finding.polarity())) positiveTargets.add(finding.targetId());
+        }
+        return dedup.values().stream().filter(finding -> !("NEGATIVE".equals(finding.polarity())
+                && finding.evidence() == null && finding.laterality() == null && finding.subSite() == null
+                && positiveTargets.contains(finding.targetId()))).toList();
     }
 
     private static int anatomyFindingRank(AnatomyFinding finding) {

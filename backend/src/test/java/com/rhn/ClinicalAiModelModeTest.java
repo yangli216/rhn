@@ -580,7 +580,7 @@ class ClinicalAiModelModeTest extends RhnIntegrationTestSupport {
                 .andExpect(jsonPath("$.safetyAlerts[0].level").value("CRITICAL"))
                 .andExpect(jsonPath("$.safetyAlerts[1].level").value("WARNING"))
                 .andExpect(jsonPath("$.recommendedPlans.length()").value(0))
-                .andExpect(jsonPath("$.promptVersion").value("RHN-CLINICAL-ASSISTANT-V16"))
+                .andExpect(jsonPath("$.promptVersion").value("RHN-CLINICAL-ASSISTANT-V17"))
                 .andExpect(jsonPath("$.disclaimer").value(org.hamcrest.Matchers.containsString("院内术语")))
                 .andReturn().getResponse().getContentAsString());
 
@@ -722,6 +722,56 @@ class ClinicalAiModelModeTest extends RhnIntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].anatomyFindings.length()").value(3))
                 .andExpect(jsonPath("$[0].anatomyFindings[2].targetId").value("16"));
+    }
+
+    @Test
+    void keepsIndividualSitesAndOnlyQuotesSupportedMeasurementsAcrossHistory() throws Exception {
+        String encounterId = createStartedEncounter();
+        var right = new AnatomyFinding("BODY", "lungs", "POSITIVE", "PRIMARY", "肺结节", "右肺上叶结节6mm",
+                "RIGHT", "上叶", "report", "nodule", "6mm");
+        var rawFindings = List.of(right, right,
+                new AnatomyFinding("BODY", "lungs", "POSITIVE", "SECONDARY", "肺结节", "左肺下叶结节8×5 mm",
+                        "left", "下叶", "report", "nodule", "8×5 mm"),
+                new AnatomyFinding("BODY", "lungs", "POSITIVE", "SECONDARY", "肺结节", "右肺上叶结节16mm",
+                        "right", "上叶", "report", "nodule", "6mm"),
+                new AnatomyFinding("BODY", "thyroid", "POSITIVE", "PRIMARY", "甲状腺异常", "待核实",
+                        "bilateral", "<script>", "diagnosis", "malformed", "12mm"),
+                new AnatomyFinding("DENTAL", "16", "POSITIVE", "PRIMARY", "牙痛", "右上牙痛",
+                        "right", "右上", "symptom", "pain", "6mm"),
+                new AnatomyFinding("BODY", "kidneys", "POSITIVE", "SECONDARY", "左肾结石", null),
+                new AnatomyFinding("BODY", "kidneys", "POSITIVE", "SECONDARY", "右肾结石", null));
+        when(modelGateway.analyze(any(), any())).thenReturn(new SuggestionContent("测试摘要", null,
+                List.of(), List.of(), List.of(), List.of(), List.of(), "待确认", List.of(), List.of(), rawFindings));
+        mockMvc.perform(post("/api/ai/clinical-assistant/encounters/{id}/suggestions", encounterId)
+                        .with(rhnWorkContext()).contentType(MediaType.APPLICATION_JSON).content("""
+                                {"clientContextFingerprint":"ANATOMY-2", "draft":{"diagnoses":[],
+                                  "auxiliaryExaminations":"右肺上叶结节6mm，左肺下叶结节8×5 mm，右肺上叶结节16mm。"}}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.anatomyFindings.length()").value(7))
+                .andExpect(jsonPath("$.anatomyFindings[0].laterality").value("right"))
+                .andExpect(jsonPath("$.anatomyFindings[0].subSite").value("上叶"))
+                .andExpect(jsonPath("$.anatomyFindings[0].kind").value("nodule"))
+                .andExpect(jsonPath("$.anatomyFindings[0].evidence").value("report"))
+                .andExpect(jsonPath("$.anatomyFindings[0].sizeText").value("6mm"))
+                .andExpect(jsonPath("$.anatomyFindings[1].laterality").value("left"))
+                .andExpect(jsonPath("$.anatomyFindings[1].subSite").value("下叶"))
+                .andExpect(jsonPath("$.anatomyFindings[1].sizeText").value("8×5 mm"))
+                .andExpect(jsonPath("$.anatomyFindings[2].sizeText").doesNotExist())
+                .andExpect(jsonPath("$.anatomyFindings[3].laterality").doesNotExist())
+                .andExpect(jsonPath("$.anatomyFindings[3].subSite").doesNotExist())
+                .andExpect(jsonPath("$.anatomyFindings[3].kind").doesNotExist())
+                .andExpect(jsonPath("$.anatomyFindings[3].sizeText").doesNotExist())
+                .andExpect(jsonPath("$.anatomyFindings[3].evidence").value("suspected"))
+                .andExpect(jsonPath("$.anatomyFindings[4].laterality").doesNotExist())
+                .andExpect(jsonPath("$.anatomyFindings[4].evidence").doesNotExist())
+                .andExpect(jsonPath("$.anatomyFindings[5].label").value("左肾结石"))
+                .andExpect(jsonPath("$.anatomyFindings[6].label").value("右肾结石"));
+        mockMvc.perform(get("/api/ai/clinical-assistant/encounters/{id}/suggestions", encounterId).with(rhnWorkContext()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].anatomyFindings.length()").value(7))
+                .andExpect(jsonPath("$[0].anatomyFindings[1].sizeText").value("8×5 mm"));
+        verify(modelGateway, times(1)).analyze(any(), any());
     }
 
     private String createStartedEncounter() throws Exception {

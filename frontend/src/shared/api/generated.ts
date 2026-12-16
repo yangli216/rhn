@@ -15257,9 +15257,17 @@ export interface components {
         };
         AnatomyFinding: {
             detail?: string;
+            /** @enum {string} */
+            evidence?: "symptom" | "exam" | "report" | "suspected" | "diagnosis";
+            /** @enum {string} */
+            kind?: "pain" | "inflammation" | "nodule" | "stone" | "diffuse" | "joint" | "radiation" | "region";
             label?: string;
+            /** @enum {string} */
+            laterality?: "left" | "right" | "bilateral";
             polarity?: string;
             severity?: string;
+            sizeText?: string;
+            subSite?: string;
             targetId?: string;
             targetType?: string;
         };
@@ -19428,6 +19436,8 @@ export interface components {
             newTurns: components["schemas"]["DialogueSummaryInputTurn"][];
         };
         DialogueSummaryResponse: {
+            /** @enum {string|null} */
+            changeType?: "NO_CHANGE" | "UPDATE_FACTS" | "REANALYZE" | "SAFETY_REVIEW" | "UNCERTAIN" | null;
             items?: components["schemas"]["DialogueSummaryItem"][];
             model?: string;
             provider?: string;

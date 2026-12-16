@@ -22,6 +22,7 @@ const LATERALITY_TEXT: Record<AnatomyLaterality, string> = {
   right: '右侧',
   bilateral: '双侧',
   midline: '',
+  unknown: '侧别待核',
 }
 
 export function DigitalTwinStage({
@@ -65,9 +66,8 @@ export function DigitalTwinStage({
   }
 
   const activeOrganName = state.selectedPartId ? ANATOMY_DATA[state.selectedPartId]?.name : ''
-  const activeFinding = state.selectedPartId
-    ? state.bodyFindings3D?.find((item) => item.targetId === state.selectedPartId)
-    : undefined
+  const selectedFindings = state.bodyFindings3D?.filter((item) => item.targetId === state.selectedPartId) ?? []
+  const activeFinding = selectedFindings.length === 1 ? selectedFindings[0] : undefined
   const activeLaterality = activeFinding ? LATERALITY_TEXT[activeFinding.laterality] : ''
   const activeOrganDisplay = activeOrganName
     ? (activeLaterality ? `${activeOrganName}（${activeLaterality}）` : activeOrganName)
@@ -201,6 +201,7 @@ export function DigitalTwinStage({
                   allowProfileSwitch={false}
                   hideStrip
                   onSelect={(payload) => onSelectPart(payload.partId)}
+                  onClearSelection={() => onSelectPart('')}
                   onFallback2D={() => setBodyRenderMode('2d')}
                 />
               </Suspense>
@@ -225,9 +226,20 @@ export function DigitalTwinStage({
         </div>
 
         <div className="voice-twin-legend" aria-label="图例说明">
-          <span className="voice-legend-item is-lesion">主诉定位 / 高危预警</span>
-          <span className="voice-legend-item is-local">关联区域 / 伴随体征</span>
-          <span className="voice-legend-item is-calm">实时监测平稳</span>
+          {state.twinMode === 'body' && bodyRenderMode === '3d' ? (
+            <>
+              <span className="voice-legend-item">症状</span>
+              <span className="voice-legend-item is-local">疑似 / 待核</span>
+              <span className="voice-legend-item is-observed">查体 / 报告 / 诊断记录</span>
+              <span>解剖示意，非影像配准</span>
+            </>
+          ) : (
+            <>
+              <span className="voice-legend-item is-lesion">主要部位</span>
+              <span className="voice-legend-item is-local">关联区域</span>
+              <span className="voice-legend-item is-calm">阴性记录</span>
+            </>
+          )}
         </div>
       </div>
     </Panel>
