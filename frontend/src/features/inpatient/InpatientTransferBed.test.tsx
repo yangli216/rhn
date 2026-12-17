@@ -13,7 +13,7 @@ import { inpatientSystemEnumMock } from '../../test/inpatientSystemEnums'
 const bedWard1Current: InpatientBed = {
   id: 'bed-1', revision: 0, organizationId: 'org-1', departmentId: 'dept-1', departmentName: '内一护理单元',
   wardId: 'ward-1', wardName: '内一病区', roomId: 'room-1', roomName: '101房', code: 'B01', bedNo: '01床',
-  bedType: 'PHYSICAL', genderRestriction: 'ANY', operationalStatus: 'OCCUPIED', displayStatus: 'OCCUPIED',
+  bedType: 'PHYSICAL', genderRestriction: 'ANY', operationalStatus: 'AVAILABLE', displayStatus: 'OCCUPIED',
 }
 const bedWard1Target: InpatientBed = {
   ...bedWard1Current, id: 'bed-2', code: 'B02', bedNo: '02床', operationalStatus: 'AVAILABLE', displayStatus: 'AVAILABLE',

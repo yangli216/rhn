@@ -6,12 +6,16 @@ import { InpatientNursingWorkspace } from './InpatientNursingWorkspace'
 import { InpatientTemperatureChartPanel } from './InpatientTemperatureChart'
 import './inpatient-nursing.css'
 
-type NursingDocKey = 'TEMPERATURE' | 'RECORD' | 'ASSESSMENT'
+type NursingDocKey = 'temperature' | 'record' | 'assessment'
 
-const DOC_LABELS: Record<NursingDocKey, string> = {
-  TEMPERATURE: '成人体温单',
-  RECORD: '一般护理记录单',
-  ASSESSMENT: '入院与再评估',
+const NURSING_DOC_ITEMS: ReadonlyArray<{ key: NursingDocKey; title: string; meta: string }> = [
+  { key: 'temperature', title: '成人体温单', meta: '三测单与生命体征' },
+  { key: 'record', title: '一般护理记录单', meta: '纸质表格与出入量' },
+  { key: 'assessment', title: '入院与再评估', meta: '跌倒/压疮/自理' },
+]
+
+function nursingDocTitle(key: NursingDocKey): string {
+  return NURSING_DOC_ITEMS.find((item) => item.key === key)?.title ?? ''
 }
 
 /**
@@ -24,12 +28,12 @@ export function InpatientNursingDocsHub({ api, episode, organizationName, readOn
   organizationName?: string
   readOnly?: boolean
 }) {
-  const [openDocs, setOpenDocs] = useState<NursingDocKey[]>(['TEMPERATURE', 'RECORD'])
-  const [activeDoc, setActiveDoc] = useState<NursingDocKey>('TEMPERATURE')
+  const [openDocs, setOpenDocs] = useState<NursingDocKey[]>(['temperature', 'record'])
+  const [activeDoc, setActiveDoc] = useState<NursingDocKey>('temperature')
 
   useEffect(() => {
-    setOpenDocs(['TEMPERATURE', 'RECORD'])
-    setActiveDoc('TEMPERATURE')
+    setOpenDocs(['temperature', 'record'])
+    setActiveDoc('temperature')
   }, [episode.id])
 
   const openDocument = (key: NursingDocKey) => {
@@ -42,12 +46,10 @@ export function InpatientNursingDocsHub({ api, episode, organizationName, readOn
       <div className="inpatient-nursing-tree__group">
         <strong className="inpatient-nursing-tree__heading">护理文书目录</strong>
         <SelectableList label="护理文书目录列表">
-          <ListItemButton selected={activeDoc === 'TEMPERATURE'} onSelect={() => openDocument('TEMPERATURE')}
-            title="成人体温单" meta="三测单与生命体征" />
-          <ListItemButton selected={activeDoc === 'RECORD'} onSelect={() => openDocument('RECORD')}
-            title="一般护理记录单" meta="纸质表格与出入量" />
-          <ListItemButton selected={activeDoc === 'ASSESSMENT'} onSelect={() => openDocument('ASSESSMENT')}
-            title="入院与再评估" meta="跌倒/压疮/自理" />
+          {NURSING_DOC_ITEMS.map((item) => (
+            <ListItemButton key={item.key} selected={activeDoc === item.key} onSelect={() => openDocument(item.key)}
+              title={item.title} meta={item.meta} />
+          ))}
         </SelectableList>
       </div>
     </aside>
@@ -60,13 +62,13 @@ export function InpatientNursingDocsHub({ api, episode, organizationName, readOn
           variant="line"
           items={openDocs.map((key) => ({
             value: key,
-            label: DOC_LABELS[key],
-            panelId: `nursing-doc-panel-${key.toLowerCase()}`,
+            label: nursingDocTitle(key),
+            panelId: `nursing-doc-panel-${key}`,
           }))}
         />
       </div>
-      <div className="inpatient-nursing-hub__body" id={`nursing-doc-panel-${activeDoc.toLowerCase()}`}>
-        {activeDoc === 'TEMPERATURE' && (
+      <div className="inpatient-nursing-hub__body" id={`nursing-doc-panel-${activeDoc}`}>
+        {activeDoc === 'temperature' && (
           <InpatientTemperatureChartPanel
             api={api}
             episode={episode}
@@ -74,7 +76,7 @@ export function InpatientNursingDocsHub({ api, episode, organizationName, readOn
             readOnly={readOnly}
           />
         )}
-        {activeDoc === 'RECORD' && (
+        {activeDoc === 'record' && (
           <InpatientNursingWorkspace
             api={api}
             episode={episode}
@@ -84,7 +86,7 @@ export function InpatientNursingDocsHub({ api, episode, organizationName, readOn
             hideDirectory
           />
         )}
-        {activeDoc === 'ASSESSMENT' && (
+        {activeDoc === 'assessment' && (
           <InpatientNursingWorkspace
             api={api}
             episode={episode}

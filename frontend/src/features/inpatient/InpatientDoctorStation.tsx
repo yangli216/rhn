@@ -183,7 +183,7 @@ export function InpatientDoctorStation({ api, clinicalContext }: {
             )}
             <Button
               size="sm"
-              variant={isActive ? 'soft' : 'text'}
+              variant="text"
               aria-current={isActive ? 'page' : undefined}
               onClick={() => {
                 if (ep.id !== patient.selectedId) {
@@ -200,9 +200,6 @@ export function InpatientDoctorStation({ api, clinicalContext }: {
             />
           </div>
         })}
-      </div>
-      <div className="inpatient-open-episodes__aside">
-        <Button size="sm" variant="text" onClick={() => switchSection('WORKBENCH')}>今日工作台</Button>
       </div>
     </div>
   ) : undefined
@@ -246,6 +243,7 @@ export function InpatientDoctorStation({ api, clinicalContext }: {
       <InpatientStationPatientWorkspace
         title="住院医生站"
         eyebrow="住院医疗 · 临床工作区"
+        areaTabs={sectionTabs}
         api={api}
         feedback={feedback}
         episodes={railEpisodes}
@@ -270,7 +268,7 @@ export function InpatientDoctorStation({ api, clinicalContext }: {
           onClick={() => setDischargeOpen(true)}>办理出院</Button>}
         tabs={<Tabs<DoctorArea> value={area} onChange={(next) => {
           if (next !== area) edits.request('切换工作区', () => { setOrderFocus(undefined); setArea(next) })
-        }} label="住院医生工作区" variant="workspace"
+        }} label="住院医生工作区" variant="line"
           className="inpatient-station-tabbar" items={[
             { value: 'OVERVIEW', label: '患者概览', panelId: 'doctor-overview-panel' },
             { value: 'DIAGNOSES', label: '诊断', panelId: 'doctor-diagnoses-panel' },
@@ -281,7 +279,7 @@ export function InpatientDoctorStation({ api, clinicalContext }: {
             { value: 'NURSING_DOCS', label: '护理与体温单', panelId: 'doctor-nursing-docs-panel' },
             { value: 'BILLING', label: '费用账卡', panelId: 'doctor-billing-panel' },
           ]} />}>
-      {area === 'OVERVIEW' && <InpatientStationTabPanel id="doctor-overview-panel" fill>
+      {area === 'OVERVIEW' && <InpatientStationTabPanel id="doctor-overview-panel" fill surface="stage">
         <WorkspaceColumns columns="minmax(20rem, 0.8fr) minmax(24rem, 1.2fr)" label="患者概览">
           <EpisodeOverviewPanel api={api} episode={patient.selected} onOpen={(filter) => {
             setOrderFocus({ id: patient.selectedId, filter })

@@ -74,7 +74,7 @@ export function InpatientNursingWorkspace({ api, episode, readOnly = false, orga
       api.inpatient.appendNursingRecord(episode.id, input),
     onSuccess: refreshRecords,
   })
-  const allRecords = records.data ?? []
+  const allRecords = useMemo(() => records.data ?? [], [records.data])
   const assessments = allRecords.filter((value) => value.recordType === 'ASSESSMENT' && value.assessment)
   const orderedRecords = useMemo(() => [...allRecords].reverse(), [allRecords])
   const ioSummary = useMemo(() => computeIoSummary(orderedRecords), [orderedRecords])
@@ -198,17 +198,17 @@ function NursingAssessmentPane({ values, open, busy, dictionaries, onSubmit }: {
       <AssessmentSelect label="沟通状态" value={communicationStatus} onChange={(value) => setCommunicationStatus(value as typeof communicationStatus)}
         options={{ NORMAL: '正常', IMPAIRED: '受限', UNABLE: '无法沟通' }} />
       <AssessmentSelect label="自理能力" value={selfCareLevel} onChange={(value) => setSelfCareLevel(value as typeof selfCareLevel)}
-        options={{ INDEPENDENT: '自理', PARTIAL_ASSISTANCE: '部分协助', DEPENDENT: '完全依赖' }} />
+        options={assessmentText.selfCare} />
       <AssessmentSelect label="活动能力" value={mobilityLevel} onChange={(value) => setMobilityLevel(value as typeof mobilityLevel)}
         options={{ INDEPENDENT: '独立活动', ASSISTED: '需协助', BEDBOUND: '卧床' }} />
       <AssessmentSelect label="皮肤状态" value={skinStatus} onChange={(value) => setSkinStatus(value as typeof skinStatus)}
-        options={{ INTACT: '完整', AT_RISK: '有风险', DAMAGED: '已有损伤' }} />
+        options={assessmentText.skin} />
       <AssessmentSelect label="营养状态" value={nutritionStatus} onChange={(value) => setNutritionStatus(value as typeof nutritionStatus)}
-        options={{ NORMAL: '正常', AT_RISK: '有风险', MALNOURISHED: '营养不良' }} />
+        options={assessmentText.nutrition} />
       <AssessmentSelect label="跌倒风险" value={fallRiskLevel} onChange={(value) => setFallRiskLevel(value as typeof fallRiskLevel)}
-        options={{ LOW: '低', MEDIUM: '中', HIGH: '高' }} />
+        options={assessmentText.risk} />
       <AssessmentSelect label="压力损伤风险" value={pressureInjuryRiskLevel} onChange={(value) => setPressureInjuryRiskLevel(value as typeof pressureInjuryRiskLevel)}
-        options={{ LOW: '低', MEDIUM: '中', HIGH: '高' }} />
+        options={assessmentText.risk} />
       <FormField label="疼痛评分"><UnitNumberInput aria-label="护理评估疼痛评分" unit="分" unitReadOnly step="1" min={0} max={10}
         value={painScore} placeholder="0–10" onValueChange={setPainScore} /></FormField>
       <FormField label="风险标记"><DictionarySelect api={dictionaries} dictionaryCode={NURSING_RISK_FLAG_DICTIONARY} multiple

@@ -85,12 +85,14 @@ export function InpatientNurseStation({ api, clinicalContext }: {
   const error = patient.bootstrap.error || ward.error || wardBoard.error || bedStatus.error
 
   // 切换病区后若当前选中患者不属于新病区范围，自动取消选中，防止跨病区误操作。
+  const selectedPatient = patient.selected
+  const setSelectedPatientId = patient.setSelectedId
   useEffect(() => {
-    if (!patient.selected) return
-    if (wardScope.selectedWardId && patient.selected.wardId !== wardScope.selectedWardId) {
-      patient.setSelectedId('')
+    if (!selectedPatient) return
+    if (wardScope.selectedWardId && selectedPatient.wardId !== wardScope.selectedWardId) {
+      setSelectedPatientId('')
     }
-  }, [patient.selected, patient.setSelectedId, wardScope.selectedWardId])
+  }, [selectedPatient, setSelectedPatientId, wardScope.selectedWardId])
 
   const refreshOverview = () => {
     void queryClient.invalidateQueries({ queryKey: ['inpatient-ward-board'] })
@@ -190,7 +192,7 @@ export function InpatientNurseStation({ api, clinicalContext }: {
       </InpatientStationTabPanel>
     </InpatientStationAreaPage>
     : section === 'HANDOFF' ? null
-    : !patient.selected ? <InpatientPatientPool {...pageProps} wardControl={wardActions}
+    : !patient.selected ? <InpatientPatientPool {...pageProps}
       episodes={scopedEpisodes} keyword={patient.keyword} loading={patient.bootstrap.isPending}
       onKeywordChange={patient.setKeyword} onSearch={patient.search} onSelect={openPatient} />
     : <InpatientStationPatientWorkspace {...pageProps} api={api} episodes={scopedEpisodes}
@@ -205,7 +207,7 @@ export function InpatientNurseStation({ api, clinicalContext }: {
         {patient.selected.bedId
         ? <Button size="sm" variant="secondary" onClick={() => setTransferOpen(true)}>转床</Button>
         : <Button size="sm" variant="secondary" onClick={() => setAssignTarget({ episode: patient.selected! })}>分配床位</Button>}</>}
-      tabs={<Tabs value={area} onChange={setArea} label="护士站工作区" variant="workspace"
+      tabs={<Tabs value={area} onChange={setArea} label="护士站工作区" variant="line"
         className="inpatient-station-tabbar" items={[
           { value: 'EXECUTION', label: '执行任务', meta: selectedBoard?.pendingTaskCount || undefined,
             panelId: 'nurse-execution-panel' },

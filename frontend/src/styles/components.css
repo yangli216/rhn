@@ -45,6 +45,18 @@
 /* Text buttons must read as actions at rest: brand color, never the body/secondary text color. */
 .ui-button--text { color: var(--color-brand-primary); background: transparent; border-color: transparent; box-shadow: none; }
 .ui-button--text:hover:not(:disabled) { color: var(--color-brand-primary); background: var(--color-brand-soft); }
+.ui-button.ui-button--copy {
+  padding-inline: var(--space-1);
+  gap: var(--space-1);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-mono);
+  font-weight: var(--font-weight-medium);
+}
+.ui-button.ui-button--copy .ui-icon { width: 0.875rem; height: 0.875rem; color: var(--color-text-disabled); }
+.ui-button.ui-button--copy:hover:not(:disabled),
+.ui-button.ui-button--copy:focus-visible { color: var(--color-brand-primary); background: var(--color-brand-soft); }
+.ui-button.ui-button--copy:hover:not(:disabled) .ui-icon,
+.ui-button.ui-button--copy:focus-visible .ui-icon { color: var(--color-brand-primary); }
 .ui-button--soft { color: var(--color-brand-primary); background: var(--color-brand-soft); border-color: transparent; box-shadow: none; }
 .ui-button--soft:hover:not(:disabled) { background: color-mix(in srgb, var(--color-brand-primary) 14%, var(--color-brand-soft)); }
 .ui-button--danger {
@@ -239,6 +251,17 @@
 .ui-list-item--plain { min-height: var(--control-height-sm); padding: var(--space-1) var(--space-2); gap: 0; border-color: transparent; background: transparent; }
 .ui-list-item--plain:hover:not(:disabled):not(.is-selected) { border-color: transparent; background: var(--color-surface-subtle); }
 .ui-list-item--plain.is-selected { border-color: var(--color-brand-primary); background: var(--color-brand-soft); }
+.ui-list-item--flush {
+  min-height: 0;
+  padding: var(--space-2) var(--space-3);
+  gap: 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+}
+.ui-list-item--flush:hover:not(:disabled):not(.is-selected) { border-color: var(--color-border); background: var(--color-surface-subtle); }
+.ui-list-item--flush.is-selected { border-color: var(--color-border); background: var(--color-brand-soft); box-shadow: var(--shadow-selection-marker); }
 .ui-list-item__row { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .ui-list-item__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--font-weight-semibold); }
 .ui-list-item__row--meta { color: var(--color-text-secondary); font-size: var(--font-size-small); }

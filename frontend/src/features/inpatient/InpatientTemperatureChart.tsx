@@ -100,6 +100,7 @@ export function InpatientTemperatureChartPanel({ api, episode, organizationName,
   const [fitScale, setFitScale] = useState(1)
   const [zoomMode, setZoomMode] = useState<'fit' | number>('fit')
 
+  const hasChart = Boolean(chart)
   useEffect(() => {
     const node = stageRef.current
     if (!node || typeof ResizeObserver === 'undefined') return
@@ -108,7 +109,7 @@ export function InpatientTemperatureChartPanel({ api, episode, organizationName,
     const observer = new ResizeObserver(updateScale)
     observer.observe(node)
     return () => observer.disconnect()
-  }, [drawerOpen, Boolean(chart)])
+  }, [drawerOpen, hasChart])
 
   const activeScale = zoomMode === 'fit' ? fitScale : zoomMode
   const admissionDateKey = localDateKey(episode.admittedAt)

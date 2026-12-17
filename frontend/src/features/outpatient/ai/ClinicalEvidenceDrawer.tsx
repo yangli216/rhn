@@ -11,7 +11,7 @@ import type {
 import { Alert, Button, LoadingState, EmptyState, Icon } from '../../../shared/ui'
 import { ClinicalKnowledgePanel } from './ClinicalKnowledgePanel'
 import { ClinicalAiCatalogReview } from './ClinicalAiCatalogReview'
-import './clinical-evidence.css'
+import '../../../shared/clinical/clinical-evidence.css'
 
 export interface ClinicalEvidenceDrawerProps {
   isOpen: boolean

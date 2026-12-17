@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
@@ -12,7 +12,7 @@ import { inpatientSystemEnumMock } from '../../test/inpatientSystemEnums'
 const bedWard1: InpatientBed = {
   id: 'bed-1', revision: 0, organizationId: 'org-1', departmentId: 'dept-1', departmentName: '内科',
   wardId: 'ward-1', wardName: '内一病区', roomId: 'room-1', roomName: '101房', code: 'B01', bedNo: '01床',
-  bedType: 'PHYSICAL', genderRestriction: 'ANY', operationalStatus: 'OCCUPIED', displayStatus: 'OCCUPIED',
+  bedType: 'PHYSICAL', genderRestriction: 'ANY', operationalStatus: 'AVAILABLE', displayStatus: 'OCCUPIED',
 }
 const bedWard2: InpatientBed = {
   ...bedWard1, id: 'bed-2', departmentId: 'dept-2', departmentName: '外科',

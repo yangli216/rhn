@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatTime, formatDateTimeParts } from '../../shared/format'
 import type {
@@ -26,7 +26,7 @@ import { doctorOrderFilters, useDoctorOrders, type DoctorOrderFilter } from './I
 import { useDoctorEdit } from './useDoctorStationGuard'
 import { InpatientNursingPrintDialog } from './InpatientNursingPrintDialog'
 import { resolveDispensableProduct } from '../outpatient/PrescriptionListEditor'
-import { MedicalInsertViewerModal } from '../outpatient/ai/MedicalInsertViewerModal'
+import { MedicalInsertViewerModal } from '../../shared/clinical/MedicalInsertViewerModal'
 import { groupInpatientOrders, type GroupedInpatientOrder } from './inpatientOrderGroups'
 import {
   Alert,
@@ -36,6 +36,7 @@ import {
   DataTable,
   DescriptionList,
   EmptyState,
+  FilterToolbar,
   FormField,
   Icon,
   IconActionButton,
@@ -47,6 +48,7 @@ import {
   Select,
   StatChips,
   StatusBadge,
+  StatusFooterBar,
   DateTimePicker,
   Tag,
   TableShell,
@@ -240,18 +242,18 @@ export function DoctorOrderWorkbench({ initialFilter = 'ALL', api, episode, orde
   }, [episode.id])
 
   const normalizedKeyword = searchKeyword.trim().toLowerCase()
-  const matchesFilter = (order: InpatientOrder) => (filter === 'ALL' || order.status === filter)
+  const matchesFilter = useCallback((order: InpatientOrder) => (filter === 'ALL' || order.status === filter)
     && (durationFilter === 'ALL' || order.durationType === durationFilter)
     && (!normalizedKeyword
       || order.itemName.toLowerCase().includes(normalizedKeyword)
       || order.itemCode.toLowerCase().includes(normalizedKeyword)
-      || (order.instructions ?? '').toLowerCase().includes(normalizedKeyword))
+      || (order.instructions ?? '').toLowerCase().includes(normalizedKeyword)), [filter, durationFilter, normalizedKeyword])
   const hasMatches = orders.some(matchesFilter)
   const groupedOrders = useMemo(() => groupInpatientOrders(orders), [orders])
   const visibleGroupMap = useMemo(() => {
     const visible = groupedOrders.filter((entry) => matchesFilter(entry.order)).map((entry) => entry.order)
     return new Map(groupInpatientOrders(visible).map((entry) => [entry.order.id, entry]))
-  }, [groupedOrders, filter, durationFilter, normalizedKeyword])
+  }, [groupedOrders, matchesFilter])
 
   useEffect(() => {
     if (!appendGroupTarget) return
@@ -319,73 +321,118 @@ export function DoctorOrderWorkbench({ initialFilter = 'ALL', api, episode, orde
 
   const longTermCount = orders.filter((order) => order.durationType === 'LONG_TERM').length
   const temporaryCount = orders.filter((order) => order.durationType === 'TEMPORARY').length
+  const pendingVerificationCount = orders.filter((order) => order.status === 'SIGNED').length
+  const activeCount = orders.filter((order) => order.status === 'ACTIVE').length
   const columnCount = readOnly ? 5 : 6
   const showTable = (composerOpen && !readOnly) || orders.length > 0
 
+  const orderBody = <>
+    {batchSignNotice && <Alert tone="info" placement="inline">{batchSignNotice}</Alert>}
+    {readOnly && <Alert tone="info" placement="inline">患者已出院，医嘱和执行事实仅供查看。</Alert>}
+    {!showTable ? <EmptyState icon="clinical" title="暂无住院医嘱"
+      copy={readOnly ? '本次住院没有医嘱记录。' : '点击上方「开立医嘱」在列表内连续录入药品、诊疗或护理医嘱。'} /> :
+      <TableShell scrollLabel="住院医嘱列表">
+        <DataTable aria-label="住院医嘱">
+          <colgroup>
+            <col className="inpatient-col-type" />
+            <col className="inpatient-col-item" />
+            <col className="inpatient-col-usage" />
+            <col className="inpatient-col-instructions" />
+            <col className="inpatient-col-status" />
+            {!readOnly && <col className="inpatient-col-actions" />}
+          </colgroup>
+          <thead><tr className="inpatient-order-thead-row">
+            <th scope="col">类别 / 时效</th>
+            <th scope="col">医嘱内容</th>
+            <th scope="col">用法用量</th>
+            <th scope="col">执行说明</th>
+            <th scope="col" className={tableCellClass('status')}>状态 / 时点</th>
+            {!readOnly && <th scope="col" className={tableCellClass('actions')}>操作</th>}
+          </tr></thead>
+          <tbody>
+            {composerOpen && !readOnly && <OrderComposer variant="inline-row" columnCount={columnCount}
+              api={api} episode={episode} busy={busy || batchSigning} orders={orders} allergies={allergies}
+              appendGroupTarget={appendGroupTarget} onFinishAppendGroup={() => setAppendGroupTarget(undefined)}
+              onInspectMedication={setInspectMedicationName}
+              onCancel={closeComposer} onCreate={async (input) => {
+                await onCreate(input)
+                if (filter !== 'ALL' && filter !== 'DRAFT') setFilter('DRAFT')
+              }} />}
+            {orders.length === 0 && <tr><td colSpan={columnCount}>
+              <div className="inpatient-inline-empty-hint">暂无已开立住院医嘱，请在上方录入行检索药品、诊疗或输入护理内容后保存。</div>
+            </td></tr>}
+            {orders.length > 0 && !hasMatches && <tr><td colSpan={columnCount}><EmptyState title="当前状态下没有医嘱" icon="clinical"
+              action={<Button size="sm" variant="secondary" onClick={() => { setFilter('ALL'); setDurationFilter('ALL'); setSearchKeyword('') }}>查看全部医嘱</Button>} /></td></tr>}
+            {groupedOrders.map((entry) => <DoctorOrderRow key={entry.order.id}
+              groupEntry={visibleGroupMap.get(entry.order.id) ?? entry}
+              columnCount={columnCount} visible={matchesFilter(entry.order)}
+              deliveries={deliveries} allergies={allergies} allergyLoading={allergyLoading} allergyError={allergyError}
+              readOnly={readOnly} busy={busy || batchSigning} onSign={onSign} onPlan={onPlan} onStop={onStop}
+              onAppendGroup={startAppendInfusionGroup} onInspectMedication={setInspectMedicationName} />)}
+          </tbody>
+        </DataTable>
+      </TableShell>}
+  </>
+
+  const toolbarSearch = (
+    <ToolbarSlot width="md">
+      <SearchField size="sm" label="筛选医嘱" value={searchKeyword} onChange={setSearchKeyword} placeholder="搜索已开医嘱" />
+    </ToolbarSlot>
+  )
+  const durationControl = (
+    <SegmentedControl<'ALL' | InpatientOrderDurationType> label="医嘱时效筛选" value={durationFilter} onChange={setDurationFilter}
+      items={[{ value: 'ALL', label: '全部时效' }, { value: 'LONG_TERM', label: '长期' }, { value: 'TEMPORARY', label: '临时' }]} />
+  )
+  const statusControl = (
+    <SegmentedControl<DoctorOrderFilter> label="医嘱状态筛选" value={filter} onChange={setFilter}
+      items={doctorOrderFilters(orders)} />
+  )
+  const orderButtons = <>
+    {!readOnly && directlySignableDrafts.length > 1 && <Button size="sm" variant="primary" busy={batchSigning}
+      disabled={busy} onClick={() => void handleBatchSign()}>批量签署草稿 ({directlySignableDrafts.length})</Button>}
+    {!readOnly && <Button size="sm" variant="secondary" disabled={busy || batchSigning}
+      onClick={() => composerOpen ? closeComposer() : setComposerOpen(true)}>
+      {composerOpen ? '收起开立' : '开立医嘱'}</Button>}
+  </>
+
   return <>
-    <WorkspaceColumns columns="minmax(0, 1fr)" label="住院医嘱">
-      <WorkspacePane embedded={embedded} label="患者医嘱" scroll="content"
-        header={<PanelHead title="患者医嘱" meta={`${orders.length} 条 · 长 ${longTermCount} · 临 ${temporaryCount}`}
-          actions={<div className="inpatient-panel-actions">{statusBadge}
-            <ToolbarSlot width="md">
-              <SearchField size="sm" label="筛选医嘱" value={searchKeyword} onChange={setSearchKeyword} placeholder="搜索已开医嘱" />
-            </ToolbarSlot>
-            <SegmentedControl<'ALL' | InpatientOrderDurationType> label="医嘱时效筛选" value={durationFilter} onChange={setDurationFilter}
-              items={[{ value: 'ALL', label: '全部时效' }, { value: 'LONG_TERM', label: '长期' }, { value: 'TEMPORARY', label: '临时' }]} />
-            <SegmentedControl<DoctorOrderFilter> label="医嘱状态筛选" value={filter} onChange={setFilter}
-              items={doctorOrderFilters(orders)} />
-            {!readOnly && directlySignableDrafts.length > 1 && <Button size="sm" variant="primary" busy={batchSigning}
-              disabled={busy} onClick={() => void handleBatchSign()}>批量签署草稿 ({directlySignableDrafts.length})</Button>}
-            {!readOnly && <Button size="sm" variant="secondary" disabled={busy || batchSigning}
-              onClick={() => composerOpen ? closeComposer() : setComposerOpen(true)}>
-              {composerOpen ? '收起开立' : '开立医嘱'}</Button>}</div>} />}>
-        {batchSignNotice && <Alert tone="info" placement="inline">{batchSignNotice}</Alert>}
-        {readOnly && <Alert tone="info" placement="inline">患者已出院，医嘱和执行事实仅供查看。</Alert>}
-        {!showTable ? <EmptyState icon="clinical" title="暂无住院医嘱"
-          copy={readOnly ? '本次住院没有医嘱记录。' : '点击上方「开立医嘱」在列表内连续录入药品、诊疗或护理医嘱。'} /> :
-          <TableShell scrollLabel="住院医嘱列表">
-            <DataTable aria-label="住院医嘱">
-              <colgroup>
-                <col className="inpatient-col-type" />
-                <col className="inpatient-col-item" />
-                <col className="inpatient-col-usage" />
-                <col className="inpatient-col-instructions" />
-                <col className="inpatient-col-status" />
-                {!readOnly && <col className="inpatient-col-actions" />}
-              </colgroup>
-              <thead><tr>
-                <th scope="col">类别 / 时效</th>
-                <th scope="col">医嘱内容</th>
-                <th scope="col">用法用量</th>
-                <th scope="col">执行说明</th>
-                <th scope="col" className={tableCellClass('status')}>状态 / 时点</th>
-                {!readOnly && <th scope="col" className={tableCellClass('actions')}>操作</th>}
-              </tr></thead>
-              <tbody>
-                {composerOpen && !readOnly && <OrderComposer variant="inline-row" columnCount={columnCount}
-                  api={api} episode={episode} busy={busy || batchSigning} orders={orders} allergies={allergies}
-                  appendGroupTarget={appendGroupTarget} onFinishAppendGroup={() => setAppendGroupTarget(undefined)}
-                  onInspectMedication={setInspectMedicationName}
-                  onCancel={closeComposer} onCreate={async (input) => {
-                    await onCreate(input)
-                    if (filter !== 'ALL' && filter !== 'DRAFT') setFilter('DRAFT')
-                  }} />}
-                {orders.length === 0 && <tr><td colSpan={columnCount}>
-                  <div className="inpatient-inline-empty-hint">暂无已开立住院医嘱，请在上方录入行检索药品、诊疗或输入护理内容后保存。</div>
-                </td></tr>}
-                {orders.length > 0 && !hasMatches && <tr><td colSpan={columnCount}><EmptyState title="当前状态下没有医嘱" icon="clinical"
-                  action={<Button size="sm" variant="secondary" onClick={() => { setFilter('ALL'); setDurationFilter('ALL'); setSearchKeyword('') }}>查看全部医嘱</Button>} /></td></tr>}
-                {groupedOrders.map((entry) => <DoctorOrderRow key={entry.order.id}
-                  groupEntry={visibleGroupMap.get(entry.order.id) ?? entry}
-                  columnCount={columnCount} visible={matchesFilter(entry.order)}
-                  deliveries={deliveries} allergies={allergies} allergyLoading={allergyLoading} allergyError={allergyError}
-                  readOnly={readOnly} busy={busy || batchSigning} onSign={onSign} onPlan={onPlan} onStop={onStop}
-                  onAppendGroup={startAppendInfusionGroup} onInspectMedication={setInspectMedicationName} />)}
-              </tbody>
-            </DataTable>
-          </TableShell>}
-      </WorkspacePane>
-    </WorkspaceColumns>
+    {embedded ? (
+      <div className="inpatient-orders-embedded">
+        <FilterToolbar
+          label="住院医嘱筛选"
+          left={<>
+            <span className="inpatient-order-toolbar__heading">
+              <strong className="inpatient-order-toolbar__title">患者医嘱</strong>
+              <span className="inpatient-order-toolbar__meta">{orders.length} 条 · 长 {longTermCount} · 临 {temporaryCount}</span>
+              {statusBadge}
+            </span>
+            {durationControl}
+            {statusControl}
+          </>}
+          right={<>{toolbarSearch}{orderButtons}</>}
+        />
+        <div className="inpatient-orders-embedded__body">{orderBody}</div>
+        <StatusFooterBar
+          label="住院医嘱统计"
+          items={[
+            { label: '共', value: `${orders.length} 条` },
+            { label: '长期', value: longTermCount, separatorBefore: true },
+            { label: '临时', value: temporaryCount },
+            { label: '待签署', value: draftOrders.length, separatorBefore: true, tone: draftOrders.length > 0 ? 'info' : 'default' },
+            { label: '待复核', value: pendingVerificationCount, tone: pendingVerificationCount > 0 ? 'warning' : 'default' },
+            { label: '执行中', value: activeCount },
+          ]}
+        />
+      </div>
+    ) : (
+      <WorkspaceColumns columns="minmax(0, 1fr)" label="住院医嘱">
+        <WorkspacePane label="患者医嘱" scroll="content"
+          header={<PanelHead title="患者医嘱" meta={`${orders.length} 条 · 长 ${longTermCount} · 临 ${temporaryCount}`}
+            actions={<div className="inpatient-panel-actions">{statusBadge}{toolbarSearch}{durationControl}{statusControl}{orderButtons}</div>} />}>
+          {orderBody}
+        </WorkspacePane>
+      </WorkspaceColumns>
+    )}
     <MedicalInsertViewerModal isOpen={Boolean(inspectMedicationName)} onClose={() => setInspectMedicationName(null)}
       target={inspectMedicationName ? { name: inspectMedicationName, type: 'medication' } : null} api={api} />
   </>
@@ -545,9 +592,10 @@ export function OrderComposer({ api, episode, busy, orders = [], allergies = [],
     void submitDraft()
   }
   const loadError = category === 'MEDICATION' && (routes.error || frequencies.error)
-  const matchedComposerAllergies = category === 'MEDICATION' && medication?.raw
+  const selectedMedicationRaw = medication?.raw
+  const matchedComposerAllergies = category === 'MEDICATION' && selectedMedicationRaw
     ? allergies.filter((value) => value.assertionType === 'ALLERGY' && value.categoryCode === 'DRUG'
-      && value.substanceCode?.toLowerCase() === medication.raw.code.toLowerCase())
+      && value.substanceCode?.toLowerCase() === selectedMedicationRaw.code.toLowerCase())
     : []
 
   const isInline = variant === 'inline-row'
@@ -590,9 +638,9 @@ export function OrderComposer({ api, episode, busy, orders = [], allergies = [],
             }
             setValidation('')
           }} aria-label="搜索住院药品" placeholder="搜索药品" />
-        {medication?.raw && onInspectMedication && <IconActionButton icon="book-open" size="sm"
-          label={`查看 ${medication.raw.name} 说明书`}
-          onClick={() => onInspectMedication(medication.raw.name)} />}
+        {selectedMedicationRaw && onInspectMedication && <IconActionButton icon="book-open"
+          label={`查看 ${selectedMedicationRaw.name} 说明书`}
+          onClick={() => onInspectMedication(selectedMedicationRaw.name)} />}
       </div>
     : category === 'SERVICE' ? <ClinicalResourceSearch<ServiceCatalogItem> size={controlSize} api={api} resource="service"
       organizationId={episode.organizationId} value={service} onChange={(value) => { setService(value); setValidation('') }}
@@ -793,7 +841,7 @@ function DoctorOrderRow({ groupEntry, visible, columnCount, deliveries, allergie
             <div className="inpatient-order-item-title">
               <span title={order.itemCode}>{order.itemName}</span>
               {order.orderCategory === 'MEDICATION' && onInspectMedication && (
-                <IconActionButton icon="book-open" size="sm" label={`查看 ${order.itemName} 说明书`}
+                <IconActionButton icon="book-open" label={`查看 ${order.itemName} 说明书`}
                   onClick={() => onInspectMedication(order.itemName)} />
               )}
               {groupEntry.isHead && order.infusionRateText && <Tag>{order.infusionRateText}</Tag>}

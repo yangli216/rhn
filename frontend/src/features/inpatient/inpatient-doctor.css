@@ -1,18 +1,11 @@
 /* 住院医生站：多患者 Tab 栏、高密度床位卡片与今日工作台 */
 
-/* 顶部多患者切换栏（嵌入 WorkspacePane header，紧贴 PatientContextBar 上方） */
+/* 顶部多患者切换栏（直接融合进 StationWorkspacePage 顶栏右侧，无外框嵌套） */
 .inpatient-open-episodes {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  /* ui-allow: 多患者切换条微浅底色以形成完整顶栏边界 */
-  background: var(--color-surface-subtle);
-  /* ui-allow: 多患者切换条圆角 */
-  border-radius: var(--radius-md);
-  /* ui-allow: 多患者切换条底部分隔线 */
-  border: 1px solid var(--color-border);
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .inpatient-open-episodes__list {
@@ -31,19 +24,24 @@
   align-items: center;
   gap: var(--space-1);
   padding-inline: var(--space-1);
-  /* ui-allow: 多患者页签静态微胶囊圆角 */
-  border-radius: var(--radius-md);
-  /* ui-allow: 未选中页签淡底色以区分背景 */
+  /* ui-allow: 多患者页签轻量圆角 */
+  border-radius: var(--radius-sm);
+  /* ui-allow: 未选中页签透明底色不抢一级导航重心 */
+  background: transparent;
+  /* ui-allow: 预留透明边框防切换跳动 */
+  border: 1px solid transparent;
+}
+
+.inpatient-open-episode:hover {
+  /* ui-allow: 多患者页签悬停浅灰底 */
   background: var(--color-surface-subtle);
-  /* ui-allow: 未选中页签边框 */
-  border: 1px solid var(--color-border);
 }
 
 .inpatient-open-episode.is-active {
-  /* ui-allow: 当前激活患者页签品牌浅蓝底色 */
+  /* ui-allow: 当前激活患者页签柔和品牌浅底 */
   background: var(--color-brand-soft);
-  /* ui-allow: 当前激活患者页签品牌边框 */
-  border-color: var(--color-brand-primary);
+  /* ui-allow: 当前激活患者页签柔边框 */
+  border-color: color-mix(in srgb, var(--color-brand-primary) 28%, transparent);
 }
 
 .inpatient-open-episode__dot {
@@ -58,13 +56,6 @@
 .inpatient-open-episode__dot.is-danger {
   /* ui-allow: 危重/欠费患者提示圆点危险色 */
   background: var(--color-danger);
-}
-
-.inpatient-open-episodes__aside {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
 }
 
 /* 床位卡片视图：工具栏、L0 画布与底栏均已沉淀至 FilterToolbar / ClinicalBedCardGrid / StatusFooterBar */

@@ -61,7 +61,7 @@ export function InpatientWardBoard({ value, loading, error, refreshing = false, 
   onRefresh?: () => void
 }) {
   const [filter, setFilter] = useState<WardPatientFilter>('ALL')
-  const patients = value?.patients ?? []
+  const patients = useMemo(() => value?.patients ?? [], [value?.patients])
   const unassignedCount = useMemo(() => patients.filter((p) => !p.bedNo).length, [patients])
   const actionableCount = useMemo(() => patients.filter(isActionablePatient).length, [patients])
   const highCareCount = useMemo(() => patients.filter(isHighCarePatient).length, [patients])

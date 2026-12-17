@@ -101,11 +101,21 @@
 .inpatient-col-actions { width: 9.5rem; }
 
 /* 列表内联医嘱录入行与空提示 */
+.inpatient-orders-embedded .inpatient-order-thead-row > th {
+  /* ui-allow: 嵌入医嘱表头使用中性冷灰底色以与纯白录入行清晰分层 */
+  background: var(--color-stage);
+}
 .inpatient-inline-composer-row > td {
   vertical-align: middle;
   padding-block: var(--space-2);
-  /* ui-allow: 内联连续录入行底色，与已保存医嘱行区分 */
-  background: var(--color-surface-subtle);
+  /* ui-allow: 内联连续录入行纯白底色以突出当前录入焦点 */
+  background: var(--color-surface);
+  /* ui-allow: 内联连续录入行底部强调分隔线 */
+  border-bottom: 1px solid var(--color-border-strong);
+}
+.inpatient-inline-composer-row > td:first-child {
+  /* ui-allow: 内联录入行左侧品牌焦点竖条 */
+  box-shadow: var(--shadow-selection-marker);
 }
 .inpatient-inline-composer-subrow > td {
   padding-block: var(--space-1);
@@ -158,6 +168,50 @@
   border-radius: var(--radius-sm);
   /* ui-allow: 成组输液提示条文字字号 */
   font-size: var(--font-size-small);
+}
+
+/* 嵌入诊疗工作区的医嘱视图：顶部使用 FilterToolbar，下方医嘱表直落纯白底 */
+.inpatient-orders-embedded {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* ui-allow: 嵌入态医嘱工作区纯白表面 */
+  background: var(--color-surface);
+}
+.inpatient-orders-embedded__body {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.inpatient-orders-embedded__body > .ui-alert {
+  margin: var(--space-2) var(--space-4) 0;
+}
+.inpatient-order-toolbar__heading {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+.inpatient-order-toolbar__title {
+  /* ui-allow: 医嘱工具栏弱化副标题字号 */
+  font-size: var(--font-size-compact);
+  /* ui-allow: 医嘱工具栏弱化字重 */
+  font-weight: var(--font-weight-medium);
+  /* ui-allow: 医嘱工具栏副标题次要颜色 */
+  color: var(--color-text-secondary);
+}
+.inpatient-order-toolbar__meta {
+  /* ui-allow: 医嘱计数辅助字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 医嘱计数次要颜色 */
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 /* 医嘱内容与成组输液括号线可视化 */

@@ -218,7 +218,7 @@ export function SelectableList({ ref, label, className = '', children }: { ref?:
 /** 两行目录条目：第一行标题（可省略）+ 右侧徽标，第二行次要信息 + 右侧补充（如金额）。选中为品牌描边 + 左侧标记。 */
 export function ListItemButton({
   title, hint, badge, meta, aside, selected = false, highlighted = false, onSelect, onDoubleClick, onKeyDown,
-  disabled, plain = false, className = '', 'aria-label': ariaLabel, 'aria-selected': ariaSelected,
+  disabled, plain = false, flush = false, className = '', 'aria-label': ariaLabel, 'aria-selected': ariaSelected,
 }: {
   title: ReactNode
   /** 悬浮说明（完整名称、补充属性等）。 */
@@ -235,13 +235,15 @@ export function ListItemButton({
   disabled?: boolean
   /** 紧凑列表行：无卡片边框与底色、不设最小高度，仅选中/悬浮时高亮；用于窄目录栏的密集条目。 */
   plain?: boolean
+  /** 贴边满宽列表行：无外边框与圆角，行间细线分隔，选中仅淡蓝底与左侧竖条；用于全幅工作站速切栏。 */
+  flush?: boolean
   className?: string
   'aria-label'?: string
   'aria-selected'?: boolean
 }) {
   return <button
     type="button"
-    className={`ui-list-item ${plain ? 'ui-list-item--plain' : ''} ${selected ? 'is-selected' : ''} ${highlighted ? 'is-highlighted' : ''} ${className}`.replace(/\s+/g, ' ').trim()}
+    className={`ui-list-item ${plain ? 'ui-list-item--plain' : ''} ${flush ? 'ui-list-item--flush' : ''} ${selected ? 'is-selected' : ''} ${highlighted ? 'is-highlighted' : ''} ${className}`.replace(/\s+/g, ' ').trim()}
     aria-label={ariaLabel}
     aria-selected={ariaSelected}
     aria-current={selected ? 'true' : undefined}

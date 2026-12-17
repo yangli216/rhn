@@ -1534,7 +1534,7 @@ export function AssignBedDialog({ api, episode, beds: initialBeds, initialBedId,
       {!cannotAssign && conflictRefreshed && <Alert tone="info" placement="inline">
         已自动刷新最新床位列表，请重新选择可用床位。
       </Alert>}
-      {bedsLoadError && <Alert tone="warning" placement="inline">
+      {Boolean(bedsLoadError) && <Alert tone="warning" placement="inline">
         <div className="inpatient-alert-row">
           <span>床位信息加载失败：{errorMessage(bedsLoadError)}</span>
           <Button type="button" size="sm" variant="secondary" busy={bedsBusy} onClick={() => {
@@ -1735,7 +1735,7 @@ export function TransferDialog({ api, episode, beds: initialBeds, onClose, onSuc
     {!cannotTransfer && conflictRefreshed && <Alert tone="info" placement="inline">
       已自动刷新最新床位列表，请重新选择可用床位。
     </Alert>}
-    {refreshError && <Alert tone="warning" placement="inline">
+    {Boolean(refreshError) && <Alert tone="warning" placement="inline">
       <div className="inpatient-alert-row">
         <span>床位信息刷新失败：{errorMessage(refreshError)}</span>
         <Button type="button" size="sm" variant="secondary" busy={refreshingBeds}
