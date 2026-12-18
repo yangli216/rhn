@@ -18,7 +18,6 @@ import { InpatientDoctorWorkbench } from './InpatientDoctorWorkbench'
 import { InpatientMedicalRecordWorkspace } from './InpatientMedicalRecordWorkspace'
 import { InpatientNursingDocsHub } from './InpatientNursingDocsHub'
 import { InpatientOrderProgress, type DoctorOrderFilter } from './InpatientOrderProgress'
-import { InpatientOrderSheetPanel } from './InpatientOrderSheetPanel'
 import { InpatientOrderWorkspace } from './InpatientOrderWorkspace'
 import {
   INPATIENT_CONDITION_ENUM,
@@ -26,7 +25,6 @@ import {
   InpatientStationPatientWorkspace,
   InpatientStationTabPanel,
   bedLabel,
-  isCondition,
   useInpatientPatientSelection,
   useInpatientStationSummaries,
   useInpatientWardScope,
@@ -35,7 +33,7 @@ import { DoctorStationGuard, useDoctorStationGuard } from './useDoctorStationGua
 import { DischargeDialog } from './InpatientWorkspace'
 
 type DoctorSection = 'PATIENTS' | 'WORKBENCH' | 'WORKSPACE'
-type DoctorArea = 'OVERVIEW' | 'DIAGNOSES' | 'ORDERS' | 'ORDER_SHEET' | 'RESULTS' | 'RECORDS' | 'NURSING_DOCS' | 'BILLING'
+type DoctorArea = 'OVERVIEW' | 'DIAGNOSES' | 'ORDERS' | 'RESULTS' | 'RECORDS' | 'NURSING_DOCS' | 'BILLING'
 
 export function InpatientDoctorStation({ api, clinicalContext }: {
   api: RhnApi
@@ -174,16 +172,11 @@ export function InpatientDoctorStation({ api, clinicalContext }: {
       <div className="inpatient-open-episodes__list">
         {openEpisodes.map((ep) => {
           const isActive = ep.id === patient.selected?.id
-          const summary = summariesByEpisode.get(ep.id)
-          const hasDanger = isCondition(ep, 'CRITICAL') || Boolean(summary?.arrears)
-          const hasNotice = (summary?.draftOrderCount ?? 0) > 0 || isCondition(ep, 'URGENT')
           return <div key={ep.id} className={`inpatient-open-episode ${isActive ? 'is-active' : ''}`.trim()}>
-            {(hasDanger || hasNotice) && (
-              <span className={`inpatient-open-episode__dot ${hasDanger ? 'is-danger' : ''}`.trim()} aria-hidden="true" />
-            )}
             <Button
               size="sm"
               variant="text"
+              className="inpatient-open-episode__trigger"
               aria-current={isActive ? 'page' : undefined}
               onClick={() => {
                 if (ep.id !== patient.selectedId) {
@@ -194,6 +187,7 @@ export function InpatientDoctorStation({ api, clinicalContext }: {
               {bedLabel(ep.bedNo)} {ep.residentName}
             </Button>
             <IconActionButton
+              className="inpatient-open-episode__close"
               label={`关闭${bedLabel(ep.bedNo)}${ep.residentName}页签`}
               icon={<Icon name="close" />}
               onClick={() => closeTab(ep.id)}
@@ -273,14 +267,13 @@ export function InpatientDoctorStation({ api, clinicalContext }: {
             { value: 'OVERVIEW', label: '患者概览', panelId: 'doctor-overview-panel' },
             { value: 'DIAGNOSES', label: '诊断', panelId: 'doctor-diagnoses-panel' },
             { value: 'ORDERS', label: '医嘱', panelId: 'doctor-orders-panel' },
-            { value: 'ORDER_SHEET', label: '医嘱单', panelId: 'doctor-order-sheet-panel' },
             { value: 'RESULTS', label: '检查检验', panelId: 'doctor-results-panel' },
             { value: 'RECORDS', label: '住院病历', panelId: 'doctor-records-panel' },
             { value: 'NURSING_DOCS', label: '护理与体温单', panelId: 'doctor-nursing-docs-panel' },
             { value: 'BILLING', label: '费用账卡', panelId: 'doctor-billing-panel' },
           ]} />}>
-      {area === 'OVERVIEW' && <InpatientStationTabPanel id="doctor-overview-panel" fill surface="stage">
-        <WorkspaceColumns columns="minmax(20rem, 0.8fr) minmax(24rem, 1.2fr)" label="患者概览">
+      {area === 'OVERVIEW' && <InpatientStationTabPanel id="doctor-overview-panel" fill>
+        <WorkspaceColumns flush columns="minmax(20rem, 0.8fr) minmax(24rem, 1.2fr)" label="患者概览">
           <EpisodeOverviewPanel api={api} episode={patient.selected} onOpen={(filter) => {
             setOrderFocus({ id: patient.selectedId, filter })
             setArea('ORDERS')
@@ -294,10 +287,8 @@ export function InpatientDoctorStation({ api, clinicalContext }: {
       </InpatientStationTabPanel>}
       {area === 'ORDERS' && <InpatientStationTabPanel id="doctor-orders-panel" fill>
         <InpatientOrderWorkspace api={api} episode={patient.selected} fixedWorkbench="DOCTOR"
+          orderSheetScope={clinicalContext.department.id}
           initialFilter={orderFocus?.id === patient.selectedId ? orderFocus.filter : 'ALL'} />
-      </InpatientStationTabPanel>}
-      {area === 'ORDER_SHEET' && <InpatientStationTabPanel id="doctor-order-sheet-panel" fill>
-        <InpatientOrderSheetPanel key={patient.selected.id} api={api} episode={patient.selected} scope={clinicalContext.department.id} />
       </InpatientStationTabPanel>}
       {area === 'RESULTS' && <InpatientStationTabPanel id="doctor-results-panel" fill>
         <InpatientDiagnosticResults api={api} episode={patient.selected} />
@@ -347,7 +338,7 @@ function EpisodeOverviewPanel({ api, episode, onOpen }: {
   const contact = episode.emergencyContactName
     ? `${episode.emergencyContactName} · ${episode.emergencyContactRelationshipText || episode.emergencyContactRelationship || '关系未填'} · ${episode.emergencyContactPhone || '电话未填'}`
     : '未登记联系人'
-  return <Panel className="inpatient-station-panel" aria-label="入院信息">
+  return <Panel embedded className="inpatient-station-panel" aria-label="入院信息">
     <PanelHead title="入院信息" actions={<StatusBadge tone={status.tone}>{status.label}</StatusBadge>} />
     <div className="inpatient-station-panel__body is-padded">
       <InpatientOrderProgress api={api} episodeId={episode.id} onOpen={onOpen} />

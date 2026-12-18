@@ -16,6 +16,8 @@ import com.rhn.inpatient.application.InpatientOrderApplicationService.StopComman
 import com.rhn.inpatient.application.InpatientOrderApplicationService.TaskCommand;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -23,6 +25,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -60,7 +63,9 @@ public class InpatientOrderController {
         return service.createDraft(new CreateOrderCommand(input.episodeId(), input.orderCategory(),
                 input.durationType(), input.catalogItemId(), input.itemCode(), input.itemName(),
                 input.dosageAmount(), input.dosageUnit(), input.routeCode(), input.frequencyCode(),
-                input.instructions(), input.commandCode(), input.startInfusionGroup(), input.infusionGroupId(), input.infusionRateText()));
+                input.instructions(), input.commandCode(), input.startInfusionGroup(), input.infusionGroupId(),
+                input.infusionRateText(), input.priorityCode(), input.selfProvided(), input.quantity(),
+                input.plannedStartAt(), input.firstDayTimes()));
     }
 
     @PostMapping("/orders/{orderId}/sign")
@@ -68,6 +73,17 @@ public class InpatientOrderController {
         return service.sign(orderId, new InpatientOrderApplicationService.SignOrderCommand(
                 input.expectedRevision(), input.allergyReviewConfirmed(), input.allergyOverrideReason(),
                 input.commandCode()));
+    }
+
+    @PostMapping("/orders/{orderId}/withdraw")
+    OrderView withdraw(@PathVariable Long orderId, @Valid @RequestBody RevisionRequest input) {
+        return service.withdraw(orderId, new OrderCommand(input.expectedRevision(), input.commandCode()));
+    }
+
+    @DeleteMapping("/orders/{orderId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void deleteDraft(@PathVariable Long orderId, @RequestParam long expectedRevision) {
+        service.deleteDraft(orderId, expectedRevision);
     }
 
     @PostMapping("/orders/{orderId}/verify")
@@ -82,7 +98,8 @@ public class InpatientOrderController {
 
     @PostMapping("/orders/{orderId}/stop")
     OrderView stop(@PathVariable Long orderId, @Valid @RequestBody StopRequest input) {
-        return service.stop(orderId, new StopCommand(input.expectedRevision(), input.reason(), input.commandCode()));
+        return service.stop(orderId, new StopCommand(input.expectedRevision(), input.reason(), input.commandCode(),
+                input.stoppedAt()));
     }
 
     @PostMapping("/orders/{orderId}/verify-stop")
@@ -139,6 +156,11 @@ public class InpatientOrderController {
             @Size(max = 64) String frequencyCode,
             @Size(max = 2000) String instructions,
             Boolean startInfusionGroup, Long infusionGroupId, @Size(max = 80) String infusionRateText,
+            @Pattern(regexp = "ROUTINE|URGENT|STAT") String priorityCode,
+            Boolean selfProvided,
+            @DecimalMin(value = "0", inclusive = false) BigDecimal quantity,
+            Instant plannedStartAt,
+            @Min(1) @Max(24) Integer firstDayTimes,
             @NotBlank @Size(max = 128) String commandCode) {
     }
 
@@ -180,6 +202,7 @@ public class InpatientOrderController {
     public record StopRequest(
             @NotNull Long expectedRevision,
             @NotBlank @Size(max = 1000) String reason,
-            @NotBlank @Size(max = 128) String commandCode) {
+            @NotBlank @Size(max = 128) String commandCode,
+            Instant stoppedAt) {
     }
 }

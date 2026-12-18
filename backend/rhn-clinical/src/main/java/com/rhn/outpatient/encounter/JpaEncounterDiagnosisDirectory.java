@@ -57,7 +57,9 @@ public class JpaEncounterDiagnosisDirectory implements EncounterDiagnosisDirecto
     private static DiagnosisSnapshot toSnapshot(EncounterDiagnosis value) {
         return new DiagnosisSnapshot(value.id(), value.encounterId(), value.diagnosisStage(),
                 value.code(), value.display(), value.diagnosisType().name(),
-                value.verificationStatus(), value.diagnosisStatus(), value.conceptId(), value.diagnosisDomain());
+                value.verificationStatus(), value.diagnosisStatus(), value.conceptId(), value.diagnosisDomain(),
+                value.sortOrder(), value.clinicalNote(), value.admissionCondition(), value.treatmentOutcome(),
+                value.recordedAt(), value.updatedBy());
     }
 
     @Override
@@ -114,7 +116,7 @@ public class JpaEncounterDiagnosisDirectory implements EncounterDiagnosisDirecto
                         command.encounterId(),
                         command.diagnosisStage(), resolved.conceptId(), resolved.systemCode(), resolved.systemVersion(), resolved.diagnosisDomain(), null,
                         input.code(), resolved.display(), type, input.verificationStatus(), resolved.managementJson(),
-                        sortOrder, command.userId()));
+                        sortOrder, input.clinicalNote(), input.admissionCondition(), input.treatmentOutcome(), command.userId()));
                 changeType = "ADDED";
             } else if ("ACTIVE".equals(diagnosis.diagnosisStatus())
                     && resolved.display().equals(diagnosis.display()) && type == diagnosis.diagnosisType()
@@ -124,6 +126,9 @@ public class JpaEncounterDiagnosisDirectory implements EncounterDiagnosisDirecto
                     && java.util.Objects.equals(resolved.systemVersion(), diagnosis.codeSystemVersionSnapshot())
                     && java.util.Objects.equals(resolved.managementJson(), diagnosis.managementSnapshotJson())
                     && input.verificationStatus().equals(diagnosis.verificationStatus())
+                    && java.util.Objects.equals(input.clinicalNote(), diagnosis.clinicalNote())
+                    && java.util.Objects.equals(input.admissionCondition(), diagnosis.admissionCondition())
+                    && java.util.Objects.equals(input.treatmentOutcome(), diagnosis.treatmentOutcome())
                     && sortOrder == diagnosis.sortOrder()) {
                 continue;
             } else {
@@ -131,7 +136,8 @@ public class JpaEncounterDiagnosisDirectory implements EncounterDiagnosisDirecto
                 diagnosis.revise(resolved.conceptId(), resolved.systemCode(),
                         resolved.systemVersion(), resolved.diagnosisDomain(),
                         diagnosis.diagnosisGroupId(), resolved.display(), type, input.verificationStatus(),
-                        resolved.managementJson(), sortOrder, command.userId());
+                        resolved.managementJson(), sortOrder, input.clinicalNote(), input.admissionCondition(),
+                        input.treatmentOutcome(), command.userId());
             }
             changes.add(new EncounterDiagnosisRevision(diagnosis, changeType, command.changeReason(),
                     command.practitionerId(), command.userId()));
@@ -148,9 +154,7 @@ public class JpaEncounterDiagnosisDirectory implements EncounterDiagnosisDirecto
         revisions.flush();
         return diagnoses.findByTenantIdAndEncounterIdAndDiagnosisStageAndDiagnosisStatusOrderBySortOrderAscRecordedAtAsc(
                         command.tenantId(), command.encounterId(), command.diagnosisStage(), "ACTIVE").stream()
-                .map(value -> new DiagnosisSnapshot(value.id(), value.encounterId(), value.diagnosisStage(),
-                        value.code(), value.display(), value.diagnosisType().name(),
-                        value.verificationStatus(), value.diagnosisStatus(), value.conceptId(), value.diagnosisDomain()))
+                .map(JpaEncounterDiagnosisDirectory::toSnapshot)
                 .toList();
     }
     private static Long nullableId(Object value) {

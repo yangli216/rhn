@@ -39,6 +39,9 @@ public class InpatientOrderWorkflow {
 
     @Column(name = "ID_INFUS_GRP") private Long infusionGroupId;
     @Column(name = "DES_INFUS_RATE") private String infusionRateText;
+    @Column(name = "DT_PLANNED_START") private Instant plannedStartAt;
+    @Column(name = "CNT_FIRST_DAY") private Integer firstDayTimes;
+    @Column(name = "CD_FREQ") private String frequencyCode;
 
     public void assignInfusionGroup(Long groupId, String rateText) {
         requireStatus("DRAFT", "INPATIENT_ORDER_NOT_DRAFT", "只有草稿医嘱可以加入输液组");
@@ -46,8 +49,18 @@ public class InpatientOrderWorkflow {
         this.infusionRateText = rateText;
     }
 
+    public void configureSchedule(Instant plannedStartAt, Integer firstDayTimes, String frequencyCode) {
+        requireStatus("DRAFT", "INPATIENT_ORDER_NOT_DRAFT", "只有草稿医嘱可以配置开立计划参数");
+        this.plannedStartAt = plannedStartAt;
+        this.firstDayTimes = firstDayTimes;
+        this.frequencyCode = frequencyCode;
+    }
+
     public Long infusionGroupId() { return infusionGroupId; }
     public String infusionRateText() { return infusionRateText; }
+    public Instant plannedStartAt() { return plannedStartAt; }
+    public Integer firstDayTimes() { return firstDayTimes; }
+    public String frequencyCode() { return frequencyCode; }
 
     protected InpatientOrderWorkflow() {
     }
@@ -79,6 +92,15 @@ public class InpatientOrderWorkflow {
         touch(actorId);
     }
 
+    public void withdraw(long expectedRevision, Long actorId) {
+        requireRevision(expectedRevision);
+        requireStatus("SIGNED", "INPATIENT_ORDER_NOT_SIGNED", "只有已签署且未核对的医嘱可以撤回签署");
+        this.workflowStatus = "DRAFT";
+        this.signedBy = null;
+        this.signedAt = null;
+        touch(actorId);
+    }
+
     public void verify(long expectedRevision, Long actorId) {
         requireRevision(expectedRevision);
         requireStatus("SIGNED", "INPATIENT_ORDER_NOT_SIGNED", "只有已签署医嘱可以核对");
@@ -95,13 +117,22 @@ public class InpatientOrderWorkflow {
     }
 
     public void stop(long expectedRevision, Long actorId, String reason) {
+        stop(expectedRevision, actorId, reason, Instant.now());
+    }
+
+    public void stop(long expectedRevision, Long actorId, String reason, Instant effectiveStoppedAt) {
         requireRevision(expectedRevision);
         requireStatus("ACTIVE", "INPATIENT_ORDER_NOT_ACTIVE", "只有执行中的医嘱可以停止");
         this.workflowStatus = "STOPPED";
         this.stoppedBy = actorId;
-        this.stoppedAt = Instant.now();
+        this.stoppedAt = effectiveStoppedAt != null ? effectiveStoppedAt : Instant.now();
         this.stopReason = reason;
         touch(actorId);
+    }
+
+    public void requireDeletableDraft(long expectedRevision) {
+        requireRevision(expectedRevision);
+        requireStatus("DRAFT", "INPATIENT_ORDER_NOT_DRAFT", "只有草稿状态的医嘱可以删除");
     }
 
     public void verifyStop(long expectedRevision, Long actorId) {

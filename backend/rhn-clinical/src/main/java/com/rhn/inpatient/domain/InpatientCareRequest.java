@@ -26,6 +26,7 @@ public class InpatientCareRequest {
     @Column(name = "CD_REQ_NO") private String requestNo;
     @Column(name = "SD_REQ_KIND", nullable = false) private String requestKind;
     @Enumerated(EnumType.STRING) @Column(name = "SD_STATUS", nullable = false) private InpatientCareRequestStatus status;
+    @Column(name = "CD_PRI", nullable = false) private String priorityCode;
     @Column(name = "ID_CATALOG_ITEM") private Long catalogItemId;
     @Column(name = "ID_ORG_EXEC", nullable = false) private Long performerOrganizationId;
     @Column(name = "ID_DEPT_EXEC", nullable = false) private Long performerDepartmentId;
@@ -81,6 +82,7 @@ public class InpatientCareRequest {
     public String requestNo() { return requestNo; }
     public String requestKind() { return requestKind; }
     public InpatientCareRequestStatus status() { return status; }
+    public String priorityCode() { return priorityCode; }
     public Long catalogItemId() { return catalogItemId; }
     public Long performerOrganizationId() { return performerOrganizationId; }
     public Long performerDepartmentId() { return performerDepartmentId; }

@@ -37,9 +37,16 @@ public interface EncounterDiagnosisDirectory {
 
     record DiagnosisInput(String code, String display, String diagnosisType, String verificationStatus,
                           @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) Long conceptId,
-                          @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String diagnosisDomain) {
+                          @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String diagnosisDomain,
+                          @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String clinicalNote,
+                          @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String admissionCondition,
+                          @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String treatmentOutcome) {
+        public DiagnosisInput(String code, String display, String diagnosisType, String verificationStatus,
+                              Long conceptId, String diagnosisDomain) {
+            this(code, display, diagnosisType, verificationStatus, conceptId, diagnosisDomain, null, null, null);
+        }
         public DiagnosisInput(String code, String display, String diagnosisType, String verificationStatus) {
-            this(code, display, diagnosisType, verificationStatus, null, null);
+            this(code, display, diagnosisType, verificationStatus, null, null, null, null, null);
         }
         public DiagnosisInput(String code, String display, String diagnosisType) {
             this(code, display, diagnosisType, "CONFIRMED");
@@ -48,10 +55,19 @@ public interface EncounterDiagnosisDirectory {
 
     record DiagnosisSnapshot(
             Long id, Long encounterId, String diagnosisStage, String code, String display, String diagnosisType,
-            String verificationStatus, String diagnosisStatus, Long conceptId, String diagnosisDomain) {
+            String verificationStatus, String diagnosisStatus, Long conceptId, String diagnosisDomain,
+            int sortOrder, String clinicalNote, String admissionCondition, String treatmentOutcome,
+            java.time.Instant recordedAt, Long updatedBy) {
+        public DiagnosisSnapshot(Long id, Long encounterId, String diagnosisStage, String code, String display,
+                                 String diagnosisType, String verificationStatus, String diagnosisStatus,
+                                 Long conceptId, String diagnosisDomain) {
+            this(id, encounterId, diagnosisStage, code, display, diagnosisType, verificationStatus, diagnosisStatus,
+                    conceptId, diagnosisDomain, 0, null, null, null, null, null);
+        }
         public DiagnosisSnapshot(Long id, Long encounterId, String diagnosisStage, String code, String display,
                                  String diagnosisType, String verificationStatus, String diagnosisStatus) {
-            this(id, encounterId, diagnosisStage, code, display, diagnosisType, verificationStatus, diagnosisStatus, null, null);
+            this(id, encounterId, diagnosisStage, code, display, diagnosisType, verificationStatus, diagnosisStatus,
+                    null, null, 0, null, null, null, null, null);
         }
     }
 }

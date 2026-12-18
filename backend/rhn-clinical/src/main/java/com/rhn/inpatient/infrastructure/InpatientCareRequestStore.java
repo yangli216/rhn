@@ -82,10 +82,18 @@ public class InpatientCareRequestStore {
                 && ("LABORATORY".equals(resolved.serviceType()) || "EXAMINATION".equals(resolved.serviceType()))
                 ? numbers.next("service-request", new BusinessNumberContext(
                         input.tenantId(), input.organizationId(), performerDepartmentId)) : null;
+        String priorityCode = defaultText(normalize(input.priorityCode()), "ROUTINE");
+        BigDecimal serviceQuantity = "SERVICE".equals(input.orderCategory()) && input.quantity() != null
+                ? input.quantity() : BigDecimal.ONE;
+        BigDecimal totalAmount = resolved.unitPrice() == null ? null
+                : ("SERVICE".equals(input.orderCategory())
+                        ? resolved.unitPrice().multiply(serviceQuantity)
+                        : resolved.unitPrice());
         MapSqlParameterSource values = new MapSqlParameterSource()
                 .addValue("id", requestId).addValue("tenantId", input.tenantId())
                 .addValue("residentId", input.residentId()).addValue("encounterId", input.encounterId())
                 .addValue("requestNo", requestNo, Types.VARCHAR).addValue("requestKind", requestKind)
+                .addValue("priorityCode", priorityCode)
                 .addValue("catalogItemId", resolved.catalogItemId()).addValue("organizationId", input.organizationId())
                 .addValue("departmentId", performerDepartmentId)
                 .addValue("requestingOrganizationId", input.organizationId())
@@ -99,7 +107,7 @@ public class InpatientCareRequestStore {
                 .addValue("adoptionId", resolved.adoptionId()).addValue("adoptionRevision", resolved.adoptionRevision())
                 .addValue("priceId", resolved.priceId()).addValue("priceRevision", resolved.priceRevision())
                 .addValue("priceType", resolved.priceType()).addValue("unitPrice", resolved.unitPrice())
-                .addValue("totalAmount", resolved.unitPrice()).addValue("currencyCode", resolved.currencyCode())
+                .addValue("totalAmount", totalAmount).addValue("currencyCode", resolved.currencyCode())
                 .addValue("attributeSnapshot", resolved.attributeSnapshot()).addValue("attributeHash", resolved.attributeHash())
                 .addValue("attributeResolvedAt", resolved.attributeResolvedAt().atOffset(ZoneOffset.UTC),
                         Types.TIMESTAMP_WITH_TIMEZONE)
@@ -117,7 +125,7 @@ public class InpatientCareRequestStore {
                     JSON_STD_MAP_SNAP
                 ) values (
                     :id, 0, :tenantId, :residentId, :encounterId, :requestNo, :requestKind,
-                    'DRAFT', 'ORDER', 'ROUTINE', :catalogItemId, null,
+                    'DRAFT', 'ORDER', :priorityCode, :catalogItemId, null,
                     :organizationId, :departmentId, :requestingOrganizationId, :requestingDepartmentId, :businessDate, :authoredAt,
                     :actorId, :reason, null, null, null,
                     :itemCode, :itemName, :unitCode,
@@ -136,12 +144,13 @@ public class InpatientCareRequestStore {
         List<RequestDetails> values = jdbc.query("""
                 select ID_MED as medication_id, CD_MED_SNAP as medication_code_snapshot, NA_MED_SNAP as medication_name_snapshot,
                        QTY_DOSE_VAL, DOSE_UNIT, CD_ROUTE as route_code, CD_FREQ as frequency_code, FG_SELF_PRVDD as self_provided,
-                       QTY_ORDERED as quantity, QTY_UNIT as quantity_unit, QTY_BASE as base_quantity, BASE_UNIT from RHN_EX_MED_REQ where ID_TNT = :tenantId and ID_CARE_REQ = :requestId
+                       QTY_ORDERED as quantity, QTY_UNIT as quantity_unit, QTY_BASE as base_quantity, BASE_UNIT,
+                       PREP_SPEC_SNAP, NA_MFR_SNAP from RHN_EX_MED_REQ where ID_TNT = :tenantId and ID_CARE_REQ = :requestId
                 """, new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("requestId", requestId),
                 (result, row) -> new RequestDetails(result.getLong(1), result.getString(2), result.getString(3),
                         result.getBigDecimal(4), result.getString(5), result.getString(6), result.getString(7),
                         result.getBoolean(8), result.getBigDecimal(9), result.getString(10),
-                        result.getBigDecimal(11), result.getString(12)));
+                        result.getBigDecimal(11), result.getString(12), result.getString(13), result.getString(14)));
         return values.isEmpty() ? RequestDetails.EMPTY : values.getFirst();
     }
 
@@ -158,15 +167,32 @@ public class InpatientCareRequestStore {
                 select ID_CARE_REQ as request_id, ID_MED as medication_id, CD_MED_SNAP as medication_code_snapshot,
                        NA_MED_SNAP as medication_name_snapshot, QTY_DOSE_VAL, DOSE_UNIT, CD_ROUTE as route_code,
                        CD_FREQ as frequency_code, FG_SELF_PRVDD as self_provided, QTY_ORDERED as quantity,
-                       QTY_UNIT as quantity_unit, QTY_BASE as base_quantity, BASE_UNIT
+                       QTY_UNIT as quantity_unit, QTY_BASE as base_quantity, BASE_UNIT, PREP_SPEC_SNAP, NA_MFR_SNAP
                 from RHN_EX_MED_REQ where ID_TNT = :tenantId and ID_CARE_REQ in (:requestIds)
                 """, new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("requestIds", ids),
                 (rs, row) -> new RequestDetailsRow(rs.getLong(1), new RequestDetails(rs.getLong(2), rs.getString(3),
                         rs.getString(4), rs.getBigDecimal(5), rs.getString(6), rs.getString(7), rs.getString(8),
                         rs.getBoolean(9), rs.getBigDecimal(10), rs.getString(11), rs.getBigDecimal(12),
-                        rs.getString(13))))
+                        rs.getString(13), rs.getString(14), rs.getString(15))))
                 .forEach(row -> result.putIfAbsent(row.requestId(), row.details()));
         ids.forEach(id -> result.putIfAbsent(id, RequestDetails.EMPTY));
+        return result;
+    }
+
+    public Map<Long, ServiceDetails> serviceDetailsByRequest(Long tenantId, Collection<Long> requestIds) {
+        Map<Long, ServiceDetails> result = new LinkedHashMap<>();
+        if (tenantId == null || requestIds == null || requestIds.isEmpty()) return result;
+        List<Long> ids = requestIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) return result;
+        jdbc.query("""
+                select ID_CARE_REQ as request_id, SD_SVC_TYPE_SNAP as service_type_snapshot,
+                       SD_SPEC_TYPE_SNAP as specimen_type_snapshot, SD_EXAM_TYPE_SNAP as examination_type_snapshot,
+                       QTY_ORDERED as quantity
+                from RHN_EX_SVC_REQ where ID_TNT = :tenantId and ID_CARE_REQ in (:requestIds)
+                """, new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("requestIds", ids),
+                (rs, row) -> new ServiceDetailsRow(rs.getLong(1), new ServiceDetails(
+                        rs.getString(2), rs.getString(3), rs.getString(4), rs.getBigDecimal(5))))
+                .forEach(row -> result.putIfAbsent(row.requestId(), row.details()));
         return result;
     }
 
@@ -182,6 +208,15 @@ public class InpatientCareRequestStore {
         return values.getFirst();
     }
 
+    public void deleteDraftFacts(Long tenantId, Long requestId) {
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("tenantId", tenantId)
+                .addValue("requestId", requestId);
+        jdbc.update("delete from RHN_EX_MED_REQ where ID_TNT = :tenantId and ID_CARE_REQ = :requestId", params);
+        jdbc.update("delete from RHN_EX_SVC_REQ where ID_TNT = :tenantId and ID_CARE_REQ = :requestId", params);
+        jdbc.update("delete from RHN_EX_CARE_REQ where ID_TNT = :tenantId and ID_CARE_REQ = :requestId", params);
+    }
+
     private ResolvedItem resolve(CreateFact input, LocalDate businessDate) {
         if ("NURSING".equals(input.orderCategory()) && input.catalogItemId() == null) {
             String name = Strings.trimToNull(input.itemName());
@@ -189,7 +224,7 @@ public class InpatientCareRequestStore {
             String code = Strings.trimToNull(input.itemCode());
             return new ResolvedItem(null, null, code == null ? "NURSING" : code, name, "次",
                     null, null, null, null, null, null, null, null, null, null,
-                    "{}", EMPTY_JSON_HASH, Instant.now(), "[]", null, null, null, null);
+                    "{}", EMPTY_JSON_HASH, Instant.now(), "[]", null, null, null, null, null);
         }
         if (input.catalogItemId() == null) {
             throw badRequest("INPATIENT_CATALOG_ITEM_REQUIRED", "药品或诊疗项目不能为空");
@@ -234,7 +269,7 @@ public class InpatientCareRequestStore {
                 price == null ? null : price.currencyCode(),
                 jsonCodec.write(attributes.jsonItemAttrSnapshot()), attributes.hashItemAttrSnapshot(),
                 attributes.resolvedAt(), jsonCodec.write(mappings), medication,
-                item.serviceType(), item.specimenType(), item.examinationType());
+                item.serviceType(), item.specimenType(), item.examinationType(), item.manufacturerName());
     }
 
     private void insertMedication(Long requestId, CreateFact input, ResolvedItem resolved, LocalDate businessDate) {
@@ -261,13 +296,14 @@ public class InpatientCareRequestStore {
                 .addValue("routeName", routeSnapshot.name()).addValue("routeExecutionType", routeSnapshot.executionType())
                 .addValue("frequency", frequency).addValue("unit", resolved.unitCode())
                 .addValue("substitutionAllowed", Boolean.FALSE, Types.BOOLEAN)
-                .addValue("selfProvided", Boolean.FALSE, Types.BOOLEAN)
+                .addValue("selfProvided", Boolean.TRUE.equals(input.selfProvided()), Types.BOOLEAN)
                 .addValue("instruction", Strings.trimToNull(input.instructions())).addValue("medicationCode", medication.code())
                 .addValue("medicationName", medication.name()).addValue("medicationType", medication.medicationType())
                 .addValue("doseForm", medication.doseForm()).addValue("spec", medication.preparationSpec())
                 .addValue("preparationUnit", medication.preparationUnit())
                 .addValue("skinTest", medication.skinTestRequired()).addValue("antimicrobial", medication.antimicrobial())
                 .addValue("antimicrobialLevel", medication.antimicrobialLevel())
+                .addValue("manufacturerName", Strings.trimToNull(resolved.manufacturerName()))
                 .addValue("snapshot", jsonCodec.write(semantics.freeze(input.tenantId(), medication,
                         resolved.catalogItemId(), routeSnapshot, frequencySnapshot, dose, doseUnit, null, null, businessDate)));
         jdbc.update("""
@@ -280,29 +316,31 @@ public class InpatientCareRequestStore {
                     CD_MED_SNAP, NA_MED_SNAP, SD_MED_TYPE_SNAP,
                     DOSE_FORM_SNAP, PREP_SPEC_SNAP, PREP_UNIT_SNAP,
                     FG_SKIN_TEST_RQD_SNAP, FG_ANTIMIC_SNAP, SD_ANTIMIC_LEVEL_SNAP,
-                    MED_SNAP
+                    MED_SNAP, NA_MFR_SNAP
                 ) values (
                     :requestId, :tenantId, :medicationId, :dose, :doseUnit,
                     :routeId, :route, :routeName, :routeExecutionType, 'RESOLVED', :frequency, :frequencyId, :frequencyName, :frequencySnapshot,
                     1, :unit, 1, :unit, 1, :substitutionAllowed, :selfProvided, :instruction,
                     :medicationCode, :medicationName, :medicationType,
                     :doseForm, :spec, :preparationUnit, :skinTest, :antimicrobial,
-                    :antimicrobialLevel, :snapshot
+                    :antimicrobialLevel, :snapshot, :manufacturerName
                 )
                 """, values);
     }
 
     private void insertService(Long requestId, CreateFact input, ResolvedItem resolved) {
+        BigDecimal quantity = input.quantity() == null ? BigDecimal.ONE : input.quantity();
         jdbc.update("""
                 insert into RHN_EX_SVC_REQ (
                     ID_CARE_REQ, ID_TNT, SD_SVC_TYPE_SNAP, SD_SPEC_TYPE_SNAP,
                     SD_EXAM_TYPE_SNAP, QTY_ORDERED, DES_CLIN_DESCR
                 ) values (
-                    :requestId, :tenantId, :serviceType, :specimenType, :examinationType, 1, :description
+                    :requestId, :tenantId, :serviceType, :specimenType, :examinationType, :quantity, :description
                 )
                 """, new MapSqlParameterSource().addValue("requestId", requestId)
                 .addValue("tenantId", input.tenantId()).addValue("serviceType", resolved.serviceType())
                 .addValue("specimenType", resolved.specimenType()).addValue("examinationType", resolved.examinationType())
+                .addValue("quantity", quantity)
                 .addValue("description", Strings.trimToNull(input.instructions())));
     }
 
@@ -326,16 +364,27 @@ public class InpatientCareRequestStore {
                              Long organizationId, Long departmentId, String orderCategory,
                              Long catalogItemId, String itemCode, String itemName,
                              BigDecimal dosageAmount, String dosageUnit, String routeCode,
-                             String frequencyCode, String instructions, Long actorId) {
+                             String frequencyCode, String instructions, Long actorId,
+                             String priorityCode, Boolean selfProvided, BigDecimal quantity) {
+        public CreateFact(Long tenantId, Long episodeId, Long encounterId, Long residentId,
+                          Long organizationId, Long departmentId, String orderCategory,
+                          Long catalogItemId, String itemCode, String itemName,
+                          BigDecimal dosageAmount, String dosageUnit, String routeCode,
+                          String frequencyCode, String instructions, Long actorId) {
+            this(tenantId, episodeId, encounterId, residentId, organizationId, departmentId, orderCategory,
+                    catalogItemId, itemCode, itemName, dosageAmount, dosageUnit, routeCode, frequencyCode,
+                    instructions, actorId, "ROUTINE", Boolean.FALSE, null);
+        }
     }
 
     public record RequestDetails(Long medicationId, String medicationCode, String medicationName,
                                  BigDecimal dosageAmount, String dosageUnit,
                                  String routeCode, String frequencyCode, boolean selfProvided,
                                  BigDecimal quantity, String quantityUnit,
-                                 BigDecimal baseQuantity, String baseUnit) {
+                                 BigDecimal baseQuantity, String baseUnit,
+                                 String spec, String manufacturerName) {
         public static final RequestDetails EMPTY = new RequestDetails(
-                null, null, null, null, null, null, null, false, null, null, null, null);
+                null, null, null, null, null, null, null, false, null, null, null, null, null, null);
     }
 
     public record ServiceDetails(String serviceType, String specimenType, String examinationType,
@@ -345,12 +394,16 @@ public class InpatientCareRequestStore {
     private record RequestDetailsRow(Long requestId, RequestDetails details) {
     }
 
+    private record ServiceDetailsRow(Long requestId, ServiceDetails details) {
+    }
+
     private record ResolvedItem(Long catalogItemId, Long medicationId, String itemCode, String itemName,
                                 String unitCode, String localCode, String localName, Long adoptionId,
                                 Long adoptionRevision, Long defaultDepartmentId,
                                 Long priceId, Long priceRevision, String priceType,
                                 BigDecimal unitPrice, String currencyCode, String attributeSnapshot, String attributeHash,
                                 Instant attributeResolvedAt, String mappingSnapshot, MedicationSnapshot medication,
-                                String serviceType, String specimenType, String examinationType) {
+                                String serviceType, String specimenType, String examinationType,
+                                String manufacturerName) {
     }
 }

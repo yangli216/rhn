@@ -248,8 +248,8 @@ function BillingShellFrame({ title, actions, billing, account, children }: {
   account?: InpatientBillingAccount
   children: ReactNode
 }) {
-  return <WorkspaceColumns columns="minmax(0, 1fr)">
-    <WorkspacePane label={title} header={<PanelHead title={title} actions={actions} />}>
+  return <WorkspaceColumns flush columns="minmax(0, 1fr)">
+    <WorkspacePane embedded label={title} header={<PanelHead title={title} actions={actions} />}>
       {billing.isPending || billing.isFetching ? <LoadingState label="正在汇总住院费用…" /> : billing.error ? <>
         <Alert>{errorMessage(billing.error)}</Alert>
         <Button variant="secondary" onClick={() => void billing.refetch()}>重新读取住院费用</Button>

@@ -22,14 +22,13 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  padding-inline: var(--space-1);
+  gap: 0;
+  padding: 0 var(--space-1) 0 var(--space-2);
   /* ui-allow: 多患者页签轻量圆角 */
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   /* ui-allow: 未选中页签透明底色不抢一级导航重心 */
   background: transparent;
-  /* ui-allow: 预留透明边框防切换跳动 */
-  border: 1px solid transparent;
+  transition: background-color var(--motion-fast);
 }
 
 .inpatient-open-episode:hover {
@@ -38,24 +37,43 @@
 }
 
 .inpatient-open-episode.is-active {
-  /* ui-allow: 当前激活患者页签柔和品牌浅底 */
+  /* ui-allow: 当前激活患者页签柔和品牌浅底（无外框，避免贴近顶栏边缘） */
   background: var(--color-brand-soft);
-  /* ui-allow: 当前激活患者页签柔边框 */
-  border-color: color-mix(in srgb, var(--color-brand-primary) 28%, transparent);
 }
 
-.inpatient-open-episode__dot {
-  width: var(--space-2);
-  height: var(--space-2);
-  /* ui-allow: 页签异常/草稿提示圆点 */
-  border-radius: var(--radius-round);
-  /* ui-allow: 提示圆点默认信息色 */
-  background: var(--color-info);
+.inpatient-open-episode .inpatient-open-episode__trigger {
+  padding-inline: var(--space-1);
+  /* ui-allow: 会话页签文字默认次级色，不与左侧一级 Tab 抢重心 */
+  color: var(--color-text-secondary);
+  /* ui-allow: 会话页签常规字重 */
+  font-weight: var(--font-weight-medium);
 }
 
-.inpatient-open-episode__dot.is-danger {
-  /* ui-allow: 危重/欠费患者提示圆点危险色 */
-  background: var(--color-danger);
+.inpatient-open-episode .inpatient-open-episode__trigger:hover:not(:disabled) {
+  /* ui-allow: 悬停背景由外层会话胶囊统一承接，避免内部按钮叠双层底色 */
+  background: transparent;
+  /* ui-allow: 悬停态文字加深 */
+  color: var(--color-text-primary);
+}
+
+.inpatient-open-episode.is-active .inpatient-open-episode__trigger {
+  /* ui-allow: 当前激活患者页签品牌强调色 */
+  color: var(--color-brand-strong);
+  /* ui-allow: 当前激活患者页签半粗字重 */
+  font-weight: var(--font-weight-semibold);
+}
+
+.inpatient-open-episodes .inpatient-open-episode__close {
+  padding-inline: var(--space-1);
+  /* ui-allow: 关闭按钮默认弱化 */
+  color: var(--color-text-secondary);
+}
+
+.inpatient-open-episodes .inpatient-open-episode__close:hover:not(:disabled) {
+  /* ui-allow: 关闭按钮悬停轻底色 */
+  background: color-mix(in srgb, var(--color-brand-primary) 12%, transparent);
+  /* ui-allow: 关闭按钮悬停文字强调 */
+  color: var(--color-text-primary);
 }
 
 /* 床位卡片视图：工具栏、L0 画布与底栏均已沉淀至 FilterToolbar / ClinicalBedCardGrid / StatusFooterBar */

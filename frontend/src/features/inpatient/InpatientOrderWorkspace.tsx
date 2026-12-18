@@ -7,6 +7,7 @@ import type {
   InpatientOrderCategory,
   InpatientOrderDraftInput,
   InpatientOrderDurationType,
+  InpatientOrderPriorityCode,
   InpatientMedicationClosure,
   InpatientOrderTask,
 } from '../../shared/api/inpatientApi'
@@ -25,9 +26,27 @@ import { errorMessage, type RhnApi } from '../../shared/rhnApi'
 import { doctorOrderFilters, useDoctorOrders, type DoctorOrderFilter } from './InpatientOrderProgress'
 import { useDoctorEdit } from './useDoctorStationGuard'
 import { InpatientNursingPrintDialog } from './InpatientNursingPrintDialog'
+import { InpatientOrderSheetPanel } from './InpatientOrderSheetPanel'
+import { InpatientInlineComposerRow } from './InpatientInlineComposerRow'
 import { resolveDispensableProduct } from '../outpatient/PrescriptionListEditor'
 import { MedicalInsertViewerModal } from '../../shared/clinical/MedicalInsertViewerModal'
 import { groupInpatientOrders, type GroupedInpatientOrder } from './inpatientOrderGroups'
+import {
+  cloneOrdersToPendingDrafts,
+  computePendingGroupMeta,
+  INPATIENT_NURSING_PRESETS,
+  inpatientOrderPriorityLabel,
+  submitPendingInpatientOrderDrafts,
+  validatePendingInpatientOrderDrafts,
+  type PendingGroupMeta,
+  type PendingInpatientOrderDraft,
+} from './inpatientOrderDraftQueue'
+import {
+  advanceOnEnter,
+  focusInpatientControlAfterSelection,
+  focusInpatientSmartSearch,
+  inpatientOrderFieldId,
+} from './inpatientOrderKeyboard'
 import {
   Alert,
   Button,
@@ -35,6 +54,7 @@ import {
   ClinicalResourceSearch,
   DataTable,
   DescriptionList,
+  Dialog,
   EmptyState,
   FilterToolbar,
   FormField,
@@ -74,12 +94,13 @@ type BatchExecutionResult = {
 }
 
 /** 住院医嘱面板：作为 InpatientStationTabPanel（fill）的内容，填满高度，滚动只发生在各自的 WorkspacePane / TableShell 内。 */
-export function InpatientOrderWorkspace({ api, episode, fixedWorkbench, nurseArea, initialFilter }: {
+export function InpatientOrderWorkspace({ api, episode, fixedWorkbench, nurseArea, initialFilter, orderSheetScope }: {
   api: RhnApi
   episode: InpatientEpisode
   initialFilter?: DoctorOrderFilter
   fixedWorkbench?: InpatientOrderWorkbench
   nurseArea?: InpatientNurseArea
+  orderSheetScope?: string
 }) {
   const queryClient = useQueryClient()
   const [workbench, setWorkbench] = useState<InpatientOrderWorkbench>(fixedWorkbench ?? 'DOCTOR')
@@ -126,12 +147,18 @@ export function InpatientOrderWorkspace({ api, episode, fixedWorkbench, nurseAre
     return api.inpatient.signOrder(order.id, order.revision, `ORDER-SIGN-${crypto.randomUUID()}`,
       allergyReviewConfirmed, allergyOverrideReason)
   }, onSuccess: refresh })
+  const withdraw = useMutation({ mutationFn: (value: InpatientOrder) => api.inpatient.withdrawOrder(
+    value.id, value.revision, `ORDER-WITHDRAW-${crypto.randomUUID()}`), onSuccess: refresh })
+  const deleteDraft = useMutation({ mutationFn: (value: InpatientOrder) => api.inpatient.deleteOrderDraft(
+    value.id, value.revision), onSuccess: refresh })
   const verify = useMutation({ mutationFn: (value: InpatientOrder) => api.inpatient.verifyOrder(
     value.id, value.revision, `ORDER-VERIFY-${crypto.randomUUID()}`), onSuccess: refresh })
   const plan = useMutation({ mutationFn: ({ order, times }: { order: InpatientOrder; times: string[] }) => api.inpatient.planOrder(
     order.id, order.revision, times, `ORDER-PLAN-${crypto.randomUUID()}`), onSuccess: refresh })
-  const stop = useMutation({ mutationFn: ({ order, reason }: { order: InpatientOrder; reason: string }) => api.inpatient.stopOrder(
-    order.id, order.revision, reason, `ORDER-STOP-${crypto.randomUUID()}`), onSuccess: refresh })
+  const stop = useMutation({ mutationFn: ({ order, reason, stoppedAt }: { order: InpatientOrder; reason: string; stoppedAt?: string }) =>
+    stoppedAt
+      ? api.inpatient.stopOrder(order.id, order.revision, reason, `ORDER-STOP-${crypto.randomUUID()}`, stoppedAt)
+      : api.inpatient.stopOrder(order.id, order.revision, reason, `ORDER-STOP-${crypto.randomUUID()}`), onSuccess: refresh })
   const execute = useMutation({ mutationFn: ({ task, note }: { task: InpatientOrderTask; note?: string }) => api.inpatient.executeOrderTask(
     task.id, task.revision, 'COMPLETED', note, `ORDER-TASK-EXECUTE-${crypto.randomUUID()}`), onSuccess: refresh })
   const executeMany = useMutation({
@@ -161,9 +188,10 @@ export function InpatientOrderWorkspace({ api, episode, fixedWorkbench, nurseAre
   const pendingVerification = orders.filter((value) => value.status === 'SIGNED')
   const pendingTasks = tasks.filter((value) => value.status === 'PLANNED')
   const error = ordersQuery.error || tasksQuery.error || allergiesQuery.error
-    || create.error || sign.error || verify.error || plan.error
+    || sign.error || withdraw.error || deleteDraft.error || verify.error || plan.error
     || stop.error || execute.error || skip.error
-  const busy = create.isPending || sign.isPending || verify.isPending || plan.isPending || stop.isPending
+  const busy = create.isPending || sign.isPending || withdraw.isPending || deleteDraft.isPending
+    || verify.isPending || plan.isPending || stop.isPending
     || execute.isPending || executeMany.isPending || skip.isPending
 
   const heading = fixedWorkbench === 'NURSE' && nurseArea === 'EXECUTION' ? '医嘱核对与执行'
@@ -182,14 +210,17 @@ export function InpatientOrderWorkspace({ api, episode, fixedWorkbench, nurseAre
       {(ordersQuery.isPending || tasksQuery.isPending) ? <LoadingState label="正在加载住院医嘱…" /> : workbench === 'DOCTOR'
         ? <DoctorOrderWorkbench key={episode.id} initialFilter={initialFilter} api={api} episode={episode} orders={orders} readOnly={readOnly} busy={busy}
           embedded={fixedWorkbench === 'DOCTOR'}
+          orderSheetScope={orderSheetScope ?? episode.departmentId}
           statusBadge={statusBadge}
           deliveries={wardDeliveries} allergies={allergiesQuery.data ?? []}
           allergyLoading={allergiesQuery.isPending} allergyError={allergiesQuery.error}
           onCreate={(input) => create.mutateAsync(input)}
           onSign={(order, allergyReviewConfirmed, allergyOverrideReason) =>
             sign.mutateAsync({ order, allergyReviewConfirmed, allergyOverrideReason })}
+          onWithdraw={(order) => withdraw.mutateAsync(order)}
+          onDeleteDraft={(order) => deleteDraft.mutateAsync(order)}
           onPlan={(order, times) => plan.mutateAsync({ order, times })}
-          onStop={(order, reason) => stop.mutateAsync({ order, reason })} />
+          onStop={(order, reason, stoppedAt) => stop.mutateAsync({ order, reason, stoppedAt })} />
         : <NurseOrderWorkbench api={api} episode={episode} orders={pendingVerification} tasks={tasks}
           embedded={fixedWorkbench === 'NURSE'}
           statusBadge={statusBadge}
@@ -203,7 +234,7 @@ export function InpatientOrderWorkspace({ api, episode, fixedWorkbench, nurseAre
 }
 
 export function DoctorOrderWorkbench({ initialFilter = 'ALL', api, episode, orders, deliveries, allergies, allergyLoading, allergyError,
-  readOnly, busy, embedded = false, statusBadge, onCreate, onSign, onPlan, onStop }: {
+  readOnly, busy, embedded = false, orderSheetScope, statusBadge, onCreate, onSign, onWithdraw, onDeleteDraft, onPlan, onStop }: {
   api: RhnApi
   episode: InpatientEpisode
   orders: InpatientOrder[]
@@ -215,17 +246,39 @@ export function DoctorOrderWorkbench({ initialFilter = 'ALL', api, episode, orde
   readOnly: boolean
   busy: boolean
   embedded?: boolean
+  orderSheetScope?: string
   statusBadge?: ReactNode
-  onCreate: (input: InpatientOrderDraftInput) => Promise<unknown>
+  onCreate: (input: InpatientOrderDraftInput) => Promise<InpatientOrder>
   onSign: (order: InpatientOrder, allergyReviewConfirmed?: boolean,
     allergyOverrideReason?: string) => Promise<unknown>
+  onWithdraw: (order: InpatientOrder) => Promise<unknown>
+  onDeleteDraft: (order: InpatientOrder) => Promise<unknown>
   onPlan: (order: InpatientOrder, times: string[]) => Promise<unknown>
-  onStop: (order: InpatientOrder, reason: string) => Promise<unknown>
+  onStop: (order: InpatientOrder, reason: string, stoppedAt?: string) => Promise<unknown>
 }) {
   const [filter, setFilter] = useState<DoctorOrderFilter>(initialFilter)
   const [durationFilter, setDurationFilter] = useState<'ALL' | InpatientOrderDurationType>('ALL')
   const [searchKeyword, setSearchKeyword] = useState('')
-  const [composerOpen, setComposerOpen] = useState(!readOnly)
+  const [quickDuration, setQuickDuration] = useState<InpatientOrderDurationType>('TEMPORARY')
+  const [quickPriority, setQuickPriority] = useState<InpatientOrderPriorityCode>('ROUTINE')
+  const [composerOpen, setComposerOpen] = useState(false)
+  const [composerDirty, setComposerDirty] = useState(false)
+  const [pendingDrafts, setPendingDrafts] = useState<PendingInpatientOrderDraft[]>([])
+  const [editingPendingId, setEditingPendingId] = useState<string | null>(null)
+  const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([])
+  const [batchBusy, setBatchBusy] = useState(false)
+  const [batchSignDialogOpen, setBatchSignDialogOpen] = useState(false)
+  const [batchAllergyReviewed, setBatchAllergyReviewed] = useState(false)
+  const [batchAllergyOverride, setBatchAllergyOverride] = useState('')
+  const [batchStopDialogOpen, setBatchStopDialogOpen] = useState(false)
+  const [batchStopReason, setBatchStopReason] = useState('病情变化，停止执行')
+  const [batchStopAt, setBatchStopAt] = useState('')
+  const [batchDeleteDialogOpen, setBatchDeleteDialogOpen] = useState(false)
+  const [savingQueue, setSavingQueue] = useState(false)
+  const [queueNotice, setQueueNotice] = useState('')
+  const [queueError, setQueueError] = useState('')
+  const [orderSheetOpen, setOrderSheetOpen] = useState(false)
+  const effectiveReadOnly = readOnly
   const [appendGroupTarget, setAppendGroupTarget] = useState<{
     groupId: string
     itemName: string
@@ -238,8 +291,63 @@ export function DoctorOrderWorkbench({ initialFilter = 'ALL', api, episode, orde
   const [batchSigning, setBatchSigning] = useState(false)
 
   useEffect(() => {
+    if (!queueNotice) return
+    const timer = globalThis.setTimeout(() => setQueueNotice(''), 4500)
+    return () => globalThis.clearTimeout(timer)
+  }, [queueNotice])
+
+  useEffect(() => {
+    if (!batchSignNotice) return
+    const timer = globalThis.setTimeout(() => setBatchSignNotice(''), 4500)
+    return () => globalThis.clearTimeout(timer)
+  }, [batchSignNotice])
+
+  useEffect(() => {
     setAppendGroupTarget(undefined)
-  }, [episode.id])
+    setComposerOpen(false)
+    setComposerDirty(false)
+    setPendingDrafts([])
+    setEditingPendingId(null)
+    setSelectedOrderIds([])
+    setBatchSignDialogOpen(false)
+    setBatchStopDialogOpen(false)
+    setBatchDeleteDialogOpen(false)
+    setQueueNotice('')
+    setQueueError('')
+    setOrderSheetOpen(false)
+  }, [episode.id, readOnly])
+
+  useEffect(() => {
+    const validIds = new Set(orders.map((order) => order.id))
+    setSelectedOrderIds((prev) => {
+      const next = prev.filter((id) => validIds.has(id))
+      return next.length === prev.length ? prev : next
+    })
+  }, [orders])
+
+  const routesQuery = useQuery({
+    queryKey: ['inpatient-medication-routes'],
+    queryFn: () => api.masterData.activeMedicationRoutes('INPATIENT'),
+    staleTime: 5 * 60 * 1000,
+    enabled: !readOnly,
+  })
+  const frequenciesQuery = useQuery({
+    queryKey: ['inpatient-order-frequencies', episode.organizationId, episode.departmentId],
+    queryFn: () => api.masterData.activeOrderFrequencies(
+      episode.organizationId, episode.departmentId, 'INPATIENT', 'MEDICATION'),
+    staleTime: 5 * 60 * 1000,
+    enabled: !readOnly,
+  })
+  const routesData = routesQuery.data ?? []
+  const routeOptions = useMemo(() => routesData.map((value) => ({
+    value: value.code, label: value.name, secondaryText: value.code,
+    searchKeywords: [value.code, value.name],
+  })), [routesData])
+  const frequencyOptions = useMemo(() => (frequenciesQuery.data ?? []).map((value) => ({
+    value: value.code, label: value.name,
+    secondaryText: `${value.code}${value.executionTimes.length ? ` · ${value.executionTimes.join('/')}` : ''}`,
+    searchKeywords: [value.code, value.shortName ?? ''],
+  })), [frequenciesQuery.data])
 
   const normalizedKeyword = searchKeyword.trim().toLowerCase()
   const matchesFilter = useCallback((order: InpatientOrder) => (filter === 'ALL' || order.status === filter)
@@ -263,15 +371,134 @@ export function DoctorOrderWorkbench({ initialFilter = 'ALL', api, episode, orde
     if (!stillDraft) setAppendGroupTarget(undefined)
   }, [appendGroupTarget, groupedOrders])
 
-  const requestLeave = useDoctorEdit('医嘱操作', false, busy || batchSigning)
-  const closeComposer = () => {
-    const finishClose = () => {
-      setComposerOpen(false)
-      setAppendGroupTarget(undefined)
-    }
-    if (requestLeave) requestLeave('收起开立', finishClose, '新开医嘱')
-    else finishClose()
+  const pendingGroupMeta = useMemo(() => computePendingGroupMeta(pendingDrafts), [pendingDrafts])
+
+  useDoctorEdit('待保存医嘱', pendingDrafts.length > 0 || composerDirty, busy || batchSigning || savingQueue)
+
+  const commitComposerDraft = (draft: PendingInpatientOrderDraft) => {
+    setQueueError('')
+    setQueueNotice('')
+    setPendingDrafts((prev) => [...prev, draft])
+    setEditingPendingId(null)
+    setComposerOpen(true)
   }
+
+  const updatePendingDraft = (localId: string, patch: Partial<PendingInpatientOrderDraft>) => {
+    setQueueError('')
+    setPendingDrafts((prev) => prev.map((item) => (item.localId === localId ? { ...item, ...patch } : item)))
+  }
+
+  const removePendingDraft = (localId: string) => {
+    setPendingDrafts((prev) => prev
+      .filter((item) => item.localId !== localId)
+      .map((item) => (item.infusionGroupMode === 'LOCAL' && item.localInfusionGroupId === localId
+        ? { ...item, infusionGroupMode: 'NONE', localInfusionGroupId: undefined }
+        : item)))
+    setEditingPendingId((curr) => (curr === localId ? null : curr))
+  }
+
+  const clearPendingDrafts = () => {
+    setPendingDrafts([])
+    setEditingPendingId(null)
+    setQueueError('')
+    setQueueNotice('')
+  }
+
+  const submitPendingQueue = async (autoSign: boolean) => {
+    if (savingQueue || busy || batchSigning || pendingDrafts.length === 0) return
+    const validationError = validatePendingInpatientOrderDrafts(pendingDrafts)
+    if (validationError) {
+      setQueueError(validationError)
+      return
+    }
+    setSavingQueue(true)
+    setQueueError('')
+    setQueueNotice('')
+    try {
+      const result = await submitPendingInpatientOrderDrafts(
+        pendingDrafts,
+        episode.id,
+        onCreate,
+        errorMessage,
+      )
+      setPendingDrafts(result.remaining)
+      if (result.failures.length > 0) {
+        setQueueError(result.failures.map((item) => `${item.itemName}：${item.message}`).join('；'))
+      }
+      if (result.created.length > 0) {
+        if (filter !== 'ALL' && filter !== 'DRAFT') setFilter(autoSign ? 'ALL' : 'DRAFT')
+        if (!autoSign) {
+          setQueueNotice(`已保存 ${result.created.length} 条医嘱草稿。`)
+        } else {
+          let signed = 0
+          let skippedAllergy = 0
+          let signFailed = 0
+          for (const created of result.created) {
+            const canDirectSign = created.orderCategory !== 'MEDICATION'
+              || (!allergyLoading && !allergyError && drugAllergies.length === 0 && noKnownDrugAllergy)
+            if (!canDirectSign) {
+              skippedAllergy += 1
+              continue
+            }
+            try {
+              await onSign(created)
+              signed += 1
+            } catch {
+              signFailed += 1
+            }
+          }
+          const parts = [
+            `已保存 ${result.created.length} 条医嘱`,
+            signed > 0 ? `并签署 ${signed} 条` : '',
+            skippedAllergy > 0 ? `${skippedAllergy} 条药品医嘱需过敏复核（已保留为草稿，请核对签署）` : '',
+            signFailed > 0 ? `${signFailed} 条签署失败` : '',
+          ].filter(Boolean)
+          setQueueNotice(`${parts.join('；')}。`)
+        }
+      }
+    } finally {
+      setSavingQueue(false)
+    }
+  }
+
+  const submitPendingQueueRef = useRef(submitPendingQueue)
+  submitPendingQueueRef.current = submitPendingQueue
+
+  useEffect(() => {
+    if (effectiveReadOnly || orderSheetOpen || inspectMedicationName) return
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.isComposing) return
+      const key = event.key.toLowerCase()
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && key === 's') {
+        if (pendingDrafts.length === 0) return
+        event.preventDefault()
+        void submitPendingQueueRef.current(false)
+        return
+      }
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === 'Enter') {
+        if (pendingDrafts.length === 0) return
+        event.preventDefault()
+        void submitPendingQueueRef.current(true)
+        return
+      }
+      if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        if (key === 'n') {
+          event.preventDefault()
+          setComposerOpen(true)
+          setEditingPendingId(null)
+          focusInpatientSmartSearch(true)
+        } else if (key === 'l' && !appendGroupTarget) {
+          event.preventDefault()
+          setQuickDuration('LONG_TERM')
+        } else if (key === 't' && !appendGroupTarget) {
+          event.preventDefault()
+          setQuickDuration('TEMPORARY')
+        }
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [appendGroupTarget, effectiveReadOnly, inspectMedicationName, orderSheetOpen, pendingDrafts.length])
 
   const drugAllergies = allergies.filter((value) => value.assertionType === 'ALLERGY' && value.categoryCode === 'DRUG')
   const noKnownDrugAllergy = allergies.some((value) =>
@@ -310,6 +537,7 @@ export function DoctorOrderWorkbench({ initialFilter = 'ALL', api, episode, orde
 
   const startAppendInfusionGroup = (order: InpatientOrder) => {
     setComposerOpen(true)
+    setQuickDuration(order.durationType)
     setAppendGroupTarget({
       groupId: order.infusionGroupId ?? order.id,
       itemName: order.itemName,
@@ -319,59 +547,378 @@ export function DoctorOrderWorkbench({ initialFilter = 'ALL', api, episode, orde
     })
   }
 
+  const visibleOrders = useMemo(() => groupedOrders
+    .filter((entry) => matchesFilter(entry.order))
+    .map((entry) => entry.order), [groupedOrders, matchesFilter])
+  const selectedIdSet = useMemo(() => new Set(selectedOrderIds), [selectedOrderIds])
+  const selectedOrders = useMemo(() => orders.filter((order) => selectedIdSet.has(order.id)), [orders, selectedIdSet])
+  const allVisibleSelected = visibleOrders.length > 0 && visibleOrders.every((order) => selectedIdSet.has(order.id))
+  const someVisibleSelected = !allVisibleSelected && visibleOrders.some((order) => selectedIdSet.has(order.id))
+
+  const toggleOrderSelection = (target: InpatientOrder) => {
+    const linkedIds = target.infusionGroupId
+      ? orders.filter((item) => item.infusionGroupId === target.infusionGroupId).map((item) => item.id)
+      : [target.id]
+    setSelectedOrderIds((prev) => {
+      const next = new Set(prev)
+      const currentlySelected = linkedIds.every((id) => next.has(id))
+      for (const id of linkedIds) {
+        if (currentlySelected) next.delete(id)
+        else next.add(id)
+      }
+      return Array.from(next)
+    })
+  }
+
+  const toggleSelectAllVisible = () => {
+    if (visibleOrders.length === 0) return
+    setSelectedOrderIds((prev) => {
+      const next = new Set(prev)
+      if (allVisibleSelected) {
+        visibleOrders.forEach((order) => next.delete(order.id))
+      } else {
+        visibleOrders.forEach((order) => {
+          if (order.infusionGroupId) {
+            orders.filter((item) => item.infusionGroupId === order.infusionGroupId).forEach((item) => next.add(item.id))
+          } else {
+            next.add(order.id)
+          }
+        })
+      }
+      return Array.from(next)
+    })
+  }
+
+  const selectedDrafts = selectedOrders.filter((order) => order.status === 'DRAFT')
+  const selectedSigned = selectedOrders.filter((order) => order.status === 'SIGNED')
+  const selectedStoppable = selectedOrders.filter((order) => order.status === 'ACTIVE'
+    && (order.durationType === 'LONG_TERM' || !order.tasks.some((task) => task.status === 'EXECUTED')))
+  const selectedMedDrafts = selectedDrafts.filter((order) => order.orderCategory === 'MEDICATION')
+  const allergyRecorded = drugAllergies.length > 0 || noKnownDrugAllergy
+  const batchSignNeedsAllergyReview = selectedMedDrafts.length > 0 && (!allergyRecorded || drugAllergies.length > 0)
+  const batchMatchedAllergies = selectedMedDrafts.flatMap((order) =>
+    drugAllergies.filter((allergy) => allergy.substanceCode?.toLowerCase() === order.itemCode.toLowerCase()),
+  )
+  const uniqueBatchMatchedAllergies = [...new Map(batchMatchedAllergies.map((item) => [item.id, item])).values()]
+
+  const runBatchSignSelected = async (allergyConfirmed?: boolean, overrideReason?: string) => {
+    if (batchBusy || busy || selectedDrafts.length === 0) return
+    setBatchBusy(true)
+    setQueueError('')
+    let signed = 0
+    let failed = 0
+    try {
+      for (const order of selectedDrafts) {
+        try {
+          const isMed = order.orderCategory === 'MEDICATION'
+          await onSign(order, isMed && allergyConfirmed ? true : undefined, isMed ? overrideReason : undefined)
+          signed += 1
+        } catch {
+          failed += 1
+        }
+      }
+      setBatchSignDialogOpen(false)
+      setBatchAllergyReviewed(false)
+      setBatchAllergyOverride('')
+      setSelectedOrderIds([])
+      setBatchSignNotice([
+        signed > 0 ? `已签署 ${signed} 条医嘱` : '',
+        failed > 0 ? `${failed} 条签署失败` : '',
+      ].filter(Boolean).join('；') + '。')
+    } finally {
+      setBatchBusy(false)
+    }
+  }
+
+  const runBatchWithdraw = async () => {
+    if (batchBusy || busy || selectedSigned.length === 0) return
+    setBatchBusy(true)
+    setQueueError('')
+    let succeeded = 0
+    let failed = 0
+    try {
+      for (const order of selectedSigned) {
+        try {
+          await onWithdraw(order)
+          succeeded += 1
+        } catch {
+          failed += 1
+        }
+      }
+      setSelectedOrderIds([])
+      setBatchSignNotice([
+        succeeded > 0 ? `已撤回 ${succeeded} 条医嘱至草稿` : '',
+        failed > 0 ? `${failed} 条撤回失败` : '',
+      ].filter(Boolean).join('；') + '。')
+    } finally {
+      setBatchBusy(false)
+    }
+  }
+
+  const runBatchDeleteDrafts = async () => {
+    if (batchBusy || busy || selectedDrafts.length === 0) return
+    setBatchBusy(true)
+    setQueueError('')
+    let deleted = 0
+    let failed = 0
+    // 输液组子药先删，主药后删，避免触发主药成员保护报错
+    const ordered = [...selectedDrafts].sort((a, b) => {
+      const aLeader = a.infusionGroupId && a.infusionGroupId === a.id ? 1 : 0
+      const bLeader = b.infusionGroupId && b.infusionGroupId === b.id ? 1 : 0
+      return aLeader - bLeader
+    })
+    try {
+      for (const order of ordered) {
+        try {
+          await onDeleteDraft(order)
+          deleted += 1
+        } catch {
+          failed += 1
+        }
+      }
+      setBatchDeleteDialogOpen(false)
+      setSelectedOrderIds([])
+      setBatchSignNotice([
+        deleted > 0 ? `已删除 ${deleted} 条草稿医嘱` : '',
+        failed > 0 ? `${failed} 条删除失败` : '',
+      ].filter(Boolean).join('；') + '。')
+    } finally {
+      setBatchBusy(false)
+    }
+  }
+
+  const runBatchStop = async () => {
+    if (batchBusy || busy || selectedStoppable.length === 0 || !batchStopReason.trim()) return
+    setBatchBusy(true)
+    setQueueError('')
+    // 同输液组只需调用一次停嘱（后端自动联动同组全部成员）
+    const seenGroups = new Set<string>()
+    const targets: InpatientOrder[] = []
+    for (const order of selectedStoppable) {
+      if (order.infusionGroupId) {
+        if (seenGroups.has(order.infusionGroupId)) continue
+        seenGroups.add(order.infusionGroupId)
+      }
+      targets.push(order)
+    }
+    const stoppedAtIso = batchStopAt.trim() ? businessWallTimeToIso(batchStopAt.trim()) : undefined
+    let stopped = 0
+    let failed = 0
+    try {
+      for (const order of targets) {
+        try {
+          await onStop(order, batchStopReason.trim(), stoppedAtIso)
+          stopped += 1
+        } catch {
+          failed += 1
+        }
+      }
+      setBatchStopDialogOpen(false)
+      setBatchStopAt('')
+      setSelectedOrderIds([])
+      setBatchSignNotice([
+        stopped > 0 ? `已停止 ${selectedStoppable.length} 条医嘱` : '',
+        failed > 0 ? `${failed} 项停嘱失败` : '',
+      ].filter(Boolean).join('；') + '。')
+    } finally {
+      setBatchBusy(false)
+    }
+  }
+
+  const runCloneSelected = () => {
+    if (selectedOrders.length === 0) return
+    const cloned = cloneOrdersToPendingDrafts(selectedOrders)
+    setPendingDrafts((prev) => [...prev, ...cloned])
+    setSelectedOrderIds([])
+    setQueueNotice(`已复制 ${cloned.length} 条医嘱到待保存列表，可微调后保存。`)
+  }
+
   const longTermCount = orders.filter((order) => order.durationType === 'LONG_TERM').length
   const temporaryCount = orders.filter((order) => order.durationType === 'TEMPORARY').length
   const pendingVerificationCount = orders.filter((order) => order.status === 'SIGNED').length
   const activeCount = orders.filter((order) => order.status === 'ACTIVE').length
-  const columnCount = readOnly ? 5 : 6
-  const showTable = (composerOpen && !readOnly) || orders.length > 0
+  const columnCount = effectiveReadOnly ? 6 : 8
+  const showTable = !effectiveReadOnly || pendingDrafts.length > 0 || orders.length > 0
+
+  const queueBatchActions = !effectiveReadOnly && pendingDrafts.length > 0 ? (
+    <div className="inpatient-queue-batch-actions">
+      <Button size="sm" variant="text" disabled={savingQueue || busy || batchSigning}
+        onClick={clearPendingDrafts}>清空</Button>
+      <Button size="sm" variant="secondary" busy={savingQueue} disabled={busy || batchSigning}
+        onClick={() => void submitPendingQueue(false)}>保存 ({pendingDrafts.length})</Button>
+      <Button size="sm" variant="primary" busy={savingQueue} disabled={busy || batchSigning}
+        onClick={() => void submitPendingQueue(true)}>保存并签署 ({pendingDrafts.length})</Button>
+    </div>
+  ) : null
 
   const orderBody = <>
-    {batchSignNotice && <Alert tone="info" placement="inline">{batchSignNotice}</Alert>}
+    {queueError && <Alert tone="error" placement="inline">{queueError}</Alert>}
     {readOnly && <Alert tone="info" placement="inline">患者已出院，医嘱和执行事实仅供查看。</Alert>}
-    {!showTable ? <EmptyState icon="clinical" title="暂无住院医嘱"
-      copy={readOnly ? '本次住院没有医嘱记录。' : '点击上方「开立医嘱」在列表内连续录入药品、诊疗或护理医嘱。'} /> :
-      <TableShell scrollLabel="住院医嘱列表">
+    {(queueNotice || batchSignNotice) && (
+      <div className="inpatient-order-toast" role="status" aria-live="polite">
+        <Icon name="check" />
+        <span>{queueNotice || batchSignNotice}</span>
+        <IconActionButton icon={<Icon name="close" />} label="关闭提示"
+          onClick={() => { setQueueNotice(''); setBatchSignNotice('') }} />
+      </div>
+    )}
+    {!showTable ? <EmptyState icon="clinical" title="暂无住院医嘱" copy="本次住院没有医嘱记录。" /> :
+      <div className="ui-table-launcher-anchor">
+        <TableShell scrollLabel="住院医嘱列表">
         <DataTable aria-label="住院医嘱">
           <colgroup>
+            {!effectiveReadOnly && <col className="inpatient-col-check" />}
             <col className="inpatient-col-type" />
             <col className="inpatient-col-item" />
             <col className="inpatient-col-usage" />
             <col className="inpatient-col-instructions" />
+            <col className="inpatient-col-time" />
             <col className="inpatient-col-status" />
-            {!readOnly && <col className="inpatient-col-actions" />}
+            {!effectiveReadOnly && <col className="inpatient-col-actions" />}
           </colgroup>
           <thead><tr className="inpatient-order-thead-row">
-            <th scope="col">类别 / 时效</th>
+            {!effectiveReadOnly && (
+              <th scope="col" className={tableCellClass('control')}>
+                <input
+                  type="checkbox"
+                  aria-label="全选当前医嘱"
+                  checked={allVisibleSelected}
+                  ref={(node) => { if (node) node.indeterminate = someVisibleSelected }}
+                  disabled={visibleOrders.length === 0 || busy || batchBusy}
+                  onChange={toggleSelectAllVisible}
+                />
+              </th>
+            )}
+            <th scope="col">时效 / 紧急</th>
             <th scope="col">医嘱内容</th>
             <th scope="col">用法用量</th>
             <th scope="col">执行说明</th>
-            <th scope="col" className={tableCellClass('status')}>状态 / 时点</th>
-            {!readOnly && <th scope="col" className={tableCellClass('actions')}>操作</th>}
+            <th scope="col">开始 / 停止</th>
+            <th scope="col" className={tableCellClass('status')}>状态</th>
+            {!effectiveReadOnly && <th scope="col" className={tableCellClass('actions')}>操作</th>}
           </tr></thead>
           <tbody>
-            {composerOpen && !readOnly && <OrderComposer variant="inline-row" columnCount={columnCount}
-              api={api} episode={episode} busy={busy || batchSigning} orders={orders} allergies={allergies}
-              appendGroupTarget={appendGroupTarget} onFinishAppendGroup={() => setAppendGroupTarget(undefined)}
-              onInspectMedication={setInspectMedicationName}
-              onCancel={closeComposer} onCreate={async (input) => {
-                await onCreate(input)
-                if (filter !== 'ALL' && filter !== 'DRAFT') setFilter('DRAFT')
-              }} />}
-            {orders.length === 0 && <tr><td colSpan={columnCount}>
-              <div className="inpatient-inline-empty-hint">暂无已开立住院医嘱，请在上方录入行检索药品、诊疗或输入护理内容后保存。</div>
-            </td></tr>}
-            {orders.length > 0 && !hasMatches && <tr><td colSpan={columnCount}><EmptyState title="当前状态下没有医嘱" icon="clinical"
+            {orders.length > 0 && !hasMatches && pendingDrafts.length === 0 && <tr><td colSpan={columnCount}><EmptyState title="当前状态下没有医嘱" icon="clinical"
               action={<Button size="sm" variant="secondary" onClick={() => { setFilter('ALL'); setDurationFilter('ALL'); setSearchKeyword('') }}>查看全部医嘱</Button>} /></td></tr>}
             {groupedOrders.map((entry) => <DoctorOrderRow key={entry.order.id}
               groupEntry={visibleGroupMap.get(entry.order.id) ?? entry}
               columnCount={columnCount} visible={matchesFilter(entry.order)}
+              selected={selectedIdSet.has(entry.order.id)}
+              onToggleSelect={() => toggleOrderSelection(entry.order)}
               deliveries={deliveries} allergies={allergies} allergyLoading={allergyLoading} allergyError={allergyError}
-              readOnly={readOnly} busy={busy || batchSigning} onSign={onSign} onPlan={onPlan} onStop={onStop}
+              readOnly={effectiveReadOnly} busy={busy || batchSigning || batchBusy || savingQueue}
+              onSign={onSign} onWithdraw={onWithdraw} onDeleteDraft={onDeleteDraft} onPlan={onPlan} onStop={onStop}
               onAppendGroup={startAppendInfusionGroup} onInspectMedication={setInspectMedicationName} />)}
+            {pendingDrafts.map((draft) => (
+              !effectiveReadOnly && editingPendingId === draft.localId ? (
+                <EditablePendingOrderRow
+                  key={draft.localId}
+                  draft={draft}
+                  leadingEmptyCell={!effectiveReadOnly}
+                  groupMeta={pendingGroupMeta.get(draft.localId)}
+                  orders={orders}
+                  pendingDrafts={pendingDrafts}
+                  allergies={allergies}
+                  routes={routesData}
+                  routeOptions={routeOptions}
+                  frequencyOptions={frequencyOptions}
+                  routesLoading={routesQuery.isPending}
+                  frequenciesLoading={frequenciesQuery.isPending}
+                  busy={busy || batchSigning || batchBusy || savingQueue}
+                  onChange={(patch) => updatePendingDraft(draft.localId, patch)}
+                  onFinishEdit={(focusSearch) => {
+                    setEditingPendingId(null)
+                    if (focusSearch) {
+                      setComposerOpen(true)
+                      focusInpatientSmartSearch(true)
+                    }
+                  }}
+                  onRemove={() => removePendingDraft(draft.localId)}
+                  onInspectMedication={setInspectMedicationName}
+                />
+              ) : (
+                <ReadOnlyPendingOrderRow
+                  key={draft.localId}
+                  draft={draft}
+                  leadingEmptyCell={!effectiveReadOnly}
+                  groupMeta={pendingGroupMeta.get(draft.localId)}
+                  readOnly={effectiveReadOnly}
+                  busy={busy || batchSigning || batchBusy || savingQueue}
+                  onEdit={() => {
+                    setEditingPendingId(draft.localId)
+                    focusInpatientControlAfterSelection(inpatientOrderFieldId(
+                      draft.localId,
+                      draft.orderCategory === 'MEDICATION' ? 'dose' : draft.orderCategory === 'SERVICE' ? 'qty' : 'name',
+                    ))
+                  }}
+                  onRemove={() => removePendingDraft(draft.localId)}
+                  onInspectMedication={setInspectMedicationName}
+                />
+              )
+            ))}
+            {!effectiveReadOnly && (composerOpen || (orders.length === 0 && pendingDrafts.length === 0)) && (
+              <InpatientInlineComposerRow
+                api={api}
+                episode={episode}
+                columnCount={columnCount}
+                leadingEmptyCell={!effectiveReadOnly}
+                orders={orders}
+                pendingDrafts={pendingDrafts}
+                allergies={allergies}
+                routes={routesData}
+                routeOptions={routeOptions}
+                frequencyOptions={frequencyOptions}
+                routesLoading={routesQuery.isPending}
+                frequenciesLoading={frequenciesQuery.isPending}
+                busy={busy || batchSigning || savingQueue}
+                durationType={quickDuration}
+                onDurationChange={setQuickDuration}
+                priorityCode={quickPriority}
+                onPriorityChange={setQuickPriority}
+                appendGroupTarget={appendGroupTarget}
+                onFinishAppendGroup={() => setAppendGroupTarget(undefined)}
+                onCommitDraft={commitComposerDraft}
+                onImportBundle={(drafts, notice) => {
+                  setPendingDrafts((prev) => [...prev, ...drafts])
+                  setQueueNotice('')
+                  setBatchSignNotice(notice)
+                }}
+                onCancel={() => {
+                  setComposerOpen(false)
+                  setComposerDirty(false)
+                  setAppendGroupTarget(undefined)
+                }}
+                onDirtyChange={setComposerDirty}
+                onInspectMedication={setInspectMedicationName}
+              />
+            )}
           </tbody>
         </DataTable>
-      </TableShell>}
+        </TableShell>
+        {!effectiveReadOnly && !composerOpen && (orders.length > 0 || pendingDrafts.length > 0) && (
+          <div
+            className="ui-table-launcher is-launcher"
+            onClick={() => {
+              setComposerOpen(true)
+              focusInpatientSmartSearch(true)
+            }}
+          >
+            <Button
+              size="sm"
+              variant="text"
+              className="ui-table-launcher__btn"
+              onClick={(event) => {
+                event.stopPropagation()
+                setComposerOpen(true)
+                focusInpatientSmartSearch(true)
+              }}
+            >
+              <Icon name="add" />
+              <span>添加医嘱</span>
+            </Button>
+          </div>
+        )}
+      </div>}
   </>
 
   const toolbarSearch = (
@@ -387,12 +934,46 @@ export function DoctorOrderWorkbench({ initialFilter = 'ALL', api, episode, orde
     <SegmentedControl<DoctorOrderFilter> label="医嘱状态筛选" value={filter} onChange={setFilter}
       items={doctorOrderFilters(orders)} />
   )
-  const orderButtons = <>
-    {!readOnly && directlySignableDrafts.length > 1 && <Button size="sm" variant="primary" busy={batchSigning}
-      disabled={busy} onClick={() => void handleBatchSign()}>批量签署草稿 ({directlySignableDrafts.length})</Button>}
-    {!readOnly && <Button size="sm" variant="secondary" disabled={busy || batchSigning}
-      onClick={() => composerOpen ? closeComposer() : setComposerOpen(true)}>
-      {composerOpen ? '收起开立' : '开立医嘱'}</Button>}
+  const orderButtons = !effectiveReadOnly && selectedOrders.length > 0 ? (
+    <div className="inpatient-batch-selection-bar" role="group" aria-label="批量医嘱操作">
+      <span className="inpatient-batch-selection-count">已选 {selectedOrders.length} 条</span>
+      {selectedDrafts.length > 0 && (
+        <Button size="sm" variant="primary" busy={batchBusy} disabled={busy || savingQueue}
+          onClick={() => {
+            if (batchSignNeedsAllergyReview) {
+              setBatchAllergyReviewed(false)
+              setBatchAllergyOverride('')
+              setBatchSignDialogOpen(true)
+            } else {
+              void runBatchSignSelected()
+            }
+          }}>签署 ({selectedDrafts.length})</Button>
+      )}
+      {selectedSigned.length > 0 && (
+        <Button size="sm" variant="secondary" busy={batchBusy} disabled={busy || savingQueue}
+          onClick={() => void runBatchWithdraw()}>撤回 ({selectedSigned.length})</Button>
+      )}
+      {selectedDrafts.length > 0 && (
+        <Button size="sm" variant="secondary" busy={batchBusy} disabled={busy || savingQueue}
+          onClick={() => setBatchDeleteDialogOpen(true)}>删除 ({selectedDrafts.length})</Button>
+      )}
+      {selectedStoppable.length > 0 && (
+        <Button size="sm" variant="danger" busy={batchBusy} disabled={busy || savingQueue}
+          onClick={() => { setBatchStopAt(''); setBatchStopDialogOpen(true) }}>停嘱 ({selectedStoppable.length})</Button>
+      )}
+      <Button size="sm" variant="secondary" disabled={busy || batchBusy || savingQueue}
+        onClick={runCloneSelected}>复制重开</Button>
+      <Button size="sm" variant="text" disabled={batchBusy} onClick={() => setSelectedOrderIds([])}>取消</Button>
+    </div>
+  ) : <>
+    {queueBatchActions}
+    {!effectiveReadOnly && directlySignableDrafts.length > 0 && pendingDrafts.length === 0 && (
+      <Button size="sm" variant="primary" busy={batchSigning} disabled={busy || savingQueue}
+        onClick={() => void handleBatchSign()}>
+        {directlySignableDrafts.length > 1 ? `批量签署 (${directlySignableDrafts.length})` : '签署草稿'}
+      </Button>
+    )}
+    {orderSheetScope && <Button size="sm" variant="secondary" onClick={() => setOrderSheetOpen(true)}>医嘱单</Button>}
   </>
 
   return <>
@@ -418,7 +999,8 @@ export function DoctorOrderWorkbench({ initialFilter = 'ALL', api, episode, orde
             { label: '共', value: `${orders.length} 条` },
             { label: '长期', value: longTermCount, separatorBefore: true },
             { label: '临时', value: temporaryCount },
-            { label: '待签署', value: draftOrders.length, separatorBefore: true, tone: draftOrders.length > 0 ? 'info' : 'default' },
+            ...(pendingDrafts.length > 0 ? [{ label: '待保存', value: pendingDrafts.length, separatorBefore: true, tone: 'info' as const }] : []),
+            { label: '待签署', value: draftOrders.length, separatorBefore: pendingDrafts.length === 0, tone: draftOrders.length > 0 ? 'info' : 'default' },
             { label: '待复核', value: pendingVerificationCount, tone: pendingVerificationCount > 0 ? 'warning' : 'default' },
             { label: '执行中', value: activeCount },
           ]}
@@ -435,18 +1017,93 @@ export function DoctorOrderWorkbench({ initialFilter = 'ALL', api, episode, orde
     )}
     <MedicalInsertViewerModal isOpen={Boolean(inspectMedicationName)} onClose={() => setInspectMedicationName(null)}
       target={inspectMedicationName ? { name: inspectMedicationName, type: 'medication' } : null} api={api} />
+    {orderSheetOpen && orderSheetScope && (
+      <Dialog title="住院医嘱单" size="xwide" onClose={() => setOrderSheetOpen(false)}>
+        <InpatientOrderSheetPanel api={api} episode={episode} scope={orderSheetScope} />
+      </Dialog>
+    )}
+    {batchSignDialogOpen && (
+      <Dialog title={`批量签署确认（${selectedDrafts.length} 条）`} onClose={() => setBatchSignDialogOpen(false)}
+        footer={<>
+          <Button variant="secondary" disabled={batchBusy} onClick={() => setBatchSignDialogOpen(false)}>取消</Button>
+          <Button variant="primary" busy={batchBusy}
+            disabled={allergyLoading || Boolean(allergyError)
+              || !batchAllergyReviewed
+              || (uniqueBatchMatchedAllergies.length > 0 && !batchAllergyOverride.trim())}
+            onClick={() => void runBatchSignSelected(true, batchAllergyOverride.trim() || undefined)}>确认批量签署</Button>
+        </>}>
+        <div className="inpatient-batch-dialog-form">
+          <p className="inpatient-batch-dialog-hint">
+            本次包含 {selectedMedDrafts.length} 条药品医嘱，请统一核对患者药物过敏信息后签署。
+          </p>
+          <Alert tone={uniqueBatchMatchedAllergies.length > 0 ? 'error' : 'warning'} placement="inline">
+            {allergyLoading ? '正在读取患者过敏信息…'
+              : allergyError ? '过敏信息读取失败，暂不能签署药品医嘱'
+                : drugAllergies.length > 0
+                  ? `有效药物过敏：${drugAllergies.map((value) => value.substanceDisplay || value.substanceCode || '未命名过敏原').join('、')}`
+                  : '患者药物过敏状态尚未确认，确认后将同步登记「无已知药物过敏」。'}
+          </Alert>
+          <label className="inpatient-order-inline__confirm">
+            <input type="checkbox" checked={batchAllergyReviewed}
+              onChange={(event) => setBatchAllergyReviewed(event.target.checked)} />
+            <span>我已核对患者药物过敏信息及本次全部用药</span>
+          </label>
+          {uniqueBatchMatchedAllergies.length > 0 && (
+            <FormField label="继续签署理由" required>
+              <Input value={batchAllergyOverride} maxLength={800} placeholder="说明临床获益、替代方案评估及监护措施"
+                onChange={(event) => setBatchAllergyOverride(event.target.value)} />
+            </FormField>
+          )}
+        </div>
+      </Dialog>
+    )}
+    {batchStopDialogOpen && (
+      <Dialog title={`批量停嘱（${selectedStoppable.length} 条）`} onClose={() => setBatchStopDialogOpen(false)}
+        footer={<>
+          <Button variant="secondary" disabled={batchBusy} onClick={() => setBatchStopDialogOpen(false)}>取消</Button>
+          <Button variant="danger" busy={batchBusy} disabled={!batchStopReason.trim()}
+            onClick={() => void runBatchStop()}>确认停嘱</Button>
+        </>}>
+        <div className="inpatient-batch-dialog-form">
+          <p className="inpatient-batch-dialog-hint">同输液组医嘱将自动整组联动停止，并取消停嘱时间之后的未来执行计划。</p>
+          <FormField label="停嘱生效时间">
+            <DateTimePicker aria-label="批量停嘱生效时间" value={batchStopAt} onChange={setBatchStopAt} placeholder="留空表示立即停止" />
+          </FormField>
+          <FormField label="停嘱原因" required>
+            <Input aria-label="批量停嘱原因" value={batchStopReason} maxLength={1000}
+              onChange={(event) => setBatchStopReason(event.target.value)} />
+          </FormField>
+        </div>
+      </Dialog>
+    )}
+    {batchDeleteDialogOpen && (
+      <Dialog title="删除草稿医嘱" onClose={() => setBatchDeleteDialogOpen(false)}
+        footer={<>
+          <Button variant="secondary" disabled={batchBusy} onClick={() => setBatchDeleteDialogOpen(false)}>取消</Button>
+          <Button variant="danger" busy={batchBusy} onClick={() => void runBatchDeleteDrafts()}>确认删除 ({selectedDrafts.length})</Button>
+        </>}>
+        <p className="inpatient-batch-dialog-hint">
+          确认删除已勾选的 {selectedDrafts.length} 条未签署草稿医嘱吗？删除后无法恢复。
+        </p>
+      </Dialog>
+    )}
   </>
 }
 
-export function OrderComposer({ api, episode, busy, orders = [], allergies = [], onCreate, onCancel,
+export function OrderComposer({ api, episode, busy, orders = [], pendingDrafts = [], editingDraft = null, allergies = [],
+  onCreate, onQueueDraft, onCancel, onCancelEdit,
   variant = 'standalone', columnCount = 6, appendGroupTarget, onFinishAppendGroup, onInspectMedication }: {
   api: RhnApi
   episode: InpatientEpisode
   orders?: InpatientOrder[]
+  pendingDrafts?: PendingInpatientOrderDraft[]
+  editingDraft?: PendingInpatientOrderDraft | null
   allergies?: AllergyIntolerance[]
   busy?: boolean
   onCreate: (input: InpatientOrderDraftInput) => Promise<unknown>
+  onQueueDraft?: (draft: PendingInpatientOrderDraft) => void
   onCancel?: () => void
+  onCancelEdit?: () => void
   variant?: 'standalone' | 'inline-row'
   columnCount?: number
   appendGroupTarget?: {
@@ -461,21 +1118,65 @@ export function OrderComposer({ api, episode, busy, orders = [], allergies = [],
 }) {
   const [category, setCategory] = useState<InpatientOrderCategory>('MEDICATION')
   const [durationType, setDurationType] = useState<InpatientOrderDurationType>('TEMPORARY')
+  const [priorityCode, setPriorityCode] = useState<InpatientOrderPriorityCode>('ROUTINE')
   const [medication, setMedication] = useState<ClinicalResourceOption<MedicationKnowledge>>()
   const [service, setService] = useState<ClinicalResourceOption<ServiceCatalogItem>>()
   const [nursingName, setNursingName] = useState('')
+  const [nursingCode, setNursingCode] = useState('NURSING')
   const [dosage, setDosage] = useState('')
   const [dosageUnit, setDosageUnit] = useState('')
   const [route, setRoute] = useState('')
   const [frequency, setFrequency] = useState('')
+  const [quantity, setQuantity] = useState('1')
+  const [selfProvided, setSelfProvided] = useState(false)
+  const [firstDayTimes, setFirstDayTimes] = useState('')
+  const [plannedStartOpen, setPlannedStartOpen] = useState(false)
+  const [plannedStartAt, setPlannedStartAt] = useState('')
   const [instructions, setInstructions] = useState('')
   const [infusionGroup, setInfusionGroup] = useState('')
   const [infusionRate, setInfusionRate] = useState('')
   const [validation, setValidation] = useState('')
   const [createdNotice, setCreatedNotice] = useState('')
   const itemCellRef = useRef<HTMLDivElement | null>(null)
+  const useQueueMode = variant === 'inline-row' && Boolean(onQueueDraft)
   useDoctorEdit('新开医嘱', Boolean(medication || service || nursingName || dosage || dosageUnit || route || frequency
-    || instructions || infusionGroup || infusionRate), false)
+    || instructions || infusionGroup || infusionRate || plannedStartAt || firstDayTimes || selfProvided), false)
+
+  useEffect(() => {
+    if (!editingDraft) return
+    setCategory(editingDraft.orderCategory)
+    setDurationType(editingDraft.durationType)
+    setPriorityCode(editingDraft.priorityCode)
+    setMedication(undefined)
+    setService(undefined)
+    setNursingName(editingDraft.orderCategory === 'NURSING' ? editingDraft.itemName : '')
+    setNursingCode(editingDraft.itemCode ?? 'NURSING')
+    setDosage(editingDraft.dosageAmount !== undefined ? String(editingDraft.dosageAmount) : '')
+    setDosageUnit(editingDraft.dosageUnit ?? '')
+    setRoute(editingDraft.routeCode ?? '')
+    setFrequency(editingDraft.frequencyCode ?? '')
+    setQuantity(editingDraft.quantity !== undefined ? String(editingDraft.quantity) : '1')
+    setSelfProvided(Boolean(editingDraft.selfProvided))
+    setFirstDayTimes(editingDraft.firstDayTimes !== undefined ? String(editingDraft.firstDayTimes) : '')
+    setPlannedStartAt(editingDraft.plannedStartAt ? isoToBusinessWallTime(editingDraft.plannedStartAt) : '')
+    setPlannedStartOpen(Boolean(editingDraft.plannedStartAt))
+    setInstructions(editingDraft.instructions ?? '')
+    if (editingDraft.infusionGroupMode === 'NEW') {
+      setInfusionGroup('NEW')
+      setInfusionRate(editingDraft.infusionRateText ?? '')
+    } else if (editingDraft.infusionGroupMode === 'LOCAL' && editingDraft.localInfusionGroupId) {
+      setInfusionGroup(`local:${editingDraft.localInfusionGroupId}`)
+      setInfusionRate('')
+    } else if (editingDraft.infusionGroupMode === 'EXISTING' && editingDraft.existingInfusionGroupId) {
+      setInfusionGroup(`existing:${editingDraft.existingInfusionGroupId}`)
+      setInfusionRate('')
+    } else {
+      setInfusionGroup('')
+      setInfusionRate('')
+    }
+    setValidation('')
+    setCreatedNotice('')
+  }, [editingDraft])
 
   useEffect(() => {
     if (!appendGroupTarget) return
@@ -488,7 +1189,7 @@ export function OrderComposer({ api, episode, busy, orders = [], allergies = [],
     setDosageUnit('')
     setRoute(appendGroupTarget.routeCode ?? '')
     setFrequency(appendGroupTarget.frequencyCode ?? '')
-    setInfusionGroup(appendGroupTarget.groupId)
+    setInfusionGroup(`existing:${appendGroupTarget.groupId}`)
     setInfusionRate('')
     setValidation('')
     setCreatedNotice('')
@@ -507,7 +1208,6 @@ export function OrderComposer({ api, episode, busy, orders = [], allergies = [],
     queryFn: () => api.masterData.activeOrderFrequencies(
       episode.organizationId, episode.departmentId, 'INPATIENT', 'MEDICATION'),
     staleTime: 5 * 60 * 1000,
-    enabled: category === 'MEDICATION',
   })
   const routeOptions = (routes.data ?? []).map((value) => ({
     value: value.code, label: value.name, secondaryText: value.code,
@@ -517,8 +1217,19 @@ export function OrderComposer({ api, episode, busy, orders = [], allergies = [],
   const draftGroups = orders.filter((order) => order.id === order.infusionGroupId && order.status === 'DRAFT'
     && order.durationType === durationType && (order.frequencyCode ?? '') === frequency
     && orders.filter((member) => member.infusionGroupId === order.id).every((member) => member.status === 'DRAFT'))
-  const chosenGroup = draftGroups.some((order) => order.id === infusionGroup) ? infusionGroup : ''
-  const groupUnavailable = Boolean(infusionGroup && infusionGroup !== 'NEW' && !chosenGroup)
+  const localPendingGroups = pendingDrafts.filter((draft) =>
+    draft.localId !== editingDraft?.localId
+    && draft.infusionGroupMode === 'NEW'
+    && draft.durationType === durationType
+    && (draft.frequencyCode ?? '') === frequency)
+  const validGroupValues = new Set<string>([
+    '',
+    'NEW',
+    ...localPendingGroups.map((draft) => `local:${draft.localId}`),
+    ...draftGroups.map((order) => `existing:${order.id}`),
+  ])
+  const chosenGroup = validGroupValues.has(infusionGroup) ? infusionGroup : ''
+  const groupUnavailable = Boolean(infusionGroup && !validGroupValues.has(infusionGroup))
   const frequencyOptions = (frequencies.data ?? []).map((value) => ({
     value: value.code, label: value.name,
     secondaryText: `${value.code}${value.executionTimes.length ? ` · ${value.executionTimes.join('/')}` : ''}`,
@@ -526,62 +1237,190 @@ export function OrderComposer({ api, episode, busy, orders = [], allergies = [],
   }))
   // 剂量单位候选来自所选药品的主数据（默认剂量单位、制剂单位、规格单位），不手输。
   const medicationRaw = medication?.raw
-  const doseUnits = [...new Set([medicationRaw?.defaultDoseUnit, medicationRaw?.preparationUnit, medicationRaw?.strengthUnit]
-    .filter((value): value is string => Boolean(value)))]
+  const dispensableProduct = medicationRaw ? resolveDispensableProduct(medicationRaw, episode.organizationId) : undefined
+  const doseUnits = [...new Set([
+    medicationRaw?.defaultDoseUnit,
+    medicationRaw?.preparationUnit,
+    medicationRaw?.strengthUnit,
+    editingDraft?.dosageUnit,
+  ].filter((value): value is string => Boolean(value)))]
+
+  const resetComposerRow = (keepGroupFromAppend: boolean) => {
+    setMedication(undefined); setService(undefined); setNursingName(''); setNursingCode('NURSING')
+    setDosage(''); setDosageUnit(''); setQuantity('1'); setSelfProvided(false)
+    setFirstDayTimes(''); setPlannedStartAt(''); setPlannedStartOpen(false)
+    setInstructions(''); setInfusionRate(''); setPriorityCode('ROUTINE')
+    if (keepGroupFromAppend && appendGroupTarget) {
+      setRoute(appendGroupTarget.routeCode ?? '')
+      setFrequency(appendGroupTarget.frequencyCode ?? '')
+      setInfusionGroup(`existing:${appendGroupTarget.groupId}`)
+    } else {
+      setRoute(''); setFrequency(''); setInfusionGroup('')
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => itemCellRef.current?.querySelector<HTMLInputElement>('input')?.focus())
+    }
+  }
+
   const changeCategory = (value: InpatientOrderCategory) => {
     if (category === value) return
-    setCategory(value); setMedication(undefined); setService(undefined); setNursingName(''); setValidation('')
-    setDosage(''); setDosageUnit(''); setRoute(''); setFrequency(''); setInfusionGroup(''); setInfusionRate('')
+    setCategory(value); setMedication(undefined); setService(undefined); setNursingName(''); setNursingCode('NURSING')
+    setValidation(''); setDosage(''); setDosageUnit(''); setRoute(''); setFrequency('')
+    setQuantity('1'); setSelfProvided(false); setInfusionGroup(''); setInfusionRate('')
+    if (editingDraft) onCancelEdit?.()
     if (appendGroupTarget && value !== 'MEDICATION') onFinishAppendGroup?.()
   }
+
   const submitDraft = async () => {
     if (busy || groupUnavailable) return
     let catalogItemId: string | undefined
     let itemCode: string | undefined
     let itemName: string | undefined
+    let spec: string | undefined
+    let unitCode: string | undefined
+    let unitPrice: number | undefined
+    let skinTestRequired: boolean | undefined
+    let antimicrobialLevel: string | undefined
+
     if (category === 'MEDICATION') {
-      const knowledge = medication?.raw
-      const product = knowledge && resolveDispensableProduct(knowledge, episode.organizationId)
-      if (!knowledge || !product) { setValidation('请选择已启用且可开立的药品产品。'); return }
+      if (medication?.raw) {
+        const knowledge = medication.raw
+        const product = resolveDispensableProduct(knowledge, episode.organizationId)
+        if (!product) { setValidation('请选择已启用且可开立的药品产品。'); return }
+        catalogItemId = product.product.id
+        itemCode = knowledge.code
+        itemName = knowledge.name
+        spec = knowledge.preparationSpec
+        unitCode = product.product.unitCode ?? knowledge.preparationUnit
+        skinTestRequired = knowledge.skinTestRequired
+        antimicrobialLevel = knowledge.sdAntimicrobialLevel
+      } else if (editingDraft && editingDraft.orderCategory === 'MEDICATION' && editingDraft.catalogItemId) {
+        catalogItemId = editingDraft.catalogItemId
+        itemCode = editingDraft.itemCode
+        itemName = editingDraft.itemName
+        spec = editingDraft.spec
+        unitCode = editingDraft.unitCode
+        unitPrice = editingDraft.unitPrice
+        skinTestRequired = editingDraft.skinTestRequired
+        antimicrobialLevel = editingDraft.antimicrobialLevel
+      } else {
+        setValidation('请选择已启用且可开立的药品产品。')
+        return
+      }
       if (!dosage || Number(dosage) <= 0 || !dosageUnit.trim()) { setValidation('药品医嘱需要填写有效剂量和剂量单位。'); return }
       if (!route) { setValidation('请选择给药途径。'); return }
-      catalogItemId = product.product.id; itemCode = knowledge.code; itemName = knowledge.name
     } else if (category === 'SERVICE') {
-      if (!service?.raw) { setValidation('请选择诊疗项目。'); return }
-      catalogItemId = service.raw.id; itemCode = service.raw.code; itemName = service.raw.name
+      if (service?.raw) {
+        catalogItemId = service.raw.id
+        itemCode = service.raw.code
+        itemName = service.raw.name
+        unitCode = service.raw.unitCode
+      } else if (editingDraft && editingDraft.orderCategory === 'SERVICE' && editingDraft.catalogItemId) {
+        catalogItemId = editingDraft.catalogItemId
+        itemCode = editingDraft.itemCode
+        itemName = editingDraft.itemName
+        unitCode = editingDraft.unitCode
+      } else {
+        setValidation('请选择诊疗项目。')
+        return
+      }
+      const parsedQty = Number(quantity)
+      if (!quantity || Number.isNaN(parsedQty) || parsedQty <= 0) {
+        setValidation('诊疗医嘱数量必须大于 0。')
+        return
+      }
     } else {
       itemName = nursingName.trim()
-      itemCode = 'NURSING'
+      itemCode = nursingCode || 'NURSING'
       if (!itemName) { setValidation('请填写护理医嘱内容。'); return }
     }
+
+    let parsedFirstDay: number | undefined
+    if (durationType === 'LONG_TERM' && firstDayTimes.trim()) {
+      const value = Number(firstDayTimes)
+      if (!Number.isInteger(value) || value < 1 || value > 24) {
+        setValidation('首日次数须为 1–24 之间的整数。')
+        return
+      }
+      parsedFirstDay = value
+    }
+
+    const plannedStartIso = plannedStartAt.trim() ? businessWallTimeToIso(plannedStartAt.trim()) : undefined
+    const parsedQuantity = category === 'SERVICE' ? Number(quantity) : undefined
+    const routeName = routes.data?.find((item) => item.code === route)?.name
+
     setValidation('')
+    if (useQueueMode && onQueueDraft) {
+      const infusionGroupMode = !isInfusion || !chosenGroup
+        ? 'NONE'
+        : chosenGroup === 'NEW'
+          ? 'NEW'
+          : chosenGroup.startsWith('local:')
+            ? 'LOCAL'
+            : 'EXISTING'
+      const localId = editingDraft?.localId ?? `pending-${crypto.randomUUID()}`
+      const queuedDraft: PendingInpatientOrderDraft = {
+        localId,
+        orderCategory: category,
+        durationType,
+        priorityCode,
+        catalogItemId,
+        itemCode,
+        itemName,
+        spec,
+        unitCode,
+        unitPrice,
+        dosageAmount: dosage ? Number(dosage) : undefined,
+        dosageUnit: dosageUnit.trim() || undefined,
+        routeCode: route.trim() || undefined,
+        routeName,
+        frequencyCode: frequency.trim() || undefined,
+        quantity: parsedQuantity,
+        selfProvided: category === 'MEDICATION' ? selfProvided : undefined,
+        plannedStartAt: plannedStartIso,
+        firstDayTimes: parsedFirstDay,
+        instructions: instructions.trim() || undefined,
+        infusionGroupMode,
+        localInfusionGroupId: infusionGroupMode === 'LOCAL' ? chosenGroup.slice('local:'.length) : undefined,
+        existingInfusionGroupId: infusionGroupMode === 'EXISTING' ? chosenGroup.slice('existing:'.length) : undefined,
+        infusionRateText: infusionGroupMode === 'NEW' ? infusionRate.trim() || undefined : undefined,
+        skinTestRequired,
+        antimicrobialLevel,
+      }
+      onQueueDraft(queuedDraft)
+      // 刚新建本地输液组主药时，若未处于编辑状态，自动切为下一条默认不成组并给出可继续成组提示
+      resetComposerRow(Boolean(appendGroupTarget))
+      setCreatedNotice(editingDraft
+        ? `已更新待保存医嘱：${itemName}`
+        : `已加入待保存：${itemName}，可继续录入下一条`)
+      return
+    }
+
     try {
+      const existingGroupId = isInfusion && chosenGroup.startsWith('existing:')
+        ? chosenGroup.slice('existing:'.length)
+        : undefined
       await onCreate({
-        episodeId: episode.id, orderCategory: category, durationType, catalogItemId, itemCode, itemName,
+        episodeId: episode.id, orderCategory: category, durationType, priorityCode,
+        catalogItemId, itemCode, itemName,
         dosageAmount: dosage ? Number(dosage) : undefined, dosageUnit: dosageUnit.trim() || undefined,
         routeCode: route.trim() || undefined, frequencyCode: frequency.trim() || undefined,
+        quantity: parsedQuantity,
+        selfProvided: category === 'MEDICATION' ? selfProvided : undefined,
+        plannedStartAt: plannedStartIso,
+        firstDayTimes: parsedFirstDay,
         instructions: instructions.trim() || undefined, commandCode: `ORDER-CREATE-${crypto.randomUUID()}`,
-        startInfusionGroup: isInfusion && infusionGroup === 'NEW' || undefined,
-        infusionGroupId: isInfusion && chosenGroup || undefined,
-        infusionRateText: isInfusion && infusionGroup === 'NEW' ? infusionRate.trim() || undefined : undefined,
+        startInfusionGroup: isInfusion && chosenGroup === 'NEW' || undefined,
+        infusionGroupId: existingGroupId,
+        infusionRateText: isInfusion && chosenGroup === 'NEW' ? infusionRate.trim() || undefined : undefined,
       })
-      // 连续录入模式：保留当前类别与时效，若处于“追加同组输液”会话则保留目标输液组与给药途径/频次。
-      setMedication(undefined); setService(undefined); setNursingName('')
-      setDosage(''); setDosageUnit(''); setInstructions(''); setInfusionRate('')
-      if (appendGroupTarget) {
-        setRoute(appendGroupTarget.routeCode ?? '')
-        setFrequency(appendGroupTarget.frequencyCode ?? '')
-        setInfusionGroup(appendGroupTarget.groupId)
-        setCreatedNotice(`已加入输液组：${itemName}，可继续添加同组药品`)
-      } else {
-        setRoute(''); setFrequency(''); setInfusionGroup('')
-        setCreatedNotice(`已加入草稿：${itemName}，可继续录入下一条`)
-      }
-      if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(() => itemCellRef.current?.querySelector<HTMLInputElement>('input')?.focus())
-      }
+      resetComposerRow(Boolean(appendGroupTarget))
+      setCreatedNotice(appendGroupTarget
+        ? `已加入输液组：${itemName}，可继续添加同组药品`
+        : `已加入草稿：${itemName}，可继续录入下一条`)
     } catch { /* Mutation state renders the server error in the workspace alert. */ }
   }
+
   const submit = (event: FormEvent) => {
     event.preventDefault()
     void submitDraft()
@@ -610,11 +1449,12 @@ export function OrderComposer({ api, episode, busy, orders = [], allergies = [],
 
   const durationSelect = <Select size={controlSize} aria-label="医嘱时效" value={durationType} clearable={false} searchable={false}
     options={[
-      { value: 'TEMPORARY', label: '临时医嘱' },
-      { value: 'LONG_TERM', label: '长期医嘱' },
+      { value: 'TEMPORARY', label: '临时' },
+      { value: 'LONG_TERM', label: '长期' },
     ]} onChange={(value) => {
       const next = value as InpatientOrderDurationType
       setDurationType(next)
+      if (next !== 'LONG_TERM') setFirstDayTimes('')
       if (appendGroupTarget && appendGroupTarget.durationType !== next) {
         onFinishAppendGroup?.()
       }
@@ -622,34 +1462,87 @@ export function OrderComposer({ api, episode, busy, orders = [], allergies = [],
       setInfusionRate('')
     }} />
 
+  const prioritySelect = <Select size={controlSize} aria-label="医嘱紧急程度" value={priorityCode} clearable={false} searchable={false}
+    options={[
+      { value: 'ROUTINE', label: '常规' },
+      { value: 'URGENT', label: '加急' },
+      { value: 'STAT', label: 'ST' },
+    ]} onChange={(value) => setPriorityCode(value as InpatientOrderPriorityCode)} />
+
+  const infusionGroupOptions = [
+    { value: '', label: '不成组' },
+    { value: 'NEW', label: '新建输液组' },
+    ...localPendingGroups.map((draft) => ({ value: `local:${draft.localId}`, label: `同组(待保存) · ${draft.itemName}` })),
+    ...draftGroups.map((order) => ({ value: `existing:${order.id}`, label: `加入 · ${order.itemName}` })),
+  ]
+
+  const medicationInlineMeta = category === 'MEDICATION' && selectedMedicationRaw ? (
+    <div className="inpatient-composer-meta-line">
+      {selectedMedicationRaw.preparationSpec && <span>规格：{selectedMedicationRaw.preparationSpec}</span>}
+      {dispensableProduct?.product.unitCode && <span>单位：{dispensableProduct.product.unitCode}</span>}
+      {selectedMedicationRaw.skinTestRequired && <Tag tone="warning">需皮试</Tag>}
+      {selectedMedicationRaw.antimicrobial && (
+        <Tag tone={selectedMedicationRaw.sdAntimicrobialLevel === 'SPECIAL' ? 'danger' : 'warning'}>
+          抗菌{selectedMedicationRaw.sdAntimicrobialLevel ? `·${selectedMedicationRaw.sdAntimicrobialLevel}` : ''}
+        </Tag>
+      )}
+    </div>
+  ) : null
+
   const itemControl = category === 'MEDICATION'
-    ? <div className="inpatient-inline-item-search">
-        <ClinicalResourceSearch<MedicationKnowledge> size={controlSize} api={api} resource="medication" organizationId={episode.organizationId}
-          value={medication} onChange={(value) => {
-            setMedication(value); const item = value?.raw; setDosage(item?.defaultDose ? String(item.defaultDose) : '')
-            setDosageUnit(item?.defaultDoseUnit ?? item?.preparationUnit ?? '')
-            if (appendGroupTarget) {
-              setRoute(appendGroupTarget.routeCode ?? item?.defaultRoute ?? '')
-              setFrequency(appendGroupTarget.frequencyCode ?? item?.defaultFrequency ?? '')
-              setInfusionGroup(appendGroupTarget.groupId)
-            } else {
-              setRoute(item?.defaultRoute ?? ''); setFrequency(item?.defaultFrequency ?? '')
-              setInfusionGroup(''); setInfusionRate('')
-            }
-            setValidation('')
-          }} aria-label="搜索住院药品" placeholder="搜索药品" />
-        {selectedMedicationRaw && onInspectMedication && <IconActionButton icon="book-open"
-          label={`查看 ${selectedMedicationRaw.name} 说明书`}
-          onClick={() => onInspectMedication(selectedMedicationRaw.name)} />}
+    ? <div className="inpatient-inline-item-stack">
+        <div className="inpatient-inline-item-search">
+          <ClinicalResourceSearch<MedicationKnowledge> size={controlSize} api={api} resource="medication" organizationId={episode.organizationId}
+            value={medication} onChange={(value) => {
+              setMedication(value); const item = value?.raw; setDosage(item?.defaultDose ? String(item.defaultDose) : '')
+              setDosageUnit(item?.defaultDoseUnit ?? item?.preparationUnit ?? '')
+              if (appendGroupTarget) {
+                setRoute(appendGroupTarget.routeCode ?? item?.defaultRoute ?? '')
+                setFrequency(appendGroupTarget.frequencyCode ?? item?.defaultFrequency ?? '')
+                setInfusionGroup(`existing:${appendGroupTarget.groupId}`)
+              } else {
+                setRoute(item?.defaultRoute ?? ''); setFrequency(item?.defaultFrequency ?? '')
+                setInfusionGroup(''); setInfusionRate('')
+              }
+              setValidation('')
+            }} aria-label="搜索住院药品"
+            placeholder={editingDraft?.orderCategory === 'MEDICATION' ? editingDraft.itemName : '搜索药品'} />
+          {selectedMedicationRaw && onInspectMedication && <IconActionButton icon={<Icon name="book-open" />}
+            label={`查看 ${selectedMedicationRaw.name} 说明书`}
+            onClick={() => onInspectMedication(selectedMedicationRaw.name)} />}
+        </div>
+        {medicationInlineMeta}
       </div>
     : category === 'SERVICE' ? <ClinicalResourceSearch<ServiceCatalogItem> size={controlSize} api={api} resource="service"
       organizationId={episode.organizationId} value={service} onChange={(value) => { setService(value); setValidation('') }}
-      aria-label="搜索住院诊疗项目" placeholder="搜索诊疗项目" />
-    : <Input size={controlSize}
-        aria-label="护理医嘱内容" disabled={busy} value={nursingName} maxLength={300} placeholder="如：一级护理、卧床休息"
-        onKeyDown={handleEnterSubmit} onChange={(event) => setNursingName(event.target.value)} />
+      aria-label="搜索住院诊疗项目"
+      placeholder={editingDraft?.orderCategory === 'SERVICE' ? editingDraft.itemName : '搜索诊疗'} />
+    : <div className="inpatient-inline-item-stack">
+        <Input size={controlSize}
+          aria-label="护理医嘱内容" disabled={busy} value={nursingName} maxLength={300} placeholder="护理/饮食内容"
+          onKeyDown={handleEnterSubmit} onChange={(event) => { setNursingName(event.target.value); setNursingCode('NURSING') }} />
+        {isInline && <div className="inpatient-nursing-presets" aria-label="常用护理饮食快捷项">
+          {INPATIENT_NURSING_PRESETS.slice(0, 6).map((preset) => (
+            <Button key={preset.code} size="sm" variant="text"
+              onClick={() => {
+                setNursingName(preset.name)
+                setNursingCode(preset.code)
+                setDurationType(preset.durationType)
+                setFrequency(preset.frequencyCode ?? '')
+                if (preset.instructions && !instructions) setInstructions(preset.instructions)
+                setValidation('')
+              }}>{preset.name}</Button>
+          ))}
+        </div>}
+      </div>
 
   const alertsBlock = <>
+    {editingDraft && <div className="inpatient-grouping-banner" role="status">
+      <span>正在修改待保存医嘱「{editingDraft.itemName}」</span>
+      {onCancelEdit && <Button type="button" size="sm" variant="secondary" onClick={() => {
+        onCancelEdit(); resetComposerRow(false)
+      }}>取消修改</Button>}
+    </div>}
     {appendGroupTarget && <div className="inpatient-grouping-banner" role="status">
       <span>正在向输液组「{appendGroupTarget.itemName}」追加同组药品</span>
       {onFinishAppendGroup && <Button type="button" size="sm" variant="secondary" onClick={() => {
@@ -664,16 +1557,17 @@ export function OrderComposer({ api, episode, busy, orders = [], allergies = [],
     {(validation || loadError) && <Alert>{validation || (routes.error ? '给药途径数据加载失败' : '频次数据加载失败')}</Alert>}
   </>
 
-  const hasSubrowAlerts = Boolean(appendGroupTarget || matchedComposerAllergies.length > 0
+  const hasSubrowAlerts = Boolean(editingDraft || appendGroupTarget || matchedComposerAllergies.length > 0
     || createdNotice || groupUnavailable || validation || loadError)
 
   if (isInline) {
     return <>
       <tr className="inpatient-inline-composer-row" aria-label="新开医嘱" inert={busy || undefined}>
         <td>
-          <div className="inpatient-inline-type-pair">
+          <div className="inpatient-inline-type-row">
             {categorySelect}
             {durationSelect}
+            {prioritySelect}
           </div>
         </td>
         <td>
@@ -684,42 +1578,104 @@ export function OrderComposer({ api, episode, busy, orders = [], allergies = [],
         <td>
           {category === 'MEDICATION' ? (
             <div className="inpatient-inline-directions-stack">
-              <div className="inpatient-inline-directions-grid">
-                <UnitNumberInput size="sm" aria-label="住院医嘱剂量" value={dosage} unit={dosageUnit} units={doseUnits}
-                  min="0.01" step="0.01" placeholder="剂量" onValueChange={setDosage} onUnitChange={setDosageUnit} />
-                <Select size="sm" aria-label="住院医嘱给药途径" value={route}
-                  onChange={(value) => { setRoute(value); if (!appendGroupTarget) setInfusionGroup(''); setInfusionRate('') }}
-                  showValue loading={routes.isPending} placeholder="途径" options={routeOptions} />
-                <Select size="sm" aria-label="住院医嘱频次" value={frequency}
-                  onChange={(value) => { setFrequency(value); if (!appendGroupTarget) setInfusionGroup(''); setInfusionRate('') }}
-                  showValue loading={frequencies.isPending} placeholder="频次" popoverMinWidth={260} options={frequencyOptions} />
+              <div className="inpatient-inline-directions-row">
+                <div className="inpatient-inline-field--dose">
+                  <UnitNumberInput size="sm" aria-label="住院医嘱剂量" value={dosage} unit={dosageUnit} units={doseUnits}
+                    min="0.01" step="0.01" placeholder="剂量" onValueChange={setDosage} onUnitChange={setDosageUnit} />
+                </div>
+                <div className="inpatient-inline-field--route">
+                  <Select size="sm" aria-label="住院医嘱给药途径" value={route}
+                    onChange={(value) => { setRoute(value); if (!appendGroupTarget) setInfusionGroup(''); setInfusionRate('') }}
+                    showValue loading={routes.isPending} placeholder="途径" options={routeOptions} />
+                </div>
+                <div className="inpatient-inline-field--freq">
+                  <Select size="sm" aria-label="住院医嘱频次" value={frequency}
+                    onChange={(value) => { setFrequency(value); if (!appendGroupTarget) setInfusionGroup(''); setInfusionRate('') }}
+                    showValue loading={frequencies.isPending} placeholder="频次" popoverMinWidth={240} options={frequencyOptions} />
+                </div>
+                <label className="inpatient-inline-check" title="患者自备药品">
+                  <input type="checkbox" checked={selfProvided} onChange={(event) => setSelfProvided(event.target.checked)} />
+                  <span>自备</span>
+                </label>
+                {durationType === 'LONG_TERM' && (
+                  <div className="inpatient-inline-field--first-day">
+                    <Input size="sm" type="number" min={1} max={24} step={1}
+                      aria-label="首日次数" value={firstDayTimes} placeholder="首日"
+                      onKeyDown={handleEnterSubmit} onChange={(event) => setFirstDayTimes(event.target.value)} />
+                  </div>
+                )}
               </div>
-              {isInfusion && <div className="inpatient-inline-infusion-grid">
-                <Select size="sm" aria-label="住院输液组" value={infusionGroup}
-                  options={[{ value: '', label: '不成组' }, { value: 'NEW', label: '新建输液组' },
-                    ...draftGroups.map((order) => ({ value: order.id, label: `加入 · ${order.itemName}` }))]}
-                  onChange={(value) => { setInfusionGroup(value); setInfusionRate('') }} clearable={false} />
-                {infusionGroup === 'NEW' && <Input size="sm"
-                  aria-label="医嘱滴速" value={infusionRate} placeholder="滴速如 40滴/分"
-                  maxLength={80} onKeyDown={handleEnterSubmit} onChange={(event) => setInfusionRate(event.target.value)} />}
+              {isInfusion && <div className="inpatient-inline-infusion-row">
+                <div className="inpatient-inline-field--group">
+                  <Select size="sm" aria-label="住院输液组" value={infusionGroup}
+                    options={infusionGroupOptions}
+                    onChange={(value) => { setInfusionGroup(value); setInfusionRate('') }} clearable={false} />
+                </div>
+                {infusionGroup === 'NEW' && <div className="inpatient-inline-field--rate">
+                  <Input size="sm" aria-label="医嘱滴速" value={infusionRate} placeholder="滴速如40滴/分"
+                    maxLength={80} onKeyDown={handleEnterSubmit} onChange={(event) => setInfusionRate(event.target.value)} />
+                </div>}
               </div>}
             </div>
           ) : (
-            <span className="inpatient-inline-composer-hint">无需用量</span>
+            <div className="inpatient-inline-nonmed-row">
+              {category === 'SERVICE' && (
+                <div className="inpatient-inline-field--qty">
+                  <Input size="sm" type="number" min={1} step={1}
+                    aria-label="诊疗医嘱数量" value={quantity} placeholder="数量"
+                    onKeyDown={handleEnterSubmit} onChange={(event) => setQuantity(event.target.value)} />
+                </div>
+              )}
+              <div className="inpatient-inline-field--freq">
+                <Select size="sm" aria-label="住院医嘱频次" value={frequency}
+                  onChange={setFrequency} showValue loading={frequencies.isPending}
+                  placeholder="频次" popoverMinWidth={240} options={frequencyOptions} />
+              </div>
+              {durationType === 'LONG_TERM' && (
+                <div className="inpatient-inline-field--first-day">
+                  <Input size="sm" type="number" min={1} max={24} step={1}
+                    aria-label="首日次数" value={firstDayTimes} placeholder="首日"
+                    onKeyDown={handleEnterSubmit} onChange={(event) => setFirstDayTimes(event.target.value)} />
+                </div>
+              )}
+            </div>
           )}
         </td>
         <td>
-          <Input size="sm" aria-label="住院医嘱执行说明" value={instructions}
-            maxLength={2000} placeholder="执行说明（可选）"
-            onKeyDown={handleEnterSubmit} onChange={(event) => setInstructions(event.target.value)} />
+          <div className="inpatient-inline-instructions-stack">
+            <div className="inpatient-inline-instructions-row">
+              <Input size="sm" aria-label="住院医嘱执行说明" value={instructions}
+                maxLength={2000} placeholder="嘱托/说明"
+                onKeyDown={handleEnterSubmit} onChange={(event) => setInstructions(event.target.value)} />
+              <IconActionButton icon={<Icon name="calendar" />} label="设置预约开始时间"
+                onClick={() => setPlannedStartOpen((open) => !open)} />
+            </div>
+            {(plannedStartOpen || plannedStartAt) && (
+              <DateTimePicker aria-label="预约开始时间" value={plannedStartAt}
+                onChange={setPlannedStartAt} placeholder="预约开始时间" />
+            )}
+          </div>
         </td>
         <td className={tableCellClass('status')}>
-          <StatusBadge tone="neutral">新开草稿</StatusBadge>
+          <StatusBadge tone="neutral">{editingDraft ? '编辑' : '新开'}</StatusBadge>
         </td>
         <td className={tableCellClass('actions')}>
           <div className="inpatient-inline-composer-actions">
-            <Button size="sm" type="button" busy={busy} disabled={groupUnavailable} onClick={() => void submitDraft()}>保存草稿</Button>
-            {onCancel && <Button size="sm" type="button" variant="secondary" onClick={onCancel}>取消</Button>}
+            {useQueueMode ? (
+              <>
+                <Button size="sm" type="button" variant="primary" busy={busy} disabled={groupUnavailable}
+                  onClick={() => void submitDraft()}>
+                  <Icon name={editingDraft ? 'check' : 'add'} />
+                  <span>{editingDraft ? '更新' : '加入'}</span>
+                </Button>
+                {onCancel && <IconActionButton icon={<Icon name="close" />} label="收起录入行" onClick={onCancel} />}
+              </>
+            ) : (
+              <>
+                <Button size="sm" type="button" busy={busy} disabled={groupUnavailable} onClick={() => void submitDraft()}>保存草稿</Button>
+                {onCancel && <Button size="sm" type="button" variant="secondary" onClick={onCancel}>取消</Button>}
+              </>
+            )}
           </div>
         </td>
       </tr>
@@ -736,6 +1692,7 @@ export function OrderComposer({ api, episode, busy, orders = [], allergies = [],
     <div className="ui-query-filters">
       <FormField className="inpatient-composer-field--xs" label="医嘱类别" required>{categorySelect}</FormField>
       <FormField className="inpatient-composer-field--s" label="时效" required>{durationSelect}</FormField>
+      <FormField className="inpatient-composer-field--xs" label="紧急度">{prioritySelect}</FormField>
       <FormField className="inpatient-composer-field--item" label={`${inpatientOrderCategoryLabel(category)}内容`} required>
         <div ref={itemCellRef}>{itemControl}</div>
       </FormField>
@@ -754,8 +1711,7 @@ export function OrderComposer({ api, episode, busy, orders = [], allergies = [],
     <div className="ui-query-filters">
       {isInfusion && <>
         <FormField className="inpatient-composer-field--s" label="输液组"><Select aria-label="住院输液组" value={infusionGroup}
-          options={[{ value: '', label: '不成组' }, { value: 'NEW', label: '新建输液组' },
-            ...draftGroups.map((order) => ({ value: order.id, label: `加入 · ${order.itemName}` }))]}
+          options={infusionGroupOptions}
           onChange={(value) => { setInfusionGroup(value); setInfusionRate('') }} clearable={false} /></FormField>
         {infusionGroup === 'NEW' && <FormField className="inpatient-composer-field--s" label="滴速"><input aria-label="医嘱滴速" value={infusionRate}
           maxLength={80} onChange={(event) => setInfusionRate(event.target.value)} /></FormField>}
@@ -771,11 +1727,417 @@ export function OrderComposer({ api, episode, busy, orders = [], allergies = [],
   </form>
 }
 
-function DoctorOrderRow({ groupEntry, visible, columnCount, deliveries, allergies, allergyLoading, allergyError,
-  readOnly, busy, onSign, onPlan, onStop, onAppendGroup, onInspectMedication }: {
+function EditablePendingOrderRow({
+  draft,
+  leadingEmptyCell = false,
+  groupMeta,
+  orders,
+  pendingDrafts,
+  allergies,
+  routes,
+  routeOptions,
+  frequencyOptions,
+  routesLoading,
+  frequenciesLoading,
+  busy,
+  onChange,
+  onFinishEdit,
+  onRemove,
+  onInspectMedication,
+}: {
+  draft: PendingInpatientOrderDraft
+  leadingEmptyCell?: boolean
+  groupMeta?: PendingGroupMeta
+  orders: InpatientOrder[]
+  pendingDrafts: PendingInpatientOrderDraft[]
+  allergies: AllergyIntolerance[]
+  routes: Array<{ code: string; name: string; executionType?: string }>
+  routeOptions: Array<{ value: string; label: string; secondaryText?: string; searchKeywords?: string[] }>
+  frequencyOptions: Array<{ value: string; label: string; secondaryText?: string; searchKeywords?: string[] }>
+  routesLoading: boolean
+  frequenciesLoading: boolean
+  busy: boolean
+  onChange: (patch: Partial<PendingInpatientOrderDraft>) => void
+  onFinishEdit: (focusSearch: boolean) => void
+  onRemove: () => void
+  onInspectMedication?: (medicationName: string) => void
+}) {
+  const bracketPosition = groupMeta?.bracketPosition ?? 'NONE'
+  const isInfusion = draft.orderCategory === 'MEDICATION'
+    && routes.some((item) => item.code === draft.routeCode && item.executionType === 'INFUSION')
+
+  const draftGroups = orders.filter((order) => order.id === order.infusionGroupId && order.status === 'DRAFT'
+    && order.durationType === draft.durationType && (order.frequencyCode ?? '') === (draft.frequencyCode ?? '')
+    && orders.filter((member) => member.infusionGroupId === order.id).every((member) => member.status === 'DRAFT'))
+  const localPendingGroups = pendingDrafts.filter((item) =>
+    item.localId !== draft.localId
+    && item.infusionGroupMode === 'NEW'
+    && item.durationType === draft.durationType
+    && (item.frequencyCode ?? '') === (draft.frequencyCode ?? ''))
+  const infusionGroupValue = draft.infusionGroupMode === 'NEW'
+    ? 'NEW'
+    : draft.infusionGroupMode === 'LOCAL' && draft.localInfusionGroupId
+      ? `local:${draft.localInfusionGroupId}`
+      : draft.infusionGroupMode === 'EXISTING' && draft.existingInfusionGroupId
+        ? `existing:${draft.existingInfusionGroupId}`
+        : ''
+  const infusionGroupOptions = [
+    { value: '', label: '不成组' },
+    { value: 'NEW', label: '新建输液组' },
+    ...localPendingGroups.map((item) => ({ value: `local:${item.localId}`, label: `同组 · ${item.itemName}` })),
+    ...draftGroups.map((order) => ({ value: `existing:${order.id}`, label: `加入 · ${order.itemName}` })),
+  ]
+
+  const matchedAllergies = draft.orderCategory === 'MEDICATION' && draft.itemCode
+    ? allergies.filter((value) => value.assertionType === 'ALLERGY' && value.categoryCode === 'DRUG'
+      && value.substanceCode?.toLowerCase() === draft.itemCode?.toLowerCase())
+    : []
+
+  return (
+    <tr className="inpatient-pending-order-row" inert={busy || undefined}>
+      {leadingEmptyCell && <td />}
+      <td>
+        <div className="inpatient-inline-type-row">
+          <Select size="sm" aria-label={`医嘱时效 ${draft.itemName}`} value={draft.durationType}
+            clearable={false} searchable={false}
+            options={[{ value: 'TEMPORARY', label: '临时' }, { value: 'LONG_TERM', label: '长期' }]}
+            onChange={(value) => {
+              const next = value as InpatientOrderDurationType
+              onChange({
+                durationType: next,
+                firstDayTimes: next === 'LONG_TERM' ? draft.firstDayTimes : undefined,
+                infusionGroupMode: 'NONE',
+                localInfusionGroupId: undefined,
+                existingInfusionGroupId: undefined,
+                infusionRateText: undefined,
+              })
+            }} />
+          <Select size="sm" aria-label={`医嘱紧急程度 ${draft.itemName}`} value={draft.priorityCode}
+            clearable={false} searchable={false}
+            options={[{ value: 'ROUTINE', label: '常规' }, { value: 'URGENT', label: '加急' }, { value: 'STAT', label: 'ST' }]}
+            onChange={(value) => onChange({ priorityCode: value as InpatientOrderPriorityCode })} />
+        </div>
+      </td>
+      <td>
+        <div className="inpatient-order-item-cell">
+          {bracketPosition !== 'NONE' && (
+            <span className={`inpatient-group-bracket is-${bracketPosition.toLowerCase()}`}
+              title={groupMeta?.isHead ? '输液组主药' : '同组输液'} aria-hidden="true" />
+          )}
+          <div className="inpatient-order-item-main">
+            <div className="inpatient-order-item-line">
+              {draft.orderCategory === 'NURSING' ? (
+                <div className="inpatient-pending-nursing-input">
+                  <Input id={inpatientOrderFieldId(draft.localId, 'name')} size="sm" aria-label="护理医嘱内容" value={draft.itemName} maxLength={300}
+                    onKeyDown={(event) => advanceOnEnter(event, { type: 'control', id: inpatientOrderFieldId(draft.localId, 'freq') })}
+                    onChange={(event) => onChange({ itemName: event.target.value })} />
+                </div>
+              ) : (
+                <span className="inpatient-order-item-name" title={[draft.itemName, draft.spec, draft.manufacturerName].filter(Boolean).join(' · ')}>
+                  {draft.itemName}
+                </span>
+              )}
+              {(draft.spec || draft.manufacturerName) && (
+                <span className="inpatient-order-spec-text" title={[draft.spec, draft.manufacturerName].filter(Boolean).join(' · ')}>
+                  {[draft.spec, draft.manufacturerName].filter(Boolean).join(' · ')}
+                </span>
+              )}
+              {draft.orderCategory === 'MEDICATION' && onInspectMedication && (
+                <IconActionButton icon={<Icon name="book-open" />} label={`查看 ${draft.itemName} 说明书`}
+                  onClick={() => onInspectMedication(draft.itemName)} />
+              )}
+              {draft.skinTestRequired && <Tag tone="warning">皮试</Tag>}
+              {draft.antimicrobialLevel && (
+                <Tag tone={draft.antimicrobialLevel === 'SPECIAL' ? 'danger' : 'warning'}>抗菌</Tag>
+              )}
+              {matchedAllergies.length > 0 && <Tag tone="danger">过敏提醒</Tag>}
+            </div>
+          </div>
+        </div>
+      </td>
+      <td>
+        {draft.orderCategory === 'MEDICATION' ? (
+          <div className="inpatient-inline-directions-stack">
+            <div className="inpatient-inline-directions-row">
+              <div className="inpatient-inline-field--dose">
+                <UnitNumberInput id={inpatientOrderFieldId(draft.localId, 'dose')} size="sm" aria-label={`住院医嘱剂量 ${draft.itemName}`}
+                  value={draft.dosageAmount !== undefined ? String(draft.dosageAmount) : ''}
+                  unit={draft.dosageUnit ?? ''}
+                  units={draft.doseUnits ?? (draft.dosageUnit ? [draft.dosageUnit] : [])}
+                  min="0.01" step="0.01" placeholder="剂量"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') { event.preventDefault(); focusInpatientSmartSearch(false); return }
+                    advanceOnEnter(event, { type: 'control', id: inpatientOrderFieldId(draft.localId, 'route') })
+                  }}
+                  onValueChange={(value) => onChange({ dosageAmount: value ? Number(value) : undefined })}
+                  onUnitChange={(unit) => onChange({ dosageUnit: unit })} />
+              </div>
+              <div className="inpatient-inline-field--route">
+                <Select id={inpatientOrderFieldId(draft.localId, 'route')} size="sm" aria-label={`住院医嘱给药途径 ${draft.itemName}`} value={draft.routeCode ?? ''}
+                  showValue loading={routesLoading} placeholder="途径" options={routeOptions}
+                  onChange={(value) => {
+                    onChange({
+                      routeCode: value || undefined,
+                      routeName: routes.find((item) => item.code === value)?.name,
+                      infusionGroupMode: 'NONE',
+                      localInfusionGroupId: undefined,
+                      existingInfusionGroupId: undefined,
+                      infusionRateText: undefined,
+                    })
+                    if (value) focusInpatientControlAfterSelection(inpatientOrderFieldId(draft.localId, 'freq'))
+                  }} />
+              </div>
+              <div className="inpatient-inline-field--freq">
+                <Select id={inpatientOrderFieldId(draft.localId, 'freq')} size="sm" aria-label={`住院医嘱频次 ${draft.itemName}`} value={draft.frequencyCode ?? ''}
+                  showValue loading={frequenciesLoading} placeholder="频次" popoverMinWidth={240} options={frequencyOptions}
+                  onChange={(value) => {
+                    onChange({ frequencyCode: value || undefined })
+                    if (value) {
+                      focusInpatientControlAfterSelection(inpatientOrderFieldId(
+                        draft.localId,
+                        draft.durationType === 'LONG_TERM' ? 'firstDay' : 'instructions',
+                      ))
+                    }
+                  }} />
+              </div>
+              <label className="inpatient-inline-check" title="患者自备药品">
+                <input type="checkbox" checked={Boolean(draft.selfProvided)}
+                  onChange={(event) => onChange({ selfProvided: event.target.checked })} />
+                <span>自备</span>
+              </label>
+              {draft.durationType === 'LONG_TERM' && (
+                <div className="inpatient-inline-field--first-day">
+                  <Input id={inpatientOrderFieldId(draft.localId, 'firstDay')} size="sm" type="number" min={1} max={24} step={1}
+                    aria-label={`首日次数 ${draft.itemName}`}
+                    value={draft.firstDayTimes !== undefined ? String(draft.firstDayTimes) : ''}
+                    placeholder="首日"
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') { event.preventDefault(); focusInpatientSmartSearch(false); return }
+                      advanceOnEnter(event, { type: 'control', id: inpatientOrderFieldId(draft.localId, 'instructions') })
+                    }}
+                    onChange={(event) => onChange({ firstDayTimes: event.target.value ? Number(event.target.value) : undefined })} />
+                </div>
+              )}
+            </div>
+            {isInfusion && (
+              <div className="inpatient-inline-infusion-row">
+                <div className="inpatient-inline-field--group">
+                  <Select size="sm" aria-label={`住院输液组 ${draft.itemName}`} value={infusionGroupValue}
+                    options={infusionGroupOptions} clearable={false}
+                    onChange={(value) => {
+                      if (!value) {
+                        onChange({ infusionGroupMode: 'NONE', localInfusionGroupId: undefined, existingInfusionGroupId: undefined, infusionRateText: undefined })
+                      } else if (value === 'NEW') {
+                        onChange({ infusionGroupMode: 'NEW', localInfusionGroupId: undefined, existingInfusionGroupId: undefined })
+                      } else if (value.startsWith('local:')) {
+                        onChange({ infusionGroupMode: 'LOCAL', localInfusionGroupId: value.slice('local:'.length), existingInfusionGroupId: undefined, infusionRateText: undefined })
+                      } else if (value.startsWith('existing:')) {
+                        onChange({ infusionGroupMode: 'EXISTING', existingInfusionGroupId: value.slice('existing:'.length), localInfusionGroupId: undefined, infusionRateText: undefined })
+                      }
+                    }} />
+                </div>
+                {draft.infusionGroupMode === 'NEW' && (
+                  <div className="inpatient-inline-field--rate">
+                    <Input size="sm" aria-label={`医嘱滴速 ${draft.itemName}`}
+                      value={draft.infusionRateText ?? ''} placeholder="滴速如40滴/分" maxLength={80}
+                      onChange={(event) => onChange({ infusionRateText: event.target.value || undefined })} />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="inpatient-inline-nonmed-row">
+            {draft.orderCategory === 'SERVICE' && (
+              <div className="inpatient-inline-field--qty">
+                <Input id={inpatientOrderFieldId(draft.localId, 'qty')} size="sm" type="number" min={1} step={1}
+                  aria-label={`诊疗医嘱数量 ${draft.itemName}`}
+                  value={draft.quantity !== undefined ? String(draft.quantity) : '1'}
+                  placeholder="数量"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') { event.preventDefault(); focusInpatientSmartSearch(false); return }
+                    advanceOnEnter(event, { type: 'control', id: inpatientOrderFieldId(draft.localId, 'freq') })
+                  }}
+                  onChange={(event) => onChange({ quantity: event.target.value ? Number(event.target.value) : undefined })} />
+              </div>
+            )}
+            <div className="inpatient-inline-field--freq">
+              <Select id={inpatientOrderFieldId(draft.localId, 'freq')} size="sm" aria-label={`住院医嘱频次 ${draft.itemName}`} value={draft.frequencyCode ?? ''}
+                showValue loading={frequenciesLoading} placeholder="频次" popoverMinWidth={240} options={frequencyOptions}
+                onChange={(value) => {
+                  onChange({ frequencyCode: value || undefined })
+                  if (value) {
+                    focusInpatientControlAfterSelection(inpatientOrderFieldId(
+                      draft.localId,
+                      draft.durationType === 'LONG_TERM' ? 'firstDay' : 'instructions',
+                    ))
+                  }
+                }} />
+            </div>
+            {draft.durationType === 'LONG_TERM' && (
+              <div className="inpatient-inline-field--first-day">
+                <Input id={inpatientOrderFieldId(draft.localId, 'firstDay')} size="sm" type="number" min={1} max={24} step={1}
+                  aria-label={`首日次数 ${draft.itemName}`}
+                  value={draft.firstDayTimes !== undefined ? String(draft.firstDayTimes) : ''}
+                  placeholder="首日"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') { event.preventDefault(); focusInpatientSmartSearch(false); return }
+                    advanceOnEnter(event, { type: 'control', id: inpatientOrderFieldId(draft.localId, 'instructions') })
+                  }}
+                  onChange={(event) => onChange({ firstDayTimes: event.target.value ? Number(event.target.value) : undefined })} />
+              </div>
+            )}
+          </div>
+        )}
+      </td>
+      <td>
+        <Input id={inpatientOrderFieldId(draft.localId, 'instructions')} size="sm" aria-label={`住院医嘱执行说明 ${draft.itemName}`}
+          value={draft.instructions ?? ''} maxLength={2000} placeholder="嘱托/说明"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault()
+              onFinishEdit(false)
+              focusInpatientSmartSearch(false)
+              return
+            }
+            if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !event.nativeEvent?.isComposing) {
+              event.preventDefault()
+              onFinishEdit(true)
+            }
+          }}
+          onChange={(event) => onChange({ instructions: event.target.value || undefined })} />
+      </td>
+      <td>
+        <DateTimePicker aria-label={`医嘱开始时间 ${draft.itemName}`}
+          value={draft.plannedStartAt ? isoToBusinessWallTime(draft.plannedStartAt) : ''}
+          placeholder="立即开始"
+          onChange={(value) => onChange({ plannedStartAt: value ? businessWallTimeToIso(value) : undefined })} />
+      </td>
+      <td className={tableCellClass('status')}>
+        <StatusBadge tone="info">编辑中</StatusBadge>
+      </td>
+      <td className={tableCellClass('actions')}>
+        <span className="inpatient-row-actions">
+          <IconActionButton icon={<Icon name="check" />} label={`完成编辑 ${draft.itemName}`} disabled={busy}
+            onClick={() => onFinishEdit(false)} />
+          <IconActionButton icon={<Icon name="close" />} label={`移除 ${draft.itemName}`} disabled={busy} onClick={onRemove} />
+        </span>
+      </td>
+    </tr>
+  )
+}
+
+function ReadOnlyPendingOrderRow({
+  draft,
+  leadingEmptyCell = false,
+  groupMeta,
+  readOnly,
+  busy,
+  onEdit,
+  onRemove,
+  onInspectMedication,
+}: {
+  draft: PendingInpatientOrderDraft
+  leadingEmptyCell?: boolean
+  groupMeta?: PendingGroupMeta
+  readOnly: boolean
+  busy: boolean
+  onEdit: () => void
+  onRemove: () => void
+  onInspectMedication?: (medicationName: string) => void
+}) {
+  const bracketPosition = groupMeta?.bracketPosition ?? 'NONE'
+  const directionChips = [
+    draft.dosageAmount !== undefined
+      ? `${draft.dosageAmount}${draft.dosageUnit ? ` ${draft.dosageUnit}` : ''}`
+      : '',
+    draft.routeName || draft.routeCode || '',
+    draft.orderCategory === 'SERVICE' && draft.quantity && draft.quantity > 1 ? `× ${draft.quantity}` : '',
+    draft.frequencyCode ?? '',
+    draft.firstDayTimes ? `首日 ${draft.firstDayTimes} 次` : '',
+  ].filter(Boolean)
+
+  return (
+    <tr
+      className={`inpatient-pending-order-row inpatient-pending-order-row--readonly ${!readOnly ? 'is-clickable' : ''}`.trim()}
+      tabIndex={!readOnly && !busy ? 0 : undefined}
+      onFocus={!readOnly && !busy ? onEdit : undefined}
+      onClick={!readOnly && !busy ? onEdit : undefined}
+    >
+      {leadingEmptyCell && <td />}
+      <td>
+        <span className="inpatient-order-type-inline">
+          <strong>{inpatientOrderDurationLabel(draft.durationType)}</strong>
+          <span className="inpatient-order-type-inline__cat">{inpatientOrderCategoryLabel(draft.orderCategory)}</span>
+          {draft.priorityCode !== 'ROUTINE' && (
+            <Tag tone={draft.priorityCode === 'STAT' ? 'danger' : 'warning'}>
+              {inpatientOrderPriorityLabel(draft.priorityCode)}
+            </Tag>
+          )}
+        </span>
+      </td>
+      <td>
+        <div className="inpatient-order-item-cell">
+          {bracketPosition !== 'NONE' && (
+            <span className={`inpatient-group-bracket is-${bracketPosition.toLowerCase()}`}
+              title={groupMeta?.isHead ? '输液组主药' : '同组输液'} aria-hidden="true" />
+          )}
+          <div className="inpatient-order-item-line">
+            <span className="inpatient-order-item-name" title={[draft.itemName, draft.spec, draft.manufacturerName].filter(Boolean).join(' · ')}>
+              {draft.itemName}
+            </span>
+            {(draft.spec || draft.manufacturerName) && (
+              <span className="inpatient-order-spec-text" title={[draft.spec, draft.manufacturerName].filter(Boolean).join(' · ')}>
+                {[draft.spec, draft.manufacturerName].filter(Boolean).join(' · ')}
+              </span>
+            )}
+            {draft.selfProvided && <Tag tone="info">自备</Tag>}
+            {draft.orderCategory === 'MEDICATION' && onInspectMedication && (
+              <span onClick={(event) => event.stopPropagation()} onFocus={(event) => event.stopPropagation()}>
+                <IconActionButton icon={<Icon name="book-open" />} label={`查看 ${draft.itemName} 说明书`}
+                  onClick={() => onInspectMedication(draft.itemName)} />
+              </span>
+            )}
+            {groupMeta?.isHead && groupMeta.rateText && <Tag>{groupMeta.rateText}</Tag>}
+          </div>
+        </div>
+      </td>
+      <td>
+        <div className="inpatient-order-usage-cell">
+          {directionChips.length > 0 ? (
+            <div className="inpatient-direction-chips">
+              {directionChips.map((chip, index) => <span key={`${index}-${chip}`} className="inpatient-direction-chip">{chip}</span>)}
+            </div>
+          ) : <span className="inpatient-direction-fallback">—</span>}
+        </div>
+      </td>
+      <td><span className="inpatient-order-instructions" title={draft.instructions || undefined}>{draft.instructions || '—'}</span></td>
+      <td>
+        <span className="inpatient-order-time-inline">
+          {draft.plannedStartAt ? formatTime(draft.plannedStartAt) : '立即开始'}
+        </span>
+      </td>
+      <td className={tableCellClass('status')}>
+        <StatusBadge tone="info">待保存</StatusBadge>
+      </td>
+      {!readOnly && (
+        <td className={tableCellClass('actions')} onClick={(event) => event.stopPropagation()} onFocus={(event) => event.stopPropagation()}>
+          <span className="inpatient-row-actions">
+            <IconActionButton icon={<Icon name="close" />} label={`移除 ${draft.itemName}`} disabled={busy} onClick={onRemove} />
+          </span>
+        </td>
+      )}
+    </tr>
+  )
+}
+
+function DoctorOrderRow({ groupEntry, visible, columnCount, selected = false, onToggleSelect, deliveries, allergies, allergyLoading, allergyError,
+  readOnly, busy, onSign, onWithdraw, onDeleteDraft, onPlan, onStop, onAppendGroup, onInspectMedication }: {
   groupEntry: GroupedInpatientOrder
   visible: boolean
   columnCount: number
+  selected?: boolean
+  onToggleSelect?: () => void
   deliveries: WardDelivery[] | undefined
   allergies: AllergyIntolerance[]
   allergyLoading: boolean
@@ -784,8 +2146,10 @@ function DoctorOrderRow({ groupEntry, visible, columnCount, deliveries, allergie
   busy: boolean
   onSign: (order: InpatientOrder, allergyReviewConfirmed?: boolean,
     allergyOverrideReason?: string) => Promise<unknown>
+  onWithdraw: (order: InpatientOrder) => Promise<unknown>
+  onDeleteDraft: (order: InpatientOrder) => Promise<unknown>
   onPlan: (order: InpatientOrder, times: string[]) => Promise<unknown>
-  onStop: (order: InpatientOrder, reason: string) => Promise<unknown>
+  onStop: (order: InpatientOrder, reason: string, stoppedAt?: string) => Promise<unknown>
   onAppendGroup?: (order: InpatientOrder) => void
   onInspectMedication?: (medicationName: string) => void
 }) {
@@ -797,9 +2161,12 @@ function DoctorOrderRow({ groupEntry, visible, columnCount, deliveries, allergie
   const [allergyOverrideReason, setAllergyOverrideReason] = useState('')
   const [stopOpen, setStopOpen] = useState(false)
   const [stopReason, setStopReason] = useState('病情变化，停止执行')
+  const [stopAt, setStopAt] = useState('')
+  const canStopOrder = order.status === 'ACTIVE'
+    && (order.durationType === 'LONG_TERM' || !order.tasks.some((task) => task.status === 'EXECUTED'))
   const showSign = signOpen && order.status === 'DRAFT' && order.orderCategory === 'MEDICATION'
   const showPlan = planOpen && order.status === 'ACTIVE'
-  const showStop = stopOpen && order.status === 'ACTIVE' && order.durationType === 'LONG_TERM'
+  const showStop = stopOpen && canStopOrder
   useDoctorEdit(`医嘱 ${order.orderNo} 的操作`, showSign || showPlan || showStop, false)
   // 筛选只隐藏行，保留当前患者的签署、排期和停嘱输入。
   if (!visible) return null
@@ -823,31 +2190,65 @@ function DoctorOrderRow({ groupEntry, visible, columnCount, deliveries, allergie
       ? `${order.dosageAmount}${order.dosageUnit ? ` ${order.dosageUnit}` : ''}`
       : '',
     order.routeCode ?? '',
+    order.orderCategory === 'SERVICE' && order.quantity && order.quantity > 1 ? `× ${order.quantity}` : '',
     order.frequencyCode ?? '',
+    order.firstDayTimes ? `首日 ${order.firstDayTimes} 次` : '',
   ].filter(Boolean)
   const rowClassName = groupEntry.bracketPosition !== 'NONE'
     ? `inpatient-order-row--grouped is-${groupEntry.bracketPosition.toLowerCase()}`
     : undefined
+  const timeTooltip = [
+    `开立：${formatTime(order.authoredAt)}${order.authoredByName ? `（${order.authoredByName}）` : ''}`,
+    order.signedAt ? `签署：${formatTime(order.signedAt)}${order.signedByName ? `（${order.signedByName}）` : ''}` : '',
+    order.stoppedAt ? `停止：${formatTime(order.stoppedAt)}${order.stoppedByName ? `（${order.stoppedByName}）` : ''}` : '',
+  ].filter(Boolean).join(' · ')
   return <>
     <tr className={rowClassName}>
-      <td><CellStack primary={inpatientOrderDurationLabel(order.durationType)} secondary={inpatientOrderCategoryLabel(order.orderCategory)} /></td>
+      {!readOnly && (
+        <td className={tableCellClass('control')}>
+          <input
+            type="checkbox"
+            aria-label={`选择医嘱 ${order.itemName}`}
+            checked={selected}
+            disabled={busy}
+            onChange={() => onToggleSelect?.()}
+          />
+        </td>
+      )}
+      <td>
+        <span className="inpatient-order-type-inline">
+          <strong>{inpatientOrderDurationLabel(order.durationType)}</strong>
+          <span className="inpatient-order-type-inline__cat">{inpatientOrderCategoryLabel(order.orderCategory)}</span>
+          {order.priorityCode && order.priorityCode !== 'ROUTINE' && (
+            <Tag tone={order.priorityCode === 'STAT' ? 'danger' : 'warning'}>
+              {inpatientOrderPriorityLabel(order.priorityCode)}
+            </Tag>
+          )}
+        </span>
+      </td>
       <td>
         <div className="inpatient-order-item-cell">
           {groupEntry.bracketPosition !== 'NONE' && (
             <span className={`inpatient-group-bracket is-${groupEntry.bracketPosition.toLowerCase()}`}
               title={groupEntry.isHead ? '输液组主药' : '同组输液'} aria-hidden="true" />
           )}
-          <div className="inpatient-order-item-main">
-            <div className="inpatient-order-item-title">
-              <span title={order.itemCode}>{order.itemName}</span>
-              {order.orderCategory === 'MEDICATION' && onInspectMedication && (
-                <IconActionButton icon="book-open" label={`查看 ${order.itemName} 说明书`}
-                  onClick={() => onInspectMedication(order.itemName)} />
-              )}
-              {groupEntry.isHead && order.infusionRateText && <Tag>{order.infusionRateText}</Tag>}
-            </div>
+          <div className="inpatient-order-item-line">
+            <span className="inpatient-order-item-name" title={[order.itemName, order.spec, order.manufacturerName].filter(Boolean).join(' · ')}>
+              {order.itemName}
+            </span>
+            {(order.spec || order.manufacturerName) && (
+              <span className="inpatient-order-spec-text" title={[order.spec, order.manufacturerName].filter(Boolean).join(' · ')}>
+                {[order.spec, order.manufacturerName].filter(Boolean).join(' · ')}
+              </span>
+            )}
+            {order.selfProvided && <Tag tone="info">自备</Tag>}
+            {order.orderCategory === 'MEDICATION' && onInspectMedication && (
+              <IconActionButton icon={<Icon name="book-open" />} label={`查看 ${order.itemName} 说明书`}
+                onClick={() => onInspectMedication(order.itemName)} />
+            )}
+            {groupEntry.isHead && order.infusionRateText && <Tag>{order.infusionRateText}</Tag>}
             {groupEntry.bracketPosition !== 'NONE' && (
-              <span className="inpatient-order-group-meta">
+              <span className="inpatient-order-spec-text">
                 {groupEntry.isHead ? `输液组 · ${groupEntry.groupSize} 项` : '同组输液'}
               </span>
             )}
@@ -861,24 +2262,32 @@ function DoctorOrderRow({ groupEntry, visible, columnCount, deliveries, allergie
           </div> : <span className="inpatient-direction-fallback">{orderDirections(order)}</span>}
         </div>
       </td>
-      <td><span className="inpatient-order-instructions">{order.instructions || '—'}</span></td>
+      <td><span className="inpatient-order-instructions" title={order.instructions || undefined}>{order.instructions || '—'}</span></td>
+      <td>
+        <span className="inpatient-order-time-inline" title={timeTooltip}>
+          {formatTime(order.plannedStartAt ?? order.authoredAt)}
+          {order.stoppedAt ? ` ~ ${formatTime(order.stoppedAt)}` : ''}
+        </span>
+      </td>
       <td className={tableCellClass('status')}>
         <div className="inpatient-order-status-cell">
           <StatusBadge tone={orderStatus.tone}>{orderStatus.label}</StatusBadge>
-          {order.tasks.length > 0 && <span className="inpatient-order-task-meta">已排 {order.tasks.length} 次</span>}
           {progress && <span className="inpatient-order-task-progress">{progress}</span>}
         </div>
       </td>
       {!readOnly && <td className={tableCellClass('actions')}><span className="inpatient-row-actions">
-        {groupEntry.isHead && groupEntry.canAppendToGroup && onAppendGroup && <Button size="sm" variant="secondary"
+        {groupEntry.isHead && groupEntry.canAppendToGroup && onAppendGroup && <Button size="sm" variant="text"
           disabled={busy} onClick={() => onAppendGroup(order)}>+ 同组</Button>}
-        {order.status === 'DRAFT' && order.orderCategory !== 'MEDICATION' && <Button size="sm"
+        {order.status === 'DRAFT' && order.orderCategory !== 'MEDICATION' && <Button size="sm" variant="text"
           onClick={() => void onSign(order).catch(() => undefined)} busy={busy}>签署</Button>}
-        {order.status === 'DRAFT' && order.orderCategory === 'MEDICATION' && <Button size="sm"
+        {order.status === 'DRAFT' && order.orderCategory === 'MEDICATION' && <Button size="sm" variant="text"
           onClick={() => setSignOpen((value) => !value)} busy={busy}>{signOpen ? '收起核对' : '核对并签署'}</Button>}
-        {order.status === 'SIGNED' && <StatusBadge tone="warning">等待护士核对</StatusBadge>}
-        {order.status === 'ACTIVE' && <Button size="sm" variant="secondary" onClick={() => setPlanOpen((value) => !value)}>{order.infusionGroupId ? '安排整组时点' : '安排时点'}</Button>}
-        {order.status === 'ACTIVE' && order.durationType === 'LONG_TERM' && <Button size="sm" variant="text"
+        {order.status === 'DRAFT' && <IconActionButton icon={<Icon name="close" />} label={`删除草稿 ${order.itemName}`}
+          disabled={busy} onClick={() => void onDeleteDraft(order).catch(() => undefined)} />}
+        {order.status === 'SIGNED' && <Button size="sm" variant="text" disabled={busy}
+          onClick={() => void onWithdraw(order).catch(() => undefined)}>撤回</Button>}
+        {order.status === 'ACTIVE' && <Button size="sm" variant="text" onClick={() => setPlanOpen((value) => !value)}>{order.infusionGroupId ? '整组排期' : '安排时点'}</Button>}
+        {canStopOrder && <Button size="sm" variant="text"
           onClick={() => setStopOpen((value) => !value)}>停嘱</Button>}
       </span></td>}
     </tr>
@@ -920,9 +2329,12 @@ function DoctorOrderRow({ groupEntry, visible, columnCount, deliveries, allergie
         </form>}
         {showStop && <form className="ui-query-filters inpatient-order-inline"
           onSubmit={async (event) => { event.preventDefault(); if (!stopReason.trim()) return
-            try { await onStop(order, stopReason.trim()); setStopOpen(false) } catch { /* surfaced above */ } }}>
+            const stoppedAtIso = stopAt.trim() ? businessWallTimeToIso(stopAt.trim()) : undefined
+            try { await onStop(order, stopReason.trim(), stoppedAtIso); setStopOpen(false); setStopAt('') } catch { /* surfaced above */ } }}>
           {order.orderCategory === 'MEDICATION' && !medicationClosure && <Alert placement="inline">暂无法核实药品余量，请在停嘱后核对退药明细。</Alert>}
           {medicationClosure && <MedicationClosureSummary order={order} closure={medicationClosure} prospective />}
+          <FormField size="sm" label="停嘱时间"><DateTimePicker aria-label={`停嘱时间 ${order.itemName}`}
+            value={stopAt} onChange={setStopAt} placeholder="立即停止" /></FormField>
           <FormField size="sm" className="ui-query-filter--wide" label="停嘱原因" required><input aria-label={`停嘱原因 ${order.itemName}`}
             value={stopReason} maxLength={1000} onChange={(event) => setStopReason(event.target.value)} required /></FormField>
           <div className="ui-query-filters__actions"><Button type="submit" size="sm" variant="danger" busy={busy}>确认停嘱</Button></div>

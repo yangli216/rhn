@@ -31,7 +31,9 @@ public final class InpatientOrderViews {
             Long authoredPractitionerId, Long authoredBy, Instant authoredAt,
             Long signedBy, Instant signedAt, Long verifiedBy, Instant verifiedAt,
             Long stoppedBy, Instant stoppedAt, String stopReason,
-            MedicationClosureView medicationClosure, List<TaskView> tasks, Long infusionGroupId, String infusionRateText) {
+            MedicationClosureView medicationClosure, List<TaskView> tasks, Long infusionGroupId, String infusionRateText,
+            String priorityCode, boolean selfProvided, BigDecimal quantity, Instant plannedStartAt, Integer firstDayTimes,
+            String spec, String manufacturerName, String authoredByName, String signedByName, String stoppedByName) {
         public OrderView {
             tasks = List.copyOf(tasks);
         }

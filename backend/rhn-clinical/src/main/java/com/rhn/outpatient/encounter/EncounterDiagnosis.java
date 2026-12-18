@@ -62,6 +62,10 @@ class EncounterDiagnosis {
     private String diagnosisStatus;
     @Column(name = "DES_CLIN_NOTE")
     private String clinicalNote;
+    @Column(name = "SD_ADMIT_COND")
+    private String admissionCondition;
+    @Column(name = "SD_TREAT_OUTCOME")
+    private String treatmentOutcome;
     @Column(name = "DT_UPDATED")
     private Instant updatedAt;
     @Column(name = "ID_USER_UPDATED")
@@ -75,6 +79,17 @@ class EncounterDiagnosis {
                        String codeSystemCode, String codeSystemVersion, String diagnosisDomain,
                        String diagnosisGroupId, String code, String display, DiagnosisType diagnosisType,
                        String verificationStatus, String managementSnapshotJson, int sortOrder, Long updatedBy) {
+        this(tenantId, residentId, organizationId, departmentId, encounterId, diagnosisStage, conceptId,
+                codeSystemCode, codeSystemVersion, diagnosisDomain, diagnosisGroupId, code, display,
+                diagnosisType, verificationStatus, managementSnapshotJson, sortOrder, null, null, null, updatedBy);
+    }
+
+    EncounterDiagnosis(Long tenantId, Long residentId, Long organizationId, Long departmentId,
+                       Long encounterId, String diagnosisStage, Long conceptId,
+                       String codeSystemCode, String codeSystemVersion, String diagnosisDomain,
+                       String diagnosisGroupId, String code, String display, DiagnosisType diagnosisType,
+                       String verificationStatus, String managementSnapshotJson, int sortOrder,
+                       String clinicalNote, String admissionCondition, String treatmentOutcome, Long updatedBy) {
         requireOwnership(tenantId, residentId, organizationId, departmentId, encounterId);
         this.id = com.rhn.shared.id.GlobalIds.next();
         this.tenantId = tenantId;
@@ -97,6 +112,9 @@ class EncounterDiagnosis {
         this.businessVersionNo = 1;
         this.verificationStatus = verificationStatus;
         this.diagnosisStatus = "ACTIVE";
+        this.clinicalNote = clinicalNote;
+        this.admissionCondition = admissionCondition;
+        this.treatmentOutcome = treatmentOutcome;
         this.updatedAt = recordedAt;
         this.updatedBy = updatedBy;
     }
@@ -130,6 +148,15 @@ class EncounterDiagnosis {
     void revise(Long conceptId, String codeSystemCode, String codeSystemVersion, String diagnosisDomain,
                 String diagnosisGroupId, String display, DiagnosisType type, String verificationStatus,
                 String managementSnapshotJson, int sortOrder, Long actor) {
+        revise(conceptId, codeSystemCode, codeSystemVersion, diagnosisDomain, diagnosisGroupId, display,
+                type, verificationStatus, managementSnapshotJson, sortOrder, clinicalNote, admissionCondition,
+                treatmentOutcome, actor);
+    }
+
+    void revise(Long conceptId, String codeSystemCode, String codeSystemVersion, String diagnosisDomain,
+                String diagnosisGroupId, String display, DiagnosisType type, String verificationStatus,
+                String managementSnapshotJson, int sortOrder, String clinicalNote, String admissionCondition,
+                String treatmentOutcome, Long actor) {
         this.conceptId = conceptId;
         this.codeSystemCodeSnapshot = codeSystemCode;
         this.codeSystemVersionSnapshot = codeSystemVersion;
@@ -140,6 +167,9 @@ class EncounterDiagnosis {
         this.diagnosisType = type;
         this.verificationStatus = verificationStatus;
         this.managementSnapshotJson = managementSnapshotJson;
+        this.clinicalNote = clinicalNote;
+        this.admissionCondition = admissionCondition;
+        this.treatmentOutcome = treatmentOutcome;
         this.diagnosisStatus = "ACTIVE";
         this.businessVersionNo++;
         this.updatedAt = Instant.now();
@@ -175,4 +205,9 @@ class EncounterDiagnosis {
     String verificationStatus() { return verificationStatus; }
     String diagnosisStatus() { return diagnosisStatus; }
     String clinicalNote() { return clinicalNote; }
+    String admissionCondition() { return admissionCondition; }
+    String treatmentOutcome() { return treatmentOutcome; }
+    Instant recordedAt() { return recordedAt; }
+    Instant updatedAt() { return updatedAt; }
+    Long updatedBy() { return updatedBy; }
 }

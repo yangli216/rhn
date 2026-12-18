@@ -11,4 +11,6 @@ public interface InpatientOrderEventRepository extends JpaRepository<InpatientOr
     List<InpatientOrderEvent> findByTenantIdAndRequestIdInAndEventType(Long tenantId, Collection<Long> requestIds,
                                                                        String eventType);
     Optional<InpatientOrderEvent> findByTenantIdAndCommandCode(Long tenantId, String commandCode);
+
+    void deleteByTenantIdAndRequestId(Long tenantId, Long requestId);
 }

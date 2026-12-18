@@ -161,7 +161,11 @@
 .ui-icon-button:active:not(:disabled) { transform: scale(0.95); }
 
 .ui-panel { border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-panel); }
-.ui-panel--embedded, .ui-workspace-pane--embedded { border: 0; border-radius: 0; box-shadow: none; }
+.ui-panel--embedded, .ui-workspace-pane--embedded, .ui-workspace-columns--flush > .ui-panel { border: 0; border-radius: 0; box-shadow: none; }
+.ui-workspace-columns--flush > *:not(:last-child) { border-right: 1px solid var(--color-border); }
+.ui-panel--embedded > .ui-panel__head,
+.ui-workspace-pane--embedded > .ui-page-template__pane-header > .ui-panel__head,
+.ui-workspace-columns--flush > .ui-panel > .ui-panel__head { padding-inline: var(--space-4); }
 .ui-panel:has(.ui-table-shell), .ui-panel.is-table-panel { min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .ui-panel__head { min-height: var(--panel-header-min-height); padding: var(--space-1) var(--space-3); display: flex; align-items: center; gap: var(--space-3); border-bottom: 1px solid var(--color-border); flex: none; }
 .ui-panel__head.has-actions { min-height: calc(var(--panel-header-min-height) + var(--space-1)); }
@@ -3153,3 +3157,66 @@ button.ui-tree-panel__chevron:hover, button.ui-tree-panel__chevron:focus-visible
 .ui-station-page__tabs .ui-tabs--line .ui-tabs__tab:first-child::after { left: 0; }
 .ui-station-page__body.is-canvas,
 .ui-station-page__body.is-fill { background: var(--color-stage); }
+
+/* 可编辑表格底部居中挂耳式悬浮滑出新增按钮（与门诊诊断/医嘱保持一致） */
+.ui-table-launcher-anchor {
+  position: relative;
+  margin-bottom: var(--space-8);
+}
+
+.ui-table-launcher-anchor > .ui-table-shell {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.ui-table-launcher {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-100%);
+  z-index: var(--z-sticky);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.75rem;
+  padding: 0 var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              opacity 0.18s ease,
+              background-color var(--motion-fast),
+              border-color var(--motion-fast),
+              box-shadow var(--motion-fast);
+}
+
+.ui-table-launcher-anchor:hover .ui-table-launcher,
+.ui-table-launcher-anchor:focus-within .ui-table-launcher {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0);
+}
+
+.ui-table-launcher:hover {
+  background: color-mix(in srgb, var(--color-brand-primary) 6%, var(--color-surface));
+  border-color: var(--color-brand-primary);
+  box-shadow: var(--shadow-hover);
+  transform: translateX(-50%) translateY(0);
+}
+
+.ui-table-launcher .ui-table-launcher__btn {
+  height: 100%;
+  padding: 0;
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-brand-primary);
+}
+
+.ui-table-launcher .ui-table-launcher__btn:hover:not(:disabled) {
+  background: transparent;
+  color: var(--color-brand-strong);
+}

@@ -36,11 +36,21 @@
   min-width: 0;
 }
 .inpatient-station-topbar-split__patients {
+  position: relative;
   flex: 1 1 0%;
   min-width: 0;
   padding-left: var(--space-3);
-  /* ui-allow: 顶栏视图页签与多患者页签细竖分隔线 */
-  border-left: 1px solid var(--color-border);
+}
+.inpatient-station-topbar-split__patients::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: var(--space-4);
+  /* ui-allow: 顶栏视图页签与多患者页签居中短竖分隔线，避免与下方侧栏边线形成错位折线 */
+  background: var(--color-border);
 }
 
 /* 选中患者诊疗工作区：全幅通栏贴边分栏（左侧极窄速切栏 + 右侧纯白/舞台工作区） */
@@ -70,10 +80,10 @@
 }
 .inpatient-focused-rail__head {
   flex: none;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-1);
   /* ui-allow: 速切栏头部底部分隔线 */
   border-bottom: 1px solid var(--color-border);
 }
@@ -117,12 +127,52 @@
   border-top: 1px solid var(--color-border);
 }
 .inpatient-rail-search { margin-top: 0; }
-.inpatient-rail-list { display: flex; flex-direction: column; gap: 0; }
-/* ui-allow: 窄侧栏条目取消共享列表条目的 4.5rem 最小高度，按两行内容自然收紧 */
-.inpatient-rail-list .ui-list-item { min-height: 0; }
-.inpatient-rail-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
-.inpatient-rail-entry.is-attention {
-  /* ui-allow: 护士站待复核患者在速切栏的满宽浅橙预警高亮背景 */
+.inpatient-rail-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+/* 速切栏内嵌圆角卡片条目：左内边距 8px + 外层 8px = 16px，与顶栏/头部严格共线 */
+.inpatient-rail-item {
+  min-height: 0;
+  padding: var(--space-2);
+  gap: var(--space-1);
+  /* ui-allow: 速切栏内嵌患者卡片圆角 */
+  border-radius: var(--radius-md);
+}
+.inpatient-rail-item.is-selected {
+  /* ui-allow: 速切栏激活患者柔和品牌浅底 */
+  background: var(--color-brand-soft);
+  /* ui-allow: 速切栏激活患者轻边框 */
+  border-color: color-mix(in srgb, var(--color-brand-primary) 26%, transparent);
+  /* ui-allow: 圆角卡片已由底色和细边框表达选中态，取消左侧硬边蓝条避免圆角弯折生硬 */
+  box-shadow: none;
+}
+.inpatient-rail-item__identity {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.inpatient-rail-item__bed {
+  flex: none;
+  /* ui-allow: 床号使用等宽字族便于快速扫视 */
+  font-family: var(--font-family-mono);
+  /* ui-allow: 床号品牌强调色区分主键与姓名 */
+  color: var(--color-brand-strong);
+  /* ui-allow: 床号半粗字重 */
+  font-weight: var(--font-weight-semibold);
+}
+.inpatient-rail-item__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inpatient-rail-badges { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: var(--space-1); flex: none; }
+.inpatient-rail-entry.is-attention .inpatient-rail-item:not(.is-selected) {
+  /* ui-allow: 护士站待复核患者在速切栏的浅橙预警高亮背景 */
   background: var(--color-warning-soft);
   /* ui-allow: 速切栏待复核预警左侧指示条 */
   box-shadow: inset var(--space-1) 0 0 var(--color-warning);
@@ -133,7 +183,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
   /* ui-allow: 左侧速切栏底部汇总文字紧凑字号 */
   font-size: var(--font-size-compact);
   /* ui-allow: 左侧速切栏底部汇总文字颜色 */
@@ -261,7 +311,7 @@
   overflow: hidden;
 }
 .inpatient-station-panel__body { flex: 1 1 0%; min-height: 0; overflow: auto; }
-.inpatient-station-panel__body.is-padded { padding: var(--space-2) var(--space-3); }
+.inpatient-station-panel__body.is-padded { padding: var(--space-3) var(--space-4); }
 
 /* 患者双行高密度上下文条：第 1 行高密度横向身份与诊断告警栏，第 2 行通栏摘要条齐平对齐 16px 左基准线 */
 .inpatient-patient-context { min-width: 0; display: flex; flex-direction: column; gap: 0; }

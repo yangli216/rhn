@@ -67,6 +67,8 @@ function mockApi(orders: InpatientOrder[], tasks: InpatientOrderTask[] = [], del
       doctorOrderWorklist: vi.fn().mockResolvedValue({ orders }),
       nurseOrderWorklist: vi.fn().mockResolvedValue({ tasks }),
       createOrderDraft: vi.fn(), signOrder: vi.fn().mockResolvedValue(draftOrder),
+      withdrawOrder: vi.fn().mockResolvedValue(draftOrder),
+      deleteOrderDraft: vi.fn().mockResolvedValue(undefined),
       verifyOrder: vi.fn().mockResolvedValue(activeOrder), planOrder: vi.fn().mockResolvedValue(activeOrder),
       stopOrder: vi.fn().mockResolvedValue({ ...activeOrder, status: 'STOPPED' }),
       executeOrderTask: vi.fn().mockResolvedValue({ ...plannedTask, status: 'EXECUTED' }),
@@ -104,7 +106,7 @@ describe('OrderComposer', () => {
     await userEvent.click(screen.getByRole('combobox', { name: '医嘱类别' }))
     await userEvent.click(screen.getByRole('option', { name: '护理' }))
     await userEvent.click(screen.getByRole('combobox', { name: '医嘱时效' }))
-    await userEvent.click(screen.getByRole('option', { name: '长期医嘱' }))
+    await userEvent.click(screen.getByRole('option', { name: '长期' }))
     await userEvent.type(screen.getByLabelText('护理医嘱内容'), '一级护理')
     await userEvent.type(screen.getByLabelText('住院医嘱执行说明'), '每两小时巡视')
     await userEvent.click(screen.getByRole('button', { name: '保存草稿' }))
@@ -475,29 +477,103 @@ describe('InpatientOrderWorkspace', () => {
     expect(screen.queryByRole('button', { name: '跳过' })).not.toBeInTheDocument()
   })
 
-  it('keeps the unified order table visible on empty list and submits inline row on Enter', async () => {
+  it('supports smart search direct multi-row entry without add button and batch saves or signs together', async () => {
     const api = mockApi([])
-    vi.mocked(api.inpatient.createOrderDraft).mockResolvedValue(draftOrder)
-    vi.stubGlobal('crypto', { randomUUID: () => 'inline-enter-1' })
+    let seq = 0
+    vi.mocked(api.inpatient.createOrderDraft).mockImplementation(async (input) => ({
+      ...draftOrder,
+      id: `created-${++seq}`,
+      orderCategory: input.orderCategory,
+      durationType: input.durationType,
+      priorityCode: input.priorityCode,
+      itemCode: input.itemCode ?? 'NURSING',
+      itemName: input.itemName ?? '',
+      frequencyCode: input.frequencyCode,
+      firstDayTimes: input.firstDayTimes,
+    }))
+    vi.stubGlobal('crypto', { randomUUID: () => `uuid-${++seq}` })
     renderWorkspace(api)
 
     const table = await screen.findByRole('table', { name: '住院医嘱' })
     expect(within(table).getByRole('row', { name: '新开医嘱' })).toBeInTheDocument()
-    expect(within(table).getByText(/暂无已开立住院医嘱/)).toBeInTheDocument()
+    expect(within(table).queryByText(/暂无已开医嘱/)).not.toBeInTheDocument()
+    expect(within(table).queryByRole('button', { name: '加入' })).not.toBeInTheDocument()
 
-    await userEvent.click(within(table).getByRole('combobox', { name: '医嘱类别' }))
-    await userEvent.click(screen.getByRole('option', { name: '护理' }))
-    const nursingInput = within(table).getByLabelText('护理医嘱内容')
-    await userEvent.type(nursingInput, '一级护理{Enter}')
+    // 使用 @ 前缀检索并点选第一条常用护理医嘱，同行按 Enter 自动落入上方只读「待保存」行
+    await userEvent.click(within(table).getByRole('combobox', { name: '智能检索住院医嘱' }))
+    await userEvent.type(screen.getByLabelText('远程检索'), '@')
+    await userEvent.click(await screen.findByRole('option', { name: /一级护理/ }))
+    const note1 = await screen.findByLabelText('住院医嘱执行说明')
+    await userEvent.type(note1, '{Enter}')
+    expect(api.inpatient.createOrderDraft).not.toHaveBeenCalled()
+    expect(within(table).getByText('待保存')).toBeInTheDocument()
 
-    await waitFor(() => expect(api.inpatient.createOrderDraft).toHaveBeenCalledWith(expect.objectContaining({
-      episodeId: episode.id,
-      orderCategory: 'NURSING',
-      itemCode: 'NURSING',
-      itemName: '一级护理',
-      commandCode: 'ORDER-CREATE-inline-enter-1',
-    })))
-    expect(await screen.findByText('已加入草稿：一级护理，可继续录入下一条')).toBeInTheDocument()
+    // 继续在底部唯一录入行点选第二条并按 Enter 入列
+    await userEvent.click(within(table).getByRole('combobox', { name: '智能检索住院医嘱' }))
+    await userEvent.type(screen.getByLabelText('远程检索'), '@')
+    await userEvent.click(await screen.findByRole('option', { name: /低盐低脂饮食/ }))
+    const note2 = await screen.findByLabelText('住院医嘱执行说明')
+    await userEvent.type(note2, '{Enter}')
+    expect(api.inpatient.createOrderDraft).not.toHaveBeenCalled()
+    expect(within(table).getAllByText('待保存')).toHaveLength(2)
+
+    // 行获得焦点（点击）即自动进入编辑态，点完成恢复只读；不再提供编辑/只读切换开关
+    expect(screen.queryByRole('radiogroup', { name: '医嘱工作模式' })).not.toBeInTheDocument()
+    await userEvent.click(within(table).getByText('一级护理'))
+    expect(within(table).getByText('编辑中')).toBeInTheDocument()
+    await userEvent.click(within(table).getByRole('button', { name: '完成编辑 一级护理' }))
+    expect(within(table).queryByText('编辑中')).not.toBeInTheDocument()
+
+    // 统一点击「保存并签署 (2)」一次性批量落库并签署
+    await userEvent.click(screen.getByRole('button', { name: '保存并签署 (2)' }))
+    await waitFor(() => expect(api.inpatient.createOrderDraft).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(api.inpatient.signOrder).toHaveBeenCalledTimes(2))
+    expect(await screen.findByText(/已保存 2 条医嘱；并签署 2 条/)).toBeInTheDocument()
+  })
+
+  it('supports keyboard-first order entry with Alt+L/T, Enter focus advance, Ctrl+S save and Ctrl+Enter sign', async () => {
+    const api = mockApi([])
+    let seq = 0
+    vi.mocked(api.inpatient.createOrderDraft).mockImplementation(async (input) => ({
+      ...draftOrder,
+      id: `kb-${++seq}`,
+      orderCategory: input.orderCategory,
+      durationType: input.durationType,
+      itemCode: input.itemCode ?? 'NURSING',
+      itemName: input.itemName ?? '',
+    }))
+    vi.stubGlobal('crypto', { randomUUID: () => `kb-uuid-${++seq}` })
+    renderWorkspace(api)
+
+    const table = await screen.findByRole('table', { name: '住院医嘱' })
+
+    // Alt+L 切换默认时效为长期
+    await userEvent.keyboard('{Alt>}l{/Alt}')
+    expect(within(table).getByRole('combobox', { name: '医嘱时效' })).toHaveTextContent('长期')
+
+    // 选中护理医嘱后自动聚焦到同行嘱托框，按 Enter 自动入列并保留只读行
+    await userEvent.click(within(table).getByRole('combobox', { name: '智能检索住院医嘱' }))
+    await userEvent.type(screen.getByLabelText('远程检索'), '@')
+    await userEvent.click(await screen.findByRole('option', { name: /一级护理/ }))
+    const noteInput = await screen.findByLabelText('住院医嘱执行说明')
+    await waitFor(() => expect(noteInput).toHaveFocus())
+    await userEvent.type(noteInput, '{Enter}')
+    expect(within(table).getByText('待保存')).toBeInTheDocument()
+
+    // Ctrl+S 直接批量保存草稿（不签署）
+    await userEvent.keyboard('{Control>}s{/Control}')
+    await waitFor(() => expect(api.inpatient.createOrderDraft).toHaveBeenCalledTimes(1))
+    expect(api.inpatient.signOrder).not.toHaveBeenCalled()
+
+    // 再录入一条，按 Enter 入列后按 Ctrl+Enter 直接保存并签署
+    await userEvent.click(within(table).getByRole('combobox', { name: '智能检索住院医嘱' }))
+    await userEvent.type(screen.getByLabelText('远程检索'), '@')
+    await userEvent.click(await screen.findByRole('option', { name: /禁食/ }))
+    const note2 = await screen.findByLabelText('住院医嘱执行说明')
+    await userEvent.type(note2, '{Enter}')
+    await userEvent.keyboard('{Control>}{Enter}{/Control}')
+    await waitFor(() => expect(api.inpatient.createOrderDraft).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(api.inpatient.signOrder).toHaveBeenCalledTimes(1))
   })
 
   it('clusters infusion group members with bracket markers and supports + 同组 session', async () => {
@@ -568,5 +644,120 @@ describe('InpatientOrderWorkspace', () => {
     await userEvent.click(screen.getByRole('button', { name: '查看全部医嘱' }))
     expect(screen.getByText('一级护理')).toBeInTheDocument()
     expect(screen.getByText('监测血糖')).toBeInTheDocument()
+  })
+
+  it('supports checkbox selection with batch withdraw, delete draft, stop and clone to pending queue', async () => {
+    const api = mockApi([draftOrder, signedOrder, activeOrder])
+    vi.stubGlobal('crypto', { randomUUID: () => 'batch-op-1' })
+    renderWorkspace(api)
+
+    await screen.findByText('一级护理')
+    // 1. 勾选已签署的「监测血糖」，点击右上角批量「撤回 (1)」
+    await userEvent.click(screen.getByRole('checkbox', { name: '选择医嘱 监测血糖' }))
+    expect(screen.getByText('已选 1 条')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '撤回 (1)' }))
+    await waitFor(() => expect(api.inpatient.withdrawOrder).toHaveBeenCalledWith(
+      signedOrder.id, signedOrder.revision, 'ORDER-WITHDRAW-batch-op-1',
+    ))
+
+    // 2. 勾选草稿「一级护理」，点击「删除 (1)」并确认删除
+    await userEvent.click(screen.getByRole('checkbox', { name: '选择医嘱 一级护理' }))
+    await userEvent.click(screen.getByRole('button', { name: '删除 (1)' }))
+    await userEvent.click(await screen.findByRole('button', { name: '确认删除 (1)' }))
+    await waitFor(() => expect(api.inpatient.deleteOrderDraft).toHaveBeenCalledWith(
+      draftOrder.id, draftOrder.revision,
+    ))
+
+    // 3. 勾选执行中「阿莫西林胶囊」，测试「复制重开」克隆进待保存队列
+    await userEvent.click(screen.getByRole('checkbox', { name: '选择医嘱 阿莫西林胶囊' }))
+    await userEvent.click(screen.getByRole('button', { name: '复制重开' }))
+    expect(screen.getByRole('button', { name: '保存 (1)' })).toBeInTheDocument()
+
+    // 4. 再次勾选「阿莫西林胶囊」，点击「停嘱 (1)」弹出统一停嘱窗口并确认
+    await userEvent.click(screen.getByRole('checkbox', { name: '选择医嘱 阿莫西林胶囊' }))
+    await userEvent.click(screen.getByRole('button', { name: '停嘱 (1)' }))
+    await userEvent.click(await screen.findByRole('button', { name: '确认停嘱' }))
+    await waitFor(() => expect(api.inpatient.stopOrder).toHaveBeenCalledWith(
+      activeOrder.id, activeOrder.revision, '病情变化，停止执行', 'ORDER-STOP-batch-op-1',
+    ))
+  })
+
+  it('requires at least 1 char before querying, defaults prefix mode to medications only, and expands / bundles into pending queue', async () => {
+    const api = mockApi([])
+    const itemGroups = vi.fn().mockResolvedValue([
+      {
+        id: 'grp-lis-1',
+        revision: 1,
+        code: 'LIS-FEVER',
+        name: '发热常规检验组合',
+        groupType: 'LIS',
+        pointOfCare: false,
+        status: 'ACTIVE',
+        validFrom: '2025-01-01',
+        members: [
+          { id: 'm1', catalogItemId: 'svc-cbc', itemCode: 'CBC', itemName: '血常规', serviceType: 'LABORATORY', sortOrder: 1, quantity: 1, requiredMember: true },
+          { id: 'm2', catalogItemId: 'svc-crp', itemCode: 'CRP', itemName: 'C反应蛋白', serviceType: 'LABORATORY', sortOrder: 2, quantity: 1, requiredMember: true },
+        ],
+      },
+    ])
+    const listOrderSets = vi.fn().mockResolvedValue([
+      {
+        id: 'tpl-1',
+        revision: 1,
+        templateKind: 'ORDER_SET',
+        scopeType: 'DEPARTMENT',
+        name: '入院常规检查组套',
+        status: 'ACTIVE',
+        sortOrder: 1,
+        useCount: 3,
+        diagnoses: [],
+        medications: [],
+        services: [
+          { catalogItemId: 'svc-ecg', itemCode: 'ECG', itemName: '心电图', serviceType: 'EXAMINATION', quantity: 1 },
+        ],
+        tasks: [],
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+    ])
+    const medications = vi.fn().mockResolvedValue([])
+    const services = vi.fn().mockResolvedValue([])
+    Object.assign(api.masterData, { medications, services, itemGroups })
+    Object.assign(api, { outpatientPlanTemplates: { list: listOrderSets } })
+
+    let seq = 0
+    vi.stubGlobal('crypto', { randomUUID: () => `bundle-uuid-${++seq}` })
+    localStorage.removeItem('rhn_inpatient_order_search_mode')
+    renderWorkspace(api)
+
+    const table = await screen.findByRole('table', { name: '住院医嘱' })
+    await userEvent.click(within(table).getByRole('combobox', { name: '智能检索住院医嘱' }))
+
+    // 1. 空输入不发起任何医嘱查询，且不平铺护理预设
+    expect(screen.getByText('请输入至少 1 个字符开始检索')).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /一级护理/ })).not.toBeInTheDocument()
+    expect(medications).not.toHaveBeenCalled()
+    expect(services).not.toHaveBeenCalled()
+    expect(itemGroups).not.toHaveBeenCalled()
+
+    // 2. 前缀模式下无前缀仅查询药品，不查诊疗/组合/组套
+    const searchInput = screen.getByLabelText('远程检索')
+    await userEvent.type(searchInput, '阿莫')
+    await waitFor(() => expect(medications).toHaveBeenCalledWith('阿莫', '', 'ACTIVE', episode.organizationId))
+    expect(services).not.toHaveBeenCalled()
+    expect(itemGroups).not.toHaveBeenCalled()
+    expect(listOrderSets).not.toHaveBeenCalled()
+
+    // 3. 输入 / 开头查询所有组合和组套，点选检验组合直接展开为待保存医嘱行
+    await userEvent.clear(searchInput)
+    await userEvent.type(searchInput, '/')
+    await waitFor(() => expect(itemGroups).toHaveBeenCalledWith('', '', 'ACTIVE'))
+    await waitFor(() => expect(listOrderSets).toHaveBeenCalledWith('', 'ORDER_SET'))
+    expect(await screen.findByRole('option', { name: /入院常规检查组套/ })).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('option', { name: /发热常规检验组合/ }))
+
+    expect(await within(table).findByText('血常规')).toBeInTheDocument()
+    expect(within(table).getByText('C反应蛋白')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '保存 (2)' })).toBeInTheDocument()
   })
 })

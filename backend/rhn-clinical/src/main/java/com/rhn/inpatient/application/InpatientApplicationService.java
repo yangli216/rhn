@@ -21,6 +21,7 @@ import com.rhn.inpatient.api.InpatientViews.DischargeDiagnosisListView;
 import com.rhn.inpatient.api.InpatientViews.DischargeDiagnosisView;
 import com.rhn.inpatient.api.InpatientViews.AdmissionDiagnosisListView;
 import com.rhn.inpatient.api.InpatientViews.AdmissionDiagnosisView;
+import com.rhn.inpatient.api.InpatientViews.RevisedDiagnosisListView;
 import com.rhn.inpatient.domain.CareEpisode;
 import com.rhn.inpatient.domain.CareEpisodeStatus;
 import com.rhn.inpatient.domain.EncounterLocationHistory;
@@ -49,6 +50,7 @@ import com.rhn.platform.masterdata.api.CatalogLifecycleDirectory;
 import com.rhn.platform.masterdata.api.CatalogLifecycleDirectory.CatalogOperationalSnapshot;
 import com.rhn.platform.organization.api.DepartmentBusinessPolicy;
 import com.rhn.platform.organization.api.DepartmentView;
+import com.rhn.platform.identityaccess.api.IdentityAccessDirectory;
 import com.rhn.platform.organization.api.OrganizationDirectory;
 import com.rhn.platform.organization.api.PositionStaffRef;
 import com.rhn.platform.organization.api.StaffDetailView;
@@ -108,6 +110,7 @@ public class InpatientApplicationService {
     private final ExecutionContextProvider contextProvider;
     private final ResidentDirectory residents;
     private final OrganizationDirectory organizations;
+    private final IdentityAccessDirectory identities;
     private final DictionaryDirectory dictionaries;
     private final ServiceLocationRepository locations;
     private final InpatientBedProfileRepository bedProfiles;
@@ -133,6 +136,7 @@ public class InpatientApplicationService {
             ExecutionContextProvider contextProvider,
             ResidentDirectory residents,
             OrganizationDirectory organizations,
+            IdentityAccessDirectory identities,
             DictionaryDirectory dictionaries,
             ServiceLocationRepository locations,
             InpatientBedProfileRepository bedProfiles,
@@ -163,6 +167,7 @@ public class InpatientApplicationService {
         this.contextProvider = contextProvider;
         this.residents = residents;
         this.organizations = organizations;
+        this.identities = identities;
         this.dictionaries = dictionaries;
         this.locations = locations;
         this.bedProfiles = bedProfiles;
@@ -557,9 +562,11 @@ public class InpatientApplicationService {
         ExecutionContext context = requireContext();
         CareEpisode episode = requireEpisode(context, episodeId);
         InpatientEncounter encounter = requireEncounter(context, episode.id());
-        List<AdmissionDiagnosisView> values = encounterDiagnoses
-                .findActiveDiagnoses(context.tenantId(), encounter.id(), "ADMISSION").stream()
-                .map(InpatientApplicationService::admissionDiagnosisView)
+        List<EncounterDiagnosisDirectory.DiagnosisSnapshot> snapshots = encounterDiagnoses
+                .findActiveDiagnoses(context.tenantId(), encounter.id(), "ADMISSION");
+        Map<Long, String> userNames = diagnosisRecorderNames(context.tenantId(), snapshots);
+        List<AdmissionDiagnosisView> values = snapshots.stream()
+                .map(value -> admissionDiagnosisView(value, userNames))
                 .toList();
         return new AdmissionDiagnosisListView(episode.id(), encounter.id(), values);
     }
@@ -585,13 +592,63 @@ public class InpatientApplicationService {
             throw conflict("INPATIENT_REVISION_CONFLICT", "住院记录已被其他用户更新，请刷新后重试");
         }
         InpatientEncounter encounter = requireEncounter(context, episode.id());
-        List<AdmissionDiagnosisView> values = encounterDiagnoses.replaceActiveDiagnoses(
-                        new ReplaceDiagnosesCommand(context.tenantId(), encounter.id(), "ADMISSION", normalized,
-                                context.practitionerId(), requireActor(context), "住院入院诊断更新"))
-                .stream().map(InpatientApplicationService::admissionDiagnosisView)
+        List<EncounterDiagnosisDirectory.DiagnosisSnapshot> snapshots = encounterDiagnoses.replaceActiveDiagnoses(
+                new ReplaceDiagnosesCommand(context.tenantId(), encounter.id(), "ADMISSION", normalized,
+                        context.practitionerId(), requireActor(context), "住院入院诊断更新"));
+        Map<Long, String> userNames = diagnosisRecorderNames(context.tenantId(), snapshots);
+        List<AdmissionDiagnosisView> values = snapshots.stream()
+                .map(value -> admissionDiagnosisView(value, userNames))
                 .toList();
         AdmissionDiagnosisListView response = new AdmissionDiagnosisListView(episode.id(), encounter.id(), values);
         idempotency.complete("INPATIENT_ADMISSION_DIAGNOSES", commandCode, "CareEpisode", episode.id(),
+                200, jsonCodec.write(response));
+        return response;
+    }
+
+    @Transactional(readOnly = true)
+    public RevisedDiagnosisListView revisedDiagnoses(Long episodeId) {
+        ExecutionContext context = requireContext();
+        CareEpisode episode = requireEpisode(context, episodeId);
+        InpatientEncounter encounter = requireEncounter(context, episode.id());
+        List<EncounterDiagnosisDirectory.DiagnosisSnapshot> snapshots = encounterDiagnoses
+                .findActiveDiagnoses(context.tenantId(), encounter.id(), "REVISED");
+        Map<Long, String> userNames = diagnosisRecorderNames(context.tenantId(), snapshots);
+        List<AdmissionDiagnosisView> values = snapshots.stream()
+                .map(value -> admissionDiagnosisView(value, userNames))
+                .toList();
+        return new RevisedDiagnosisListView(episode.id(), encounter.id(), values);
+    }
+
+    @Transactional
+    public RevisedDiagnosisListView recordRevisedDiagnoses(
+            Long episodeId, RecordRevisedDiagnosesCommand input) {
+        ExecutionContext context = requireAction("INPATIENT.ACCESS");
+        String commandCode = requireCommand(input.commandCode());
+        List<DiagnosisInput> normalized = normalizeDiagnoses(input.diagnoses(), "修正/补充");
+        String canonicalRequest = jsonCodec.write(Map.of(
+                "episodeId", episodeId, "expectedEpisodeRevision", input.expectedEpisodeRevision(),
+                "diagnoses", normalized));
+        var reservation = idempotency.reserve("INPATIENT_REVISED_DIAGNOSES", commandCode, canonicalRequest);
+        if (reservation.replay()) {
+            return jsonCodec.read(reservation.responseJson(), RevisedDiagnosisListView.class);
+        }
+        CareEpisode episode = requireLockedEpisode(context, episodeId);
+        if (episode.status() != CareEpisodeStatus.ADMITTED) {
+            throw conflict("INPATIENT_EPISODE_NOT_ADMITTED", "只有在院患者可以维护修正/补充诊断");
+        }
+        if (episode.revision() != input.expectedEpisodeRevision()) {
+            throw conflict("INPATIENT_REVISION_CONFLICT", "住院记录已被其他用户更新，请刷新后重试");
+        }
+        InpatientEncounter encounter = requireEncounter(context, episode.id());
+        List<EncounterDiagnosisDirectory.DiagnosisSnapshot> snapshots = encounterDiagnoses.replaceActiveDiagnoses(
+                new ReplaceDiagnosesCommand(context.tenantId(), encounter.id(), "REVISED", normalized,
+                        context.practitionerId(), requireActor(context), "住院修正/补充诊断更新"));
+        Map<Long, String> userNames = diagnosisRecorderNames(context.tenantId(), snapshots);
+        List<AdmissionDiagnosisView> values = snapshots.stream()
+                .map(value -> admissionDiagnosisView(value, userNames))
+                .toList();
+        RevisedDiagnosisListView response = new RevisedDiagnosisListView(episode.id(), encounter.id(), values);
+        idempotency.complete("INPATIENT_REVISED_DIAGNOSES", commandCode, "CareEpisode", episode.id(),
                 200, jsonCodec.write(response));
         return response;
     }
@@ -601,9 +658,11 @@ public class InpatientApplicationService {
         ExecutionContext context = requireContext();
         CareEpisode episode = requireEpisode(context, episodeId);
         InpatientEncounter encounter = requireEncounter(context, episode.id());
-        List<DischargeDiagnosisView> values = encounterDiagnoses
-                .findActiveDiagnoses(context.tenantId(), encounter.id(), "DISCHARGE").stream()
-                .map(InpatientApplicationService::diagnosisView)
+        List<EncounterDiagnosisDirectory.DiagnosisSnapshot> snapshots = encounterDiagnoses
+                .findActiveDiagnoses(context.tenantId(), encounter.id(), "DISCHARGE");
+        Map<Long, String> userNames = diagnosisRecorderNames(context.tenantId(), snapshots);
+        List<DischargeDiagnosisView> values = snapshots.stream()
+                .map(value -> diagnosisView(value, userNames))
                 .toList();
         return new DischargeDiagnosisListView(episode.id(), encounter.id(), values);
     }
@@ -629,10 +688,12 @@ public class InpatientApplicationService {
             throw conflict("INPATIENT_REVISION_CONFLICT", "住院记录已被其他用户更新，请刷新后重试");
         }
         InpatientEncounter encounter = requireEncounter(context, episode.id());
-        List<DischargeDiagnosisView> values = encounterDiagnoses.replaceActiveDiagnoses(
-                        new ReplaceDiagnosesCommand(context.tenantId(), encounter.id(), "DISCHARGE", normalized,
-                                context.practitionerId(), requireActor(context), "住院出院诊断更新"))
-                .stream().map(InpatientApplicationService::diagnosisView)
+        List<EncounterDiagnosisDirectory.DiagnosisSnapshot> snapshots = encounterDiagnoses.replaceActiveDiagnoses(
+                new ReplaceDiagnosesCommand(context.tenantId(), encounter.id(), "DISCHARGE", normalized,
+                        context.practitionerId(), requireActor(context), "住院出院诊断更新"));
+        Map<Long, String> userNames = diagnosisRecorderNames(context.tenantId(), snapshots);
+        List<DischargeDiagnosisView> values = snapshots.stream()
+                .map(value -> diagnosisView(value, userNames))
                 .toList();
         DischargeDiagnosisListView response = new DischargeDiagnosisListView(episode.id(), encounter.id(), values);
         idempotency.complete("INPATIENT_DISCHARGE_DIAGNOSES", commandCode, "CareEpisode", episode.id(),
@@ -1472,7 +1533,11 @@ public class InpatientApplicationService {
                 requiredText(value.code(), "INPATIENT_DIAGNOSIS_CODE_REQUIRED", "诊断编码不能为空").toUpperCase(Locale.ROOT),
                 requiredText(value.display(), "INPATIENT_DIAGNOSIS_DISPLAY_REQUIRED", "诊断名称不能为空"),
                 requiredDiagnosisType(value.diagnosisType()),
-                requiredVerificationStatus(value.verificationStatus()), value.conceptId(), value.diagnosisDomain())).toList();
+                requiredVerificationStatus(value.verificationStatus()),
+                value.conceptId(), value.diagnosisDomain(),
+                optionalClinicalNote(value.clinicalNote()),
+                optionalAdmissionCondition(value.admissionCondition()),
+                optionalTreatmentOutcome(value.treatmentOutcome()))).toList();
         if (normalized.stream().filter(value -> "PRIMARY".equals(value.diagnosisType())).count() > 1) {
             throw badRequest("INPATIENT_PRIMARY_DIAGNOSIS_DUPLICATE", stageName + "诊断只能有一条主要诊断");
         }
@@ -1482,16 +1547,68 @@ public class InpatientApplicationService {
         return normalized;
     }
 
+    private Map<Long, String> diagnosisRecorderNames(
+            Long tenantId, List<EncounterDiagnosisDirectory.DiagnosisSnapshot> snapshots) {
+        Map<Long, String> names = new LinkedHashMap<>();
+        for (EncounterDiagnosisDirectory.DiagnosisSnapshot snapshot : snapshots) {
+            Long userId = snapshot.updatedBy();
+            if (userId == null || names.containsKey(userId)) continue;
+            try {
+                var account = identities.requireAccount(tenantId, userId);
+                String name = account.practitionerId() == null
+                        ? Strings.trimToNull(account.username())
+                        : Strings.trimToNull(organizations.requireStaff(tenantId, account.practitionerId()).practitioner().fullName());
+                if (name == null) name = Strings.trimToNull(account.username());
+                if (name != null) names.put(userId, name);
+            } catch (RuntimeException ignored) {
+                // ignore missing or deleted user account
+            }
+        }
+        return names;
+    }
+
     private static DischargeDiagnosisView diagnosisView(
-            EncounterDiagnosisDirectory.DiagnosisSnapshot value) {
+            EncounterDiagnosisDirectory.DiagnosisSnapshot value, Map<Long, String> userNames) {
         return new DischargeDiagnosisView(value.id(), value.diagnosisStage(), value.code(), value.display(),
-                value.diagnosisType(), value.verificationStatus(), value.diagnosisStatus(), value.conceptId(), value.diagnosisDomain());
+                value.diagnosisType(), value.verificationStatus(), value.diagnosisStatus(), value.conceptId(),
+                value.diagnosisDomain(), value.sortOrder(), value.clinicalNote(), value.admissionCondition(),
+                value.treatmentOutcome(), value.recordedAt(),
+                value.updatedBy() == null ? null : userNames.get(value.updatedBy()));
     }
 
     private static AdmissionDiagnosisView admissionDiagnosisView(
-            EncounterDiagnosisDirectory.DiagnosisSnapshot value) {
+            EncounterDiagnosisDirectory.DiagnosisSnapshot value, Map<Long, String> userNames) {
         return new AdmissionDiagnosisView(value.id(), value.diagnosisStage(), value.code(), value.display(),
-                value.diagnosisType(), value.verificationStatus(), value.diagnosisStatus(), value.conceptId(), value.diagnosisDomain());
+                value.diagnosisType(), value.verificationStatus(), value.diagnosisStatus(), value.conceptId(),
+                value.diagnosisDomain(), value.sortOrder(), value.clinicalNote(), value.admissionCondition(),
+                value.treatmentOutcome(), value.recordedAt(),
+                value.updatedBy() == null ? null : userNames.get(value.updatedBy()));
+    }
+
+    private static String optionalClinicalNote(String value) {
+        String normalized = Strings.trimToNull(value);
+        if (normalized != null && normalized.length() > 500) {
+            throw badRequest("INPATIENT_DIAGNOSIS_NOTE_TOO_LONG", "诊断补充说明不能超过 500 个字符");
+        }
+        return normalized;
+    }
+
+    private static String optionalAdmissionCondition(String value) {
+        String normalized = normalize(value);
+        if (normalized.isEmpty()) return null;
+        if (!Set.of("1", "2", "3", "4").contains(normalized)) {
+            throw badRequest("INPATIENT_ADMISSION_CONDITION_INVALID", "入院病情代码仅支持 1(有)/2(临床未确定)/3(情况不明)/4(无)");
+        }
+        return normalized;
+    }
+
+    private static String optionalTreatmentOutcome(String value) {
+        String normalized = normalize(value);
+        if (normalized.isEmpty()) return null;
+        if (!Set.of("CURED", "IMPROVED", "UNHEALED", "DEAD", "OTHER").contains(normalized)) {
+            throw badRequest("INPATIENT_TREATMENT_OUTCOME_INVALID", "治疗转归代码不合法");
+        }
+        return normalized;
     }
 
     private static String requiredDiagnosisType(String value) {
@@ -1555,8 +1672,17 @@ public class InpatientApplicationService {
             long expectedEpisodeRevision, List<DiagnosisCommand> diagnoses, String commandCode) {
     }
 
+    public record RecordRevisedDiagnosesCommand(
+            long expectedEpisodeRevision, List<DiagnosisCommand> diagnoses, String commandCode) {
+    }
+
     public record DiagnosisCommand(
-            String code, String display, String diagnosisType, String verificationStatus, Long conceptId, String diagnosisDomain) {
+            String code, String display, String diagnosisType, String verificationStatus, Long conceptId, String diagnosisDomain,
+            String clinicalNote, String admissionCondition, String treatmentOutcome) {
+        public DiagnosisCommand(
+                String code, String display, String diagnosisType, String verificationStatus, Long conceptId, String diagnosisDomain) {
+            this(code, display, diagnosisType, verificationStatus, conceptId, diagnosisDomain, null, null, null);
+        }
     }
 
     public record MovementCommand(long expectedRevision, Long targetBedId, String reason, String commandCode) {

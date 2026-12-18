@@ -9,6 +9,7 @@ import com.rhn.inpatient.api.InpatientViews.EpisodeView;
 import com.rhn.inpatient.api.InpatientViews.DischargeReadinessView;
 import com.rhn.inpatient.api.InpatientViews.DischargeDiagnosisListView;
 import com.rhn.inpatient.api.InpatientViews.AdmissionDiagnosisListView;
+import com.rhn.inpatient.api.InpatientViews.RevisedDiagnosisListView;
 import com.rhn.inpatient.api.InpatientViews.StationSummaryListView;
 import com.rhn.inpatient.api.InpatientViews.WardBoardView;
 import com.rhn.inpatient.application.InpatientAdmissionFlow;
@@ -23,6 +24,7 @@ import com.rhn.inpatient.application.InpatientApplicationService.MovementCommand
 import com.rhn.inpatient.application.InpatientApplicationService.DiagnosisCommand;
 import com.rhn.inpatient.application.InpatientApplicationService.RecordDischargeDiagnosesCommand;
 import com.rhn.inpatient.application.InpatientApplicationService.RecordAdmissionDiagnosesCommand;
+import com.rhn.inpatient.application.InpatientApplicationService.RecordRevisedDiagnosesCommand;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -145,7 +147,8 @@ public class InpatientController {
         return service.recordAdmissionDiagnoses(episodeId, new RecordAdmissionDiagnosesCommand(
                 input.expectedEpisodeRevision(), input.diagnoses().stream()
                         .map(value -> new DiagnosisCommand(value.code(), value.display(), value.diagnosisType(),
-                                value.verificationStatus(), value.conceptId(), value.diagnosisDomain()))
+                                value.verificationStatus(), value.conceptId(), value.diagnosisDomain(),
+                                value.clinicalNote(), value.admissionCondition(), value.treatmentOutcome()))
                         .toList(), input.commandCode()));
     }
 
@@ -154,13 +157,30 @@ public class InpatientController {
         return service.admissionDiagnoses(episodeId);
     }
 
+    @PutMapping("/episodes/{episodeId}/revised-diagnoses")
+    RevisedDiagnosisListView recordRevisedDiagnoses(
+            @PathVariable Long episodeId, @Valid @RequestBody AdmissionDiagnosesRequest input) {
+        return service.recordRevisedDiagnoses(episodeId, new RecordRevisedDiagnosesCommand(
+                input.expectedEpisodeRevision(), input.diagnoses().stream()
+                        .map(value -> new DiagnosisCommand(value.code(), value.display(), value.diagnosisType(),
+                                value.verificationStatus(), value.conceptId(), value.diagnosisDomain(),
+                                value.clinicalNote(), value.admissionCondition(), value.treatmentOutcome()))
+                        .toList(), input.commandCode()));
+    }
+
+    @GetMapping("/episodes/{episodeId}/revised-diagnoses")
+    RevisedDiagnosisListView revisedDiagnoses(@PathVariable Long episodeId) {
+        return service.revisedDiagnoses(episodeId);
+    }
+
     @PutMapping("/episodes/{episodeId}/discharge-diagnoses")
     DischargeDiagnosisListView recordDischargeDiagnoses(
             @PathVariable Long episodeId, @Valid @RequestBody DischargeDiagnosesRequest input) {
         return service.recordDischargeDiagnoses(episodeId, new RecordDischargeDiagnosesCommand(
                 input.expectedEpisodeRevision(), input.diagnoses().stream()
                         .map(value -> new DiagnosisCommand(value.code(), value.display(), value.diagnosisType(),
-                                "CONFIRMED", value.conceptId(), value.diagnosisDomain()))
+                                "CONFIRMED", value.conceptId(), value.diagnosisDomain(),
+                                value.clinicalNote(), value.admissionCondition(), value.treatmentOutcome()))
                         .toList(), input.commandCode()));
     }
 
@@ -240,7 +260,11 @@ public class InpatientController {
             @NotBlank @Pattern(regexp = "CONFIRMED|PROVISIONAL") String verificationStatus,
             @jakarta.validation.constraints.Positive @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Long conceptId,
             @Pattern(regexp = "WESTERN_MEDICINE|TCM_DISEASE|TCM_SYNDROME")
-            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String diagnosisDomain) {
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String diagnosisDomain,
+            @Size(max = 500) @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String clinicalNote,
+            @Pattern(regexp = "1|2|3|4") @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String admissionCondition,
+            @Pattern(regexp = "CURED|IMPROVED|UNHEALED|DEAD|OTHER")
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String treatmentOutcome) {
     }
 
     public record DiagnosisRequest(
@@ -249,7 +273,11 @@ public class InpatientController {
             @NotBlank @Pattern(regexp = "PRIMARY|SECONDARY") String diagnosisType,
             @jakarta.validation.constraints.Positive @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Long conceptId,
             @Pattern(regexp = "WESTERN_MEDICINE|TCM_DISEASE|TCM_SYNDROME")
-            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String diagnosisDomain) {
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String diagnosisDomain,
+            @Size(max = 500) @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String clinicalNote,
+            @Pattern(regexp = "1|2|3|4") @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String admissionCondition,
+            @Pattern(regexp = "CURED|IMPROVED|UNHEALED|DEAD|OTHER")
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String treatmentOutcome) {
     }
 
     public record BedStatusRequest(

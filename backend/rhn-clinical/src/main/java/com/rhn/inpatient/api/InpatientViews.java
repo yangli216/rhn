@@ -177,7 +177,19 @@ public final class InpatientViews {
             String verificationStatus, String diagnosisStatus,
             @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Long conceptId,
             @DictionaryBinding("BD_DIAGNOSIS_DOMAIN")
-            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String diagnosisDomain) {
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String diagnosisDomain,
+            int sortOrder,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String clinicalNote,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String admissionCondition,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String treatmentOutcome,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Instant recordedAt,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String recordedByName) {
+        public DischargeDiagnosisView(
+                Long id, String diagnosisStage, String code, String display, String diagnosisType,
+                String verificationStatus, String diagnosisStatus, Long conceptId, String diagnosisDomain) {
+            this(id, diagnosisStage, code, display, diagnosisType, verificationStatus, diagnosisStatus,
+                    conceptId, diagnosisDomain, 0, null, null, null, null, null);
+        }
     }
 
     public record DischargeDiagnosisListView(
@@ -192,12 +204,31 @@ public final class InpatientViews {
             String verificationStatus, String diagnosisStatus,
             @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Long conceptId,
             @DictionaryBinding("BD_DIAGNOSIS_DOMAIN")
-            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String diagnosisDomain) {
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String diagnosisDomain,
+            int sortOrder,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String clinicalNote,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String admissionCondition,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String treatmentOutcome,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Instant recordedAt,
+            @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String recordedByName) {
+        public AdmissionDiagnosisView(
+                Long id, String diagnosisStage, String code, String display, String diagnosisType,
+                String verificationStatus, String diagnosisStatus, Long conceptId, String diagnosisDomain) {
+            this(id, diagnosisStage, code, display, diagnosisType, verificationStatus, diagnosisStatus,
+                    conceptId, diagnosisDomain, 0, null, null, null, null, null);
+        }
     }
 
     public record AdmissionDiagnosisListView(
             Long episodeId, Long encounterId, List<AdmissionDiagnosisView> diagnoses) {
         public AdmissionDiagnosisListView {
+            diagnoses = List.copyOf(diagnoses);
+        }
+    }
+
+    public record RevisedDiagnosisListView(
+            Long episodeId, Long encounterId, List<AdmissionDiagnosisView> diagnoses) {
+        public RevisedDiagnosisListView {
             diagnoses = List.copyOf(diagnoses);
         }
     }

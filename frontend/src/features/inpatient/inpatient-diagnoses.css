@@ -1,14 +1,299 @@
-.inpatient-admission-diagnoses > .inpatient-station-panel__body > .ui-alert { margin: var(--space-3) var(--space-4) 0; }
-/* ui-allow: 添加行与诊断列表的分隔线和浅底，沿用原有分区外观 */
-.inpatient-admission-diagnoses__add { padding: var(--space-2) var(--space-4); display: flex; align-items: center; gap: var(--space-2); border-bottom: 1px solid var(--color-border); background: var(--color-surface-subtle); }
-.inpatient-admission-diagnoses__add > :first-child { flex: 1 1 auto; min-width: 0; max-width: 32rem; }
-.inpatient-admission-diagnoses__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); }
-.inpatient-admission-diagnoses__list article { min-height: 4rem; padding: var(--space-2) var(--space-4); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); border-right: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); }
-.inpatient-admission-diagnoses__list article > span { min-width: 0; display: grid; grid-template-columns: auto minmax(8rem, 1fr); align-items: center; gap: var(--space-1) var(--space-2); }
-.inpatient-admission-diagnoses__list article > span small { grid-column: 2; color: var(--color-text-secondary); }
-.inpatient-admission-diagnoses__list article > span strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.inpatient-admission-diagnoses__list article > div { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); }
-.inpatient-admission-diagnoses__list .ui-select { min-width: 8.5rem; }
-.inpatient-admission-diagnoses.is-summary .inpatient-admission-diagnoses__list { grid-template-columns: 1fr; }
-.inpatient-admission-diagnoses.is-summary .inpatient-admission-diagnoses__list article { min-height: 3.5rem; }
-.inpatient-admission-diagnoses.is-summary .ui-empty-state { min-height: 12rem; }
+/* 住院诊断全周期紧凑表格工作区（与医嘱工作区保持统一视觉密度与 16px 左基准线） */
+
+.inpatient-diagnosis-workspace {
+  position: relative;
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.inpatient-diagnosis-workspace > .inpatient-station-panel__body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.inpatient-diagnosis-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  /* ui-allow: 诊断工具栏底部分隔线 */
+  border-bottom: 1px solid var(--color-border);
+  /* ui-allow: 诊断工具栏纯白表面 */
+  background: var(--color-surface);
+}
+
+.inpatient-diagnosis-toolbar__left,
+.inpatient-diagnosis-toolbar__right {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.inpatient-diagnosis-toast {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-4);
+  z-index: var(--z-popover);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 34rem;
+  padding: var(--space-2) var(--space-3);
+  /* ui-allow: 诊断操作轻量浮动提示底色 */
+  background: var(--color-surface);
+  /* ui-allow: 诊断操作轻量浮动提示边框 */
+  border: 1px solid var(--color-border);
+  /* ui-allow: 诊断操作轻量浮动提示圆角 */
+  border-radius: var(--radius-md);
+  /* ui-allow: 诊断操作轻量浮动提示投影 */
+  box-shadow: var(--shadow-sm);
+  /* ui-allow: 诊断操作轻量浮动提示字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 诊断操作轻量浮动提示文字色 */
+  color: var(--color-text-primary);
+}
+
+.inpatient-diagnosis-toast.is-success {
+  /* ui-allow: 成功浮动提示左强调色 */
+  border-left: 3px solid var(--color-success);
+}
+
+.inpatient-diagnosis-toast.is-info {
+  /* ui-allow: 信息浮动提示左强调色 */
+  border-left: 3px solid var(--color-info);
+}
+
+.inpatient-diagnosis-table-wrap {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.inpatient-diagnosis-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.inpatient-diagnosis-col-index {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.inpatient-diagnosis-promote-trigger {
+  padding-inline: var(--space-1);
+  /* ui-allow: 次要诊断默认呈现柔和中性标签态 */
+  background: var(--color-surface-subtle);
+  /* ui-allow: 次要诊断默认边框 */
+  border: 1px solid var(--color-border);
+  /* ui-allow: 次要诊断默认次要文字色 */
+  color: var(--color-text-secondary);
+  /* ui-allow: 次要诊断标签辅助字号 */
+  font-size: var(--font-size-small);
+}
+
+.inpatient-diagnosis-promote-trigger__hover {
+  display: none;
+}
+
+.inpatient-diagnosis-promote-trigger:hover:not(:disabled),
+.inpatient-diagnosis-promote-trigger:focus-visible {
+  /* ui-allow: 悬停次要诊断切换为设为主诊断品牌浅底 */
+  background: var(--color-brand-soft);
+  /* ui-allow: 悬停次要诊断切换为品牌边框 */
+  border-color: var(--color-brand-primary);
+  /* ui-allow: 悬停次要诊断切换为品牌强调色 */
+  color: var(--color-brand-strong);
+}
+
+.inpatient-diagnosis-promote-trigger:hover .inpatient-diagnosis-promote-trigger__default,
+.inpatient-diagnosis-promote-trigger:focus-visible .inpatient-diagnosis-promote-trigger__default {
+  display: none;
+}
+
+.inpatient-diagnosis-promote-trigger:hover .inpatient-diagnosis-promote-trigger__hover,
+.inpatient-diagnosis-promote-trigger:focus-visible .inpatient-diagnosis-promote-trigger__hover {
+  display: inline;
+}
+
+.inpatient-diagnosis-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.inpatient-diagnosis-name > strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inpatient-diagnosis-name__code {
+  flex: none;
+  /* ui-allow: ICD 编码等宽字族 */
+  font-family: var(--font-family-mono);
+  /* ui-allow: ICD 编码辅助字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: ICD 编码次要颜色 */
+  color: var(--color-text-secondary);
+}
+
+.inpatient-diagnosis-domain {
+  white-space: nowrap;
+  /* ui-allow: 诊断体系次要文字色 */
+  color: var(--color-text-secondary);
+  /* ui-allow: 诊断体系辅助字号 */
+  font-size: var(--font-size-small);
+}
+
+.inpatient-diagnosis-note-input,
+.inpatient-diagnosis-select,
+.inpatient-diagnosis-select--condition {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.inpatient-diagnosis-recorder {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* ui-allow: 记录人与时间辅助字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 记录人与时间次要颜色 */
+  color: var(--color-text-secondary);
+}
+
+.inpatient-diagnosis-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0;
+  white-space: nowrap;
+}
+
+.inpatient-diagnosis-col-actions-sticky {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  /* ui-allow: 右侧固定操作列纯白底色防横向滚动时文字透出 */
+  background: var(--color-surface);
+  /* ui-allow: 固定操作列左侧细分隔线 */
+  border-left: 1px solid var(--color-border);
+}
+
+.inpatient-diagnosis-table thead .inpatient-diagnosis-col-actions-sticky {
+  z-index: var(--z-sticky);
+  /* ui-allow: 表头固定操作列保持与表头一致底色 */
+  background: var(--color-surface-subtle);
+}
+
+.inpatient-diagnosis-row.is-editable {
+  cursor: pointer;
+}
+
+.inpatient-diagnosis-row.is-editable:hover .inpatient-diagnosis-col-actions-sticky {
+  /* ui-allow: 悬停行固定操作列跟随行悬停底色 */
+  background: var(--color-surface-subtle);
+}
+
+.inpatient-diagnosis-row.is-editing td,
+.inpatient-diagnosis-row.is-editing .inpatient-diagnosis-col-actions-sticky {
+  /* ui-allow: 当前编辑态诊断行柔和品牌浅底 */
+  background: color-mix(in srgb, var(--color-brand-soft) 45%, var(--color-surface));
+}
+
+.inpatient-diagnosis-row.is-editing td:first-child {
+  /* ui-allow: 当前编辑态诊断行左侧品牌指示条 */
+  box-shadow: inset var(--space-1) 0 0 var(--color-brand-primary);
+}
+
+.inpatient-diagnosis-read-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inpatient-diagnosis-read-text.is-empty {
+  /* ui-allow: 阅读态空值弱化占位色 */
+  color: var(--color-text-secondary);
+}
+
+.inpatient-diagnosis-composer-row td,
+.inpatient-diagnosis-composer-row .inpatient-diagnosis-col-actions-sticky {
+  /* ui-allow: 底部快捷诊断录入行浅灰底色 */
+  background: var(--color-surface-subtle);
+}
+
+.inpatient-diagnosis-composer-row td:first-child {
+  /* ui-allow: 底部快捷诊断录入行左侧品牌引导条 */
+  box-shadow: inset var(--space-1) 0 0 var(--color-brand-primary);
+}
+
+.inpatient-diagnosis-composer-search {
+  width: 100%;
+  max-width: none;
+}
+
+.inpatient-diagnosis-composer-hint {
+  /* ui-allow: 录入行快捷提示辅助字号 */
+  font-size: var(--font-size-small);
+  /* ui-allow: 录入行快捷提示次要颜色 */
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+/* 患者概览页签的摘要模式 */
+.inpatient-diagnosis-summary-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.inpatient-diagnosis-summary-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  /* ui-allow: 概览诊断行分隔线 */
+  border-bottom: 1px solid var(--color-border);
+}
+
+.inpatient-diagnosis-summary-item:last-child {
+  border-bottom: 0;
+}
+
+.inpatient-diagnosis-summary-item__main {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.inpatient-diagnosis-summary-item__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+
+.inpatient-diagnosis-workspace.is-summary .ui-empty-state {
+  min-height: 12rem;
+}

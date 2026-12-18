@@ -43,6 +43,9 @@ describe('InpatientAdmissionDiagnosisPanel', () => {
       <InpatientAdmissionDiagnosisPanel api={api} episode={episode} />
     </QueryClientProvider>)
 
+    // 默认阅读态不直接渲染编辑下拉框，点击行获得焦点后自动进入编辑态
+    expect(screen.queryByRole('combobox', { name: '诊断确认状态 肺炎，未特指' })).not.toBeInTheDocument()
+    await userEvent.click(await screen.findByText('肺炎，未特指'))
     await userEvent.click(await screen.findByRole('combobox', { name: '诊断确认状态 肺炎，未特指' }))
     await userEvent.click(screen.getByRole('option', { name: '已确认' }))
     await userEvent.click(screen.getByRole('button', { name: '保存诊断' }))
@@ -80,4 +83,84 @@ describe('InpatientAdmissionDiagnosisPanel', () => {
     expect(screen.queryByText(/西医诊断/)).not.toBeInTheDocument()
   })
 
+  it('supports revised stage editing with note/admissionCondition and inheriting admission diagnoses into discharge', async () => {
+    const admissionPrimary: InpatientAdmissionDiagnosis = {
+      id: 'diag-1',
+      conceptId: 'c-1',
+      diagnosisDomain: 'WESTERN_MEDICINE',
+      diagnosisStage: 'ADMISSION',
+      code: 'J20.9',
+      display: '急性支气管炎',
+      diagnosisType: 'PRIMARY',
+      verificationStatus: 'CONFIRMED',
+      admissionCondition: '1',
+      recordedByName: '示范全科医生',
+    }
+    const saveRevisedDiagnoses = vi.fn().mockImplementation(async (_id, input) => ({
+      episodeId: episode.id,
+      encounterId: episode.encounterId,
+      diagnoses: input.diagnoses.map((d: Record<string, unknown>) => ({ ...d, diagnosisStage: 'REVISED' })),
+    }))
+    const saveDischargeDiagnoses = vi.fn().mockImplementation(async (_id, input) => ({
+      episodeId: episode.id,
+      encounterId: episode.encounterId,
+      diagnoses: input.diagnoses.map((d: Record<string, unknown>) => ({ ...d, diagnosisStage: 'DISCHARGE', verificationStatus: 'CONFIRMED' })),
+    }))
+    const api = {
+      inpatient: {
+        admissionDiagnoses: vi.fn().mockResolvedValue({
+          episodeId: episode.id, encounterId: episode.encounterId, diagnoses: [admissionPrimary],
+        }),
+        revisedDiagnoses: vi.fn().mockResolvedValue({
+          episodeId: episode.id, encounterId: episode.encounterId, diagnoses: [],
+        }),
+        dischargeDiagnoses: vi.fn().mockResolvedValue({
+          episodeId: episode.id, encounterId: episode.encounterId, diagnoses: [],
+        }),
+        saveAdmissionDiagnoses: vi.fn(),
+        saveRevisedDiagnoses,
+        saveDischargeDiagnoses,
+      },
+    } as unknown as RhnApi
+
+    vi.stubGlobal('crypto', { randomUUID: () => 'stage-flow' })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    render(<QueryClientProvider client={client}>
+      <InpatientAdmissionDiagnosisPanel api={api} episode={episode} />
+    </QueryClientProvider>)
+
+    expect(await screen.findByText('急性支气管炎')).toBeInTheDocument()
+
+    // 切换到「修正补充」并从入院诊断带入，点击行进入编辑态补充说明后保存
+    await userEvent.click(screen.getByRole('tab', { name: /修正补充/ }))
+    await userEvent.click(screen.getByRole('button', { name: '从入院诊断带入' }))
+    await userEvent.click(await screen.findByText('急性支气管炎'))
+    const noteInput = await screen.findByLabelText('补充说明 急性支气管炎')
+    await userEvent.type(noteInput, '伴喘息')
+    await userEvent.click(screen.getByRole('button', { name: '保存诊断' }))
+
+    await waitFor(() => expect(saveRevisedDiagnoses).toHaveBeenCalledWith(episode.id, expect.objectContaining({
+      expectedEpisodeRevision: 2,
+      diagnoses: [expect.objectContaining({
+        code: 'J20.9',
+        clinicalNote: '伴喘息',
+        admissionCondition: '1',
+      })],
+    })))
+
+    // 切换到「出院诊断」，从修正诊断带入（默认转归：好转），保存出院诊断
+    await userEvent.click(screen.getByRole('tab', { name: /出院诊断/ }))
+    await userEvent.click(screen.getByRole('button', { name: '从修正诊断带入' }))
+    await userEvent.click(screen.getByRole('button', { name: '保存诊断' }))
+
+    await waitFor(() => expect(saveDischargeDiagnoses).toHaveBeenCalledWith(episode.id, expect.objectContaining({
+      expectedEpisodeRevision: 2,
+      diagnoses: [expect.objectContaining({
+        code: 'J20.9',
+        clinicalNote: '伴喘息',
+        admissionCondition: '1',
+        treatmentOutcome: 'IMPROVED',
+      })],
+    })))
+  })
 })

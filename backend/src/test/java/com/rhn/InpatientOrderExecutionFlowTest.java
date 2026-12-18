@@ -19,6 +19,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.when;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -379,6 +380,137 @@ class InpatientOrderExecutionFlowTest extends RhnIntegrationTestSupport {
         assertEquals(expectedLines, printedLines);
         mockMvc.perform(get(path).param("type", "LONG_TERM").with(rhnWorkContext())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.hasNewRows").value(false)).andExpect(jsonPath("$.replacementPages").isEmpty());
+    }
+
+    @Test
+    void daily_order_fields_persist_across_medication_service_and_nursing_orders() throws Exception {
+        String episodeId = admit();
+        String plannedStart = "2026-12-18T00:00:00Z";
+        JsonNode medication = postJson("/api/inpatient/orders", """
+                {
+                  "episodeId":"%s",
+                  "orderCategory":"MEDICATION",
+                  "durationType":"LONG_TERM",
+                  "catalogItemId":"%s",
+                  "dosageAmount":0.25,
+                  "dosageUnit":"g",
+                  "routeCode":"ORAL",
+                  "frequencyCode":"TID",
+                  "priorityCode":"URGENT",
+                  "selfProvided":true,
+                  "plannedStartAt":"%s",
+                  "firstDayTimes":2,
+                  "instructions":"自备口服，首日2次",
+                  "commandCode":"IP-ORDER-DAILY-MED-01"
+                }
+                """.formatted(episodeId, MEDICATION_PRODUCT, plannedStart), 201);
+        assertEquals("URGENT", medication.get("priorityCode").asString());
+        assertEquals(true, medication.get("selfProvided").asBoolean());
+        assertEquals(plannedStart, medication.get("plannedStartAt").asString());
+        assertEquals(2, medication.get("firstDayTimes").asInt());
+
+        JsonNode service = postJson("/api/inpatient/orders", """
+                {
+                  "episodeId":"%s",
+                  "orderCategory":"SERVICE",
+                  "durationType":"TEMPORARY",
+                  "catalogItemId":"%s",
+                  "priorityCode":"STAT",
+                  "quantity":3,
+                  "frequencyCode":"QD",
+                  "instructions":"急查3次",
+                  "commandCode":"IP-ORDER-DAILY-SVC-01"
+                }
+                """.formatted(episodeId, SERVICE_ITEM), 201);
+        assertEquals("STAT", service.get("priorityCode").asString());
+        assertEquals(0, new BigDecimal("3").compareTo(service.get("quantity").decimalValue()));
+        assertEquals("QD", service.get("frequencyCode").asString());
+
+        JsonNode nursing = postJson("/api/inpatient/orders", """
+                {
+                  "episodeId":"%s",
+                  "orderCategory":"NURSING",
+                  "durationType":"LONG_TERM",
+                  "itemCode":"NUR-BG",
+                  "itemName":"测末梢血糖",
+                  "frequencyCode":"Q4H",
+                  "firstDayTimes":3,
+                  "instructions":"三餐前及睡前",
+                  "commandCode":"IP-ORDER-DAILY-NUR-01"
+                }
+                """.formatted(episodeId), 201);
+        assertEquals("ROUTINE", nursing.get("priorityCode").asString());
+        assertEquals("Q4H", nursing.get("frequencyCode").asString());
+        assertEquals(3, nursing.get("firstDayTimes").asInt());
+
+        mockMvc.perform(get("/api/inpatient/orders/doctor-worklist")
+                        .param("episodeId", episodeId)
+                        .param("status", "ALL")
+                        .with(rhnWorkContext()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orders.length()").value(3));
+
+        JsonNode invalid = postJson("/api/inpatient/orders", """
+                {
+                  "episodeId":"%s",
+                  "orderCategory":"NURSING",
+                  "durationType":"TEMPORARY",
+                  "itemCode":"NUR-TMP",
+                  "itemName":"临时护理",
+                  "firstDayTimes":2,
+                  "commandCode":"IP-ORDER-DAILY-BAD-01"
+                }
+                """.formatted(episodeId), 400);
+        assertEquals("INPATIENT_ORDER_FIRST_DAY_TIMES_INVALID", invalid.get("code").asString());
+    }
+
+    @Test
+    void order_closure_supports_withdraw_delete_draft_custom_stop_time_and_temporary_void() throws Exception {
+        String episodeId = admit();
+        // 1. 开立护理草稿 -> 签署 -> 撤回签署 -> 删除草稿
+        JsonNode created = postJson("/api/inpatient/orders", """
+                {"episodeId":"%s","orderCategory":"NURSING","durationType":"LONG_TERM",
+                 "itemCode":"NUR-L1","itemName":"一级护理","commandCode":"IP-CLOSURE-CREATE-1"}
+                """.formatted(episodeId), 201);
+        String draftId = created.get("id").asString();
+        org.junit.jupiter.api.Assertions.assertTrue(created.hasNonNull("authoredByName"));
+
+        JsonNode signed = postJson("/api/inpatient/orders/" + draftId + "/sign", revision(0, "IP-CLOSURE-SIGN-1"), 200);
+        assertEquals("SIGNED", signed.get("status").asString());
+        JsonNode withdrawn = postJson("/api/inpatient/orders/" + draftId + "/withdraw", revision(1, "IP-CLOSURE-WD-1"), 200);
+        assertEquals("DRAFT", withdrawn.get("status").asString());
+        org.junit.jupiter.api.Assertions.assertTrue(withdrawn.get("signedAt").isNull());
+
+        mockMvc.perform(delete("/api/inpatient/orders/" + draftId)
+                        .param("expectedRevision", String.valueOf(withdrawn.get("revision").asLong()))
+                        .with(rhnWorkContext()))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/inpatient/orders/doctor-worklist")
+                        .param("episodeId", episodeId).param("status", "ALL").with(rhnWorkContext()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orders.length()").value(0));
+
+        // 2. 药品草稿返回规格与厂家快照；未执行的临时医嘱可指定停嘱时间作废
+        JsonNode med = postJson("/api/inpatient/orders", """
+                {"episodeId":"%s","orderCategory":"MEDICATION","durationType":"TEMPORARY",
+                 "catalogItemId":"%s","dosageAmount":0.25,"dosageUnit":"g","routeCode":"ORAL","frequencyCode":"TID",
+                 "commandCode":"IP-CLOSURE-MED-1"}
+                """.formatted(episodeId, MEDICATION_PRODUCT), 201);
+        org.junit.jupiter.api.Assertions.assertFalse(med.get("spec").isNull());
+
+        JsonNode tempNursing = postJson("/api/inpatient/orders", """
+                {"episodeId":"%s","orderCategory":"NURSING","durationType":"TEMPORARY",
+                 "itemCode":"NUR-TMP","itemName":"临时监测","commandCode":"IP-CLOSURE-TMP-1"}
+                """.formatted(episodeId), 201);
+        String tmpId = tempNursing.get("id").asString();
+        postJson("/api/inpatient/orders/" + tmpId + "/sign", revision(0, "IP-CLOSURE-TMP-SIGN"), 200);
+        postJson("/api/inpatient/orders/" + tmpId + "/verify", revision(1, "IP-CLOSURE-TMP-VERIFY"), 200);
+        String customStop = "2026-12-18T00:00:00Z";
+        JsonNode stopped = postJson("/api/inpatient/orders/" + tmpId + "/stop", """
+                {"expectedRevision":2,"reason":"病情好转无需执行","stoppedAt":"%s","commandCode":"IP-CLOSURE-TMP-STOP"}
+                """.formatted(customStop), 200);
+        assertEquals("STOPPED", stopped.get("status").asString());
+        assertEquals(customStop, stopped.get("stoppedAt").asString());
     }
 
     private String createSignedNursing(String episodeId, String code, String name) throws Exception {

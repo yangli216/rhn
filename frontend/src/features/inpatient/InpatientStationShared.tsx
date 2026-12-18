@@ -393,7 +393,7 @@ export function ConditionBadge({ episode }: { episode: InpatientEpisode }) {
   const condition = inpatientConditionPresentation(episode.conditionCode, conditionName(episode.conditionCode))
   // 一般病情不单独标示，只提示急症、危重等需要关注的病情。
   if (condition.tone === 'neutral') return null
-  return <StatusBadge tone={condition.tone}>{condition.label}</StatusBadge>
+  return <Tag tone={condition.tone}>{condition.label}</Tag>
 }
 
 /** 未选患者时的患者池：紧凑列表，危重/急症优先，点击行或“进入”按钮进入工作区。 */
@@ -567,7 +567,7 @@ export function InpatientStationPatientWorkspace({ title, feedback, areaTabs, he
                     onClick={() => setRailCollapsed(true)} />
                 </div>
                 <form onSubmit={onSearch} className="inpatient-rail-search">
-                  <SearchField size="sm" label="筛选在院患者" value={keyword} onChange={onKeywordChange} placeholder="住院号 / 床号 / 姓名" />
+                  <SearchField size="sm" label="筛选在院患者" value={keyword} onChange={onKeywordChange} placeholder="床号 / 姓名 / 住院号" />
                 </form>
               </div>
               <div className="inpatient-focused-rail__body" key={keyword}>
@@ -617,6 +617,9 @@ function RailPatientItem({ episode, selected, role, summary, onSelect }: {
   const overdueCount = summary?.overdueTaskCount ?? 0
   const draftCount = summary?.draftOrderCount ?? 0
   const attention = role === 'NURSE' && nurseVerifyCount > 0
+  const careLevel = dictionaryText(episode.nursingLevelCodeText, episode.nursingLevelCode, '')
+  const secondaryDetail = summary?.primaryDiagnosisDisplay?.trim() || careLevel
+  const metaText = secondaryDetail ? `${demographics(episode)} · ${secondaryDetail}` : demographics(episode)
   const badge = <span className="inpatient-rail-badges">
     <ConditionBadge episode={episode} />
     {role === 'NURSE' && nurseVerifyCount > 0 && <StatusBadge tone="warning">待复核 {nurseVerifyCount}</StatusBadge>}
@@ -624,11 +627,19 @@ function RailPatientItem({ episode, selected, role, summary, onSelect }: {
     {role === 'DOCTOR' && draftCount > 0 && <StatusBadge tone="info">草稿 {draftCount}</StatusBadge>}
     {role === 'DOCTOR' && summary?.arrears && <StatusBadge tone="danger">欠费</StatusBadge>}
   </span>
+  const identityTitle = (
+    <span className="inpatient-rail-item__identity">
+      <span className="inpatient-rail-item__bed">{bedLabel(episode.bedNo)}</span>
+      <span className="inpatient-rail-item__name">{episode.residentName}</span>
+    </span>
+  )
   return <div className={`inpatient-rail-entry ${attention ? 'is-attention' : ''}`.trim()}>
-    <ListItemButton flush selected={selected}
-      title={`${bedLabel(episode.bedNo)} ${episode.residentName}`}
+    <ListItemButton plain selected={selected}
+      className="inpatient-rail-item"
+      title={identityTitle}
+      hint={`${bedLabel(episode.bedNo)} ${episode.residentName} · ${metaText}`}
       badge={badge}
-      meta={demographics(episode)}
+      meta={metaText}
       onSelect={onSelect} />
   </div>
 }
@@ -727,12 +738,12 @@ function renderAllergyBadge(status: 'ALLERGY' | 'NO_KNOWN' | 'UNRECORDED', subst
   if (status === 'ALLERGY' && substances.length > 0) {
     const text = `${substances.slice(0, 2).join('、')}${substances.length > 2 ? `等${substances.length}项` : ''}`
     return <Tooltip content={`已知过敏：${substances.join('、')}`}>
-      <StatusBadge tone="danger">过敏：{text}</StatusBadge>
+      <Tag tone="danger">过敏：{text}</Tag>
     </Tooltip>
   }
-  return <StatusBadge tone={status === 'NO_KNOWN' ? 'success' : 'neutral'}>
+  return <Tag tone={status === 'NO_KNOWN' ? 'success' : 'neutral'}>
     {status === 'NO_KNOWN' ? '无已知过敏' : '未核对'}
-  </StatusBadge>
+  </Tag>
 }
 
 function InpatientAllergyBadge({ api, residentId }: { api: RhnApi; residentId: string }) {
@@ -742,8 +753,8 @@ function InpatientAllergyBadge({ api, residentId }: { api: RhnApi; residentId: s
     enabled: Boolean(residentId) && typeof api.residents?.allergies === 'function',
     staleTime: 60_000,
   })
-  if (query.isPending) return <StatusBadge tone="neutral">核对中…</StatusBadge>
-  if (query.isError) return <StatusBadge tone="warning">过敏读取失败</StatusBadge>
+  if (query.isPending) return <Tag tone="neutral">核对中…</Tag>
+  if (query.isError) return <Tag tone="warning">过敏读取失败</Tag>
   const list = query.data ?? []
   const actual = list
     .filter((item) => item.assertionType === 'ALLERGY')

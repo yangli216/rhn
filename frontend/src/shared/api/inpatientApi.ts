@@ -524,9 +524,21 @@ export interface InpatientOrderTask {
   medicationConsumptions: InpatientMedicationConsumption[]
 }
 
+export type InpatientOrderPriorityCode = 'ROUTINE' | 'URGENT' | 'STAT'
+
 export interface InpatientOrder {
   infusionGroupId?: string
   infusionRateText?: string
+  priorityCode?: InpatientOrderPriorityCode
+  selfProvided?: boolean
+  quantity?: number
+  plannedStartAt?: string
+  firstDayTimes?: number
+  spec?: string
+  manufacturerName?: string
+  authoredByName?: string
+  signedByName?: string
+  stoppedByName?: string
   id: string
   revision: number
   orderNo: string | null
@@ -576,6 +588,11 @@ export interface InpatientOrderDraftInput {
   startInfusionGroup?: boolean
   infusionGroupId?: string
   infusionRateText?: string
+  priorityCode?: InpatientOrderPriorityCode
+  selfProvided?: boolean
+  quantity?: number
+  plannedStartAt?: string
+  firstDayTimes?: number
   episodeId: string
   orderCategory: InpatientOrderCategory
   durationType: InpatientOrderDurationType
@@ -710,6 +727,10 @@ export interface InpatientDischargeDocument {
   blocking?: boolean
 }
 
+export type InpatientAdmissionCondition = '1' | '2' | '3' | '4'
+export type InpatientTreatmentOutcome = 'CURED' | 'IMPROVED' | 'UNHEALED' | 'DEAD' | 'OTHER'
+export type InpatientDiagnosisStage = 'ADMISSION' | 'REVISED' | 'DISCHARGE'
+
 export interface InpatientDischargeDiagnosis {
   conceptId?: string | null
   diagnosisDomain?: 'WESTERN_MEDICINE' | 'TCM_DISEASE' | 'TCM_SYNDROME' | null
@@ -720,18 +741,30 @@ export interface InpatientDischargeDiagnosis {
   diagnosisType: 'PRIMARY' | 'SECONDARY'
   verificationStatus?: string
   diagnosisStatus?: string
+  sortOrder?: number
+  clinicalNote?: string | null
+  admissionCondition?: InpatientAdmissionCondition | null
+  treatmentOutcome?: InpatientTreatmentOutcome | null
+  recordedAt?: string | null
+  recordedByName?: string | null
 }
 
 export interface InpatientAdmissionDiagnosis {
   conceptId?: string | null
   diagnosisDomain?: 'WESTERN_MEDICINE' | 'TCM_DISEASE' | 'TCM_SYNDROME' | null
   id?: string
-  diagnosisStage: 'ADMISSION'
+  diagnosisStage: 'ADMISSION' | 'REVISED'
   code: string
   display: string
   diagnosisType: 'PRIMARY' | 'SECONDARY'
   verificationStatus: 'CONFIRMED' | 'PROVISIONAL'
   diagnosisStatus?: string
+  sortOrder?: number
+  clinicalNote?: string | null
+  admissionCondition?: InpatientAdmissionCondition | null
+  treatmentOutcome?: InpatientTreatmentOutcome | null
+  recordedAt?: string | null
+  recordedByName?: string | null
 }
 
 export interface InpatientDischargeIssue {
@@ -1259,7 +1292,9 @@ export function createInpatientApi(client: ApiClient) {
     }>(`/api/inpatient/episodes/${episodeId}/discharge-diagnoses`),
     saveDischargeDiagnoses: (episodeId: string, input: {
       expectedEpisodeRevision: number
-      diagnoses: Array<Pick<InpatientDischargeDiagnosis, 'code' | 'display' | 'diagnosisType' | 'conceptId' | 'diagnosisDomain'>>
+      diagnoses: Array<Pick<InpatientDischargeDiagnosis,
+        'code' | 'display' | 'diagnosisType' | 'conceptId' | 'diagnosisDomain'
+        | 'clinicalNote' | 'admissionCondition' | 'treatmentOutcome'>>
       commandCode: string
     }) => client.request<{ episodeId: string; encounterId: string; diagnoses: InpatientDischargeDiagnosis[] }>(
       `/api/inpatient/episodes/${episodeId}/discharge-diagnoses`, {
@@ -1287,10 +1322,27 @@ export function createInpatientApi(client: ApiClient) {
     saveAdmissionDiagnoses: (episodeId: string, input: {
       expectedEpisodeRevision: number
       diagnoses: Array<Pick<InpatientAdmissionDiagnosis,
-        'code' | 'display' | 'diagnosisType' | 'verificationStatus' | 'conceptId' | 'diagnosisDomain'>>
+        'code' | 'display' | 'diagnosisType' | 'verificationStatus' | 'conceptId' | 'diagnosisDomain'
+        | 'clinicalNote' | 'admissionCondition' | 'treatmentOutcome'>>
       commandCode: string
     }) => client.request<{ episodeId: string; encounterId: string; diagnoses: InpatientAdmissionDiagnosis[] }>(
       `/api/inpatient/episodes/${episodeId}/admission-diagnoses`, {
+        method: 'PUT', body: JSON.stringify(input),
+      },
+    ),
+    revisedDiagnoses: (episodeId: string) => client.request<{
+      episodeId: string
+      encounterId: string
+      diagnoses: InpatientAdmissionDiagnosis[]
+    }>(`/api/inpatient/episodes/${episodeId}/revised-diagnoses`),
+    saveRevisedDiagnoses: (episodeId: string, input: {
+      expectedEpisodeRevision: number
+      diagnoses: Array<Pick<InpatientAdmissionDiagnosis,
+        'code' | 'display' | 'diagnosisType' | 'verificationStatus' | 'conceptId' | 'diagnosisDomain'
+        | 'clinicalNote' | 'admissionCondition' | 'treatmentOutcome'>>
+      commandCode: string
+    }) => client.request<{ episodeId: string; encounterId: string; diagnoses: InpatientAdmissionDiagnosis[] }>(
+      `/api/inpatient/episodes/${episodeId}/revised-diagnoses`, {
         method: 'PUT', body: JSON.stringify(input),
       },
     ),
@@ -1427,6 +1479,14 @@ export function createInpatientApi(client: ApiClient) {
         method: 'POST', body: JSON.stringify({ expectedRevision, allergyReviewConfirmed,
           allergyOverrideReason, commandCode }),
       }),
+    withdrawOrder: (orderId: string, expectedRevision: number, commandCode: string) =>
+      client.request<InpatientOrder>(`/api/inpatient/orders/${orderId}/withdraw`, {
+        method: 'POST', body: JSON.stringify({ expectedRevision, commandCode }),
+      }),
+    deleteOrderDraft: (orderId: string, expectedRevision: number) =>
+      client.request<void>(`/api/inpatient/orders/${orderId}?expectedRevision=${expectedRevision}`, {
+        method: 'DELETE',
+      }),
     verifyOrder: (orderId: string, expectedRevision: number, commandCode: string) =>
       client.request<InpatientOrder>(`/api/inpatient/orders/${orderId}/verify`, {
         method: 'POST', body: JSON.stringify({ expectedRevision, commandCode }),
@@ -1435,9 +1495,9 @@ export function createInpatientApi(client: ApiClient) {
       client.request<InpatientOrder>(`/api/inpatient/orders/${orderId}/plans`, {
         method: 'POST', body: JSON.stringify({ expectedRevision, plannedTimes, commandCode }),
       }),
-    stopOrder: (orderId: string, expectedRevision: number, reason: string, commandCode: string) =>
+    stopOrder: (orderId: string, expectedRevision: number, reason: string, commandCode: string, stoppedAt?: string) =>
       client.request<InpatientOrder>(`/api/inpatient/orders/${orderId}/stop`, {
-        method: 'POST', body: JSON.stringify({ expectedRevision, reason, commandCode }),
+        method: 'POST', body: JSON.stringify({ expectedRevision, reason, commandCode, stoppedAt }),
       }),
     executeOrderTask: (taskId: string, expectedRevision: number, outcomeCode: string | undefined,
       note: string | undefined, commandCode: string) => client.request<InpatientOrderTask>(

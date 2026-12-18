@@ -4,6 +4,7 @@ import type { DiseaseConcept, ItemGroup, MedicationKnowledge, ServiceCatalogItem
 import type { ExaminationOrderCandidate, OrderableMedicationKnowledge } from '../api/encountersApi'
 import { outpatientPlanTemplateScopeLabel, type OutpatientPlanTemplate } from '../api/outpatientPlanTemplatesApi'
 import { errorMessage } from '../api/httpClient'
+import { diagnosisDomainLabel } from '../presentation'
 import type { RhnApi } from '../rhnApi'
 import { RemoteSearchSelect, type RemoteSearchOption, type RemoteSearchSelectProps } from './RemoteSearchSelect'
 import { leftMatchTier, matchesPinyinOrText, normalizeSearchText } from './pinyinInitials'
@@ -25,6 +26,8 @@ export interface ClinicalResourceSearchProps<T extends ClinicalResource = Clinic
   includeExaminationSites?: boolean
   searchMode?: OrderSearchMode
   onSearchModeChange?: (mode: OrderSearchMode) => void
+  /** 仅诊断检索启用：按诊断类别（西医/中医病名/中医证候）精准过滤。 */
+  diagnosisDomain?: 'WESTERN_MEDICINE' | 'TCM_DISEASE' | 'TCM_SYNDROME'
   filterResult?: (item: T) => boolean
 }
 
@@ -37,9 +40,9 @@ const resourceCopy: Record<ClinicalResourceType, { placeholder: string; searchPl
 
 const apiScopes = new WeakMap<RhnApi, number>()
 let nextApiScope = 0
-function searchScope(api: RhnApi, resource: ClinicalResourceType, organizationId?: string, encounterId?: string) {
+function searchScope(api: RhnApi, resource: ClinicalResourceType, organizationId?: string, encounterId?: string, diagnosisDomain?: string) {
   if (!apiScopes.has(api)) apiScopes.set(api, ++nextApiScope)
-  return JSON.stringify([apiScopes.get(api), resource, organizationId, encounterId])
+  return JSON.stringify([apiScopes.get(api), resource, organizationId, encounterId, diagnosisDomain])
 }
 
 function requireClinicalList<T extends ClinicalResource>(source: unknown, nameField: 'name' | 'display'): T[] {
@@ -120,6 +123,7 @@ export function ClinicalResourceSearch<T extends ClinicalResource = ClinicalReso
   searchMode = 'smart',
   includeExaminationSites = false,
   onSearchModeChange,
+  diagnosisDomain,
   filterResult,
   placeholder,
   searchPlaceholder,
@@ -143,7 +147,14 @@ export function ClinicalResourceSearch<T extends ClinicalResource = ClinicalReso
       value => encounterId ? api.encounters.orderableMedications(encounterId, value)
         : api.masterData.medications(value, '', 'ACTIVE', organizationId), matchMedicationItem)
     if (resource === 'diagnosis') {
-      const values = await searchClinicalList('诊断', trimmed, value => api.masterData.diseases(value, '', 'ACTIVE'), undefined, 'display')
+      const values = await searchClinicalList('诊断', trimmed, async (value) => {
+        if (diagnosisDomain && typeof api.masterData?.searchDiseases === 'function') {
+          const page = await api.masterData.searchDiseases(value, '', 'ACTIVE', diagnosisDomain, 0, 30)
+          return Array.isArray(page?.content) ? page.content : []
+        }
+        const rows = await api.masterData.diseases(value, '', 'ACTIVE')
+        return diagnosisDomain ? rows.filter((item) => item.sdDiagnosisDomain === diagnosisDomain) : rows
+      }, undefined, 'display')
       return values.filter(item => !filterResult || filterResult(item as T))
         .map(item => mapResourceOption('diagnosis', item, organizationId) as RemoteSearchOption<T>)
     }
@@ -218,7 +229,7 @@ export function ClinicalResourceSearch<T extends ClinicalResource = ClinicalReso
     const filtered = combined
       .filter((item) => !filterResult || filterResult(item.raw as T)) as ClinicalResourceOption<T>[]
     return sortOptionsByLeftMatch(filtered, actualQuery)
-  }, [api, encounterId, filterResult, includeExaminationSites, organizationId, resource, searchMode])
+  }, [api, diagnosisDomain, encounterId, filterResult, includeExaminationSites, organizationId, resource, searchMode])
 
   const copy = resourceCopy[resource]
   const defaultSearchPlaceholder = copy.searchPlaceholder
@@ -282,7 +293,7 @@ export function ClinicalResourceSearch<T extends ClinicalResource = ClinicalReso
   ) : props.popoverHeader
 
   return <RemoteSearchSelect<T>
-    key={searchScope(api, resource, organizationId, encounterId)}
+    key={searchScope(api, resource, organizationId, encounterId, diagnosisDomain)}
     popoverMinWidth={props.popoverMinWidth ?? (resource === 'medication' || resource === 'mixed' ? 680 : 560)}
     openOnFocus={props.openOnFocus ?? true}
     {...props}
@@ -373,12 +384,17 @@ function mapResourceOption(
 ): RemoteSearchOption<ClinicalResource> {
   if (resource === 'diagnosis') {
     const value = item as DiseaseConcept
+    const domainTag = value.sdDiagnosisDomain ? diagnosisDomainLabel(value.sdDiagnosisDomain) : ''
+    const tags = [
+      ...(domainTag ? [domainTag] : []),
+      ...(value.shortDisplay && value.shortDisplay !== value.display ? [value.shortDisplay] : []),
+    ]
     return {
       value: value.id,
       label: value.display,
       code: value.code,
       description: [value.systemName, value.sdConceptTypeText, value.chapterName].filter(Boolean).join(' · '),
-      tags: value.shortDisplay && value.shortDisplay !== value.display ? [value.shortDisplay] : undefined,
+      tags: tags.length > 0 ? tags : undefined,
       raw: value,
     }
   }

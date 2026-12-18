@@ -32,6 +32,7 @@ import com.rhn.inpatient.infrastructure.InpatientEncounterRepository;
 import com.rhn.inpatient.infrastructure.InpatientOrderEventRepository;
 import com.rhn.inpatient.infrastructure.InpatientOrderTaskRepository;
 import com.rhn.inpatient.infrastructure.InpatientOrderWorkflowRepository;
+import com.rhn.platform.identityaccess.api.IdentityAccessDirectory;
 import com.rhn.platform.identityaccess.api.WorkContextDirectory;
 import com.rhn.platform.organization.api.OrganizationDirectory;
 import com.rhn.pharmacy.api.MedicationFulfillmentDirectory;
@@ -72,11 +73,13 @@ public class InpatientOrderApplicationService {
     static final String STOP_VERIFIED_EVENT = "ORDER_STOP_VERIFIED";
     private static final Set<String> ORDER_CATEGORIES = Set.of("MEDICATION", "SERVICE", "NURSING");
     private static final Set<String> DURATION_TYPES = Set.of("LONG_TERM", "TEMPORARY");
+    private static final Set<String> PRIORITY_CODES = Set.of("ROUTINE", "URGENT", "STAT");
     private static final Set<String> ORDER_STATUSES = Set.of("DRAFT", "SIGNED", "ACTIVE", "COMPLETED", "STOPPED");
     private static final Set<String> TASK_STATUSES = Set.of("PLANNED", "EXECUTED", "SKIPPED", "CANCELLED");
 
     private final ExecutionContextProvider contextProvider;
     private final OrganizationDirectory organizations;
+    private final IdentityAccessDirectory identities;
     private final WorkContextDirectory workContexts;
     private final ResidentDirectory residents;
     private final AllergyDirectory allergies;
@@ -99,6 +102,7 @@ public class InpatientOrderApplicationService {
     public InpatientOrderApplicationService(
             ExecutionContextProvider contextProvider,
             OrganizationDirectory organizations,
+            IdentityAccessDirectory identities,
             WorkContextDirectory workContexts,
             ResidentDirectory residents,
             AllergyDirectory allergies, MedicationRouteDirectory medicationRoutes,
@@ -118,6 +122,7 @@ public class InpatientOrderApplicationService {
             org.springframework.transaction.PlatformTransactionManager transactionManager) {
         this.contextProvider = contextProvider;
         this.organizations = organizations;
+        this.identities = identities;
         this.workContexts = workContexts;
         this.residents = residents;
         this.allergies = allergies;
@@ -151,6 +156,25 @@ public class InpatientOrderApplicationService {
         if (input.dosageAmount() != null && input.dosageAmount().signum() <= 0) {
             throw badRequest("INPATIENT_ORDER_DOSAGE_INVALID", "医嘱剂量必须大于0");
         }
+        String priorityCode = normalizeOptional(input.priorityCode());
+        if (priorityCode == null) {
+            priorityCode = "ROUTINE";
+        } else if (!PRIORITY_CODES.contains(priorityCode)) {
+            throw badRequest("INPATIENT_ORDER_PRIORITY_INVALID", "住院医嘱紧急程度不合法");
+        }
+        if (input.quantity() != null && input.quantity().signum() <= 0) {
+            throw badRequest("INPATIENT_ORDER_QUANTITY_INVALID", "医嘱数量必须大于0");
+        }
+        if (input.firstDayTimes() != null) {
+            if (!"LONG_TERM".equals(durationType)) {
+                throw badRequest("INPATIENT_ORDER_FIRST_DAY_TIMES_INVALID", "只有长期医嘱支持填写首日次数");
+            }
+            if (input.firstDayTimes() < 1 || input.firstDayTimes() > 24) {
+                throw badRequest("INPATIENT_ORDER_FIRST_DAY_TIMES_INVALID", "首日次数须在1到24之间");
+            }
+        }
+        String normalizedFrequency = normalizeOptional(input.frequencyCode());
+        boolean selfProvided = "MEDICATION".equals(category) && Boolean.TRUE.equals(input.selfProvided());
         CareEpisode episode = requireAdmittedEpisode(context, input.episodeId());
         InpatientEncounter encounter = requireActiveEncounter(context, episode.id());
         requireDepartmentScope(context, encounter.departmentId());
@@ -159,13 +183,16 @@ public class InpatientOrderApplicationService {
         Long requestId = requestStore.create(new CreateFact(context.tenantId(), episode.id(), encounter.id(),
                 episode.residentId(), episode.organizationId(), encounter.departmentId(), category,
                 input.catalogItemId(), input.itemCode(), input.itemName(), input.dosageAmount(),
-                Strings.trimToNull(input.dosageUnit()), normalizeOptional(input.routeCode()), normalizeOptional(input.frequencyCode()),
-                Strings.trimToNull(input.instructions()), actorId));
+                Strings.trimToNull(input.dosageUnit()), normalizeOptional(input.routeCode()), normalizedFrequency,
+                Strings.trimToNull(input.instructions()), actorId,
+                priorityCode, selfProvided, "SERVICE".equals(category) ? input.quantity() : null));
         InpatientCareRequest request = requireRequest(context, requestId);
         RequestDetails details = requestStore.details(context.tenantId(), requestId, category);
         InpatientOrderWorkflow workflow = new InpatientOrderWorkflow(
                 requestId, context.tenantId(), episode.id(), durationType, context.practitionerId(),
                 details.quantity(), details.quantityUnit(), details.baseQuantity(), details.baseUnit(), actorId);
+        workflow.configureSchedule(input.plannedStartAt(), input.firstDayTimes(),
+                details.frequencyCode() != null ? details.frequencyCode() : normalizedFrequency);
         if (group != null) workflow.assignInfusionGroup(group.requestId(), group.infusionRateText());
         if (Boolean.TRUE.equals(input.startInfusionGroup())) {
             workflow.assignInfusionGroup(requestId, Strings.trimToNull(input.infusionRateText()));
@@ -221,6 +248,44 @@ public class InpatientOrderApplicationService {
                 commandCode, allergyReview == null ? null : allergyReview.eventReason()));
         workflows.flush();
         return orderView(context, workflow, request);
+    }
+
+    @Transactional
+    public OrderView withdraw(Long requestId, OrderCommand input) {
+        ExecutionContext context = requireAction();
+        String commandCode = requireCommand(input.commandCode());
+        OrderView replay = replayOrder(context, commandCode);
+        if (replay != null) return replay;
+        var candidate = requireWorkflow(context, requestId);
+        if (candidate.infusionGroupId() != null) requireLockedWorkflow(context, candidate.infusionGroupId());
+        InpatientOrderWorkflow workflow = requireLockedWorkflow(context, requestId);
+        InpatientCareRequest request = requireLockedRequest(context, requestId);
+        String before = workflow.workflowStatus();
+        workflow.withdraw(input.expectedRevision(), requireActor(context));
+        events.save(event(context, workflow, null, "ORDER_WITHDRAWN", before, workflow.workflowStatus(),
+                null, null, commandCode, null));
+        workflows.flush();
+        return orderView(context, workflow, request);
+    }
+
+    @Transactional
+    public void deleteDraft(Long requestId, long expectedRevision) {
+        ExecutionContext context = requireAction();
+        var candidate = requireWorkflow(context, requestId);
+        if (candidate.infusionGroupId() != null) requireLockedWorkflow(context, candidate.infusionGroupId());
+        InpatientOrderWorkflow workflow = requireLockedWorkflow(context, requestId);
+        requireLockedRequest(context, requestId);
+        workflow.requireDeletableDraft(expectedRevision);
+        if (requestId.equals(workflow.infusionGroupId())) {
+            var members = workflows.findByTenantIdAndInfusionGroupIdOrderByRequestId(context.tenantId(), requestId);
+            if (members.size() > 1) {
+                throw conflict("INPATIENT_INFUSION_GROUP_LEADER_HAS_MEMBERS", "该输液组仍有同组子药，请先移除同组医嘱");
+            }
+        }
+        events.deleteByTenantIdAndRequestId(context.tenantId(), requestId);
+        workflows.delete(workflow);
+        workflows.flush();
+        requestStore.deleteDraftFacts(context.tenantId(), requestId);
     }
 
     @Transactional
@@ -319,28 +384,55 @@ public class InpatientOrderApplicationService {
         OrderView replay = replayOrder(context, commandCode);
         if (replay != null) return replay;
         String reason = requiredText(input.reason(), "INPATIENT_STOP_REASON_REQUIRED", "停嘱原因不能为空");
-        // Execution locks task -> workflow -> request -> pharmacy. Stop follows the same order.
-        List<InpatientOrderTask> orderTasks = tasks.findLockedByRequest(context.tenantId(), requestId);
-        InpatientOrderWorkflow workflow = requireLockedWorkflow(context, requestId);
-        InpatientCareRequest request = requireLockedRequest(context, requestId);
-        String before = workflow.workflowStatus();
-        workflow.stop(input.expectedRevision(), requireActor(context), reason);
-        request.cancel(requireActor(context), reason);
-        int cancelled = 0;
-        for (InpatientOrderTask task : orderTasks) {
-            if (task.cancelIfFuture(workflow.stoppedAt(), requireActor(context), reason)) cancelled++;
+        Instant effectiveStoppedAt = input.stoppedAt() != null ? input.stoppedAt() : Instant.now();
+        var selected = requireWorkflow(context, requestId);
+        Long groupId = selected.infusionGroupId();
+        List<InpatientOrderWorkflow> targets;
+        if (groupId != null) {
+            requireLockedWorkflow(context, groupId);
+            targets = workflows.findByTenantIdAndInfusionGroupIdOrderByRequestId(context.tenantId(), groupId).stream()
+                    .filter(member -> "ACTIVE".equals(member.workflowStatus()) || member.requestId().equals(requestId))
+                    .toList();
+        } else {
+            targets = List.of(selected);
         }
-        if ("MEDICATION".equals(request.orderCategory())) {
-            medicationStops.freezeAfterOrderStop(new InpatientMedicationStopDirectory.StopCommand(
-                    context.tenantId(), request.id(), requireActor(context), reason));
+        InpatientOrderWorkflow primaryWorkflow = null;
+        InpatientCareRequest primaryRequest = null;
+        for (InpatientOrderWorkflow target : targets) {
+            // Execution locks task -> workflow -> request -> pharmacy. Stop follows the same order.
+            List<InpatientOrderTask> orderTasks = tasks.findLockedByRequest(context.tenantId(), target.requestId());
+            InpatientOrderWorkflow workflow = requireLockedWorkflow(context, target.requestId());
+            InpatientCareRequest request = requireLockedRequest(context, target.requestId());
+            if ("TEMPORARY".equals(workflow.durationType())
+                    && orderTasks.stream().anyMatch(task -> task.status() == InpatientOrderTaskStatus.EXECUTED)) {
+                throw conflict("INPATIENT_ORDER_ALREADY_EXECUTED", "临时医嘱已有执行记录，不能作废停止");
+            }
+            long expected = target.requestId().equals(requestId) ? input.expectedRevision() : workflow.revision();
+            String before = workflow.workflowStatus();
+            workflow.stop(expected, requireActor(context), reason, effectiveStoppedAt);
+            request.cancel(requireActor(context), reason);
+            int cancelled = 0;
+            for (InpatientOrderTask task : orderTasks) {
+                if (task.cancelIfFuture(workflow.stoppedAt(), requireActor(context), reason)) cancelled++;
+            }
+            if ("MEDICATION".equals(request.orderCategory())) {
+                medicationStops.freezeAfterOrderStop(new InpatientMedicationStopDirectory.StopCommand(
+                        context.tenantId(), request.id(), requireActor(context), reason));
+            }
+            String memberCommand = target.requestId().equals(requestId)
+                    ? commandCode : commandCode + "-" + target.requestId();
+            events.save(event(context, workflow, null, "ORDER_STOPPED", before, workflow.workflowStatus(),
+                    "PLANNED", "CANCELLED", memberCommand, reason + "；取消未来任务 " + cancelled + " 项"));
+            publishServiceEvent(request, "INPATIENT_SERVICE_REQUEST_CANCELLED", "住院诊疗医嘱已停止");
+            if (target.requestId().equals(requestId)) {
+                primaryWorkflow = workflow;
+                primaryRequest = request;
+            }
         }
-        events.save(event(context, workflow, null, "ORDER_STOPPED", before, workflow.workflowStatus(),
-                "PLANNED", "CANCELLED", commandCode, reason + "；取消未来任务 " + cancelled + " 项"));
         tasks.flush();
         workflows.flush();
         requests.flush();
-        publishServiceEvent(request, "INPATIENT_SERVICE_REQUEST_CANCELLED", "住院诊疗医嘱已停止");
-        return orderView(context, workflow, request);
+        return orderView(context, primaryWorkflow, primaryRequest);
     }
 
     @Transactional
@@ -426,10 +518,18 @@ public class InpatientOrderApplicationService {
                 .flatMap(value -> tasksByRequest.getOrDefault(value.request().id(), List.of()).stream()
                         .map(task -> new TaskContext(task, value.workflow(), value.request())))
                 .toList());
+        Set<Long> serviceRequestIds = visible.stream()
+                .filter(value -> "SERVICE".equals(value.request().orderCategory()))
+                .map(value -> value.request().id())
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<Long, ServiceDetails> serviceDetailsByRequest = requestStore.serviceDetailsByRequest(
+                context.tenantId(), serviceRequestIds);
+        Map<Long, String> operatorNames = new LinkedHashMap<>();
         List<OrderView> values = visible.stream()
                 .map(value -> orderView(value.workflow(), value.request(),
                         snapshots.get(value.request().residentId()), episodeById.get(value.workflow().episodeId()),
-                        tasksByRequest.getOrDefault(value.request().id(), List.of()), assembly))
+                        tasksByRequest.getOrDefault(value.request().id(), List.of()), assembly,
+                        serviceDetailsByRequest.get(value.request().id()), operatorNames))
                 .toList();
         return new DoctorWorklistView(values);
     }
@@ -625,18 +725,26 @@ public class InpatientOrderApplicationService {
                 context.tenantId(), request.id());
         TaskAssembly assembly = taskAssembly(context, orderTasks.stream()
                 .map(task -> new TaskContext(task, workflow, request)).toList());
-        return orderView(workflow, request, resident, episode, orderTasks, assembly);
+        ServiceDetails serviceDetails = "SERVICE".equals(request.orderCategory())
+                ? requestStore.serviceDetailsByRequest(context.tenantId(), List.of(request.id())).get(request.id())
+                : null;
+        return orderView(workflow, request, resident, episode, orderTasks, assembly, serviceDetails, new LinkedHashMap<>());
     }
 
     /** 使用已批量装载的数据装配医嘱视图；工作台列表据此避免逐医嘱查询。 */
     private OrderView orderView(InpatientOrderWorkflow workflow, InpatientCareRequest request,
                                 ResidentSnapshot resident, CareEpisode episode,
-                                List<InpatientOrderTask> orderTasks, TaskAssembly assembly) {
+                                List<InpatientOrderTask> orderTasks, TaskAssembly assembly,
+                                ServiceDetails serviceDetails, Map<Long, String> operatorNames) {
         if (episode == null) throw notFound("INPATIENT_EPISODE_NOT_FOUND", "住院记录不存在");
         RequestDetails details = assembly.detailsByRequest().get(request.id());
         if (details == null) {
             details = requestStore.details(request.tenantId(), request.id(), request.orderCategory());
         }
+        String frequencyCode = details.frequencyCode() != null ? details.frequencyCode() : workflow.frequencyCode();
+        BigDecimal quantity = "SERVICE".equals(request.orderCategory())
+                ? (serviceDetails != null ? serviceDetails.quantity() : null)
+                : details.quantity();
         List<TaskView> taskViews = orderTasks.stream()
                 .map(task -> taskView(task, workflow, request, resident.fullName(), assembly))
                 .toList();
@@ -646,10 +754,31 @@ public class InpatientOrderApplicationService {
                 request.encounterId(), request.residentId(), resident.fullName(), request.performerOrganizationId(),
                 request.performerDepartmentId(), request.catalogItemId(), details.medicationId(),
                 request.itemCodeSnapshot(), request.itemNameSnapshot(), request.unitCodeSnapshot(),
-                details.dosageAmount(), details.dosageUnit(), details.routeCode(), details.frequencyCode(),
+                details.dosageAmount(), details.dosageUnit(), details.routeCode(), frequencyCode,
                 request.reasonText(), workflow.authoredPractitionerId(), request.authoredBy(), request.authoredAt(),
                 workflow.signedBy(), workflow.signedAt(), workflow.verifiedBy(), workflow.verifiedAt(),
-                workflow.stoppedBy(), workflow.stoppedAt(), workflow.stopReason(), medicationClosure, taskViews, workflow.infusionGroupId(), workflow.infusionRateText());
+                workflow.stoppedBy(), workflow.stoppedAt(), workflow.stopReason(), medicationClosure, taskViews,
+                workflow.infusionGroupId(), workflow.infusionRateText(),
+                request.priorityCode() == null ? "ROUTINE" : request.priorityCode(),
+                details.selfProvided(), quantity, workflow.plannedStartAt(), workflow.firstDayTimes(),
+                details.spec(), details.manufacturerName(),
+                operatorName(request.tenantId(), request.authoredBy(), operatorNames),
+                operatorName(request.tenantId(), workflow.signedBy(), operatorNames),
+                operatorName(request.tenantId(), workflow.stoppedBy(), operatorNames));
+    }
+
+    private String operatorName(Long tenantId, Long accountId, Map<Long, String> cache) {
+        if (accountId == null) return null;
+        return cache.computeIfAbsent(accountId, id -> {
+            try {
+                var account = identities.requireAccount(tenantId, id);
+                return account.practitionerId() == null ? account.username()
+                        : organizations.requireStaff(tenantId, account.practitionerId()).practitioner().fullName();
+            } catch (BusinessException ex) {
+                if (ex.status().value() != 404) throw ex;
+                return null;
+            }
+        });
     }
 
     private MedicationClosureView medicationClosure(InpatientOrderWorkflow workflow, InpatientCareRequest request) {
@@ -704,7 +833,8 @@ public class InpatientOrderApplicationService {
                 workflow.durationType(), workflow.episodeId(), request.encounterId(), request.residentId(), residentName,
                 request.performerOrganizationId(), request.performerDepartmentId(), request.itemCodeSnapshot(),
                 request.itemNameSnapshot(), request.unitCodeSnapshot(), details.dosageAmount(), details.dosageUnit(),
-                details.routeCode(), details.frequencyCode(), request.reasonText(), task.occurrenceNo(),
+                details.routeCode(), details.frequencyCode() != null ? details.frequencyCode() : workflow.frequencyCode(),
+                request.reasonText(), task.occurrenceNo(),
                 task.scheduledAt(), task.status().name(), task.outcomeCode(), task.executionNote(), task.completedAt(),
                 task.completedBy(), task.cancelledAt(), task.cancelReason(), fulfillmentRequired,
                 fulfillment.completed() || !medicationConsumptions.isEmpty(),
@@ -991,7 +1121,9 @@ public class InpatientOrderApplicationService {
                                      Long catalogItemId, String itemCode, String itemName,
                                      BigDecimal dosageAmount, String dosageUnit, String routeCode,
                                      String frequencyCode, String instructions, String commandCode,
-                                     Boolean startInfusionGroup, Long infusionGroupId, String infusionRateText) {}
+                                     Boolean startInfusionGroup, Long infusionGroupId, String infusionRateText,
+                                     String priorityCode, Boolean selfProvided, BigDecimal quantity,
+                                     Instant plannedStartAt, Integer firstDayTimes) {}
     public record OrderCommand(long expectedRevision, String commandCode) {}
     public record SignOrderCommand(long expectedRevision, Boolean allergyReviewConfirmed,
                                    String allergyOverrideReason, String commandCode) {}
@@ -1000,7 +1132,11 @@ public class InpatientOrderApplicationService {
     public record BatchTaskItem(Long taskId, long expectedRevision) {}
     public record BatchTaskCommand(List<BatchTaskItem> items, String outcomeCode, String note,
                                    String batchCommandCode) {}
-    public record StopCommand(long expectedRevision, String reason, String commandCode) {}
+    public record StopCommand(long expectedRevision, String reason, String commandCode, Instant stoppedAt) {
+        public StopCommand(long expectedRevision, String reason, String commandCode) {
+            this(expectedRevision, reason, commandCode, null);
+        }
+    }
 
     private record WorkflowAndRequest(InpatientOrderWorkflow workflow, InpatientCareRequest request) {}
     private record TaskContext(InpatientOrderTask task, InpatientOrderWorkflow workflow,

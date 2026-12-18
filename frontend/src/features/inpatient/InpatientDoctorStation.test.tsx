@@ -33,11 +33,21 @@ function renderStation() {
 }
 
 const click = async (name: string | RegExp) => userEvent.click(await screen.findByRole('button', { name }))
-async function startOrder() {
+async function startOrder(name = '原患者草稿') {
   await click(/进入01床张三/)
-  await userEvent.click(await screen.findByRole('combobox', { name: '医嘱类别' }))
-  await userEvent.click(screen.getByRole('option', { name: '护理' }))
-  await userEvent.type(screen.getByLabelText('护理医嘱内容'), '原患者草稿')
+  await addSmartOrder(name)
+}
+
+async function addSmartOrder(name: string) {
+  await screen.findByRole('table', { name: '住院医嘱' })
+  const trigger = screen.queryByRole('button', { name: /添加医嘱/ })
+  if (trigger) await userEvent.click(trigger)
+  await userEvent.click(await screen.findByRole('combobox', { name: '智能检索住院医嘱' }))
+  const searchInput = await screen.findByLabelText('远程检索')
+  await userEvent.type(searchInput, `@${name}`)
+  await userEvent.click(await screen.findByRole('option', { name: new RegExp(name) }))
+  const noteInput = await screen.findByLabelText('住院医嘱执行说明')
+  await userEvent.type(noteInput, '{Enter}')
 }
 
 describe('住院医生站患者切换', () => {
@@ -50,11 +60,11 @@ describe('住院医生站患者切换', () => {
     await userEvent.click(within(screen.getByLabelText('在院患者列表')).getByRole('button', { name: /02床.*李四/ }))
     expect(screen.queryByLabelText('李四患者上下文')).not.toBeInTheDocument()
     await click('继续编辑')
-    expect(screen.getByLabelText('护理医嘱内容')).toHaveValue('原患者草稿')
+    expect(screen.getByText('原患者草稿')).toBeInTheDocument()
     await userEvent.click(within(screen.getByLabelText('在院患者列表')).getByRole('button', { name: /02床.*李四/ }))
     await click('放弃修改并切换患者')
     expect(screen.getByLabelText('李四患者上下文')).toBeInTheDocument()
-    expect(screen.queryByDisplayValue('原患者草稿')).not.toBeInTheDocument()
+    expect(screen.queryByText('原患者草稿')).not.toBeInTheDocument()
     expect(api.createOrderDraft).not.toHaveBeenCalled()
   })
 
@@ -66,8 +76,6 @@ describe('住院医生站患者切换', () => {
     expect(api.bootstrap).toHaveBeenCalledTimes(1)
     expect(within(screen.getByLabelText('在院患者列表')).queryByRole('button', { name: /01床.*张三/ })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('tab', { name: '诊断' }))
-    await click('继续编辑')
-    await click('收起开立')
     await click('继续编辑')
     await click('患者池')
     await click('放弃修改并返回患者池')
@@ -97,11 +105,11 @@ describe('住院医生站患者切换', () => {
     renderStation()
     await click(/进入01床张三/)
     await userEvent.click(screen.getByRole('tab', { name: '诊断' }))
-    await click('移除')
+    await click(/^移除 /)
     await userEvent.click(screen.getByRole('tab', { name: '医嘱' }))
-    expect(screen.getByText(/入院诊断尚未保存/)).toBeInTheDocument()
+    expect(screen.getByText(/住院诊断尚未保存/)).toBeInTheDocument()
     await click('继续编辑')
-    expect(screen.getByText('尚未记录入院诊断')).toBeInTheDocument()
+    expect(screen.getByText(/首条诊断自动设为主诊断/)).toBeInTheDocument()
     await click(/02床.*李四/)
     await click('放弃修改并切换患者')
     expect(await screen.findByText('测试诊断')).toBeInTheDocument()
@@ -111,11 +119,11 @@ describe('住院医生站患者切换', () => {
     const api = renderStation()
     api.createOrderDraft.mockRejectedValueOnce(new Error('草稿保存失败'))
     await startOrder()
-    await click('保存草稿')
+    await click('保存 (1)')
     await screen.findByText(/草稿保存失败/)
     await click(/02床.*李四/)
     await click('继续编辑')
-    expect(screen.getByLabelText('护理医嘱内容')).toHaveValue('原患者草稿')
+    expect(screen.getByText('原患者草稿')).toBeInTheDocument()
     expect(api.createOrderDraft).toHaveBeenCalledTimes(1)
   })
 
@@ -139,17 +147,20 @@ describe('住院医生站患者切换', () => {
 
   it('blocks navigation during save, then switches directly after a successful save', async () => {
     const api = renderStation()
-    let finish!: () => void
-    api.createOrderDraft.mockReturnValue(new Promise<void>((resolve) => { finish = resolve }))
+    let finish!: (value: unknown) => void
+    api.createOrderDraft.mockReturnValue(new Promise((resolve) => { finish = resolve }))
     await startOrder()
-    await click('保存草稿')
+    await click('保存 (1)')
     await waitFor(() => expect(api.createOrderDraft).toHaveBeenCalledWith(expect.objectContaining({ episodeId: 'ep-0' })))
     await click(/02床.*李四/)
     expect(screen.getByLabelText('张三患者上下文')).toBeInTheDocument()
-    expect(screen.getByLabelText('护理医嘱内容')).toBeDisabled()
-    finish()
-    await screen.findByText(/已加入草稿：原患者草稿/)
-    expect(screen.getByLabelText('护理医嘱内容')).toHaveValue('')
+    expect(screen.getByText('原患者草稿')).toBeInTheDocument()
+    finish({
+      id: 'saved-1', revision: 0, orderNo: 'IO901', orderCategory: 'NURSING', durationType: 'TEMPORARY',
+      status: 'DRAFT', episodeId: 'ep-0', itemCode: 'NURSING', itemName: '原患者草稿', tasks: [],
+    })
+    await screen.findByText(/已保存 1 条医嘱草稿/)
+    expect(screen.queryByText('原患者草稿')).not.toBeInTheDocument()
     await click(/02床.*李四/)
     expect(await screen.findByLabelText('李四患者上下文')).toBeInTheDocument()
   })
@@ -257,18 +268,16 @@ describe('住院医生站床位卡片、今日工作台与多患者Tab', () => {
     expect(within(nav).getByRole('button', { name: '02床 李四' })).toBeInTheDocument()
 
     // 在李四处录入未保存草稿
-    await userEvent.click(await screen.findByRole('combobox', { name: '医嘱类别' }))
-    await userEvent.click(screen.getByRole('option', { name: '护理' }))
-    await userEvent.type(screen.getByLabelText('护理医嘱内容'), '多患者Tab测试草稿')
+    await addSmartOrder('多患者Tab测试草稿')
 
     // 关闭非当前激活的张三页签不应触发拦截也不丢李四草稿
     await userEvent.click(within(nav).getByRole('button', { name: '关闭01床张三页签' }))
     expect(within(nav).queryByRole('button', { name: '01床 张三' })).not.toBeInTheDocument()
-    expect(screen.getByLabelText('护理医嘱内容')).toHaveValue('多患者Tab测试草稿')
+    expect(screen.getByText('多患者Tab测试草稿')).toBeInTheDocument()
 
     // 关闭当前激活的李四页签需拦截，确认放弃后无其余页签自动回到床位卡片
     await userEvent.click(within(nav).getByRole('button', { name: '关闭02床李四页签' }))
-    expect(screen.getByText(/新开医嘱尚未保存/)).toBeInTheDocument()
+    expect(screen.getByText(/待保存医嘱尚未保存/)).toBeInTheDocument()
     await click('放弃修改并关闭患者页签')
     expect(await screen.findByLabelText('在院患者床位卡片')).toBeInTheDocument()
   })

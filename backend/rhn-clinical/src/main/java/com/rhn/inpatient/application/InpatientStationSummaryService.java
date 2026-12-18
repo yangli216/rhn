@@ -125,8 +125,12 @@ public class InpatientStationSummaryService {
                         .filter(staff -> nurseIds.contains(staff.id()))
                         .collect(Collectors.toMap(StaffView::id, StaffView::fullName, (a, b) -> a));
 
-        Map<Long, List<DiagnosisSnapshot>> diagnosisByEncounter = diagnoses.findActiveDiagnosesByEncounters(
+        Map<Long, List<DiagnosisSnapshot>> admissionByEncounter = diagnoses.findActiveDiagnosesByEncounters(
                 context.tenantId(), encounterIds, ADMISSION_DIAGNOSIS_STAGE);
+        Map<Long, List<DiagnosisSnapshot>> revisedByEncounter = diagnoses.findActiveDiagnosesByEncounters(
+                context.tenantId(), encounterIds, "REVISED");
+        Map<Long, List<DiagnosisSnapshot>> dischargeByEncounter = diagnoses.findActiveDiagnosesByEncounters(
+                context.tenantId(), encounterIds, "DISCHARGE");
         Map<Long, List<AllergySnapshot>> allergyByResident = allergies.activeForResidents(
                 context.tenantId(), residentIds);
         Map<Long, BillingSummarySnapshot> billingByEncounter = billing.summarizeAccounts(
@@ -170,7 +174,10 @@ public class InpatientStationSummaryService {
                         residentById.get(episode.residentId()),
                         detailByEpisode.get(episode.id()),
                         nurseNames,
-                        diagnosisByEncounter.getOrDefault(episode.encounterId(), List.of()),
+                        effectiveDiagnosesForSummary(
+                                dischargeByEncounter.get(episode.encounterId()),
+                                revisedByEncounter.get(episode.encounterId()),
+                                admissionByEncounter.get(episode.encounterId())),
                         allergyByResident.getOrDefault(episode.residentId(), List.of()),
                         billingByEncounter.getOrDefault(episode.encounterId(), BillingSummarySnapshot.empty()),
                         assessmentByEpisode.get(episode.id()),
@@ -182,6 +189,15 @@ public class InpatientStationSummaryService {
                 .toList();
 
         return new StationSummaryListView(now, items);
+    }
+
+    private static List<DiagnosisSnapshot> effectiveDiagnosesForSummary(
+            List<DiagnosisSnapshot> discharge,
+            List<DiagnosisSnapshot> revised,
+            List<DiagnosisSnapshot> admission) {
+        if (discharge != null && !discharge.isEmpty()) return discharge;
+        if (revised != null && !revised.isEmpty()) return revised;
+        return admission == null ? List.of() : admission;
     }
 
     private StationPatientSummaryView assemblePatient(

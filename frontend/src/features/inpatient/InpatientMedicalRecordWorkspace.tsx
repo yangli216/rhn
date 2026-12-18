@@ -202,7 +202,7 @@ export function InpatientMedicalRecordWorkspace({ api, episode, organizationName
   const submitAmendment = () => { if (amendmentReason.trim()) amend.mutate() }
   const hasNotices = episodeReadOnly || dirty || (!editorReadOnly && missingFields) || (signBlocked && missingFields) || operationError
 
-  return <WorkspaceColumns columns="var(--record-catalog-width) minmax(0, 1fr)"
+  return <WorkspaceColumns flush columns="var(--record-catalog-width) minmax(0, 1fr)"
     label="住院病历" className={`inpatient-record-workspace ${catalogCollapsed ? 'is-catalog-collapsed' : ''}`.trim()}>
     <InpatientMedicalRecordCatalog groups={groups} documents={knownDocuments}
       selectedTypeCode={type.code} selectedDocumentId={document?.id} creating={newInstanceDraft}
@@ -212,7 +212,7 @@ export function InpatientMedicalRecordWorkspace({ api, episode, organizationName
       onSelectType={(code) => switchTo(code, undefined, false)}
       onSelectInstance={(code, id) => switchTo(code, id, false)}
       onCreate={(code) => switchTo(code, undefined, true)} />
-    <WorkspacePane label="文书详情" scroll="content" className="inpatient-record-workspace__detail"
+    <WorkspacePane embedded label="文书详情" scroll="content" className="inpatient-record-workspace__detail"
       header={<PanelHead title={type.name}
         meta={<>
           {status ? <StatusBadge tone={status.tone}>{status.label}</StatusBadge> : <StatusBadge tone="neutral">未创建</StatusBadge>}
